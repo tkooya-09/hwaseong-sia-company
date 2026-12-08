@@ -10,8 +10,8 @@ export const INTERIOR_THEMES={
 export const themeFor=id=>INTERIOR_THEMES[id]||INTERIOR_THEMES.gibae;
 
 // Shared geometry/materials within one interior. Each rebuild owns and disposes its kit.
-export function createInteriorKit({buildingId,obstacles}){
- const theme=themeFor(buildingId),materials=new Map(),textures=[],geometries=new Set(),props=[],doors=[];
+export function createInteriorKit({buildingId,obstacles,palette}){
+ const theme={...themeFor(buildingId),...palette},materials=new Map(),textures=[],geometries=new Set(),props=[],doors=[];
  const cube=new T.BoxGeometry(1,1,1),soft=roundedBoxGeometry(.12,4),sphere=new T.SphereGeometry(1,10,7),cylinder=new T.CylinderGeometry(1,1,1,12);
  [cube,soft,sphere,cylinder].forEach(g=>geometries.add(g));
  function texture(kind){const cv=document.createElement('canvas');cv.width=cv.height=128;const c=cv.getContext('2d');c.fillStyle=kind==='wood'?'#e4c5a2':'#d6d6cf';c.fillRect(0,0,128,128);for(let i=0;i<90;i++){c.strokeStyle=kind==='wood'?(i%3?'#8e68431c':'#fff1d232'):'#ffffff22';c.lineWidth=kind==='wood'?.6:1;c.beginPath();if(kind==='wood'){const y=i*1.6;c.moveTo(0,y);c.bezierCurveTo(30,y+Math.sin(i)*2,90,y-1,128,y+1)}else{c.moveTo(i*2,0);c.lineTo(i*2,128)}c.stroke()}const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;textures.push(t);return t}
@@ -52,7 +52,31 @@ export function createInteriorKit({buildingId,obstacles}){
   for(const sx of [-1,1]){const leaf=new T.Group();leaf.position.x=sx*.98;g.add(leaf);box(leaf,'#a4cdd4',0,2.35,0,1.92,4.6,.07,'glass');for(const a of [-1,1])box(leaf,theme.metal,a*.93,2.35,0,.05,4.6,.09,'metal');box(leaf,'#cedfdf',0,2.05,.045,1.9,.12,.015);box(leaf,'#4e7279',-sx*.67,2.2,.09,.06,.55,.06,'metal');leaves.push({leaf,sx})}g.traverse(o=>{o.userData.roomDoor=room;o.castShadow=false});doors.push({f,x,z,g,record,leaves,open:0});return g;
  }
  function sofa(p,x,z){const {g,f}=object(p,'sofa',x,z,3.5,1.7,theme.fabric);solid(f,x,z,3.5,1.7);box(g,theme.fabric,0,.72,0,3.5,1.1,1.7,'fabric');box(g,theme.fabric,0,1.4,-.63,3.5,1.15,.38,'fabric');for(const xx of [-1.1,0,1.1])box(g,'#c5d1c1',xx,1.3,-.32,.95,.65,.22,'fabric');for(const xx of [-1.65,1.65])box(g,theme.wood,xx,1,0,.2,.85,1.8,'wood')}
- function cabinet(p,x,z,kind='printer'){const {g,f}=object(p,kind,x,z,2,1.2);solid(f,x,z,2,1.2);box(g,theme.wood,0,.65,0,2,1.3,1.2,'wood');box(g,'#e2e7e4',0,1.65,0,1.7,.7,1);box(g,'#324f5c',0,1.98,0,1.4,.07,.65);box(g,'#dae5df',0,1.42,.6,1.1,.08,.55);box(g,theme.accent,.58,1.8,.52,.25,.15,.04,'light')}
+ // Modular closed storage: recessed fronts, ventilation, handles and numbered plates.
+ function locker(p,x,z,f=level(p),color=theme.accent){
+  const {g}=object(p,'locker',x,z,3.6,1.2,color);solid(f,x,z,3.6,1.2);
+  box(g,theme.metal,0,.13,0,3.45,.26,1.05,'metal');
+  box(g,'#e7e9e2',0,2.15,0,3.6,3.95,1.2);
+  box(g,theme.wood,0,4.18,0,3.7,.14,1.26,'wood');
+  for(let col=0;col<3;col++)for(let row=0;row<2;row++){
+   const xx=(col-1)*1.16,yy=1.2+row*1.91;
+   box(g,(col+row)%3===0?'#c6d1c6':color,xx,yy,.64,1.09,1.81,.09);
+   box(g,theme.metal,xx+.36,yy-.05,.72,.055,.32,.06,'metal');
+   box(g,'#f9f5e7',xx-.18,yy+.52,.702,.43,.23,.018);
+   // Raised numeric marks remain legible at 1st-person distance without unique textures.
+   for(let n=0;n<col+1;n++)box(g,theme.metal,xx-.31+n*.12,yy+.52,.717,.025,.13,.012);
+   for(let v=0;v<3;v++)box(g,'#344e4c',xx,yy-.52+v*.09,.704,.65,.025,.018);
+  }
+  return g;
+ }
+ function cabinet(p,x,z,kind='printer'){
+  const {g,f}=object(p,kind,x,z,2,1.2);solid(f,x,z,2,1.2);
+  box(g,theme.metal,0,.12,0,1.85,.23,1.05,'metal');box(g,theme.wood,0,.75,0,2,1.3,1.2,'wood');
+  for(const xx of [-.49,.49]){box(g,'#e2e7e0',xx,.77,.63,.93,1.15,.07);box(g,theme.metal,xx+(.49-xx)*.35,.85,.69,.06,.25,.05,'metal')}
+  box(g,theme.wood,0,1.44,0,2.12,.1,1.3,'wood');box(g,'#eef0eb',0,1.85,0,1.7,.72,1);
+  box(g,'#324f5c',0,2.22,0,1.4,.07,.65);box(g,'#dae5df',0,1.58,.6,1.1,.08,.55);
+  box(g,theme.accent,.58,1.99,.52,.25,.15,.04,'light');
+ }
  function podium(p,x,z){const {g,f}=object(p,'podium',x,z,2.4,1.3);solid(f,x,z,2.4,1.3);box(g,theme.wood,0,1.25,0,2.1,2.5,1.15,'wood');box(g,theme.metal,0,2.55,0,2.5,.15,1.5,'metal');round(g,'#263c43',.7,2.9,0,.035,.6,'metal');box(g,theme.accent,0,1.7,.6,1.2,.5,.06)}
  function rack(p,x,z,control=false){const {g,f}=object(p,control?'display':'server-rack',x,z,1.8,.8);solid(f,x,z,1.8,.8);box(g,'#263d48',0,2.2,0,1.8,4,.8);for(let i=0;i<6;i++){box(g,control?'#73b8c5':'#506976',0,.7+i*.55,.43,1.55,.35,.04,control?'light':'metal');box(g,'#a5d89b',.58,.7+i*.55,.47,.07,.05,.02,'light')}}
  function ceilingLight(p,x,z){const g=new T.Group();g.name='ceiling-light';g.userData.ceiling=true;p.add(g);box(g,theme.metal,x,5.55,z,5,.13,.5,'metal');box(g,theme.light,x,5.47,z,4.8,.04,.37,'light');for(const sx of [-1,1])box(g,theme.metal,x+sx*2,5.85,z,.035,.5,.035,'metal')}
@@ -60,9 +84,9 @@ export function createInteriorKit({buildingId,obstacles}){
  function draw2D(c,f){const list=(props[f]||[]).slice().sort((a,b)=>(a.kind==='rug'?-1:0)-(b.kind==='rug'?-1:0));for(const p of list){c.save();c.translate(p.x,p.z);if(p.yaw)c.rotate(p.yaw);const w=p.w,d=p.d;
   if(p.kind==='plant'||p.kind==='tree'){c.fillStyle='#ede7db';c.beginPath();c.arc(0,0,w*.45,0,Math.PI*2);c.fill();for(let i=0;i<6;i++){c.fillStyle=i%2?'#68936c':'#8eae77';c.beginPath();c.ellipse(Math.sin(i*2.4)*w*.26,Math.cos(i*2.4)*w*.26,w*.22,w*.4,i,0,Math.PI*2);c.fill()}}
   else if(p.kind==='door'){c.fillStyle='#8db8c4';const shift=(p.open||0)*2.05;for(const sx of [-1,1])c.fillRect(sx*(.98+shift)-.96,-.06,1.92,.12)}
-  else{c.fillStyle=p.kind==='rug'?theme.rug:'#243d4922';c.fillRect(-w/2+.12,-d/2+.18,w,d);c.fillStyle=p.kind==='monitor'?'#355d6b':p.kind==='window'?'#9ec7d6':p.color;c.fillRect(-w/2,-d/2,w,d);c.strokeStyle=p.kind==='rug'?theme.accent:'#516c6844';c.lineWidth=.05;c.strokeRect(-w/2,-d/2,w,d);if(p.kind==='desk'){c.strokeStyle='#e8cfab';c.lineWidth=.025;for(let i=0;i<5;i++){c.beginPath();c.moveTo(-w/2+.1,-d/2+.2+i*d/6);c.lineTo(w/2-.1,-d/2+.2+i*d/6);c.stroke()}}if(p.kind==='shelf'){for(let i=0;i<7;i++){c.fillStyle=i%2?theme.accent:'#eee6d5';c.fillRect(-1.5+i*.45,-.38,.25,.7)}}if(p.kind==='sofa'){c.strokeStyle='#dde4d5';for(let i=-1;i<=1;i++)c.strokeRect(i,-.5,.9,1)}if(p.kind==='window'){c.strokeStyle=theme.metal;for(let i=-1;i<=1;i++){c.beginPath();c.moveTo(i*w/3,-.2);c.lineTo(i*w/3,.2);c.stroke()}}}c.restore()}}
+  else{c.fillStyle=p.kind==='rug'?theme.rug:'#243d4922';c.fillRect(-w/2+.12,-d/2+.18,w,d);c.fillStyle=p.kind==='monitor'?'#355d6b':p.kind==='window'?'#9ec7d6':p.color;c.fillRect(-w/2,-d/2,w,d);c.strokeStyle=p.kind==='rug'?theme.accent:'#516c6844';c.lineWidth=.05;c.strokeRect(-w/2,-d/2,w,d);if(p.kind==='desk'){c.strokeStyle='#e8cfab';c.lineWidth=.025;for(let i=0;i<5;i++){c.beginPath();c.moveTo(-w/2+.1,-d/2+.2+i*d/6);c.lineTo(w/2-.1,-d/2+.2+i*d/6);c.stroke()}}if(p.kind==='locker'){c.strokeStyle='#edf1e8';for(let i=0;i<3;i++){c.strokeRect(-1.8+i*1.2,-.6,1.2,1.2);c.fillStyle='#d6dacf';c.fillRect(-1+i*1.2,.18,.08,.25)}}if(p.kind==='shelf'){for(let i=0;i<7;i++){c.fillStyle=i%2?theme.accent:'#eee6d5';c.fillRect(-1.5+i*.45,-.38,.25,.7)}}if(p.kind==='sofa'){c.strokeStyle='#dde4d5';for(let i=-1;i<=1;i++)c.strokeRect(i,-.5,.9,1)}if(p.kind==='window'){c.strokeStyle=theme.metal;for(let i=-1;i<=1;i++){c.beginPath();c.moveTo(i*w/3,-.2);c.lineTo(i*w/3,.2);c.stroke()}}}c.restore()}}
  function dispose(){geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}
- return {theme,desk,chair,monitor,shelf,plant,window,glassPartition,door,rug,sofa,cabinet,podium,rack,ceilingLight,animate,draw2D,props,dispose};
+ return {theme,desk,chair,monitor,shelf,plant,window,glassPartition,door,rug,sofa,cabinet,locker,podium,rack,ceilingLight,animate,draw2D,props,dispose};
 }
 
 // Batch only stationary opaque decoration. Doors, glass, signs and documents stay separate.

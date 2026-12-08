@@ -161,3 +161,9 @@ body.dollhouse #pad,body.dollhouse #room-view{display:none}
 body.dollhouse #camera-tools{max-width:none}
 body.dollhouse #first-person{font-size:12px}
 body.dollhouse #context-action{display:none}
+
+/* Compact building record, revealed only on request. */
+.building-record{margin:16px 0;border:1px solid #dce5df;border-radius:16px;padding:14px;background:#f5f8f3;color:#315548}
+.building-record summary{font-size:14px;font-weight:750;cursor:pointer;min-height:24px}
+.building-record p{font-size:12px;line-height:1.7;color:#62786e}
+.floor-style-list{display:grid;gap:7px;margin-top:12px}.floor-style-list span{display:flex;align-items:center;gap:10px;padding:9px 10px;background:#fff;border-radius:9px;font-size:12px}.floor-style-list b{color:#315f50;min-width:25px}.floor-style-list small{margin-left:auto;color:#6c7d73}

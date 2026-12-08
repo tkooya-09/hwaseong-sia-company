@@ -1,6 +1,6 @@
 import {ROOMS_PER_ZONE,roomLocal} from './interior-layout.js';
 export const BUILDINGS=[
- {id:'cityhall',key:'birth',name:'화성시청',short:'시청',icon:'🏛',color:'#437b72',subtitle:'본관 · 민원동 · 의회동 · 별관',levels:['B1','1F','2F','3F','4F','5F'],entryFloor:2},
+ {id:'cityhall',key:'birth',name:'화성시청',short:'시청',icon:'🏛',color:'#437b72',subtitle:'본관 · 민원동 · 의회동 · 별관',levels:['1F','2F','3F','4F','5F'],entryFloor:1},
  {id:'ai-center',key:'ai-center',name:'AI혁신센터',short:'AI센터',icon:'✳',color:'#497e9d',subtitle:'사진을 반영한 4층 AI혁신센터',levels:['1F','2F','3F','4F'],entryFloor:3},
  {id:'gibae',key:'gibae',name:'기배동 주민센터',short:'기배동',icon:'🌿',color:'#8a9655',subtitle:'이웃과 연결되는 생활 공간',levels:['1F','2F','3F'],entryFloor:0},
  {id:'stadium',key:'youth',name:'향남 종합경기타운',short:'경기타운',icon:'🏟',color:'#b18a59',subtitle:'함께 도전하는 활기찬 공간',levels:['1F','2F','3F'],entryFloor:0}
@@ -53,9 +53,9 @@ function office(id,name,floor,group,color,theme,location='게임용 교류 공�
 const cityOffices=GROUPS.flatMap(([group,color,theme,names],gi)=>names.map((name,i)=>{
  const known=Object.entries(OFFICIAL_FLOORS).find(([,names])=>names.includes(name));
  const floor=known?Number(known[0]):1+(gi%5);
- return office('dept-'+name,name,floor,group,color,theme,known?(ANNEX.includes(name)?'별관':CIVIL.includes(name)?'민원동':'본관'):'외부 부서 · 게임용 교류 공간');
+ return {...office('dept-'+name,name,Math.max(0,floor-1),group,color,theme,known?(ANNEX.includes(name)?'별관':CIVIL.includes(name)?'민원동':'본관'):'외부 부서 · 게임용 교류 공간'),sourceFloor:known?(floor===0?'B1':floor+'F'):null};
 }));
-const cityBase=BASE_ROOMS.map(r=>({...r,floor:({meeting:2,press:3,haida:3,challenge:4,council:2,personal:4})[r.id],group:'SIA 업무방',location:'게임용 업무 공간'}));
+const cityBase=BASE_ROOMS.map(r=>({...r,floor:({meeting:1,press:2,haida:2,challenge:3,council:1,personal:3})[r.id],group:'SIA 업무방',location:'게임용 업무 공간'}));
 const aiBase=BASE_ROOMS.map(r=>({...r,floor:({meeting:3,press:0,haida:2,challenge:3,council:1,personal:2})[r.id],group:'SIA 업무방',location:'게임용 업무 공간'}));
 const aiOffices=[
  office('server','서버실',0,'기반시설','#7995a6','도시 데이터를 안전하게 연결','공식 안내 1층 · 가상 체험'),
@@ -73,13 +73,21 @@ export const ROOMS=BASE_ROOMS; // Backwards compatible catalogue; use roomsFor f
 export const roomsFor=id=>BUILDING_ROOMS[id]||[];
 export const buildingFor=id=>BUILDINGS.find(b=>b.id===id);
 export const floorLabel=(id,f)=>buildingFor(id)?.levels[f]||'';
-export const zonesFor=(id,f)=>[...new Set(roomsFor(id).filter(r=>r.floor===f).map(r=>r.zone))];
+export const zonesFor=(id,f)=>{const zones=[...new Set(roomsFor(id).filter(r=>r.floor===f).map(r=>r.zone))];return zones.length?zones:[0]};
 export const zoneRooms=(id,f,z)=>roomsFor(id).filter(r=>r.floor===f&&r.zone===z);
 export const SAVE_KEY='hwaseong:sia-company:v1';
 export function documentId(building,room,index){return `${building}:${room}:${index}`}
 export const ALL_DOCUMENTS=BUILDINGS.flatMap(b=>roomsFor(b.id).flatMap(r=>r.docs.map((d,i)=>({id:documentId(b.id,r.id,i),title:d[0],intro:d[1],steps:d[2].split('|'),building:b.id,buildingName:b.name,room:r.id,roomName:r.name,floor:r.floor,zone:r.zone,icon:r.icon,index:i}))));
 export const TOTAL_ROOMS=Object.values(BUILDING_ROOMS).reduce((n,rooms)=>n+rooms.length,0);
 export const OFFICIAL_DEPARTMENT_COUNT=cityOffices.length+4;
-export function loadProgress(storage){try{const raw=JSON.parse(storage.getItem(SAVE_KEY)||'{}'),b=buildingFor(raw.building);return {found:[...new Set((Array.isArray(raw.found)?raw.found:[]).filter(id=>ALL_DOCUMENTS.some(d=>d.id===id)))],building:b?.id||null,floor:b&&Number.isInteger(raw.floor)&&raw.floor>=0&&raw.floor<b.levels.length?raw.floor:0,zone:Number.isInteger(raw.zone)&&raw.zone>=0?(raw.layoutVersion===2?raw.zone:Math.floor(raw.zone/3)):0}}catch{return {found:[],building:null,floor:0,zone:0}}}
+export function loadProgress(storage){try{
+ const raw=JSON.parse(storage.getItem(SAVE_KEY)||'{}'),b=buildingFor(raw.building);
+ let floor=Number.isInteger(raw.floor)&&raw.floor>=0?raw.floor:0;
+ if(b?.id==='cityhall'&&(raw.layoutVersion??1)<3)floor=Math.max(0,floor-1);
+ if(!b||floor>=b.levels.length)floor=0;
+ let zone=Number.isInteger(raw.zone)&&raw.zone>=0?(raw.layoutVersion>=2?raw.zone:Math.floor(raw.zone/3)):0;
+ if(!zonesFor(b?.id,floor).includes(zone))zone=0;
+ return {found:[...new Set((Array.isArray(raw.found)?raw.found:[]).filter(id=>ALL_DOCUMENTS.some(d=>d.id===id)))],building:b?.id||null,floor,zone};
+ }catch{return {found:[],building:null,floor:0,zone:0}}}
 export function collect(progress,id){if(!ALL_DOCUMENTS.some(d=>d.id===id)||progress.found.includes(id))return false;progress.found.push(id);return true}
 export function floorRoom(x,z,floor,building='gibae',zone=0){return zoneRooms(building,floor,zone).find(r=>{const p=roomLocal(r,x,z);return Math.abs(p.x)<12&&p.z> -13&&p.z<7})||null}

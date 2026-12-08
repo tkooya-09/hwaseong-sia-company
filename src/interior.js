@@ -1,3 +1,4 @@
+import {floorStyle} from './building-design.js';
 import {createInteriorKit,batchInteriorFloor,themeFor} from './interior-kit.js';
 import * as T from './game/three.module.js';
 import {roomsFor,buildingFor,floorLabel,zonesFor,documentId} from './company-data.js';
@@ -28,7 +29,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
   const occupied=ROOMS.filter(r=>r.floor===f);
   for(let slot=0;slot<ROOMS_PER_ZONE;slot++){
    const r=occupied.find(r=>r.slot===slot)||{id:'shared-'+f+'-'+slot,name:'공용 사무실',floor:f,slot,side:slot%2,row:Math.floor(slot/2),color:theme.accent,group:'공용 공간',vacant:true};
-   const localObstacles=Array.from({length:levelCount},()=>[]),kit=createInteriorKit({buildingId,obstacles:localObstacles});
+   const localObstacles=Array.from({length:levelCount},()=>[]),kit=createInteriorKit({buildingId,obstacles:localObstacles,palette:floorStyle(f)});
    officeSlots.push({...r,...roomPose(r)});
    const pose=roomPose(r),roomGroup=new T.Group();roomGroup.name='office-'+r.id;roomGroup.userData.roomSlot=slot;roomGroup.userData.vacant=!!r.vacant;roomGroup.position.set(pose.x,0,pose.z);roomGroup.rotation.y=pose.yaw;roomGroup.scale.setScalar(ROOM_SCALE);g.add(roomGroup);
    currentObstacles=localObstacles;
@@ -40,7 +41,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
   if(zonesFor(buildingId,f).length>1){for(const side of [-1,1]){const gate=box(g,'#639990',side*2,.12,25.5,2,.12,2);gate.userData.zoneStep=side;sign(g,side<0?'이전 구역':'다음 구역',side*2.6,1.4,26,4.5,.8)}}
  }
  function buildRoom(g,r,kit){
-   const f=r.floor,cx=0,{desk,chair,monitor,shelf,plant}=kit;
+   const f=r.floor,cx=0,{desk,chair,monitor,shelf,plant}=kit,theme=kit.theme;
    box(g,theme.floor,0,.03,-3,24,.06,20);
    for(let x=-12;x<=12;x+=3)box(g,'#d5dad4',x,.07,-3,.022,.015,20);
    for(let z=-12;z<=6;z+=3)box(g,'#d5dad4',0,.07,z,24,.015,.022);
@@ -56,7 +57,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
    if(!r.vacant)roomDoors.push({room:r.id,floor:f,zone:r.zone,...roomPoint(r,cx,7.7),target:roomPoint(r,cx,3.5)});
    kit.ceilingLight(g,cx-5,-3);kit.ceilingLight(g,cx+5,-3);
    box(g,theme.wood,cx,5.1,-12.7,23,.2,.35);box(g,theme.accent,cx,5.15,7,23,.12,.2);
-   if(r.vacant){desk(g,-3,-3,5,2,f);chair(g,-3,-5.1,0);monitor(g,-3,-3.25);plant(g,8,3,true);shelf(g,8,-9,f,r.color);return}
+   if(r.vacant){desk(g,-3,-3,5,2,f);chair(g,-3,-5.1,0);monitor(g,-3,-3.25);plant(g,8,3,true);kit.locker(g,8,-9,f,theme.accent);return}
    if(r.id==='meeting'){
     desk(g,cx-5,-4,2,10,f);desk(g,cx+5,-4,2,10,f);desk(g,cx,-9,12,2,f);
     for(const z of [-7,-4,-1]){chair(g,cx-7,z,-Math.PI/2);chair(g,cx+7,z,Math.PI/2)}for(const x of [cx-3,cx,cx+3])chair(g,x,-11,0);
@@ -67,7 +68,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
     documentProp(g,r,0,cx-5,-3,1.8,{x:cx-3.4,z:-3});documentProp(g,r,1,cx-9.6,2.8,1.5,{x:cx-9.5,z:4.5});
    }else{
     desk(g,cx-3,-3,5,2,f);chair(g,cx-3,-5.1,0);monitor(g,cx-3,-3.25);
-    desk(g,cx+5,-6,4.2,2,f);chair(g,cx+5,-8,0);monitor(g,cx+5,-6.2);shelf(g,cx-9.5,-9,f,r.color);shelf(g,cx+9.5,2,f,r.color);plant(g,cx-9,3);
+    desk(g,cx+5,-6,4.2,2,f);chair(g,cx+5,-8,0);monitor(g,cx+5,-6.2);kit.locker(g,cx-9.5,-9,f,theme.accent);shelf(g,cx+9.5,2,f,r.color);plant(g,cx-9,3);
     box(g,'#f8faf3',cx+3,3.25,-12.8,8,2.2,.12);sign(g,r.id==='haida'?'H-AIDA':r.id==='challenge'?'AI · CHALLENGE':r.id==='council'?'SIA · COUNCIL':r.id==='press'?'SIA · PRESS':r.id==='personal'?'SIA · IMPROVEMENT':r.name,cx+3,3.5,-12.7,7.5,.85);
     for(let i=0;i<5;i++)box(g,r.color,cx+.3+i*1.2,2.8,-12.6,.8,.13,.04);
     if(r.id==='server'||r.id==='control')for(let j=0;j<3;j++)kit.rack(g,cx-8+j*2.4,-10,r.id==='control');

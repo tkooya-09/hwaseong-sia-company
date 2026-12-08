@@ -6,7 +6,7 @@
 - 기존 화성 관광 게임 지도 기반의 야외 배경. 지리 좌표를 유지하면서 가로·세로 이동 공간을 35% 확대
 - 야외 건물 크기 20% 축소. 출입 지점·충돌 범위·다리·주변 경관·전체 지도 카메라를 함께 조정
 - 화성시청, AI혁신센터, 기배동 주민센터, 향남 종합경기타운 입장
-- 시청 B1~5F, AI혁신센터 4층, 기배동·경기타운 각 3층
+- 시청 1F~5F 체험 모델, AI혁신센터 4층, 기배동·경기타운 각 3층
 - 공식 부서 74개를 포함한 102개 탐험 공간: 회의실, 홍보언론방, 하이다방, AI화성챌린지방, 의회방, 개선방 유지
 - 시청: 넓은 석재 본관·녹색 유리창·중앙 타워·민원동·의회동·별관·광장
 - AI혁신센터: 둥근 모서리·4개 층·상층 연속 창·좁은 하층 창·현관·경사로·노란 버스
@@ -60,3 +60,6 @@ Three.js 라이선스는 THIRD_PARTY_NOTICES.md에 있습니다. 코리요 모�
 - City hall, AI Innovation Center, Gibae community centre and Hwaseong Sports Complex now share one north-up geographic projection from public address coordinates. City hall remains the map anchor; Gibae moves northeast and the stadium southeast. The AI centre is adjacent west of city hall. Yunggeolleung is placed south of Gibae with entrance clearance.
 - Sources and public coordinates are recorded in `src/game/geo-locations.js`: official city/cultural-heritage pages verify addresses; Findby public address pages supply address-point coordinates, and the Yunggeolleung coordinate is from Wikipedia. These are not surveyed building-centre coordinates.
 - Preserve the inherited map artwork and expanded world. The approximate projection is calibrated to that artwork, not a new GIS boundary. Explicit display offsets separate oversized neighbouring models (AI centre 85 map pixels west; tomb 12 pixels south). Roads and other background facilities remain game representations.
+
+## 5층 시청과 실내 디자인 (2026-12-08)
+시청 내부는 지상 1~5층 체험 모델이며 기존 B1 부서는 1F의 추가 구역에 통합합니다. AI혁신센터 4층, 기배동·경기타운 3층은 유지합니다. 문서 ID와 수집 기록을 보존하며 구버전 저장 층을 변환합니다. 방별 사물함, 캐비닛, 층별 색상과 용도별 가구를 개선했습니다. 참고한 GitHub 프로젝트와 실제 디지털트윈으로 확장하기 위한 모델 범위는 [DESIGN_REFERENCES.md](DESIGN_REFERENCES.md)에 정리했습니다.
