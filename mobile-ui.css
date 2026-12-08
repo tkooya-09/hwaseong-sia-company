@@ -1,105 +1,112 @@
-/* Shared camera controls; mobile layout is isolated from the desktop HUD. */
+/* SIA controls: quiet surfaces, consistent line icons, on-demand scene tools. */
+.ui-icon{display:inline-block;width:22px;height:22px;vertical-align:middle;flex:none;pointer-events:none}
+#status-panel{display:contents}#task-compact,#scene-tools,#detail-view{display:none}
+#menu,#exit,#first-person{align-items:center;justify-content:center;gap:7px}
+#menu,#exit{display:inline-flex}#first-person{display:flex}
+#collection-top .ui-icon{width:20px;height:20px}
+#actions .ui-icon{width:25px;height:25px}#zone-prev .ui-icon{transform:rotate(180deg)}
 #camera-tools{position:fixed;right:20px;bottom:145px;z-index:6;display:flex;gap:6px}
 #camera-tools #room-view{position:static;box-shadow:none}
 #camera-tools button{min-height:44px;padding:10px 14px;font-size:13px;font-weight:750;box-shadow:var(--shadow)}
 #first-person{background:#eaf2eb;border-color:#bbd0c4}
 #first-person[aria-pressed=true]{background:#245b4d;color:#fff;border-color:#245b4d}
 #crosshair{position:fixed;left:50%;top:50%;width:6px;height:6px;transform:translate(-50%,-50%);border:1px solid #fff;border-radius:50%;background:#285e4ca6;box-shadow:0 0 0 2px #193e3733;pointer-events:none;z-index:4}
-body.first-person #view-tools,body.first-person #room-view{display:none}
-body.welcome #camera-tools{display:none}
+body.first-person #view-tools,body.first-person #room-view,body.first-person #view-toggle{display:none}
+body.welcome #camera-tools,body.welcome #scene-tools{display:none}
 
 @media(max-width:700px) and (min-height:541px){
- :root{--ui-top:env(safe-area-inset-top,0px);--ui-bottom:env(safe-area-inset-bottom,0px);--shadow:0 4px 18px #234f3e12}
+ :root{--ui-top:env(safe-area-inset-top,0px);--ui-bottom:env(safe-area-inset-bottom,0px);--surface:#fffffff0;--shadow:0 4px 18px #234f3e12}
  body{overscroll-behavior:none}
- button{min-height:44px;border-radius:14px}
- #hud{left:12px;right:12px;top:calc(10px + var(--ui-top));gap:7px;height:48px}
- .brand{min-width:0;gap:8px;padding:7px 10px;border-radius:16px;box-shadow:none;background:#fcfcf5f2}
- .logo{font-size:24px;padding:4px 7px;border-radius:9px;letter-spacing:-2px}
- .logo span{font-size:16px}
- .brand small{font-size:8px;letter-spacing:1.5px;margin-bottom:2px}
- .brand b{display:block;font-size:13px;white-space:nowrap;letter-spacing:-.5px}
- #collection-top{min-height:44px;height:44px;padding:0 10px;border-radius:14px;white-space:nowrap}
- #collection-top span{font-size:16px;margin-right:3px}
- #collection-top b{font-size:16px}
- #collection-top small{font-size:10px}
- #menu{width:44px;height:44px;flex:none;font-size:20px;box-shadow:none}
- #location-bar{top:calc(68px + var(--ui-top));left:12px;right:12px;max-width:none;min-height:32px;padding:7px 10px;gap:7px;flex-wrap:nowrap;border-radius:12px;font-size:12px;background:#fffffff0;box-shadow:none}
- #location{flex:none}
- #room-name{min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#35594d}
- #task-card,body.indoors #task-card{top:calc(106px + var(--ui-top));left:12px;right:12px;width:auto;padding:7px 10px;border:0;border-radius:11px;box-shadow:none;background:#fcfcf5d9;display:flex;align-items:center;gap:12px;min-height:30px}
- #task-card small,#task-card p{display:none}
- #task-card b{font-size:11px;line-height:1.4;flex:none}
- #task-card .progress,body.indoors #task-card .progress{flex:1;min-width:25px;margin:0;height:4px;background:#dce6d8}
- #view-tools{top:calc(145px + var(--ui-top));right:12px;display:flex;gap:5px}
- #view-tools button{width:44px;height:44px;min-height:44px;border-radius:13px;box-shadow:0 2px 8px #234f3e0d;background:#fcfcf5eb}
- #view-tools #view{font-size:11px}
- #view-tools [aria-pressed=true]{background:#315d53;color:#fff}
- #floor-tools{top:calc(198px + var(--ui-top));bottom:calc(278px + var(--ui-bottom));right:12px;max-height:none;display:flex;flex-direction:column;gap:3px;padding:4px;border-radius:16px;background:#fcfcf5e6;scrollbar-width:none;overscroll-behavior:contain;width:52px;height:fit-content;max-height:calc(100dvh - 476px - var(--ui-top) - var(--ui-bottom));box-shadow:0 3px 16px #234f3e0d}
- #floor-tools::-webkit-scrollbar{display:none}
- #floor-tools button{width:42px;min-height:44px;flex:none;font-size:14px;border-radius:12px}
+ button{min-height:44px;border-radius:12px}
+ /* One header, one slim status strip. No separate oversized count tile. */
+ #hud{left:12px;right:12px;top:calc(10px + var(--ui-top));gap:5px;height:48px;padding:4px 6px 4px 9px;border:1px solid #ffffffb3;border-radius:16px;background:var(--surface);box-shadow:0 3px 16px #244a3f0a}
+ .brand{min-width:0;gap:8px;padding:0;border:0;border-radius:0;box-shadow:none;background:none}
+ .logo{font-size:22px;padding:4px 7px;border-radius:10px;letter-spacing:-2px;background:#285c4e;color:#fff9e9}
+ .logo span{font-size:15px}
+ .brand small{display:none}.brand b{display:block;font-size:13px;white-space:nowrap;letter-spacing:-.5px}
+ #collection-top{min-height:44px;height:44px;padding:0 7px;border-radius:11px;background:transparent;color:#31584c;white-space:nowrap;box-shadow:none}
+ #collection-top span{display:inline-flex;margin-right:3px;font-size:15px}#collection-top .ui-icon{width:17px;height:17px}
+ #collection-top b{font-size:14px}#collection-top small{font-size:10px;color:#72887c}
+ #menu{width:40px;min-width:40px;min-height:44px;height:44px;padding:0;border:0;background:transparent;box-shadow:none}#menu .ui-icon{width:21px;height:21px}
+ #status-panel{position:fixed;top:calc(64px + var(--ui-top));left:12px;right:12px;min-height:35px;display:flex;align-items:center;gap:8px;padding:8px 11px 9px;border-radius:12px;background:#fcfcf5ed;overflow:hidden;z-index:5;pointer-events:none}
+ #location-bar{position:static;flex:1;min-width:0;max-width:none;min-height:0;padding:0;gap:7px;flex-wrap:nowrap;border-radius:0;font-size:11px;background:none;box-shadow:none}
+ #location{flex:none;font-size:11px}.status-dot{width:5px;height:5px}
+ #room-name{min-width:0;font-size:11px;padding-left:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#35594d;letter-spacing:-.25px}
+ #task-card,body.indoors #task-card{position:static;flex:none;width:auto;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;display:block}
+ #task-card small,#task-card p,#task-card #task-title{display:none}#task-compact{display:block;font-size:10px;line-height:1.4;color:#708479;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+ #task-card .progress,body.indoors #task-card .progress{position:absolute;bottom:0;left:0;right:0;width:100%;margin:0;height:2px;background:#dfe8dd;border-radius:0}
+ .progress span{background:#83a78f}
+ /* Two small launchers replace the permanently open zoom and floor stacks. */
+ #scene-tools{position:fixed;right:12px;top:calc(108px + var(--ui-top));display:flex;gap:6px;z-index:9}
+ #scene-tools button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:0 11px;border:1px solid #ffffffba;border-radius:13px;background:#fcfcf5ef;box-shadow:0 3px 12px #244a3f0a;font-size:12px;font-weight:700}
+ #scene-tools .ui-icon{width:17px;height:17px}#floor-picker .ui-icon{width:13px;height:13px}
+ #scene-tools [aria-expanded=true]{background:#2d6052;color:#fff;border-color:#2d6052}
+ #view-tools{display:none;top:calc(158px + var(--ui-top));right:12px;gap:5px;padding:7px;border:1px solid #fff;background:#fffffff7;border-radius:16px;box-shadow:0 8px 24px #234f3e22;z-index:9;width:162px;grid-template-columns:repeat(2,1fr)}
+ body.view-tools-open #view-tools{display:grid}
+ #view-tools button{width:100%;height:44px;min-height:44px;border:0;border-radius:10px;box-shadow:none;background:#edf3ec;font-size:12px}
+ #view-tools .ui-icon{width:19px;height:19px}#view-tools #view{font-size:12px}
+ #view-tools [aria-pressed=true]{background:#315d53;color:#fff}#detail-view:not([hidden]){display:block}
+ #floor-tools{display:none;top:calc(158px + var(--ui-top));bottom:auto;right:12px;width:162px;height:auto;max-height:calc(100dvh - 320px - var(--ui-top) - var(--ui-bottom));grid-template-columns:repeat(3,1fr);gap:5px;padding:7px;border:1px solid #fff;border-radius:16px;background:#fffffff7;box-shadow:0 8px 24px #234f3e22;overflow:auto;overscroll-behavior:contain;z-index:9}
+ body.floor-picker-open #floor-tools{display:grid}
+ #floor-tools button{width:100%;min-height:44px;border-radius:10px;font-size:13px;background:#edf3ec}
  #floor-tools [aria-pressed=true]{background:#2d6052;color:white}
- #zone-tools{top:auto;bottom:calc(184px + var(--ui-bottom));left:12px;right:12px;transform:none;width:auto;padding:6px 9px 9px;border:1px solid #ffffff;border-radius:19px;background:#fcfcf5f5;box-shadow:0 5px 22px #234f3e18}
- .zone-heading{font-size:12px;line-height:1.3;margin:0 0 3px;gap:6px}
- #zone-tools .zone-heading button{min-height:44px;min-width:44px;padding:0;background:transparent;font-size:20px}
- .room-directory{gap:7px}
- #zone-tools .room-directory button{padding:9px 10px;min-height:44px;background:#eaf1e9;border:1px solid #d7e3d6;border-radius:11px}
- #zone-tools .room-directory small{display:none}
- #zone-tools .room-directory b{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
- #zone-tools .room-directory button[aria-current=location]{background:#dcebe0;border-color:#93b6a0}
- #pad{left:18px;bottom:calc(88px + var(--ui-bottom));width:88px;height:88px;border:1px solid #ffffffd9;background:#5c896333;box-shadow:inset 0 0 0 10px #ffffff12}
- .pad-ring{inset:12px;border-color:#ffffff80}
- #stick{width:42px;height:42px;margin:-21px;border-width:3px;line-height:36px;font-size:20px;background:#fff3d0}
- #pad button{min-height:30px;border-radius:50%}
- #camera-tools{right:12px;bottom:calc(91px + var(--ui-bottom));display:flex;flex-direction:column;gap:5px;max-width:134px}
- #camera-tools button{min-height:40px;padding:8px 13px;font-size:12px;border-radius:12px;box-shadow:none}
- #camera-tools #first-person{min-height:44px}
- #camera-tools #room-view{font-size:11px;min-height:32px;padding:6px 10px;background:#fcfcf5d9}
- #exit{top:calc(145px + var(--ui-top));bottom:auto;left:12px;font-size:11px;min-height:44px;padding:8px 12px;box-shadow:none;border-radius:13px}
- #actions{left:12px;right:12px;bottom:calc(10px + var(--ui-bottom));height:64px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:5px;border-radius:20px;background:#fcfcf5f5;border:1px solid #fff;box-shadow:0 5px 25px #234f3e1a}
- #actions button{width:100%;height:52px;min-height:44px;border:0;border-radius:15px;padding:4px;box-shadow:none;background:transparent}
- #actions span{font-size:21px;line-height:23px;margin:0 0 2px}
- #actions b{display:block;font-size:11px;line-height:16px;letter-spacing:-.3px}
- #actions #interact{background:#2d6052;color:#fffbed}
- #context-action{bottom:calc(94px + var(--ui-bottom));left:50%;max-width:calc(100vw - 258px);min-width:80px;padding:8px;font-size:11px;min-height:44px;border-radius:12px;white-space:normal;line-height:1.4}
- #toast{top:auto;bottom:calc(302px + var(--ui-bottom));width:max-content;max-width:calc(100vw - 32px);padding:10px 14px;font-size:12px;line-height:1.5;border-radius:13px;background:#244d43f2}
+ #exit{top:calc(108px + var(--ui-top));bottom:auto;left:12px;font-size:11px;min-height:44px;padding:7px 11px;box-shadow:none;border:1px solid #ffffffba;border-radius:13px;background:#fcfcf5ef;gap:5px}#exit .ui-icon{width:16px;height:16px}
+ /* Direct room shortcuts and arrows share one row; the count is a quiet caption. */
+ #zone-tools{top:auto;bottom:calc(163px + var(--ui-bottom));left:12px;right:12px;transform:none;width:auto;display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) 36px;grid-template-rows:auto 14px;gap:3px 5px;padding:7px 5px 5px;border:1px solid #fff;border-radius:17px;background:#fcfcf5ed;box-shadow:0 4px 18px #234f3e0d}
+ .zone-heading,.room-directory{display:contents}
+ #zone-tools .zone-heading button{display:grid;place-items:center;min-height:44px;min-width:36px;padding:0;border:0;border-radius:10px;background:transparent}
+ #zone-tools .zone-heading button .ui-icon{width:17px;height:17px}
+ #zone-prev{grid-row:1;grid-column:1}#zone-next{grid-row:1;grid-column:4}
+ .zone-heading>span{grid-row:2;grid-column:1/-1;text-align:center;align-self:center;font-size:9px;line-height:14px;font-weight:500;letter-spacing:.2px;color:#789083}
+ #zone-tools .room-directory button{grid-row:1;display:flex;align-items:center;justify-content:center;min-height:44px;min-width:0;padding:6px 8px;border:1px solid transparent;border-radius:10px;background:transparent;text-align:center}
+ #zone-tools .room-directory button:first-child{grid-column:2}#zone-tools .room-directory button:nth-child(2){grid-column:3}
+ #zone-tools .room-directory button[aria-current=location]{background:#e3eee4;border-color:#d4e3d6}
+ #zone-tools .room-directory small{display:none}#zone-tools .room-directory b{font-size:12px;line-height:1.4;overflow-wrap:anywhere;color:#31574a}
+ #pad{left:18px;bottom:calc(72px + var(--ui-bottom));width:82px;height:82px;border:1px solid #ffffffcf;background:#5b82652b;box-shadow:inset 0 0 0 9px #ffffff12}
+ .pad-ring{inset:11px;border-color:#ffffff70}#stick{width:40px;height:40px;margin:-20px;border-width:3px;line-height:34px;font-size:19px;background:#fff4d5;box-shadow:0 2px 8px #375a3420}#pad button{min-height:30px;border-radius:50%}
+ #camera-tools{right:14px;bottom:calc(91px + var(--ui-bottom));display:flex;gap:0;max-width:140px}
+ #camera-tools #room-view{display:none}
+ #camera-tools #first-person{min-height:44px;padding:10px 14px;font-size:12px;gap:7px;border-radius:23px;background:#2d6052;color:#fffbed;border:1px solid #2d6052;box-shadow:0 4px 14px #234f3e18}
+ #first-person .ui-icon{width:18px;height:18px}#camera-tools #first-person[aria-pressed=true]{background:#fcfcf5f0;color:#2d6052;border-color:#fff}
+ #camera-tools #first-person:disabled{background:#e9eee5;border-color:#d7e0d3;color:#6a7f70;opacity:.75;box-shadow:none}
+ /* Slim bottom navigation uses icons beside labels, freeing vertical play space. */
+ #actions{left:12px;right:12px;bottom:calc(9px + var(--ui-bottom));height:51px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:4px;border:1px solid #fff;border-radius:17px;background:#fcfcf5f5;box-shadow:0 4px 18px #234f3e10}
+ #actions button{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:44px;min-height:44px;padding:5px;border:0;border-radius:12px;box-shadow:none;background:transparent}
+ #actions span{display:flex;align-items:center;font-size:18px;line-height:20px;margin:0}#actions .ui-icon{width:19px;height:19px}
+ #actions b{font-size:11px;line-height:16px;letter-spacing:-.4px;font-weight:650}#actions #interact{background:#2d6052;color:#fffbed}
+ #context-action{bottom:calc(89px + var(--ui-bottom));left:50%;max-width:calc(100vw - 242px);min-width:72px;padding:7px;font-size:10px;min-height:44px;border-radius:12px;white-space:normal;line-height:1.4;box-shadow:0 3px 10px #234f3e12}
+ #toast{top:auto;bottom:calc(246px + var(--ui-bottom));width:max-content;max-width:calc(100vw - 32px);padding:9px 13px;font-size:11px;line-height:1.5;border-radius:12px;background:#244d43ed}
  #key-guide{display:none}
- .scene-label,body.indoors .scene-label,body.indoors .document-label{font-size:13px;line-height:1.3;min-height:44px;padding:7px 10px;border-width:1px;border-radius:11px;box-shadow:0 3px 10px #234f3e20}
- #label-lines line{stroke-width:1.5;stroke-dasharray:3 3;opacity:.8}
- dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 36px - var(--ui-top) - var(--ui-bottom));border-radius:23px;overscroll-behavior:contain}
- dialog>header{padding:17px 18px 13px}dialog h2{font-size:20px}#panel-close{min-width:44px;min-height:44px}
- #panel-body{padding:17px}.room-card b{font-size:15px;line-height:1.4}.room-card small{font-size:12px;line-height:1.6}
- .tabs button{min-height:44px}.building-card{padding:12px}.building-copy b{font-size:14px}
+ .scene-label,body.indoors .scene-label,body.indoors .document-label{font-size:13px;line-height:1.3;min-height:44px;padding:7px 10px;border-width:1px;border-radius:11px;box-shadow:0 3px 10px #234f3e16}
+ #label-lines line{stroke-width:1.25;stroke-dasharray:3 3;opacity:.65}
+ dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 36px - var(--ui-top) - var(--ui-bottom));border-radius:22px;overscroll-behavior:contain}dialog>header{padding:17px 18px 13px}dialog h2{font-size:20px}#panel-close{min-width:44px;min-height:44px}
+ #panel-body{padding:17px}.room-card b{font-size:15px;line-height:1.4}.room-card small{font-size:12px;line-height:1.6}.tabs button{min-height:44px}.building-card{padding:12px}.building-copy b{font-size:14px}
  #welcome{padding:18px}.welcome-card{max-height:calc(100dvh - 36px);overflow:auto;border-radius:25px}.welcome-card h1{font-size:31px}.welcome-card p{font-size:14px}.welcome-tags span{font-size:10px}
- body.first-person #floor-tools{top:calc(145px + var(--ui-top));max-height:calc(100dvh - 423px - var(--ui-top) - var(--ui-bottom))}
- body.first-person #exit{top:calc(145px + var(--ui-top))}
- body.first-person #zone-tools{padding-top:3px;padding-bottom:3px}
- body.first-person #zone-tools .room-directory{display:none}
- body.first-person #zone-tools .zone-heading{margin:0}
- body.first-person #camera-tools{bottom:calc(107px + var(--ui-bottom))}
- body.dollhouse #floor-tools{bottom:calc(190px + var(--ui-bottom));max-height:calc(100dvh - 388px - var(--ui-top) - var(--ui-bottom))}
+ body.first-person #view-tools{display:none}
+ body.first-person #zone-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px;border-radius:14px}
+ body.first-person #zone-tools .zone-heading{display:contents}body.first-person #zone-tools .zone-heading>span{font-size:11px}
+ body.first-person #zone-tools .room-directory,body.first-person #zone-tools .room-directory button{display:none}
 }
-
-/* Small phones and a browser with expanded address/navigation bars. */
 @media(max-width:370px) and (min-height:541px){
- #hud{gap:5px}.brand{padding:7px;gap:6px}.brand b{font-size:11px}.brand small{font-size:7px}.logo{font-size:21px}.logo span{font-size:14px}
- #collection-top{padding:0 7px}#collection-top small{font-size:9px}#collection-top span{display:none}
- #pad{left:13px;width:80px;height:80px}#camera-tools{max-width:110px}#context-action{max-width:calc(100vw - 225px)}
+ #hud{gap:2px;padding-left:7px}.brand{gap:6px}.brand b{font-size:11px}.logo{font-size:20px;padding:4px 6px}.logo span{font-size:14px}
+ #collection-top{padding:0 4px}#collection-top span{display:none}#collection-top b{font-size:13px}#collection-top small{font-size:9px}
+ #location-bar{gap:5px}#location,#room-name{font-size:10px}#room-name{padding-left:5px}#task-compact{font-size:9px}
+ #zone-tools{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr) 32px;gap:3px}#zone-tools .zone-heading button{min-width:32px}#zone-tools .room-directory button{padding:6px 4px}#zone-tools .room-directory b{font-size:11px}
+ #pad{left:13px;width:76px;height:76px}#camera-tools{right:12px}#camera-tools #first-person{padding:10px 12px;font-size:11px}
+ #context-action{max-width:calc(100vw - 218px)}#actions button{gap:4px}#actions b{font-size:10px}
 }
-
-/* Landscape keeps controls at the edges, leaving the centre available to look around. */
+/* Landscape retains edge controls and a compact department dock. */
 @media(max-height:540px){
- #hud{top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
- .brand{padding:6px 10px}.brand b{font-size:13px}.brand small{font-size:8px}#collection-top,#menu{min-height:44px;height:44px}
- #location-bar{top:65px;left:12px;max-width:calc(100vw - 200px);font-size:12px;padding:7px 10px}#room-name{font-size:12px}
- #task-card{display:none}#view-tools{top:65px;right:12px;gap:3px}#view-tools button{min-height:44px;width:44px;height:44px}
+ #hud{top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}.brand{padding:6px 10px}.brand b{font-size:13px}.brand small{font-size:8px}#collection-top,#menu{min-height:44px;height:44px}
+ #location-bar{top:65px;left:12px;max-width:calc(100vw - 200px);font-size:12px;padding:7px 10px}#room-name{font-size:12px}#task-card{display:none}
+ #view-tools{top:65px;right:12px;gap:3px}#view-tools button{min-height:44px;width:44px;height:44px}
  #floor-tools{top:65px;right:65px;bottom:105px;max-height:calc(100dvh - 170px);padding:3px;gap:2px}#floor-tools button{min-height:44px;flex:none}
  #pad{left:14px;bottom:max(12px,env(safe-area-inset-bottom));width:86px;height:86px}
  #actions{right:12px;bottom:max(12px,env(safe-area-inset-bottom));gap:4px}#actions button{width:60px;height:64px}#actions b{font-size:10px}#actions span{font-size:21px;margin-bottom:3px}
- #camera-tools{right:12px;bottom:85px;gap:4px;max-width:none}#camera-tools button{padding:7px 9px;font-size:11px;min-height:44px}#camera-tools #room-view{padding:7px 9px;font-size:11px;min-height:44px}
+ #camera-tools{right:12px;bottom:85px;gap:4px;max-width:none}#camera-tools button,#camera-tools #room-view{padding:7px 9px;font-size:11px;min-height:44px}#first-person .ui-icon{width:17px;height:17px}
  #zone-tools{top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:112px;right:208px;width:auto;transform:none;padding:3px 7px;border-width:1px;border-radius:15px}
- #zone-tools .zone-heading{font-size:11px;margin:0}#zone-tools .zone-heading button{min-width:44px;min-height:44px;padding:0}
- #zone-tools .room-directory{gap:4px}#zone-tools .room-directory button{min-height:44px;padding:6px}#zone-tools .room-directory b{font-size:11px;line-height:1.4}
- #zone-tools .room-directory small{display:none}#exit{left:12px;top:108px;bottom:auto;min-height:44px;font-size:11px;padding:7px 10px}
+ #zone-tools .zone-heading{font-size:11px;margin:0}#zone-tools .zone-heading button{min-width:44px;min-height:44px;padding:0}#zone-tools .room-directory{gap:4px}#zone-tools .room-directory button{min-height:44px;padding:6px}#zone-tools .room-directory b{font-size:11px;line-height:1.4}#zone-tools .room-directory small{display:none}
+ #exit{left:12px;top:108px;bottom:auto;min-height:44px;font-size:11px;padding:7px 10px}#exit .ui-icon{width:16px;height:16px}
  #context-action{bottom:125px;max-width:40vw;font-size:11px;min-height:44px}#toast{top:108px;font-size:12px;padding:9px 12px}
  body.first-person #zone-tools .room-directory{display:none}body.first-person #floor-tools{right:12px}
  .scene-label,body.indoors .scene-label,body.indoors .document-label{font-size:13px;min-height:44px;border-width:1px}

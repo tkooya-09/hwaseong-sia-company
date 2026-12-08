@@ -17,6 +17,15 @@ assert.equal(ALL_DOCUMENTS.length,204);assert.equal(new Set(ALL_DOCUMENTS.map(d=
 for(const b of BUILDINGS)for(const r of BASE_ROOMS)for(let i=0;i<2;i++)assert(ALL_DOCUMENTS.some(d=>d.id===`${b.id}:${r.id}:${i}`),'legacy collection ID preserved');
 for(const building of BUILDINGS){
  el('explore').click();assert.equal(w.document.querySelectorAll('[data-building]').length,4);w.document.querySelector(`[data-building="${building.id}"]`).click();el('go-entrance').click();step();assert.equal(w.__scene.name,'hwaseong-outdoors');el('interact').click();step();assert.equal(w.__scene.name,'sia-interior');const hero=w.__scene.getObjectByName('koriyo');assert(hero);assert(el('room-name').textContent.includes('회의실'));
+ // Compact mobile launchers keep only one utility menu open at a time.
+ el('floor-picker').click();assert.equal(el('floor-picker').getAttribute('aria-expanded'),'true');
+ el('view-toggle').click();assert.equal(el('floor-picker').getAttribute('aria-expanded'),'false');assert.equal(el('view-toggle').getAttribute('aria-expanded'),'true');
+ w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'}));assert.equal(el('view-toggle').getAttribute('aria-expanded'),'false');
+ el('floor-picker').click();w.document.querySelector(`[data-floor="${building.entryFloor}"]`).click();assert.equal(el('floor-picker').getAttribute('aria-expanded'),'false');
+ el('view-toggle').click();el('world').dispatchEvent(new w.Event('pointerdown',{bubbles:true}));assert.equal(el('view-toggle').getAttribute('aria-expanded'),'false');
+ el('view-toggle').click();el('explore').click();assert.equal(el('view-toggle').getAttribute('aria-expanded'),'false');el('panel-close').click();
+ // Restore the meeting-room spawn before the existing movement scenarios.
+ el('exit').click();el('explore').click();w.document.querySelector(`[data-building="${building.id}"]`).click();el('enter-building').click();step();
  const model=w.__scene.getObjectByName('sia-dollhouse');assert(model.userData.interiorTheme,'building material theme');const kinds=new Set();model.traverse(o=>{if(o.userData.propKind)kinds.add(o.userData.propKind)});for(const kind of ['desk','chair','window','tree','door','monitor','shelf'])assert(kinds.has(kind),'shared 3D prop '+kind);
  step(35);const door=model.getObjectByName('floor-'+building.entryFloor).getObjectByName('prop-door'),leaf=door.children.at(-1);assert(Math.abs(leaf.position.x)>2.8,'glass door opens near player');
  const shortcuts=[...w.document.querySelectorAll('[data-room-shortcut]')];assert.equal(shortcuts.length,2);assert(!el('zone-tools').hidden,'directory stays visible on single-zone floors');const targetRoom=roomsFor(building.id).find(r=>r.id===shortcuts[1].dataset.roomShortcut);shortcuts[1].click();step(350);assert(el('room-name').textContent.includes(targetRoom.name),'directory shortcut reaches the named room');

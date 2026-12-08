@@ -1,3 +1,4 @@
+import {icon} from './ui-icons.js';
 import * as T from './game/three.module.js';
 import {createLandscape} from './game/landscape.js';
 import {createCharacter} from './game/characters.js';
@@ -10,6 +11,13 @@ import {BUILDINGS,roomsFor,zoneRooms,zonesFor,buildingFor,floorLabel,TOTAL_ROOMS
 import {GEO_LOCATIONS} from './game/geo-locations.js';
 import {findIndoorPath} from './indoor-navigation.js';
 const $=id=>document.getElementById(id),escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// All persistent action icons use the same visual weight.
+$('menu').innerHTML=icon('menu');$('zoom-in').innerHTML=icon('plus');$('zoom-out').innerHTML=icon('minus');
+$('view-toggle').innerHTML=icon('settings')+'<span>화면</span>';
+$('interact').innerHTML='<span>'+icon('search')+'</span><b>살펴보기</b>';
+$('collection').innerHTML='<span>'+icon('archive')+'</span><b>문서함</b>';
+$('collection-top').querySelector('span').innerHTML=icon('archive');
+$('exit').innerHTML=icon('back')+'<span>밖으로</span>';
 document.body.classList.add('welcome');$('reload').onclick=()=>location.reload();
 try{init()}catch(error){$('welcome').hidden=true;$('error').hidden=false;$('error-text').textContent=error.message;console.error(error)}
 function init(){
@@ -39,9 +47,9 @@ function init(){
  function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3300)}
  function persist(){progress.building=building?.id||null;progress.floor=floor;progress.zone=zone;try{storage.setItem(SAVE_KEY,JSON.stringify(progress))}catch{if(!warned){warned=true;toast('이 브라우저에서는 진행 기록을 저장할 수 없어요.')}}}
  function release(){keys.clear();joy.x=joy.y=0;$('stick').style.transform='';controls?.release()}
- function refresh(){const n=progress.found.length;$('count').textContent=n;$('progress').style.width=(n/ALL_DOCUMENTS.length*100)+'%';if(building){interior.setBuilding(building.id,progress.found);const bdocs=ALL_DOCUMENTS.filter(d=>d.building===building.id),done=bdocs.filter(d=>progress.found.includes(d.id)).length;$('progress').style.width=(done/bdocs.length*100)+'%';$('task-title').textContent=done===bdocs.length?'이 건물의 문서를 모두 찾았어요!':building.short+' 문서 '+done+' / '+bdocs.length;$('task-detail').textContent=dollhouse?'각 층의 선택 구역을 펼쳐봅니다. 층 버튼으로 돌아가세요.':routeTarget?'코리요가 선택한 장소로 이동 중이에요.':'빛나는 문서를 누르거나 가까이에서 E를 눌러요.'}else{$('task-title').textContent=n===ALL_DOCUMENTS.length?'SIA 문서 탐험을 완성했어요!':'건물 안의 이야기를 찾아보세요';$('task-detail').textContent='건물 이름을 누르거나 입구에서 들어가세요.'}}
+ function refresh(){const n=progress.found.length;$('task-compact').textContent=n+' / '+ALL_DOCUMENTS.length;$('count').textContent=n;$('progress').style.width=(n/ALL_DOCUMENTS.length*100)+'%';if(building){interior.setBuilding(building.id,progress.found);const bdocs=ALL_DOCUMENTS.filter(d=>d.building===building.id),done=bdocs.filter(d=>progress.found.includes(d.id)).length;$('task-compact').textContent=done+' / '+bdocs.length;$('progress').style.width=(done/bdocs.length*100)+'%';$('task-title').textContent=done===bdocs.length?'이 건물의 문서를 모두 찾았어요!':building.short+' 문서 '+done+' / '+bdocs.length;$('task-detail').textContent=dollhouse?'각 층의 선택 구역을 펼쳐봅니다. 층 버튼으로 돌아가세요.':routeTarget?'코리요가 선택한 장소로 이동 중이에요.':'빛나는 문서를 누르거나 가까이에서 E를 눌러요.'}else{$('task-title').textContent=n===ALL_DOCUMENTS.length?'SIA 문서 탐험을 완성했어요!':'건물 안의 이야기를 찾아보세요';$('task-detail').textContent='건물 이름을 누르거나 입구에서 들어가세요.'}}
  function setLocation(){if(building){currentRoom=floorRoom(pos.x,pos.z,floor,building.id,zone);$('location').textContent=building.name;$('room-name').textContent=dollhouse?'층 펼쳐보기':floorLabel(building.id,floor)+' · '+(currentRoom?.name||'연결 복도');$('zone-tools').querySelectorAll('[data-room-shortcut]').forEach(b=>b.setAttribute('aria-current',b.dataset.roomShortcut===currentRoom?.id?'location':'false'))}else{$('location').textContent='화성시 지도';$('room-name').textContent=world.region(pos.x,pos.z).split(' · ')[0]}}
- function openPanel(title,kicker='SIA COMPANY'){release();route=[];routeTarget=null;modal=true;$('panel-title').textContent=title;$('panel-kicker').textContent=kicker;body.replaceChildren();if(!panel.open)panel.showModal()}
+ function openPanel(title,kicker='SIA COMPANY'){closeSceneTools();release();route=[];routeTarget=null;modal=true;$('panel-title').textContent=title;$('panel-kicker').textContent=kicker;body.replaceChildren();if(!panel.open)panel.showModal()}
  function closePanel(){panel.close();modal=false;release()}
  $('panel-close').onclick=closePanel;panel.addEventListener('close',()=>{modal=false;release()});panel.addEventListener('click',e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePanel()}});
  function setFirstPerson(enabled){
@@ -60,13 +68,36 @@ function init(){
   updateTools();
   if(enabled)toast('1인칭 · 화면을 드래그해 둘러보고, 조작판으로 걸어보세요.');
  }
+ function closeSceneTools(){
+  document.body.classList.remove('floor-picker-open','view-tools-open');
+  $('floor-picker').setAttribute('aria-expanded','false');$('view-toggle').setAttribute('aria-expanded','false');
+  labelBoundsAt=-Infinity;
+ }
+ function toggleSceneTools(kind){
+  release();
+  const show=!document.body.classList.contains(kind);closeSceneTools();
+  if(show){document.body.classList.add(kind);$(kind==='floor-picker-open'?'floor-picker':'view-toggle').setAttribute('aria-expanded','true')}
+ }
+ $('floor-picker').onclick=()=>toggleSceneTools('floor-picker-open');
+ $('view-toggle').onclick=()=>toggleSceneTools('view-tools-open');
+ $('detail-view').onclick=()=>$('room-view').click();
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#scene-tools,#floor-tools,#view-tools'))closeSceneTools()});
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'){const hadFloor=$('floor-picker').getAttribute('aria-expanded')==='true',hadView=$('view-toggle').getAttribute('aria-expanded')==='true';closeSceneTools();if(hadFloor)$('floor-picker').focus();else if(hadView)$('view-toggle').focus()}});
  function updateTools(){
+  closeSceneTools();
+  $('floor-picker').hidden=!building;
+  $('floor-picker').innerHTML=(building?(dollhouse?'층':floorLabel(building.id,floor)):'층')+icon('down');
+  $('floor-picker').setAttribute('aria-label',building?(dollhouse?'층 선택 열기':floorLabel(building.id,floor)+' · 층 선택 열기'):'층 선택 열기');
+  $('detail-view').hidden=!building;
+  $('detail-view').disabled=firstPerson;
+  $('detail-view').textContent=immersive?'넓게':'가까이';
+  $('detail-view').setAttribute('aria-pressed',String(immersive));
   labelBoundsAt=-Infinity;
   document.body.classList.toggle('first-person',firstPerson);
   $('camera-tools').hidden=!building;
   $('first-person').disabled=!renderer;
   $('first-person').title=renderer?'코리요의 눈높이로 둘러보기':'1인칭은 3D 화면에서 사용할 수 있어요';
-  $('first-person').textContent=firstPerson?'위에서 보기':'1인칭';
+  $('first-person').innerHTML=icon(firstPerson?'overview':'eye')+'<span>'+(firstPerson?'위에서 보기':'1인칭')+'</span>';
   $('first-person').setAttribute('aria-label',firstPerson?'위에서 보는 시점으로 전환':'1인칭 시점으로 전환');
   $('first-person').setAttribute('aria-pressed',String(firstPerson));
   $('crosshair').hidden=!firstPerson;
@@ -77,14 +108,14 @@ function init(){
   camera.updateProjectionMatrix();
   $('room-view').hidden=!building;$('room-view').setAttribute('aria-pressed',String(immersive));$('room-view').textContent=immersive?'넓게 보기':'가까이 보기';
   $('floor-tools').hidden=$('exit').hidden=$('zone-tools').hidden=!building;
-  $('explore').innerHTML=building?'<span>▥</span><b>부서 찾기</b>':'<span>⌖</span><b>건물 찾기</b>';
+  $('explore').innerHTML='<span>'+icon('building')+'</span><b>'+(building?'부서 찾기':'건물 찾기')+'</b>';
   $('view').textContent=wide?'복귀':'전체';$('view').setAttribute('aria-pressed',String(wide));document.body.classList.toggle('dollhouse',dollhouse);document.body.classList.toggle('indoors',!!building);
   if(building){
    $('floor-tools').innerHTML=building.levels.map((name,f)=>`<button data-floor="${f}" aria-pressed="${!dollhouse&&f===floor}">${name}</button>`).join('')+'<button id="all-floors" aria-pressed="'+dollhouse+'" aria-label="건물 전체 층 펼쳐보기">▥</button>';
    const activeFloor=$('floor-tools').querySelector('[aria-pressed="true"]');if(activeFloor)$('floor-tools').scrollTop=Math.max(0,activeFloor.offsetTop-($('floor-tools').clientHeight-activeFloor.offsetHeight)/2);
    document.querySelectorAll('[data-floor]').forEach(b=>b.onclick=()=>changeFloor(Number(b.dataset.floor)));$('all-floors').onclick=toggleAllFloors;
    const available=zonesFor(building.id,floor),visibleRooms=zoneRooms(building.id,floor,zone);
-   $('zone-tools').innerHTML='<div class="zone-heading"><button id="zone-prev" aria-label="이전 부서 구역" '+(zone===available[0]?'disabled':'')+'>←</button><span>'+floorLabel(building.id,floor)+' · '+(zone+1)+' / '+available.length+' 구역</span><button id="zone-next" aria-label="다음 부서 구역" '+(zone===available.at(-1)?'disabled':'')+'>→</button></div><div class="room-directory">'+visibleRooms.map(r=>'<button data-room-shortcut="'+r.id+'"><small>'+(r.side?'오른쪽 방':'왼쪽 방')+'</small><b>'+escape(r.name)+'</b></button>').join('')+'</div>';
+   $('zone-tools').innerHTML='<div class="zone-heading"><button id="zone-prev" aria-label="이전 부서 구역" '+(zone===available[0]?'disabled':'')+'>'+icon('chevron')+'</button><span>'+floorLabel(building.id,floor)+' · '+(zone+1)+' / '+available.length+' 구역</span><button id="zone-next" aria-label="다음 부서 구역" '+(zone===available.at(-1)?'disabled':'')+'>'+icon('chevron')+'</button></div><div class="room-directory">'+visibleRooms.map(r=>'<button data-room-shortcut="'+r.id+'"><small>'+(r.side?'오른쪽 방':'왼쪽 방')+'</small><b>'+escape(r.name)+'</b></button>').join('')+'</div>';
    $('zone-prev').onclick=()=>changeZone(zone-1);$('zone-next').onclick=()=>changeZone(zone+1);$('zone-tools').hidden=dollhouse;
    $('zone-tools').querySelectorAll('[data-room-shortcut]').forEach(b=>b.onclick=()=>walkToRoom(b.dataset.roomShortcut));
 
@@ -139,7 +170,7 @@ function init(){
  function labelPass(){labelLines.replaceChildren();[...buildingLabels,...docLabels,...roomLabels].forEach(b=>b.hidden=true);if(!started||modal)return;const candidates=[];function add(button,text,x,y,z,priority){let px,py;if(renderer){projection.set(x,y,z).project(camera);if(projection.z< -1||projection.z>1)return;px=(projection.x+1)*innerWidth/2;py=(1-projection.y)*innerHeight/2}else if(flat){if(!building){const p=toMap(x,z);px=flat.ox+p.x*flat.s;py=flat.oy+p.y*flat.s}else{px=flat.ox+x*flat.s;py=flat.oy+z*flat.s}}else return;const fs=innerWidth<=700?13:button.classList.contains('document-label')?14:16;labelMeasure.font='800 '+fs+'px sans-serif';const w=Math.min(innerWidth-24,Math.ceil(labelMeasure.measureText(text).width)+28);candidates.push({button,text,x:px,y:py,anchorX:px,anchorY:py,priority,w,h:44,clampX:true})}
  if(building&&!dollhouse){interior.roomDoors.forEach((d,i)=>{if(d.floor===floor&&!firstPerson)add(roomLabels[i],roomById(d.room).name,d.x,6.2,d.z,0)});interior.targets.forEach((t,i)=>{if(t.floor===floor&&(!firstPerson||t.room===currentRoom?.id)&&!progress.found.includes(t.id)&&(wide||!renderer||Math.hypot(pos.x-t.x,pos.z-t.z)<19))add(docLabels[i],docLabels[i].textContent,t.x,2.4,t.z,1)})}else if(!building){buildings.forEach((b,i)=>{if(wide||Math.hypot(pos.x-b.point.x,pos.z-b.point.z)<60)add(buildingLabels[i],b.name,b.point.x,9,b.point.z,0)})}
  candidates.sort((a,b)=>a.priority-b.priority);
- if(time-labelBoundsAt>.25){labelBoundsAt=time;labelExclusions=['hud','location-bar','task-card','floor-tools','view-tools','zone-tools','actions','pad','camera-tools','exit','context-action'].flatMap(id=>{const e=$(id);if(e.hidden||getComputedStyle(e).display==='none')return [];const r=e.getBoundingClientRect();return r.width&&r.height?[{x:r.left,y:r.top,w:r.width,h:r.height}]:[]})}
+ if(time-labelBoundsAt>.25){labelBoundsAt=time;labelExclusions=['hud','status-panel','location-bar','task-card','scene-tools','floor-tools','view-tools','zone-tools','actions','pad','camera-tools','exit','context-action'].flatMap(id=>{const e=$(id);if(e.hidden||getComputedStyle(e).display==='none')return [];const r=e.getBoundingClientRect();return r.width&&r.height?[{x:r.left,y:r.top,w:r.width,h:r.height}]:[]})}
  for(const p of placeLabels(candidates,innerWidth,innerHeight,{top:74,bottom:16,limit:firstPerson?2:innerWidth<=700?4:8,exclude:labelExclusions})){p.button.hidden=false;p.button.style.left=p.x+'px';p.button.style.top=p.y+'px';p.button.style.width=p.w+'px';p.button.style.maxWidth=p.w+'px';p.button.style.height=p.h+'px';
   const lx=Math.max(p.x+8,Math.min(p.x+p.w-8,p.anchorX)),ly=p.anchorY>p.y+p.h?p.y+p.h:p.anchorY<p.y?p.y:p.anchorY;
   if(Math.hypot(lx-p.anchorX,ly-p.anchorY)>12){const line=document.createElementNS('http://www.w3.org/2000/svg','line');for(const [k,v]of Object.entries({x1:lx,y1:ly,x2:p.anchorX,y2:p.anchorY}))line.setAttribute(k,v);labelLines.append(line);const pin=document.createElementNS('http://www.w3.org/2000/svg','circle');pin.setAttribute('cx',p.anchorX);pin.setAttribute('cy',p.anchorY);pin.setAttribute('r',4);labelLines.append(pin)}
@@ -163,7 +194,7 @@ c.fillStyle='#496a5d';c.textAlign='center';c.font='1.1px sans-serif';c.fillText(
  hero.animate(time,moving,phase,false,false);if(building)interior.animate(time,pos,floor,dt,dollhouse);else world.animate(time,matchMedia('(prefers-reduced-motion: reduce)').matches);
  let tx=pos.x,tz=pos.z,ty=1;if(!started){tx=buildings[0].point.x;tz=buildings[0].point.z-4;ty=0;camera.position.set(tx+45,75,tz+50);camera.lookAt(tx,0,tz)}else if(firstPerson){camera.position.set(pos.x,2.65,pos.z);camera.lookAt(pos.x-Math.sin(yaw)*Math.cos(lookPitch),2.65-Math.sin(lookPitch),pos.z-Math.cos(yaw)*Math.cos(lookPitch))}else{if(dollhouse){tx=0;tz=0;ty=((building.levels.length-1)*FLOOR_GAP+6)/2}else if(wide){tx=building?0:mapCenter.x;tz=building?0:mapCenter.z;ty=0}camera.position.set(tx+Math.sin(yaw)*Math.cos(pitch)*distance,ty+Math.sin(pitch)*distance,tz+Math.cos(yaw)*Math.cos(pitch)*distance);camera.lookAt(tx,ty,tz)}
  const mobilePortrait=innerWidth<=700&&innerHeight>540;
- const viewOffset=started&&mobilePortrait&&!firstPerson&&!dollhouse&&building?54:0;
+ const viewOffset=started&&mobilePortrait&&!firstPerson&&!dollhouse&&building?36:0;
  if(viewOffset){if(!camera.view?.enabled||camera.view.offsetY!==viewOffset||camera.view.fullWidth!==innerWidth||camera.view.fullHeight!==innerHeight)camera.setViewOffset(innerWidth,innerHeight,0,viewOffset,innerWidth,innerHeight)}else if(camera.view?.enabled)camera.clearViewOffset();
  camera.updateMatrixWorld();if(!building)world.visibility.update(camera.position,{x:pos.x,y:1,z:pos.z},dt);if(renderer)renderer.render(building?inside:outside,camera);else drawFlat();labelPass();}
  $('total-count').textContent=' / '+ALL_DOCUMENTS.length;$('welcome-room-count').textContent=TOTAL_ROOMS+'개 부서·업무방';$('welcome-doc-count').textContent=ALL_DOCUMENTS.length+'개 문서';if(renderer)renderer.shadowMap.needsUpdate=true;updateTools();$('start').disabled=false;$('start').textContent=progress.found.length?'이어서 탐험하기':'코리요와 출근하기';requestAnimationFrame(frame);
