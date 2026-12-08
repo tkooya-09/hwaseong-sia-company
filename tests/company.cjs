@@ -20,15 +20,38 @@ for(const building of BUILDINGS){
  const model=w.__scene.getObjectByName('sia-dollhouse');assert(model.userData.interiorTheme,'building material theme');const kinds=new Set();model.traverse(o=>{if(o.userData.propKind)kinds.add(o.userData.propKind)});for(const kind of ['desk','chair','window','tree','door','monitor','shelf'])assert(kinds.has(kind),'shared 3D prop '+kind);
  step(35);const door=model.getObjectByName('floor-'+building.entryFloor).getObjectByName('prop-door'),leaf=door.children.at(-1);assert(Math.abs(leaf.position.x)>2.8,'glass door opens near player');
  const shortcuts=[...w.document.querySelectorAll('[data-room-shortcut]')];assert.equal(shortcuts.length,2);assert(!el('zone-tools').hidden,'directory stays visible on single-zone floors');const targetRoom=roomsFor(building.id).find(r=>r.id===shortcuts[1].dataset.roomShortcut);shortcuts[1].click();step(350);assert(el('room-name').textContent.includes(targetRoom.name),'directory shortcut reaches the named room');
+ // First-person camera stays at player eye height, with no avatar occluding it.
+ const eye=el('first-person');eye.click();step();
+ assert.equal(eye.getAttribute('aria-pressed'),'true');assert(!hero.visible);assert.equal(w.__camera.fov,72);
+ assert.equal(w.__camera.position.x,hero.position.x);assert.equal(w.__camera.position.z,hero.position.z);assert.equal(w.__camera.position.y,2.65);assert(!w.__camera.view?.enabled);
+ // Turning the view also turns the forward movement vector, without moving on drag alone.
+ const oldHero=hero.position.clone(),canvas=el('world');
+ canvas.onpointerdown({pointerId:51,pointerType:'touch',clientX:150,clientY:200});
+ canvas.onpointermove({pointerId:51,clientX:250,clientY:210});canvas.onpointerup({pointerId:51});step();
+ assert(hero.position.equals(oldHero),'look drag does not walk');
+ const facing=w.__camera.getWorldDirection(hero.position.clone());
+ w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'w'}));step();w.dispatchEvent(new w.KeyboardEvent('keyup',{key:'w'}));
+ const delta=hero.position.clone().sub(oldHero);assert(delta.x*facing.x+delta.z*facing.z>0,'forward walks where the camera looks');
+ assert(Math.abs(delta.x*facing.z-delta.z*facing.x)<.001,'camera-relative forward movement');
+ // A floor change preserves first person and keeps the avatar hidden.
+ w.document.querySelector('[data-floor="0"]').click();step();assert(!hero.visible);assert.equal(w.__camera.position.y,2.65);assert.equal(eye.getAttribute('aria-pressed'),'true');
+ el('all-floors').click();step();assert.equal(eye.getAttribute('aria-pressed'),'false');assert.equal(w.__camera.fov,47);
+ w.document.querySelector(`[data-floor="${building.entryFloor}"]`).click();step();
+ eye.click();step();el('exit').click();step();assert.equal(eye.getAttribute('aria-pressed'),'false');assert(hero.visible);assert(el('camera-tools').hidden);
+ // Re-enter and resume the existing full room/document exploration regression.
+ el('explore').click();w.document.querySelector(`[data-building="${building.id}"]`).click();el('enter-building').click();step();
+ eye.click();step();eye.click();step();assert(hero.visible);assert.equal(w.__camera.fov,47);assert(w.__camera.position.distanceTo(hero.position)>20);
  const cameraDistance=w.__camera.position.distanceTo(hero.position);el('room-view').click();step();assert.equal(el('room-view').getAttribute('aria-pressed'),'true');assert(w.__camera.position.distanceTo(hero.position)<cameraDistance,'close interior camera');el('room-view').click();step();assert.equal(el('room-view').getAttribute('aria-pressed'),'false');
 
  el('explore').click();const search=el('room-search');search.value='회의실';search.dispatchEvent(new w.Event('input'));assert.equal(w.document.querySelectorAll('[data-room]').length,1);search.value='존재하지않는부서';search.dispatchEvent(new w.Event('input'));assert.equal(w.document.querySelectorAll('[data-room]').length,0);el('panel-close').click();
  const before=hero.position.clone();el('menu').click();w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'d'}));step(10);assert(hero.position.equals(before),'modal freezes movement');el('panel-close').click();
  for(const room of roomsFor(building.id)){
   el('explore').click();w.document.querySelector(`[data-room="${room.id}"]`).click();step(300);assert(el('room-name').textContent.includes(room.name),'room reached '+room.id+' '+el('room-name').textContent);
+  if(room.id==='meeting'){eye.click();step();assert.equal(eye.getAttribute('aria-pressed'),'true')}
   for(let i=0;i<2;i++){
    el('interact').click();for(let j=0;j<900&&!el('panel').open;j++)step();assert(el('panel').open,'pickup reached '+building.id+' '+room.id+' '+i);assert.equal(el('panel-title').textContent,'새 문서를 찾았어요!');el('continue').click();step(5);
   }
+  if(room.id==='meeting'){assert.equal(eye.getAttribute('aria-pressed'),'true','document modal preserves first person');eye.click();step()}
  }
  el('all-floors').click();step(100);assert(hero.visible===false);w.__scene.updateMatrixWorld(true);w.__camera.updateMatrixWorld(true);const floors=w.__scene.getObjectByName('sia-dollhouse').children;assert.equal(floors.length,building.levels.length);floors.forEach((g,i)=>{assert(g.visible);assert.equal(g.position.y,i*14);for(const x of [-24,24])for(const z of [-13,14])for(const y of [0,6.5]){const p=hero.position.clone().set(x,i*14+y,z).project(w.__camera);assert(Math.abs(p.x)<1&&Math.abs(p.y)<1,'expanded floors fit viewport '+building.id)}g.traverse(o=>{if(o.userData.ceiling||o.userData.overviewHide)assert(!o.visible)})});w.document.querySelector('[data-floor="0"]').click();step();assert(hero.visible);el('exit').click();step();assert.equal(w.__scene.name,'hwaseong-outdoors');assert(hero.position.distanceTo(before)>10,'exit returns outdoors');
 }
@@ -36,4 +59,4 @@ assert.equal(el('count').textContent,'204');el('collection').click();assert.equa
 assert.deepEqual(loadProgress({getItem:()=>'{bad'}),{found:[],building:null,floor:0,zone:0});const dirty=loadProgress({getItem:()=>JSON.stringify({found:[ALL_DOCUMENTS[0].id,ALL_DOCUMENTS[0].id,'no'],building:'invalid',floor:8})});assert.equal(dirty.found.length,1);assert.equal(dirty.floor,0);assert(!collect(dirty,ALL_DOCUMENTS[0].id));assert(!collect(dirty,'fake'));
 const meta=JSON.parse(fs.readFileSync('build-meta.json'));for(const f of Object.keys(meta.inputs))assert(!/defense|bandits|pirate|chance|bank-panel|district-arcade|missile/.test(f),'no combat or gambling '+f);
 const b=fs.readFileSync('assets/koriyo-sculpt/koriyo.glb');assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(8),b.length);
-console.log('PASS: shipped bundle startup, expanded map fits mobile/desktop/landscape, resized outdoor structures, shared 3D furniture and themes, automatic glass doors, close camera, 4 physical building entries/exits, 102 rooms reached through doors, all 204 document pickups, 4-floor AI center and 6-level cityhall / expanded dollhouse, dialog pause, archive, save isolation and invalid-save recovery, no combat/gambling. Renderer mocked; GPU appearance requires separate review.');await w.happyDOM.abort()})().catch(e=>{console.error(e);process.exit(1)});
+console.log('PASS: shipped bundle startup, expanded map fits mobile/desktop/landscape, resized outdoor structures, shared 3D furniture and themes, automatic glass doors, close camera, 4 physical building entries/exits, 102 rooms reached through doors, all 204 document pickups, 4-floor AI center and 6-level cityhall / expanded dollhouse, dialog pause, archive, save isolation and invalid-save recovery, no combat/gambling. First-person eye height, drag, camera-relative walking, floor persistence, overview and exit restoration verified. Renderer mocked; GPU appearance requires separate review.');await w.happyDOM.abort()})().catch(e=>{console.error(e);process.exit(1)});
