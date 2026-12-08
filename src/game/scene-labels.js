@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
 // Screen-sized labels: readable beyond facades, no huge world-space signboards.
 export function placeLabels(candidates,width,height,{top=125,bottom=170,limit=6,exclude=[]}={}){
- const placed=[];for(const c of candidates){const w=Math.min(156,Math.max(46,Array.from(c.text).reduce((n,ch)=>n+(ch.charCodeAt(0)>255?11.8:6.4),16))),h=24;for(const dy of [0,-28,-56]){const b={x:c.x-w/2,y:c.y+dy-h,w,h};if(b.x<8||b.x+w>width-8||b.y<top||b.y+h>height-bottom)continue;if(exclude.some(a=>b.x<a.x+a.w+6&&b.x+b.w+6>a.x&&b.y<a.y+a.h+6&&b.y+b.h+6>a.y))continue;if(placed.some(a=>b.x<a.x+a.w+6&&b.x+b.w+6>a.x&&b.y<a.y+a.h+5&&b.y+b.h+5>a.y))continue;placed.push({...c,...b});break}if(placed.length>=limit)break}return placed;
+ const placed=[];for(const c of candidates){const w=c.w??Math.min(156,Math.max(46,Array.from(c.text).reduce((n,ch)=>n+(ch.charCodeAt(0)>255?11.8:6.4),16))),h=c.h??24;for(const dy of [0,-h-8,-2*(h+8),h+8,2*(h+8)]){const x=c.clampX?Math.max(8,Math.min(width-w-8,c.x-w/2)):c.x-w/2;const b={x,y:c.y+dy-h,w,h};if(b.x<8||b.x+w>width-8||b.y<top||b.y+h>height-bottom)continue;if(exclude.some(a=>b.x<a.x+a.w+6&&b.x+b.w+6>a.x&&b.y<a.y+a.h+6&&b.y+b.h+6>a.y))continue;if(placed.some(a=>b.x<a.x+a.w+6&&b.x+b.w+6>a.x&&b.y<a.y+a.h+5&&b.y+b.h+5>a.y))continue;placed.push({...c,...b});break}if(placed.length>=limit)break}return placed;
 }
 export function createSceneLabels(anchors){
  const host=document.createElement('div');host.id='scene-labels';host.setAttribute('aria-hidden','true');document.body.append(host);const nodes=anchors.map(a=>{const e=document.createElement('span');e.className='scene-place-label';e.textContent=a.text;host.append(e);return e}),p=new T.Vector3();

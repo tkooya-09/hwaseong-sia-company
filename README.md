@@ -47,3 +47,11 @@ Three.js 라이선스는 THIRD_PARTY_NOTICES.md에 있습니다. 코리요 모�
 
 ## 공통 실내 부품
 `src/interior-kit.js`에서 가구·창·문 생성과 재질을 공유합니다. `src/interior.js`는 부서별 배치와 문서 수집 지점을 구성합니다. 같은 부품 배치 정보를 2D 호환 화면에도 사용합니다. 불투명 고정 부품은 층별로 묶어 그리며 자동문·문서·유리·가림 처리 대상은 개별 관리합니다.
+
+
+### Readability and locations (2026-12-08)
+
+- Full department names have a persistent, high-contrast two-room directory. Each name walks Koriyo into that room. Screen labels use measured text widths and actual control bounds; department labels take priority over documents. Door signs are larger with white text on dark backgrounds.
+- City hall, AI Innovation Center, Gibae community centre and Hwaseong Sports Complex now share one north-up geographic projection from public address coordinates. City hall remains the map anchor; Gibae moves northeast and the stadium southeast. The AI centre is adjacent west of city hall. Yunggeolleung is placed south of Gibae with entrance clearance.
+- Sources and public coordinates are recorded in `src/game/geo-locations.js`: official city/cultural-heritage pages verify addresses; Findby public address pages supply address-point coordinates, and the Yunggeolleung coordinate is from Wikipedia. These are not surveyed building-centre coordinates.
+- Preserve the inherited map artwork and expanded world. The approximate projection is calibrated to that artwork, not a new GIS boundary. Explicit display offsets separate oversized neighbouring models (AI centre 85 map pixels west; tomb 12 pixels south). Roads and other background facilities remain game representations.

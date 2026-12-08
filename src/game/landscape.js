@@ -1,3 +1,4 @@
+import {located} from './geo-locations.js';
 import {buildPhotoBuilding} from './photo-buildings.js';
 import {inDistrictLawn} from './district-plan.js';
 import {REGIONAL_PLACES,buildRegionalPlace} from './regional-places.js';
@@ -171,7 +172,7 @@ export function createLandscape(scene,storage){
  const start=toWorld(1000,390);
  town.updateMatrixWorld(true);const sceneLabels=labelAnchors.map(a=>{const v=a.parent.localToWorld(new T.Vector3(a.x,a.y,a.z)),bounds=new T.Box3().setFromObject(a.parent);return {text:a.text,region:a.region,x:v.x,z:v.z,y:Math.max(v.y,bounds.isEmpty()?v.y:bounds.max.y+.65)}});
  // The ceremonial gate is visual geometry, not a solid pedestrian wall.
- const gate=toWorld(895,285),bs=OUTDOOR_BUILDING_SCALE;cameraBlocks.push({x:gate.x,z:gate.z+4*bs,w:4.1*bs,d:.7*bs,minY:4.05*bs,h:4.95*bs});for(const side of [-1,1])cameraBlocks.push({x:gate.x+side*3.4*bs,z:gate.z+4*bs,w:.25*bs,d:.25*bs,minY:0,h:4.8*bs});
+ const tombLocation=located('tomb'),gate=toWorld(tombLocation.x,tombLocation.y),bs=OUTDOOR_BUILDING_SCALE;cameraBlocks.push({x:gate.x,z:gate.z+4*bs,w:4.1*bs,d:.7*bs,minY:4.05*bs,h:4.95*bs});for(const side of [-1,1])cameraBlocks.push({x:gate.x+side*3.4*bs,z:gate.z+4*bs,w:.25*bs,d:.25*bs,minY:0,h:4.8*bs});
  // Batch repeated meshes to keep the enlarged landscape inexpensive to draw.
  town.traverse(o=>{if(!o.isMesh)return;let p=o;while(p&&!p.userData.entryKey)p=p.parent;if(p)o.userData.entryKey=p.userData.entryKey});
  const visibility=createCameraVisibility(sightTrees);town.updateMatrixWorld(true);const batches=new Map();town.traverse(o=>{if(!o.isMesh||o.material.map||o.parent?.name==='osan-water-flow')return;const k=o.geometry.uuid+o.material.uuid+(o.userData.sightTree!==undefined?':tree':'');if(!batches.has(k))batches.set(k,[]);batches.get(k).push(o)});

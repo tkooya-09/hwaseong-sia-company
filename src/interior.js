@@ -11,7 +11,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
  const material=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.75}));return mats.get(c)};
  function box(p,c,x,y,z,w,h,d,solid=false,floor=0){const m=new T.Mesh(cube,material(c));m.position.set(x,y,z);m.scale.set(w,h,d);p.add(m);if(solid)obstacles[floor].push({x,z,w,d});return m}
  function round(p,c,x,y,z,r,h){const m=new T.Mesh(cyl,material(c));m.position.set(x,y,z);m.scale.set(r,h,r);p.add(m);return m}
- function sign(p,text,x,y,z,w=8,h=1.2,color='#325b5b'){const cv=document.createElement('canvas');cv.width=1024;cv.height=192;const c=cv.getContext('2d');c.fillStyle='#f8f8f2';c.fillRect(0,0,1024,192);c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';c.font='700 72px "Malgun Gothic",sans-serif';c.fillText(text,512,96,970);const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;textures.push(tex);const g=new T.PlaneGeometry(w,h);geos.push(g);const m=new T.Mesh(g,new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));m.position.set(x,y,z);p.add(m);return m}
+ function sign(p,text,x,y,z,w=8,h=1.2,color='#325b5b'){const cv=document.createElement('canvas');cv.width=1024;cv.height=192;const c=cv.getContext('2d');c.fillStyle='#173e43';c.fillRect(0,0,1024,192);c.fillStyle='#ffffff';c.textAlign='center';c.textBaseline='middle';c.font='800 88px "Malgun Gothic",sans-serif';c.fillText(text,512,96,970);const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;textures.push(tex);const g=new T.PlaneGeometry(w,h);geos.push(g);const m=new T.Mesh(g,new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false}));m.position.set(x,y,z);p.add(m);return m}
  const kit=createInteriorKit({buildingId,obstacles}),theme=kit.theme;
  const {desk,chair,monitor,shelf,plant}=kit;root.userData.interiorTheme=theme.name;
  function documentProp(p,r,index,x,z,y,approach){const g=new T.Group();g.name='collectible-document';g.position.set(x,y,z);g.userData.document={room:r.id,index};p.add(g);box(g,r.color,0,0,0,1,.13,.75);box(g,'#fffdf1',0,.09,.03,.86,.025,.6);for(let i=0;i<3;i++)box(g,'#a6b4b0',-.04,.108,-.16+i*.14,.58,.008,.022);const ring=new T.Mesh(new T.TorusGeometry(.72,.025,6,28),new T.MeshBasicMaterial({color:'#ffdc80',transparent:true,opacity:.7}));ring.rotation.x=-Math.PI/2;ring.position.y=.15;g.add(ring);targets.push({room:r.id,floor:r.floor,zone:r.zone,index,mesh:g,x,z,approach,...{y}})}
@@ -27,7 +27,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
    // The corridor partition has a genuine 4-unit doorway at each room centre.
    for(const s of [-1,1])box(g,r.color,cx+s*7,.6,7,10,1.2,.18,true,f);
    for(const side of [-1,1])kit.glassPartition(g,cx+side*7,7,9.8);
-   kit.door(g,cx,7,r.id);sign(g,r.name,cx,5.4,7.1,8,1.05,theme.accent);
+   kit.door(g,cx,7,r.id);sign(g,r.name,cx,5.9,7.2,13,2.2,theme.accent);
    for(const side of [-1,1])kit.window(g,cx+side*6,-12.85,10.5);
    kit.rug(g,cx,-3.2,19,15.5);
    roomDoors.push({room:r.id,floor:f,zone:r.zone,x:cx,z:7.7,target:{x:cx,z:3.5}});
