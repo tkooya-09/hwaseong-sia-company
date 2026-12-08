@@ -53,10 +53,11 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
    for(const side of [-1,1])kit.glassPartition(g,cx+side*7,7,9.8);
    kit.door(g,cx,7,r.id);sign(g,r.name,cx,5.9,7.2,13,2.2,theme.accent);
    for(const side of [-1,1])kit.window(g,cx+side*6,-12.85,10.5);
-   kit.rug(g,cx,-3.2,19,15.5);
+   if(buildingId!=='cityhall')kit.rug(g,cx,-3.2,19,15.5);
    if(!r.vacant)roomDoors.push({room:r.id,floor:f,zone:r.zone,...roomPoint(r,cx,7.7),target:roomPoint(r,cx,3.5)});
    kit.ceilingLight(g,cx-5,-3);kit.ceilingLight(g,cx+5,-3);
    box(g,theme.wood,cx,5.1,-12.7,23,.2,.35);box(g,theme.accent,cx,5.15,7,23,.12,.2);
+   if(buildingId==='cityhall'){buildCityOffice(g,r,kit);return}
    if(r.vacant){desk(g,-3,-3,5,2,f);chair(g,-3,-5.1,0);monitor(g,-3,-3.25);plant(g,8,3,true);kit.locker(g,8,-9,f,theme.accent);return}
    if(r.id==='meeting'){
     desk(g,cx-5,-4,2,10,f);desk(g,cx+5,-4,2,10,f);desk(g,cx,-9,12,2,f);
@@ -81,6 +82,41 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
     documentProp(g,r,0,cx-3,-2.7,1.8,{x:cx-3,z:-.9});documentProp(g,r,1,cx+9.5,2.8,1.5,{x:cx+9.5,z:4.5});
    }
   }
+ // City hall work floor: six staff stations, a clear middle aisle and shared records.
+ function buildCityOffice(g,r,kit){
+  const f=r.floor,theme=kit.theme,meeting=['meeting','council'].includes(r.id);
+  g.userData.officeType=meeting?'conference':'staff-office';g.userData.workSeats=meeting?8:6;
+  // Neutral commercial finishes, wall-mounted department board and storage.
+  box(g,'#edf0ee',0,.08,-3,23.5,.02,19.5);
+  for(let x=-10;x<=10;x+=2)for(let z=-12;z<=6;z+=2){box(g,'#d4dbd8',x,.099,z,.018,.012,2);box(g,'#d4dbd8',x,.099,z,2,.012,.018)}
+  box(g,'#d7e0dd',0,.102,-3,4.2,.012,19);
+  kit.shelf(g,9.6,-10.8,f,'#77958b');kit.cabinet(g,-9.6,-10.8);
+  box(g,'#e2e8e5',-5,1.1,-11.5,6,2.1,1.1,true,f);
+  for(const x of [-7,-5,-3]){box(g,'#f5f6f2',x,1.1,-10.92,1.9,1.9,.06);box(g,'#62756d',x+.65,1.15,-10.85,.08,.35,.04)}
+  box(g,'#334d52',3.2,3.7,-12.55,7.2,2.25,.12);sign(g,meeting?'회의 · 보고':r.name+' · 업무 현황',3.2,3.8,-12.45,6.7,.8);
+  if(meeting){
+   kit.desk(g,0,-3,5.6,8.5,f);
+   for(const z of [-6,-3,0]){kit.chair(g,-4.2,z,-Math.PI/2);kit.chair(g,4.2,z,Math.PI/2)}
+   kit.chair(g,0,-8.8,0);kit.chair(g,0,2,Math.PI);
+   box(g,'#456b69',0,1.78,-3,1.2,.07,6.7); // conference table cable strip
+   for(const z of [-5.8,-3,-.2]){box(g,'#353e44',-1.6,1.9,z,.9,.11,.6);box(g,'#e2e9e4',1.6,1.82,z,.8,.03,.6)}
+   if(!r.vacant)documentProp(g,r,0,-2.3,0,1.83,{x:-5.8,z:1.5});
+  }else{
+   for(const x of [-5.4,5.4])for(const z of [-8,-3,2]){
+    kit.desk(g,x,z,4.8,1.8,f);kit.chair(g,x,z+1.9,Math.PI);kit.monitor(g,x,z-.25);
+    box(g,'#a5bcb4',x,2.05,z-.94,4.8,.9,.075); // low acoustic screen, no aisle obstruction
+    box(g,'#f0f3ed',x-1.6,1.8,z+.25,.75,.04,.55);
+    box(g,'#607d78',x+1.8,1.95,z-.3,.3,.5,.45);
+   }
+   if(!r.vacant)documentProp(g,r,0,-3.25,2.2,1.83,{x:-1.5,z:2.3});
+   if(['민원여권과','세정과','징수과'].includes(r.name)){
+    // Short service counter along the outer wall; the entrance/central aisle stays open.
+    kit.desk(g,-9.6,-2,1.5,5.4,f);sign(g,'민원 상담',-9.6,2.6,-1.9,1.4,.5);
+   }
+  }
+  kit.plant(g,10.3,4.8);
+  if(!r.vacant)documentProp(g,r,1,9.6,-10.15,1.5,{x:9.6,z:-8.5});
+ }
  function makeStairs(g,f){
   const stair=new T.Group();stair.name='central-staircase';stair.userData.propKind='stairs';g.add(stair);
   const title=sign(stair,'중앙 계단',0,.14,7.4,3.6,1);title.rotation.x=-Math.PI/2;
@@ -111,7 +147,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
   for(const x of [-STAIR_X,STAIR_X]){c.fillStyle='#c0cdc0';c.fillRect(x-.95,-4.4,1.9,8.8);c.strokeStyle='#6c8775';c.lineWidth=.06;for(let i=0;i<=16;i++){c.beginPath();c.moveTo(x-.95,-4.4+i*.55);c.lineTo(x+.95,-4.4+i*.55);c.stroke()}}
   c.fillStyle='#315a4a';c.font='1px sans-serif';c.textAlign='center';c.fillText('중앙 계단',0,7);
  }
- floors.forEach(batchInteriorFloor);
+ floors.forEach(f=>batchInteriorFloor(f,{mapped:buildingId==='cityhall'}));
  function setFloor(index,all=false){floors.forEach((g,i)=>{g.visible=all||i===index;g.position.y=all?i*FLOOR_GAP:0;g.traverse(o=>{if(o.userData.ceiling||o.userData.overviewHide)o.visible=!all})});root.position.set(0,0,0)}
  function setOverview(enabled){root.traverse(o=>{if(o.userData.ceiling||o.userData.overviewHide)o.visible=!enabled;if(o.userData.cutawayWall){o.scale.y=enabled?1.1:5.1;o.position.y=enabled?.55:2.55}})}
  function setBuilding(id,found=[]){building=id;for(const t of targets){t.id=documentId(id,t.room,t.index);t.mesh.visible=!found.includes(t.id);t.mesh.userData.documentId=t.id;t.mesh.traverse(o=>o.userData.documentId=t.id)}}

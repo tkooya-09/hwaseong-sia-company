@@ -16,6 +16,9 @@ for(const building of BUILDINGS){
  el('explore').click();w.document.querySelector(`[data-building="${building.id}"]`).click();const details=w.document.querySelector('.building-record');assert(details,'building info available');assert.equal(details.querySelectorAll('.floor-style-list span').length,building.levels.length);assert(details.textContent.includes('실측 도면과 실시간 데이터는 아직 연결되지 않았습니다.'));el('panel-close').click();
 }
 const cityRecord=buildingRecord('cityhall'),basement=cityRecord.rooms.find(r=>r.sourceFloor==='B1');assert(basement);assert.equal(basement.floor,0,'original basement source retained separately from 1F experience layout');
+el('explore').click();w.document.querySelector('[data-building="cityhall"]').click();el('enter-building').click();step();
+assert(w.document.body.classList.contains('city-office'));assert(!w.document.body.classList.contains('dollhouse'),'fallback city hall starts walkable');
+el('floor-overview').click();step();assert(w.document.body.classList.contains('dollhouse'));assert(!el('city-walk').hidden);el('city-walk').click();step();assert(!w.document.body.classList.contains('dollhouse'));el('exit').click();step();
 const b=BUILDINGS.find(b=>b.id==='gibae');el('explore').click();w.document.querySelector('[data-building="gibae"]').click();el('enter-building').click();step();assert(w.document.body.classList.contains('dollhouse'));
 assert.equal([...w.document.querySelectorAll('.cutaway-floor-label')].filter(e=>!e.hidden).length,b.levels.length);
 w.document.querySelectorAll('.cutaway-floor-label')[0].click();step();assert(w.document.body.classList.contains('floor-overview'));el('floor-overview').click();step();assert(w.document.body.classList.contains('dollhouse'));

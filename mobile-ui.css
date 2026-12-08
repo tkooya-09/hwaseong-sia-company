@@ -167,3 +167,6 @@ body.dollhouse #context-action{display:none}
 .building-record summary{font-size:14px;font-weight:750;cursor:pointer;min-height:24px}
 .building-record p{font-size:12px;line-height:1.7;color:#62786e}
 .floor-style-list{display:grid;gap:7px;margin-top:12px}.floor-style-list span{display:flex;align-items:center;gap:10px;padding:9px 10px;background:#fff;border-radius:9px;font-size:12px}.floor-style-list b{color:#315f50;min-width:25px}.floor-style-list small{margin-left:auto;color:#6c7d73}
+
+#city-walk{background:#2d6052;color:#fff;font-weight:800}
+@media(max-width:700px){body.city-office #camera-tools{flex-wrap:wrap;justify-content:flex-end;max-width:240px}body.city-office #city-walk{min-height:44px;padding:8px 12px;border-radius:22px;font-size:12px}}

@@ -90,6 +90,6 @@ export function createInteriorKit({buildingId,obstacles,palette}){
 }
 
 // Batch only stationary opaque decoration. Doors, glass, signs and documents stay separate.
-export function batchInteriorFloor(floor){floor.updateWorldMatrix(true,true);const inverse=floor.matrixWorld.clone().invert(),buckets=new Map();floor.traverse(o=>{if(!o.isMesh||o.material.transparent||o.material.map||o.isInstancedMesh)return;let p=o;while(p&&p!==floor){if(p.userData.dynamic||p.userData.ceiling||p.userData.overviewHide||p.name==='collectible-document')return;p=p.parent}const key=o.geometry.uuid+o.material.uuid;const list=buckets.get(key)||[];list.push(o);buckets.set(key,list)});
+export function batchInteriorFloor(floor,{mapped=false}={}){floor.updateWorldMatrix(true,true);const inverse=floor.matrixWorld.clone().invert(),buckets=new Map();floor.traverse(o=>{if(!o.isMesh||o.material.transparent||(!mapped&&o.material.map)||o.isInstancedMesh)return;let p=o;while(p&&p!==floor){if(p.userData.dynamic||p.userData.ceiling||p.userData.overviewHide||p.name==='collectible-document')return;p=p.parent}const key=o.geometry.uuid+o.material.uuid;const list=buckets.get(key)||[];list.push(o);buckets.set(key,list)});
  for(const list of buckets.values()){if(list.length<3)continue;const batch=new T.InstancedMesh(list[0].geometry,list[0].material,list.length);batch.name='interior-static-batch';batch.castShadow=true;batch.receiveShadow=true;list.forEach((m,i)=>{batch.setMatrixAt(i,inverse.clone().multiply(m.matrixWorld));m.removeFromParent()});floor.add(batch)}
 }
