@@ -154,3 +154,10 @@ body.floor-overview .stair-label{font-size:11px;padding:4px;min-height:44px;whit
  body.floor-overview #zone-tools .zone-heading button{min-height:36px}
  body.floor-overview .overview-room-label{font-size:11px}
 }
+
+/* Front-open dollhouse: storeys stack inside one continuous building shell. */
+.scene-label.cutaway-floor-label{display:grid;place-items:center;min-height:44px;padding:4px;border:1px solid #94ac9c;border-radius:12px;background:#fdfbf2;color:#315c4c;font-size:12px;font-weight:800;box-shadow:0 3px 12px #31513f15}
+body.dollhouse #pad,body.dollhouse #room-view{display:none}
+body.dollhouse #camera-tools{max-width:none}
+body.dollhouse #first-person{font-size:12px}
+body.dollhouse #context-action{display:none}
