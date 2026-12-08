@@ -1,0 +1,15 @@
+{
+  "name": "hwaseong-sia-company",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/company.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "happy-dom": "^20.0.0",
+    "@napi-rs/canvas": "^0.1.80"
+  }
+}
