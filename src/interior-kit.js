@@ -77,6 +77,18 @@ export function createInteriorKit({buildingId,obstacles,palette}){
   box(g,'#324f5c',0,2.22,0,1.4,.07,.65);box(g,'#dae5df',0,1.58,.6,1.1,.08,.55);
   box(g,theme.accent,.58,1.99,.52,.25,.15,.04,'light');
  }
+ function fileCabinet(p,x,z,f=level(p)){
+  const {g}=object(p,'filing-cabinet',x,z,2.4,1.2,'#b6c3bf');solid(f,x,z,2.4,1.2);
+  box(g,'#63766f',0,.12,0,2.25,.24,1.05,'metal');box(g,'#d5ddda',0,2,0,2.4,3.75,1.2,'metal');
+  box(g,'#eff2ed',0,3.94,0,2.48,.12,1.27);
+  for(const side of [-1,1]){
+   const xx=side*.58;box(g,'#e5eae5',xx,2,.64,1.11,3.5,.08,'metal');
+   box(g,'#4f6862',side*.16,2,.72,.065,.55,.07,'metal');
+   box(g,'#f9f7ea',xx,3.2,.696,.7,.3,.02);for(let i=0;i<2;i++)box(g,'#7e9187',xx,3.25-i*.1,.713,.44,.025,.01);
+   round(g,'#657872',side*.17,1.6,.73,.055,.04,'metal').rotation.x=Math.PI/2;
+  }
+  return g;
+ }
  function podium(p,x,z){const {g,f}=object(p,'podium',x,z,2.4,1.3);solid(f,x,z,2.4,1.3);box(g,theme.wood,0,1.25,0,2.1,2.5,1.15,'wood');box(g,theme.metal,0,2.55,0,2.5,.15,1.5,'metal');round(g,'#263c43',.7,2.9,0,.035,.6,'metal');box(g,theme.accent,0,1.7,.6,1.2,.5,.06)}
  function rack(p,x,z,control=false){const {g,f}=object(p,control?'display':'server-rack',x,z,1.8,.8);solid(f,x,z,1.8,.8);box(g,'#263d48',0,2.2,0,1.8,4,.8);for(let i=0;i<6;i++){box(g,control?'#73b8c5':'#506976',0,.7+i*.55,.43,1.55,.35,.04,control?'light':'metal');box(g,'#a5d89b',.58,.7+i*.55,.47,.07,.05,.02,'light')}}
  function ceilingLight(p,x,z){const g=new T.Group();g.name='ceiling-light';g.userData.ceiling=true;p.add(g);box(g,theme.metal,x,5.55,z,5,.13,.5,'metal');box(g,theme.light,x,5.47,z,4.8,.04,.37,'light');for(const sx of [-1,1])box(g,theme.metal,x+sx*2,5.85,z,.035,.5,.035,'metal')}
@@ -84,9 +96,9 @@ export function createInteriorKit({buildingId,obstacles,palette}){
  function draw2D(c,f){const list=(props[f]||[]).slice().sort((a,b)=>(a.kind==='rug'?-1:0)-(b.kind==='rug'?-1:0));for(const p of list){c.save();c.translate(p.x,p.z);if(p.yaw)c.rotate(p.yaw);const w=p.w,d=p.d;
   if(p.kind==='plant'||p.kind==='tree'){c.fillStyle='#ede7db';c.beginPath();c.arc(0,0,w*.45,0,Math.PI*2);c.fill();for(let i=0;i<6;i++){c.fillStyle=i%2?'#68936c':'#8eae77';c.beginPath();c.ellipse(Math.sin(i*2.4)*w*.26,Math.cos(i*2.4)*w*.26,w*.22,w*.4,i,0,Math.PI*2);c.fill()}}
   else if(p.kind==='door'){c.fillStyle='#8db8c4';const shift=(p.open||0)*2.05;for(const sx of [-1,1])c.fillRect(sx*(.98+shift)-.96,-.06,1.92,.12)}
-  else{c.fillStyle=p.kind==='rug'?theme.rug:'#243d4922';c.fillRect(-w/2+.12,-d/2+.18,w,d);c.fillStyle=p.kind==='monitor'?'#355d6b':p.kind==='window'?'#9ec7d6':p.color;c.fillRect(-w/2,-d/2,w,d);c.strokeStyle=p.kind==='rug'?theme.accent:'#516c6844';c.lineWidth=.05;c.strokeRect(-w/2,-d/2,w,d);if(p.kind==='desk'){c.strokeStyle='#e8cfab';c.lineWidth=.025;for(let i=0;i<5;i++){c.beginPath();c.moveTo(-w/2+.1,-d/2+.2+i*d/6);c.lineTo(w/2-.1,-d/2+.2+i*d/6);c.stroke()}}if(p.kind==='locker'){c.strokeStyle='#edf1e8';for(let i=0;i<3;i++){c.strokeRect(-1.8+i*1.2,-.6,1.2,1.2);c.fillStyle='#d6dacf';c.fillRect(-1+i*1.2,.18,.08,.25)}}if(p.kind==='shelf'){for(let i=0;i<7;i++){c.fillStyle=i%2?theme.accent:'#eee6d5';c.fillRect(-1.5+i*.45,-.38,.25,.7)}}if(p.kind==='sofa'){c.strokeStyle='#dde4d5';for(let i=-1;i<=1;i++)c.strokeRect(i,-.5,.9,1)}if(p.kind==='window'){c.strokeStyle=theme.metal;for(let i=-1;i<=1;i++){c.beginPath();c.moveTo(i*w/3,-.2);c.lineTo(i*w/3,.2);c.stroke()}}}c.restore()}}
+  else{c.fillStyle=p.kind==='rug'?theme.rug:'#243d4922';c.fillRect(-w/2+.12,-d/2+.18,w,d);c.fillStyle=p.kind==='monitor'?'#355d6b':p.kind==='window'?'#9ec7d6':p.color;c.fillRect(-w/2,-d/2,w,d);c.strokeStyle=p.kind==='rug'?theme.accent:'#516c6844';c.lineWidth=.05;c.strokeRect(-w/2,-d/2,w,d);if(p.kind==='desk'){c.strokeStyle='#e8cfab';c.lineWidth=.025;for(let i=0;i<5;i++){c.beginPath();c.moveTo(-w/2+.1,-d/2+.2+i*d/6);c.lineTo(w/2-.1,-d/2+.2+i*d/6);c.stroke()}}if(p.kind==='filing-cabinet'){c.strokeStyle='#506b60';c.lineWidth=.055;c.strokeRect(-w/2,-d/2,w,d);c.beginPath();c.moveTo(0,-d/2);c.lineTo(0,d/2);c.stroke();c.fillStyle='#496a5b';for(const xx of [-.18,.12])c.fillRect(xx,.2,.06,.27)}if(p.kind==='locker'){c.strokeStyle='#edf1e8';for(let i=0;i<3;i++){c.strokeRect(-1.8+i*1.2,-.6,1.2,1.2);c.fillStyle='#d6dacf';c.fillRect(-1+i*1.2,.18,.08,.25)}}if(p.kind==='shelf'){for(let i=0;i<7;i++){c.fillStyle=i%2?theme.accent:'#eee6d5';c.fillRect(-1.5+i*.45,-.38,.25,.7)}}if(p.kind==='sofa'){c.strokeStyle='#dde4d5';for(let i=-1;i<=1;i++)c.strokeRect(i,-.5,.9,1)}if(p.kind==='window'){c.strokeStyle=theme.metal;for(let i=-1;i<=1;i++){c.beginPath();c.moveTo(i*w/3,-.2);c.lineTo(i*w/3,.2);c.stroke()}}}c.restore()}}
  function dispose(){geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}
- return {theme,desk,chair,monitor,shelf,plant,window,glassPartition,door,rug,sofa,cabinet,locker,podium,rack,ceilingLight,animate,draw2D,props,dispose};
+ return {theme,desk,chair,monitor,shelf,plant,window,glassPartition,door,rug,sofa,cabinet,locker,fileCabinet,podium,rack,ceilingLight,animate,draw2D,props,dispose};
 }
 
 // Batch only stationary opaque decoration. Doors, glass, signs and documents stay separate.

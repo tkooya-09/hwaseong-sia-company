@@ -57,9 +57,9 @@ export function createCutaway(scene,buildingId,selectedZones={}){
       box(station,'#94ada5',0,2.05,-.94,4.8,.9,.075);
      }
     }
-    // Low file cabinets and a shared printer leave the sightline through the room open.
-    box(g,'#f0f2ed',-2.2,.9,-3.9,3.3,1.6,.9);
-    for(const x of [-3.3,-2.2,-1.1]){box(g,'#bccbc3',x,.9,-3.41,1,1.45,.06);box(g,'#50675d',x+.25,1,-3.35,.06,.25,.035)}
+    // Visible bookcase and full-height file cabinet on the back wall.
+    const bookcase=new T.Group();bookcase.position.set(-2.4,0,-4);bookcase.scale.set(.8,.9,.65);g.add(bookcase);kit.shelf(bookcase,0,0,f,'#7c9488');
+    const archive=new T.Group();archive.position.set(.5,0,-4);archive.scale.set(.7,.9,.65);g.add(archive);kit.fileCabinet(archive,0,0,f);
     const printer=new T.Group();printer.position.set(3.3,0,-3.6);printer.scale.setScalar(.65);g.add(printer);kit.cabinet(printer,0,0);
     box(g,'#f4f6f1',0,5.9,-4.25,5.4,.7,.1);sign(g,'화성특례시 · '+r.name,0,5.9,-4.17,5.2,.55);
    }else{
@@ -115,6 +115,11 @@ export function createCutaway(scene,buildingId,selectedZones={}){
     if(buildingId==='cityhall'){
      // Two rows of shared workstations read as an office at a glance.
      c.fillStyle='#d5dfda';c.fillRect(x-4.1,y+.55,8.2,1.1);
+     // Storage is drawn behind the foreground desks in the compatibility view.
+     c.fillStyle='#a98a66';c.fillRect(x-3.8,y+2.55,2.7,2.5);
+     for(let row=0;row<3;row++){c.fillStyle='#e6dcc9';c.fillRect(x-3.7,y+2.65+row*.76,2.5,.08);for(let book=0;book<5;book++){c.fillStyle=['#69897d','#839dab','#d5c6a3'][book%3];c.fillRect(x-3.6+book*.48,y+2.74+row*.76,.31,.55)}}
+     c.fillStyle='#b0bfb8';c.fillRect(x-.4,y+2.55,1.7,2.5);for(const dx of [0,.83]){c.fillStyle='#e7ece6';c.fillRect(x-.33+dx,y+2.64,.73,2.32);c.fillStyle='#576e63';c.fillRect(x+.24+dx,y+3.4,.05,.4)}
+
      if(['meeting','council'].includes(r.id)){
       c.fillStyle='#a2b5ad';c.fillRect(x-2.8,y+1.4,5.6,.28);
       for(let seat=0;seat<4;seat++){c.fillStyle='#536c66';c.fillRect(x-2.6+seat*1.45,y+.7,.8,.7)}

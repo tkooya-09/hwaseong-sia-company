@@ -91,8 +91,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
   for(let x=-10;x<=10;x+=2)for(let z=-12;z<=6;z+=2){box(g,'#d4dbd8',x,.099,z,.018,.012,2);box(g,'#d4dbd8',x,.099,z,2,.012,.018)}
   box(g,'#d7e0dd',0,.102,-3,4.2,.012,19);
   kit.shelf(g,9.6,-10.8,f,'#77958b');kit.cabinet(g,-9.6,-10.8);
-  box(g,'#e2e8e5',-5,1.1,-11.5,6,2.1,1.1,true,f);
-  for(const x of [-7,-5,-3]){box(g,'#f5f6f2',x,1.1,-10.92,1.9,1.9,.06);box(g,'#62756d',x+.65,1.15,-10.85,.08,.35,.04)}
+  kit.fileCabinet(g,-6.8,-11.5,f);kit.shelf(g,-3.8,-11.5,f,'#7c9488');
   box(g,'#334d52',3.2,3.7,-12.55,7.2,2.25,.12);sign(g,meeting?'회의 · 보고':r.name+' · 업무 현황',3.2,3.8,-12.45,6.7,.8);
   if(meeting){
    kit.desk(g,0,-3,5.6,8.5,f);
