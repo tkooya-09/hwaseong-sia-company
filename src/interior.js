@@ -4,31 +4,32 @@ import * as T from './game/three.module.js';
 import {roomsFor,buildingFor,floorLabel,zonesFor,documentId} from './company-data.js';
 export const FLOOR_GAP=14;
 import {indoorAllowed} from './indoor-navigation.js';
-import {ROOM_SCALE,ROOMS_PER_ZONE,roomPose,roomPoint,roomLocal,roomObstacle,stairHeight,stairTransition,STAIR_RISE,STAIR_X,CORRIDOR_SPAWN} from './interior-layout.js';
+import {layoutFor,ROOM_SCALE,ROOMS_PER_ZONE,roomPose,roomPoint,roomLocal,roomObstacle,stairHeight,stairTransition,STAIR_RISE,STAIR_X,CORRIDOR_SPAWN} from './interior-layout.js';
 export function createInterior(scene,buildingId='gibae',selectedZones={}){
- const definition=buildingFor(buildingId),levelCount=definition.levels.length;
+ const definition=buildingFor(buildingId),levelCount=definition.levels.length,layout=layoutFor(buildingId);
  const ROOMS=roomsFor(buildingId).filter(r=>r.zone===(selectedZones[r.floor]??0));
  const root=new T.Group();root.name='sia-dollhouse';scene.add(root);const floors=[],obstacles=Array.from({length:levelCount},()=>[]),targets=[],roomDoors=[],mats=new Map(),geos=[],textures=[];
+ obstacles.forEach(o=>o.bounds=layout.bounds);
  let currentObstacles=obstacles;const roomKits=[],stairTargets=[],officeSlots=[];
  const cube=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(1,1,1,12);let building=buildingId;
  const material=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.75}));return mats.get(c)};
  function box(p,c,x,y,z,w,h,d,solid=false,floor=0){const m=new T.Mesh(cube,material(c));m.position.set(x,y,z);m.scale.set(w,h,d);p.add(m);if(solid)currentObstacles[floor].push({x,z,w,d});return m}
  function round(p,c,x,y,z,r,h){const m=new T.Mesh(cyl,material(c));m.position.set(x,y,z);m.scale.set(r,h,r);p.add(m);return m}
  function sign(p,text,x,y,z,w=8,h=1.2,color='#325b5b'){const cv=document.createElement('canvas');cv.width=768;cv.height=144;const c=cv.getContext('2d');c.fillStyle='#173e43';c.fillRect(0,0,768,144);c.fillStyle='#ffffff';c.textAlign='center';c.textBaseline='middle';c.font='800 66px "Malgun Gothic",sans-serif';c.fillText(text,384,72,730);const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;textures.push(tex);const g=new T.PlaneGeometry(w,h);geos.push(g);const m=new T.Mesh(g,new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false}));m.position.set(x,y,z);p.add(m);return m}
- const theme=themeFor(buildingId);root.userData.interiorTheme=theme.name;root.userData.roomsPerZone=ROOMS_PER_ZONE;
+ const theme=themeFor(buildingId);root.userData.interiorTheme=theme.name;root.userData.roomsPerZone=ROOMS_PER_ZONE;root.userData.floorBounds={x:layout.halfX,z:layout.halfZ};
  function documentProp(p,r,index,x,z,y,approach){const g=new T.Group();g.name='collectible-document';g.position.set(x,y,z);g.userData.document={room:r.id,index};p.add(g);box(g,r.color,0,0,0,1,.13,.75);box(g,'#fffdf1',0,.09,.03,.86,.025,.6);for(let i=0;i<3;i++)box(g,'#a6b4b0',-.04,.108,-.16+i*.14,.58,.008,.022);const ring=new T.Mesh(new T.TorusGeometry(.72,.025,6,28),new T.MeshBasicMaterial({color:'#ffdc80',transparent:true,opacity:.7}));ring.rotation.x=-Math.PI/2;ring.position.y=.15;g.add(ring);targets.push({room:r.id,floor:r.floor,zone:r.zone,index,mesh:g,...roomPoint(r,x,z),approach:roomPoint(r,approach.x,approach.z),y:y*ROOM_SCALE})}
  for(let f=0;f<levelCount;f++){
   const g=new T.Group();g.position.y=f*FLOOR_GAP;g.name='floor-'+f;g.userData.floor=f;root.add(g);floors.push(g);
   // The circulation slab leaves a real opening for the descending flight.
-  for(const [x,z,w,d]of [[-10.2,0,15.6,55],[10.2,0,15.6,55],[0,-16.3,4.8,22.4],[0,16.3,4.8,22.4]]){
+  for(const [x,z,w,d]of [[-(layout.halfX+2.4)/2,0,layout.halfX-2.4,layout.halfZ*2-1],[(layout.halfX+2.4)/2,0,layout.halfX-2.4,layout.halfZ*2-1],[0,-(layout.halfZ+4.6)/2,4.8,layout.halfZ-5.6],[0,(layout.halfZ+4.6)/2,4.8,layout.halfZ-5.6]]){
    box(g,'#c4c8c4',x,-.22,z,w,.45,d);box(g,theme.floor,x,.02,z,w,.06,d);
   }
-  for(const x of [-3.2,3.2]){box(g,theme.rug,x,.07,0,1.7,.035,54);for(let z=-24;z<=24;z+=3)box(g,'#d5dad4',x,.09,z,1.7,.015,.022)}
-  box(g,theme.accent,-17.7,.12,0,.18,.24,55);box(g,theme.accent,17.7,.12,0,.18,.24,55);
+  for(const x of (buildingId==='cityhall'?[-4.1,4.1]:[-3.2,3.2])){box(g,theme.rug,x,.07,0,buildingId==='cityhall'?2.7:1.7,.035,layout.halfZ*2-2);for(let z=-layout.halfZ+4;z<=layout.halfZ-4;z+=3)box(g,'#d5dad4',x,.09,z,1.7,.015,.022)}
+  for(const x of [-layout.halfX+.3,layout.halfX-.3])box(g,theme.accent,x,.12,0,.18,.24,layout.halfZ*2-1);
   makeStairs(g,f);
   const occupied=ROOMS.filter(r=>r.floor===f);
   for(let slot=0;slot<ROOMS_PER_ZONE;slot++){
-   const r=occupied.find(r=>r.slot===slot)||{id:'shared-'+f+'-'+slot,name:'공용 사무실',floor:f,slot,side:slot%2,row:Math.floor(slot/2),color:theme.accent,group:'공용 공간',vacant:true};
+   const r=occupied.find(r=>r.slot===slot)||{id:'shared-'+f+'-'+slot,name:'공용 사무실',buildingId,floor:f,slot,side:slot%2,row:Math.floor(slot/2),color:theme.accent,group:'공용 공간',vacant:true};
    const localObstacles=Array.from({length:levelCount},()=>[]),kit=createInteriorKit({buildingId,obstacles:localObstacles,palette:floorStyle(f)});
    officeSlots.push({...r,...roomPose(r)});
    const pose=roomPose(r),roomGroup=new T.Group();roomGroup.name='office-'+r.id;roomGroup.userData.roomSlot=slot;roomGroup.userData.vacant=!!r.vacant;roomGroup.position.set(pose.x,0,pose.z);roomGroup.rotation.y=pose.yaw;roomGroup.scale.setScalar(ROOM_SCALE);g.add(roomGroup);
@@ -37,26 +38,25 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
    for(const obstacle of localObstacles[f])obstacles[f].push(roomObstacle(r,obstacle));
    roomKits.push({r,kit,group:roomGroup});currentObstacles=obstacles;
   }
-  sign(g,definition.short+' · '+floorLabel(buildingId,f),0,4.4,-27,11,1.1,theme.accent);
-  if(zonesFor(buildingId,f).length>1){for(const side of [-1,1]){const gate=box(g,'#639990',side*2,.12,25.5,2,.12,2);gate.userData.zoneStep=side;sign(g,side<0?'이전 구역':'다음 구역',side*2.6,1.4,26,4.5,.8)}}
+  sign(g,definition.short+' · '+floorLabel(buildingId,f),0,4.4,-layout.halfZ+1,11,1.1,theme.accent);
+  if(zonesFor(buildingId,f).length>1){for(const side of [-1,1]){const gate=box(g,'#639990',side*2,.12,layout.gateZ,2,.12,2);gate.userData.zoneStep=side;sign(g,side<0?'이전 구역':'다음 구역',side*2.6,1.4,layout.gateZ+.5,4.5,.8)}}
  }
  function buildRoom(g,r,kit){
    const f=r.floor,cx=0,{desk,chair,monitor,shelf,plant}=kit,theme=kit.theme;
-   box(g,theme.floor,0,.03,-3,24,.06,20);
-   for(let x=-12;x<=12;x+=3)box(g,'#d5dad4',x,.07,-3,.022,.015,20);
-   for(let z=-12;z<=6;z+=3)box(g,'#d5dad4',0,.07,z,24,.015,.022);
-   box(g,theme.wall,0,.55,-13,24,1.1,.22,true,f);box(g,theme.wall,0,4.98,-13,24,.4,.25);
-   for(const x of [-12,0,12])box(g,theme.wall,x,2.8,-13,.3,4.6,.35);
-   for(const x of [-12,12]){const wall=box(g,theme.wall,x,2.55,-3,.22,5.1,20,true,f);wall.userData.dynamic=true;wall.userData.cutawayWall=true}
-   // The corridor partition has a genuine 4-unit doorway at each room centre.
-   for(const s of [-1,1])box(g,r.color,cx+s*7,.6,7,10,1.2,.18,true,f);
-   for(const side of [-1,1])kit.glassPartition(g,cx+side*7,7,9.8);
-   kit.door(g,cx,7,r.id);sign(g,r.name,cx,5.9,7.2,13,2.2,theme.accent);
-   for(const side of [-1,1])kit.window(g,cx+side*6,-12.85,10.5);
-   if(buildingId!=='cityhall')kit.rug(g,cx,-3.2,19,15.5);
-   if(!r.vacant)roomDoors.push({room:r.id,floor:f,zone:r.zone,...roomPoint(r,cx,7.7),target:roomPoint(r,cx,3.5)});
-   kit.ceilingLight(g,cx-5,-3);kit.ceilingLight(g,cx+5,-3);
-   box(g,theme.wood,cx,5.1,-12.7,23,.2,.35);box(g,theme.accent,cx,5.15,7,23,.12,.2);
+   const hw=layout.halfWidth,back=layout.back,front=layout.front,depth=front-back,mid=(front+back)/2;
+   box(g,theme.floor,0,.03,mid,hw*2,.06,depth);
+   for(let x=-hw;x<=hw;x+=3)box(g,'#d5dad4',x,.07,mid,.022,.015,depth);
+   for(let z=back+1;z<=front;z+=3)box(g,'#d5dad4',0,.07,z,hw*2,.015,.022);
+   box(g,theme.wall,0,.55,back,hw*2,1.1,.22,true,f);box(g,theme.wall,0,4.98,back,hw*2,.4,.25);
+   for(const x of [-hw,0,hw])box(g,theme.wall,x,2.8,back,.3,4.6,.35);
+   for(const x of [-hw,hw]){const wall=box(g,theme.wall,x,2.55,mid,.22,5.1,depth,true,f);wall.userData.dynamic=true;wall.userData.cutawayWall=true}
+   for(const side of [-1,1]){box(g,r.color,side*(hw+2)/2,.6,front,hw-2,1.2,.18,true,f);kit.glassPartition(g,side*(hw+2)/2,front,hw-2.2)}
+   kit.door(g,0,front,r.id);sign(g,r.name,0,5.9,front+.2,13,2.2,theme.accent);
+   for(const side of [-1,1])kit.window(g,side*hw/2,back+.15,hw-1.5);
+   if(buildingId!=='cityhall')kit.rug(g,0,-3.2,19,15.5);
+   if(!r.vacant)roomDoors.push({room:r.id,floor:f,zone:r.zone,...roomPoint(r,0,front+.7),target:roomPoint(r,0,front-3.5)});
+   kit.ceilingLight(g,-hw*.42,-3);kit.ceilingLight(g,hw*.42,-3);
+   box(g,theme.wood,0,5.1,back+.3,hw*2-1,.2,.35);box(g,theme.accent,0,5.15,front,hw*2-1,.12,.2);
    if(buildingId==='cityhall'){buildCityOffice(g,r,kit);return}
    if(r.vacant){desk(g,-3,-3,5,2,f);chair(g,-3,-5.1,0);monitor(g,-3,-3.25);plant(g,8,3,true);kit.locker(g,8,-9,f,theme.accent);return}
    if(r.id==='meeting'){
@@ -87,12 +87,12 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
   const f=r.floor,theme=kit.theme,meeting=['meeting','council'].includes(r.id);
   g.userData.officeType=meeting?'conference':'staff-office';g.userData.workSeats=meeting?8:6;
   // Neutral commercial finishes, wall-mounted department board and storage.
-  box(g,'#edf0ee',0,.08,-3,23.5,.02,19.5);
-  for(let x=-10;x<=10;x+=2)for(let z=-12;z<=6;z+=2){box(g,'#d4dbd8',x,.099,z,.018,.012,2);box(g,'#d4dbd8',x,.099,z,2,.012,.018)}
-  box(g,'#d7e0dd',0,.102,-3,4.2,.012,19);
-  kit.shelf(g,9.6,-10.8,f,'#77958b');kit.cabinet(g,-9.6,-10.8);
-  kit.fileCabinet(g,-6.8,-11.5,f);kit.shelf(g,-3.8,-11.5,f,'#7c9488');
-  box(g,'#334d52',3.2,3.7,-12.55,7.2,2.25,.12);sign(g,meeting?'회의 · 보고':r.name+' · 업무 현황',3.2,3.8,-12.45,6.7,.8);
+  box(g,'#edf0ee',0,.08,-4,31.5,.02,25.5);
+  for(let x=-14;x<=14;x+=2)for(let z=-16;z<=8;z+=2){box(g,'#d4dbd8',x,.099,z,.018,.012,2);box(g,'#d4dbd8',x,.099,z,2,.012,.018)}
+  box(g,'#d7e0dd',0,.102,-4,6,.012,25);
+  kit.shelf(g,13,-15.2,f,'#77958b');kit.cabinet(g,-13,-15.2);
+  kit.fileCabinet(g,-9.8,-15.5,f);kit.shelf(g,-6.8,-15.5,f,'#7c9488');
+  box(g,'#334d52',3.2,3.7,-16.55,7.2,2.25,.12);sign(g,meeting?'회의 · 보고':r.name+' · 업무 현황',3.2,3.8,-16.45,6.7,.8);
   if(meeting){
    kit.desk(g,0,-3,5.6,8.5,f);
    for(const z of [-6,-3,0]){kit.chair(g,-4.2,z,-Math.PI/2);kit.chair(g,4.2,z,Math.PI/2)}
@@ -101,20 +101,21 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
    for(const z of [-5.8,-3,-.2]){box(g,'#353e44',-1.6,1.9,z,.9,.11,.6);box(g,'#e2e9e4',1.6,1.82,z,.8,.03,.6)}
    if(!r.vacant)documentProp(g,r,0,-2.3,0,1.83,{x:-5.8,z:1.5});
   }else{
-   for(const x of [-5.4,5.4])for(const z of [-8,-3,2]){
+   for(const x of [-7,7])for(const z of [-11,-4,3]){
     kit.desk(g,x,z,4.8,1.8,f);kit.chair(g,x,z+1.9,Math.PI);kit.monitor(g,x,z-.25);
     box(g,'#a5bcb4',x,2.05,z-.94,4.8,.9,.075); // low acoustic screen, no aisle obstruction
     box(g,'#f0f3ed',x-1.6,1.8,z+.25,.75,.04,.55);
     box(g,'#607d78',x+1.8,1.95,z-.3,.3,.5,.45);
    }
-   if(!r.vacant)documentProp(g,r,0,-3.25,2.2,1.83,{x:-1.5,z:2.3});
+   if(!r.vacant)documentProp(g,r,0,-4.85,3.2,1.83,{x:-3.1,z:3.3});
    if(['민원여권과','세정과','징수과'].includes(r.name)){
     // Short service counter along the outer wall; the entrance/central aisle stays open.
-    kit.desk(g,-9.6,-2,1.5,5.4,f);sign(g,'민원 상담',-9.6,2.6,-1.9,1.4,.5);
+    kit.desk(g,-13,-6,1.5,5.4,f);sign(g,'민원 상담',-13,2.6,-5.9,1.4,.5);
    }
   }
-  kit.plant(g,10.3,4.8);
-  if(!r.vacant)documentProp(g,r,1,9.6,-10.15,1.5,{x:9.6,z:-8.5});
+  kit.locker(g,-13,1.5,f,theme.accent);kit.plant(g,13.5,6.5);
+  sign(g,'개인 사물함',-13,4.65,2.15,3.7,.55);
+  if(!r.vacant)documentProp(g,r,1,13,-14.55,1.5,{x:13,z:-12.9});
  }
  function makeStairs(g,f){
   const stair=new T.Group();stair.name='central-staircase';stair.userData.propKind='stairs';g.add(stair);
@@ -142,7 +143,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
   for(const x of [-2.17,0,2.17])obstacles[f].push({x,z:0,w:.1,d:9.8});
  }
  function drawFloor2D(c,f){
-  for(const {r,kit}of roomKits){if(r.floor!==f)continue;const p=roomPose(r);c.save();c.translate(p.x,p.z);c.rotate(-p.yaw);c.scale(ROOM_SCALE,ROOM_SCALE);c.fillStyle=theme.floor;c.fillRect(-12,-13,24,20);c.strokeStyle=r.color;c.lineWidth=.28;c.strokeRect(-12,-13,24,20);kit.draw2D(c,f);c.restore()}
+  for(const {r,kit}of roomKits){if(r.floor!==f)continue;const p=roomPose(r);c.save();c.translate(p.x,p.z);c.rotate(-p.yaw);c.scale(ROOM_SCALE,ROOM_SCALE);c.fillStyle=theme.floor;c.fillRect(-layout.halfWidth,layout.back,layout.halfWidth*2,layout.front-layout.back);c.strokeStyle=r.color;c.lineWidth=.28;c.strokeRect(-layout.halfWidth,layout.back,layout.halfWidth*2,layout.front-layout.back);kit.draw2D(c,f);c.restore()}
   for(const x of [-STAIR_X,STAIR_X]){c.fillStyle='#c0cdc0';c.fillRect(x-.95,-4.4,1.9,8.8);c.strokeStyle='#6c8775';c.lineWidth=.06;for(let i=0;i<=16;i++){c.beginPath();c.moveTo(x-.95,-4.4+i*.55);c.lineTo(x+.95,-4.4+i*.55);c.stroke()}}
   c.fillStyle='#315a4a';c.font='1px sans-serif';c.textAlign='center';c.fillText('중앙 계단',0,7);
  }
@@ -152,7 +153,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
  function setBuilding(id,found=[]){building=id;for(const t of targets){t.id=documentId(id,t.room,t.index);t.mesh.visible=!found.includes(t.id);t.mesh.userData.documentId=t.id;t.mesh.traverse(o=>o.userData.documentId=t.id)}}
  function animate(t,player=CORRIDOR_SPAWN,floor=0,dt=.016,overview=false){for(const {r,kit}of roomKits)kit.animate(roomLocal(r,player.x,player.z),floor,dt,overview);for(const item of targets)if(item.mesh.visible){item.mesh.children.at(-1).rotation.z=t*.7;item.mesh.children.at(-1).material.opacity=.45+Math.sin(t*2)*.18}}
  function dispose(){const gs=new Set(),ms=new Set(),ts=new Set();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)gs.add(o.geometry);if(o.material)for(const m of(Array.isArray(o.material)?o.material:[o.material])){ms.add(m);if(m.map)ts.add(m.map)}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose());roomKits.forEach(({kit})=>kit.dispose());root.removeFromParent()}
- return {theme,drawFloor2D,root,floors,obstacles,targets,roomDoors,stairTargets,officeSlots,setFloor,setOverview,setBuilding,animate,dispose,
+ return {theme,bounds:{x:layout.halfX,z:layout.halfZ},corridorSpawn:layout.spawn,gateZ:layout.gateZ,drawFloor2D,root,floors,obstacles,targets,roomDoors,stairTargets,officeSlots,setFloor,setOverview,setBuilding,animate,dispose,
  heightAt:(x,z,f)=>stairHeight(x,z,f,levelCount),stairTransition:(x,z,f)=>stairTransition(x,z,f,levelCount),
- allowed:(x,z,f)=>indoorAllowed(x,z,obstacles[f]),spawn:roomPoint(ROOMS.find(r=>r.id==='meeting')||ROOMS[0],0,3.5)};
+ allowed:(x,z,f)=>indoorAllowed(x,z,obstacles[f]),spawn:roomPoint(ROOMS.find(r=>r.id==='meeting')||ROOMS[0],0,layout.front-3.5)};
 }
