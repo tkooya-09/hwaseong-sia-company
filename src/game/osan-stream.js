@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
 import {MAIN_ROAD} from './hwaseong-map.js';
-import {toWorld} from './layout.js';
+import {MAP,toWorld} from './layout.js';
 import {DONGTAN_STREETS,distanceToSegments} from './dongtan-streets.js';
 // Schematic game watercourse: increasing map Y is south / down the map.
 export const OSAN_POINTS=[[1040,230],[1042,370],[1042,430],[990,500],[995,600],[1020,710]];
@@ -20,7 +20,7 @@ export function createStream({town,group,box,label,landmarks}){
  const p=group(0,0);p.name='osan-stream-bridges';
  for(const c of crossings){
   const b=group(c.x,c.y);b.name='stone-bridge-'+crossings.indexOf(c);b.userData.crossing=c.name;
-  const length=c.halfLength*.36,width=c.halfWidth*.36;
+  const length=c.halfLength*2*MAP.scale,width=c.halfWidth*2*MAP.scale;
   box(b,'#999b91',0,.09,0,length,.18,width);
   // Flush approaches and staggered granite paving keep walking continuous.
   for(let x=-length/2+.38,row=0;x<length/2;x+=.78,row++)for(let z=-width/2+.3;z<width/2;z+=.62){const slab=box(b,(row+Math.round(z*10))%3?'#c5c4b7':'#b3b5ad',x,.195,z,.75,.035,.59);slab.userData.stonePaving=true}

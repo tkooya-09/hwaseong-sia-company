@@ -7,7 +7,7 @@ import {baseMap,drawCityOutline,onLand,inside,JEBU,REGIONS,DOCK,distanceToRoad} 
 import {createCameraVisibility} from "./camera-visibility.js";
 import * as T from "./three.module.js";
 import {roundedBoxGeometry,softRoofGeometry} from "./soft-shapes.js";
-import {MAP,ROAD_BRANCHES,LABELS,readLayout,toWorld,toMap,traceSpine,spinePoints} from "./layout.js";
+import {OUTDOOR_BUILDING_SCALE,MAP,ROAD_BRANCHES,LABELS,readLayout,toWorld,toMap,traceSpine,spinePoints} from "./layout.js";
 
 import {createArchitectureKit} from './city-architecture.js';
 import {drawDongtanStreets,onDongtanStreet,overlapsObstacle} from './dongtan-streets.js';
@@ -25,6 +25,12 @@ export function createLandscape(scene,storage){
  const orb=(p,c,x,y,z,w,h,d)=>mesh(p,ball,c,x,y,z,w,h,d);
  function group(x,y,parent=town){const p=new T.Group(),v=toWorld(x,y);p.position.set(v.x,0,v.z);parent.add(p);return p}
  function block(x,y,w,d,h=8){const v=toWorld(x,y),b={x:v.x,z:v.z,w:w/2,d:d/2,h};obstacles.push(b);if(h>3)cameraBlocks.push(b)}
+ // Resize a complete structure and its interaction geometry about the same origin.
+ function beginStructure(p){const obstacleStart=obstacles.length,doorStart=doors.length,landmarkStart=landmarks.length;return ()=>{
+  const s=OUTDOOR_BUILDING_SCALE,c=p.position;p.scale.multiplyScalar(s);p.userData.outdoorBuildingScale=s;
+  for(const b of obstacles.slice(obstacleStart)){b.x=c.x+(b.x-c.x)*s;b.z=c.z+(b.z-c.z)*s;for(const k of ['w','d','h','r','rx','rz','minY'])if(Number.isFinite(b[k]))b[k]*=s}
+  for(const d of [...doors.slice(doorStart),...landmarks.slice(landmarkStart)]){d.x=c.x+(d.x-c.x)*s;d.z=c.z+(d.z-c.z)*s}
+ }}
  function roundBlock(x,y,r,h=0){const v=toWorld(x,y);obstacles.push({x:v.x,z:v.z,r,h})}
  function label(p,text,x,y,z,width=7,color='#275b54'){
   if(width>=6||['용주사','융건릉','지하역 출입구'].includes(text)){if(text==='지하역 출입구')return;labelAnchors.push({parent:p,text,x,y,z,region:REGIONS.some(r=>r[0]===text)||['제부도','궁평항','전곡항'].includes(text)});return}
@@ -61,11 +67,11 @@ export function createLandscape(scene,storage){
  // The ground continues into a landscape instead of ending at a raised slab.
  // Harbor boardwalk, scaled for the game's expanded coast.
  for(let y=545;y<590;y+=7){const p=group(205,y);box(p,'#d5b888',0,.09,0,4,.18,1.22)}
- function civic(o){const p=group(o.x,o.y),i=o.index;p.userData.entryKey=o.key;
+ function civic(o){const p=group(o.x,o.y),i=o.index,finish=beginStructure(p);p.userData.entryKey=o.key;
   if(i===0){
    const model=buildPhotoBuilding(p,'cityhall',{box,orb,label});
    for(const b of model.blocks)block(o.x+b.x/MAP.scale,o.y+b.z/MAP.scale,b.w,b.d,b.h);
-   const v=toWorld(o.x,o.y);doors.push({key:o.key,label:o.label,index:i,x:v.x+model.entrance.x,z:v.z+model.entrance.z,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y,kind:'mission'});return;
+   const v=toWorld(o.x,o.y);doors.push({key:o.key,label:o.label,index:i,x:v.x+model.entrance.x,z:v.z+model.entrance.z,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y,kind:'mission'});finish();return;
   }
   if(i===2){
    p.name='hwaseong-sports-complex';
@@ -77,23 +83,24 @@ export function createLandscape(scene,storage){
    const circle=new T.Mesh(new T.TorusGeometry(.75,.025,4,32),mat('#f6f4df'));circle.rotation.x=-Math.PI/2;circle.position.y=.35;p.add(circle);
    for(const x of [-5.6,5.6])for(const z of [-3.5,3.5]){mesh(p,tube,'#718188',x,3.2,z,.075,6.4,.075);box(p,'#fff5cb',x,6.35,z,1.3,.5,.18)}
    box(p,'#41636b',0,1.4,4.4,5.2,2.8,.6);label(p,'화성종합경기타운',0,2.25,4.8,9,'#345e77');
-   block(o.x,o.y,13,10,6.6);const v=toWorld(o.x,o.y);doors.push({key:o.key,label:o.label,index:i,x:v.x,z:v.z+7,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y,kind:'mission'});return;
+   block(o.x,o.y,13,10,6.6);const v=toWorld(o.x,o.y);doors.push({key:o.key,label:o.label,index:i,x:v.x,z:v.z+7,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y,kind:'mission'});finish();return;
   }
   const {w,d,h}=architecture.civic(p,i);
   label(p,o.label,0,Math.min(h-1,4.8),d/2+.22,i===8||i===10?6.4:8.2,'#3e666c');
   block(o.x,o.y,w,d,h);const v=toWorld(o.x,o.y);doors.push({key:o.key,label:o.label,index:i,x:v.x,z:v.z+d/2+2.3,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y,kind:'mission'});
-  lamp(o.x-w/MAP.scale/2-7,o.y+20);flowers(o.x+w/MAP.scale/2+9,o.y+20,i%2?'#d6acb2':'#d8c7a1');
+  lamp(o.x-w/MAP.scale/2-7,o.y+20);flowers(o.x+w/MAP.scale/2+9,o.y+20,i%2?'#d6acb2':'#d8c7a1');finish();
  }
  missionObjects.forEach(civic);
  const descriptions={temple:'정조의 효심과 사도세자 추모의 역사를 지닌 용주사를 테마로 한 전통 건축입니다. 기와 처마·단청·창호를 표현한 게임 모형으로, 실제 건축의 정밀 복원은 아닙니다.',fortress:'서신면 구봉산의 화성 당성을 테마로 한 산성입니다. 클릭하면 당항성과의 관계와 역사 안내를 볼 수 있어요. 게임 배치는 실제 위치·축척과 다릅니다.',fossils:'송산의 공룡알 화석과 지질 탐방을 테마로 한 장소예요. 도시 운영에서 탐방로와 화석 보호시설을 관리할 수 있어요.',memorial:'독립운동의 역사와 희생자를 기억하는 제암리 순국 유적이에요. 보존·관람 환경과 역사 해설을 운영할 수 있어요.',goal:'동쪽 동탄에 자리한 꿈의 아파트예요.',gtx:'동탄역은 SRT와 GTX-A를 이용하는 지하역입니다. 게임에서는 출입구와 환승광장으로 표현했어요.',tomb:'융릉과 건릉의 봉분, 전통 건축, 숲길을 테마로 만든 역사 산책 공간이에요.',tower:'서쪽 전곡항·궁평항을 테마로 만든 해안 전망대예요.'};
  let towerNumber=0;
- for(const o of layout){const p=group(o.x,o.y),v=toWorld(o.x,o.y);
+ for(const o of layout){const p=group(o.x,o.y),v=toWorld(o.x,o.y),finish=beginStructure(p);
+  const isStructure=['office','fortress','fossils','memorial','goal','gtx','temple','tomb','tower','house','agcenter'].includes(o.type);
   if(REGIONAL_PLACES[o.type]){buildRegionalPlace(o,p,{architecture,box,orb,block,label});landmarks.push({key:o.type+'-place',label:REGIONAL_PLACES[o.type].name,kind:'landmark',x:v.x,z:v.z+8,mapX:o.x,mapY:o.y,description:REGIONAL_PLACES[o.type].description});
   }else if(o.type==='office'){
    p.name=o.id;p.userData.entryKey=o.id;
    if(o.id==='ai-center'){
     const model=buildPhotoBuilding(p,'ai-center',{box,orb,label});for(const b of model.blocks)block(o.x+b.x/MAP.scale,o.y+b.z/MAP.scale,b.w,b.d,b.h);
-    doors.push({key:o.id,label:o.name,kind:'office',x:v.x+model.entrance.x,z:v.z+model.entrance.z,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y});continue;
+    doors.push({key:o.id,label:o.name,kind:'office',x:v.x+model.entrance.x,z:v.z+model.entrance.z,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y});finish();continue;
    }
    architecture.building(p,{w:7.6,d:5.6,h:o.id==='ai-center'?6.8:5,style:'glass'});architecture.canopy(p,4.2,2,3.4,2.8);architecture.storefront(p,3.5,2.88);block(o.x,o.y,7.6,5.6,7);label(p,o.name,0,7.8,0,8);doors.push({key:o.id,label:o.name,kind:'office',x:v.x,z:v.z+4.5,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y});
   }else if(o.type==='fortress'){
@@ -148,6 +155,7 @@ export function createLandscape(scene,storage){
   else if(o.type==='house'){box(p,'#efe0c1',0,2,0,5,4,4);mesh(p,roof,'#d8977e',0,5,0,4.1,2.5,3.4);box(p,'#6c9ca5',-1.2,2,2.05,1,1.3,.1);box(p,'#92765b',.8,1.1,2.05,1,2.2,.1);block(o.x,o.y,5.5,4.5,6)}
   else if(o.type==='worker'&&o.kind==='farm'){for(let row=0;row<5;row++){box(p,'#947351',0,.06,-2+row*.8,4,.12,.45);for(let j=0;j<6;j++)orb(p,'#90b867',-1.7+j*.65,.27,-2+row*.8,.23,.22,.23)}}
   if(['goal','gtx','tomb','tower','fossils','memorial','fortress','temple'].includes(o.type)){const names={temple:'용주사',fortress:'화성 당성(당항성)',fossils:'고정리 공룡알화석산지',memorial:'제암리 3·1운동 순국 유적',goal:'동탄 신도시 아파트',gtx:'동탄역 · SRT / GTX-A',tomb:'융건릉',tower:o.name||'해안 전망대 '+(o.type==='tower'?++towerNumber:'')};p.userData.entryKey=o.type+'-'+landmarks.length;landmarks.push({key:o.type+'-'+landmarks.length,label:names[o.type],kind:'landmark',x:v.x,z:v.z+(o.type==='tower'?3.5:6.5),mapX:o.x,mapY:o.y,description:descriptions[o.type]})}
+  if(isStructure)finish();
  }
  const stream=createStream({town,group,box,label,landmarks});
  // Additional planting follows the original roads and keeps all entrances clear.
@@ -158,12 +166,12 @@ export function createLandscape(scene,storage){
  // Regional signboards are visible from the opening city overview.
  for(const [name,x,y] of REGIONS){const p=group(x,y);label(p,name,0,2.8,0,10,'#356c5e')}
  for(const [name,x,y] of [['제부도',77,485],['궁평항',205,615],['전곡항',150,300]]){const p=group(x,y);label(p,name,0,3,0,8,'#3c7f91')}
- const details=createCityDetails({scene,town,architecture,group,block,label,lamp,tree});
+ const details=createCityDetails({scene,town,architecture,group,block,label,lamp,tree,beginStructure});
  const naturalContext=createNaturalSurroundings({scene,town,groundCanvas,tree,flowers,obstacles,doors,landmarks});
  const start=toWorld(1000,390);
  town.updateMatrixWorld(true);const sceneLabels=labelAnchors.map(a=>{const v=a.parent.localToWorld(new T.Vector3(a.x,a.y,a.z)),bounds=new T.Box3().setFromObject(a.parent);return {text:a.text,region:a.region,x:v.x,z:v.z,y:Math.max(v.y,bounds.isEmpty()?v.y:bounds.max.y+.65)}});
  // The ceremonial gate is visual geometry, not a solid pedestrian wall.
- const gate=toWorld(895,285);cameraBlocks.push({x:gate.x,z:gate.z+4,w:4.1,d:.7,minY:4.05,h:4.95});for(const side of [-1,1])cameraBlocks.push({x:gate.x+side*3.4,z:gate.z+4,w:.25,d:.25,minY:0,h:4.8});
+ const gate=toWorld(895,285),bs=OUTDOOR_BUILDING_SCALE;cameraBlocks.push({x:gate.x,z:gate.z+4*bs,w:4.1*bs,d:.7*bs,minY:4.05*bs,h:4.95*bs});for(const side of [-1,1])cameraBlocks.push({x:gate.x+side*3.4*bs,z:gate.z+4*bs,w:.25*bs,d:.25*bs,minY:0,h:4.8*bs});
  // Batch repeated meshes to keep the enlarged landscape inexpensive to draw.
  town.traverse(o=>{if(!o.isMesh)return;let p=o;while(p&&!p.userData.entryKey)p=p.parent;if(p)o.userData.entryKey=p.userData.entryKey});
  const visibility=createCameraVisibility(sightTrees);town.updateMatrixWorld(true);const batches=new Map();town.traverse(o=>{if(!o.isMesh||o.material.map||o.parent?.name==='osan-water-flow')return;const k=o.geometry.uuid+o.material.uuid+(o.userData.sightTree!==undefined?':tree':'');if(!batches.has(k))batches.set(k,[]);batches.get(k).push(o)});
@@ -174,5 +182,5 @@ export function createLandscape(scene,storage){
  function animate(t,reduced){stream.animate(t,reduced);details.animate(t,reduced);if(reduced)return;for(const w of water){const a=w.mesh.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=w.base[i*3],z=w.base[i*3+2];a.array[i*3+1]=w.base[i*3+1]+Math.sin(x*.6+z*.25+t*1.25)*(w.ocean?.035:.018)}a.needsUpdate=true}boats.forEach((b,i)=>{b.position.y=.15+Math.sin(t*1.2+i)*.07;b.rotation.z=Math.sin(t+i)*.035});clouds.forEach((c,i)=>{c.position.x+=Math.sin(t*.02+i)*.0008})}
  function region(x,z){const p=toMap(x,z);if(inside(p.x,p.y,JEBU))return '제부도 · 서해 바닷길';if(p.x<270)return p.y>480?'궁평항 · 서해안':'전곡항 · 서해안';const near=REGIONS.reduce((a,b)=>Math.hypot(a[1]-p.x,a[2]-p.y)<Math.hypot(b[1]-p.x,b[2]-p.y)?a:b);return near[0]+' · 화성 탐험길'}
 
- return {naturalContext,sceneLabels,setNight:night=>{architecture.setNight(night);details.setNight(night)},dock:toWorld(DOCK.x,DOCK.y),bounds:{minX:-119,maxX:119,minZ:-88,maxZ:88},isWater:(x,z)=>{const p=toMap(x,z);return (p.x<280&&!onLand(p.x,p.y))||inStreamWater(p.x,p.y)},visibility,layout,treasurePlants,tacticalTrees,doors,landmarks,obstacles,cameraBlocks,start:safeSpawn(start),allowed,safeSpawn,animate,region,groundCanvas};
+ return {naturalContext,sceneLabels,setNight:night=>{architecture.setNight(night);details.setNight(night)},dock:toWorld(DOCK.x,DOCK.y),bounds:{minX:(12-MAP.width/2)*MAP.scale,maxX:(MAP.width/2-12)*MAP.scale,minZ:(12-MAP.height/2)*MAP.scale,maxZ:(MAP.height/2-12)*MAP.scale},isWater:(x,z)=>{const p=toMap(x,z);return (p.x<280&&!onLand(p.x,p.y))||inStreamWater(p.x,p.y)},visibility,layout,treasurePlants,tacticalTrees,doors,landmarks,obstacles,cameraBlocks,start:safeSpawn(start),allowed,safeSpawn,animate,region,groundCanvas};
 }
