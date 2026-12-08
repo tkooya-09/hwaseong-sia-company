@@ -1,3 +1,4 @@
+import {buildPhotoBuilding} from './photo-buildings.js';
 import {inDistrictLawn} from './district-plan.js';
 import {REGIONAL_PLACES,buildRegionalPlace} from './regional-places.js';
 import {nearStream,inStreamWater,paintStream,createStream} from './osan-stream.js';
@@ -61,6 +62,11 @@ export function createLandscape(scene,storage){
  // Harbor boardwalk, scaled for the game's expanded coast.
  for(let y=545;y<590;y+=7){const p=group(205,y);box(p,'#d5b888',0,.09,0,4,.18,1.22)}
  function civic(o){const p=group(o.x,o.y),i=o.index;p.userData.entryKey=o.key;
+  if(i===0){
+   const model=buildPhotoBuilding(p,'cityhall',{box,orb,label});
+   for(const b of model.blocks)block(o.x+b.x/MAP.scale,o.y+b.z/MAP.scale,b.w,b.d,b.h);
+   const v=toWorld(o.x,o.y);doors.push({key:o.key,label:o.label,index:i,x:v.x+model.entrance.x,z:v.z+model.entrance.z,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y,kind:'mission'});return;
+  }
   if(i===2){
    p.name='hwaseong-sports-complex';
    mesh(p,tube,'#b78a70',0,.12,0,6.3,.24,4.6);
@@ -84,7 +90,12 @@ export function createLandscape(scene,storage){
  for(const o of layout){const p=group(o.x,o.y),v=toWorld(o.x,o.y);
   if(REGIONAL_PLACES[o.type]){buildRegionalPlace(o,p,{architecture,box,orb,block,label});landmarks.push({key:o.type+'-place',label:REGIONAL_PLACES[o.type].name,kind:'landmark',x:v.x,z:v.z+8,mapX:o.x,mapY:o.y,description:REGIONAL_PLACES[o.type].description});
   }else if(o.type==='office'){
-   p.name=o.id;p.userData.entryKey=o.id;architecture.building(p,{w:7.6,d:5.6,h:o.id==='ai-center'?6.8:5,style:'glass'});architecture.canopy(p,4.2,2,3.4,2.8);architecture.storefront(p,3.5,2.88);block(o.x,o.y,7.6,5.6,7);label(p,o.name,0,7.8,0,8);doors.push({key:o.id,label:o.name,kind:'office',x:v.x,z:v.z+4.5,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y});
+   p.name=o.id;p.userData.entryKey=o.id;
+   if(o.id==='ai-center'){
+    const model=buildPhotoBuilding(p,'ai-center',{box,orb,label});for(const b of model.blocks)block(o.x+b.x/MAP.scale,o.y+b.z/MAP.scale,b.w,b.d,b.h);
+    doors.push({key:o.id,label:o.name,kind:'office',x:v.x+model.entrance.x,z:v.z+model.entrance.z,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y});continue;
+   }
+   architecture.building(p,{w:7.6,d:5.6,h:o.id==='ai-center'?6.8:5,style:'glass'});architecture.canopy(p,4.2,2,3.4,2.8);architecture.storefront(p,3.5,2.88);block(o.x,o.y,7.6,5.6,7);label(p,o.name,0,7.8,0,8);doors.push({key:o.id,label:o.name,kind:'office',x:v.x,z:v.z+4.5,bx:v.x,bz:v.z,mapX:o.x,mapY:o.y});
   }else if(o.type==='fortress'){
    p.name='dangseong-fortress';orb(p,'#78926c',0,0,0,5,.7,3.5);
    for(let i=0;i<24;i++){if(i===5||i===6)continue;const a=i*Math.PI/12,x=Math.cos(a)*4.6,z=Math.sin(a)*3;const wall=box(p,i%2?'#a19b88':'#8c8d80',x,.75,z,1.1,.8,.55);wall.rotation.y=-a+Math.PI/2}

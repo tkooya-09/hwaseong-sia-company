@@ -6,6 +6,6 @@ export const ROAD_BRANCHES=[{"key": "birth", "x": 550, "y": 367}, {"key": "schoo
 export const LABELS=["화성시청", "봉담 학교", "화성종합경기타운", "병점 웨딩홀", "동탄 도시계획센터", "우정 노인복지관", "장안 행복복지센터", "동탄 자원순환센터", "동탄 여울공원", "제부도 안내소", "동탄호수공원 안내소"];
 export function toWorld(x,y){return {x:(x-MAP.width/2)*MAP.scale,z:(y-MAP.height/2)*MAP.scale}}
 export function toMap(x,z){return {x:x/MAP.scale+MAP.width/2,y:z/MAP.scale+MAP.height/2}}
-export function readLayout(){return BAKED_LAYOUT.map(o=>({...o})).concat({type:'office',id:'ai-center',name:'AI혁신센터',x:660,y:300},{type:'office',id:'gibae',name:'기배동 주민센터',x:840,y:290})}
+export function readLayout(){return BAKED_LAYOUT.map(o=>({...o})).concat({type:'office',id:'ai-center',name:'AI혁신센터',x:405,y:350},{type:'office',id:'gibae',name:'기배동 주민센터',x:840,y:290})}
 export function traceSpine(c){c.beginPath();MAIN_ROAD.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p))}
 export function spinePoints(){return MAIN_ROAD.slice(1).flatMap((b,i)=>{const a=MAIN_ROAD[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/5);return Array.from({length:n},(_,j)=>({x:a[0]+(b[0]-a[0])*j/n,y:a[1]+(b[1]-a[1])*j/n}))}).concat([{x:MAIN_ROAD.at(-1)[0],y:MAIN_ROAD.at(-1)[1]}])}
