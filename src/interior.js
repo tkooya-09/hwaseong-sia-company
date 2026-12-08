@@ -42,7 +42,7 @@ export function createInterior(scene){
    }else{
     desk(g,cx-3,-3,5,2,f);chair(g,cx-3,-5.1,0);monitor(g,cx-3,-3.25);
     desk(g,cx+5,-6,4.2,2,f);chair(g,cx+5,-8,0);monitor(g,cx+5,-6.2);shelf(g,cx-9.5,-9,f,r.color);shelf(g,cx+9.5,2,f,r.color);plant(g,cx-9,3);
-    box(g,'#f8faf3',cx+3,3.25,-12.8,8,2.2,.12);sign(g,r.id==='haida'?'H-AIDA':r.id==='challenge'?'AI · CHALLENGE':r.id==='council'?'SIA · COUNCIL':r.id==='press'?'SIA · PRESS':'MY IDEAS',cx+3,3.5,-12.7,7.5,.85);
+    box(g,'#f8faf3',cx+3,3.25,-12.8,8,2.2,.12);sign(g,r.id==='haida'?'H-AIDA':r.id==='challenge'?'AI · CHALLENGE':r.id==='council'?'SIA · COUNCIL':r.id==='press'?'SIA · PRESS':'SIA · IMPROVEMENT',cx+3,3.5,-12.7,7.5,.85);
     for(let i=0;i<5;i++)box(g,r.color,cx+.3+i*1.2,2.8,-12.6,.8,.13,.04);
     if(r.id==='personal'){box(g,'#94aca0',cx-7,1,0,3,1.3,1.7,true,f);box(g,'#b7c7b5',cx-7,1.6,-.7,3,.7,.3);round(g,'#c8b48f',cx-3,.8,2,1,.12);round(g,'#8e947f',cx-3,.4,2,.06,.8)}
     if(r.id==='press'){box(g,'#263d49',cx-8,2.2,-10,2.5,1.7,.15);sign(g,'NEWS',cx-8,2.2,-9.9,2,.6)}
