@@ -1,3 +1,4 @@
+import {ROOMS_PER_ZONE,roomLocal} from './interior-layout.js';
 export const BUILDINGS=[
  {id:'cityhall',key:'birth',name:'화성시청',short:'시청',icon:'🏛',color:'#437b72',subtitle:'본관 · 민원동 · 의회동 · 별관',levels:['B1','1F','2F','3F','4F','5F'],entryFloor:2},
  {id:'ai-center',key:'ai-center',name:'AI혁신센터',short:'AI센터',icon:'✳',color:'#497e9d',subtitle:'사진을 반영한 4층 AI혁신센터',levels:['1F','2F','3F','4F'],entryFloor:3},
@@ -66,7 +67,7 @@ const aiOffices=[
  office('transport','교통정책과',3,'교통국','#7dabb9','이동 정책과 교통 체계를 설계','공식 안내 4층'),
  office('ai-lab','AI랩',3,'AI 교육','#99b57f','실습으로 AI 활용 방법을 학습','4층 · 게임용 배치')
 ];
-function assignZones(rooms){const counts={};return rooms.map(r=>{const slot=counts[r.floor]||0;counts[r.floor]=slot+1;return {...r,zone:Math.floor(slot/2),side:slot%2}})}
+function assignZones(rooms){const counts={};return rooms.map(r=>{const slot=counts[r.floor]||0;counts[r.floor]=slot+1;return {...r,zone:Math.floor(slot/ROOMS_PER_ZONE),slot:slot%ROOMS_PER_ZONE,row:Math.floor((slot%ROOMS_PER_ZONE)/2),side:slot%2}})}
 export const BUILDING_ROOMS=Object.fromEntries(BUILDINGS.map(b=>[b.id,assignZones(b.id==='cityhall'?[...cityBase,...cityOffices]:b.id==='ai-center'?[...aiBase,...aiOffices]:BASE_ROOMS.map(r=>({...r,group:'SIA 업무방',location:'게임용 업무 공간'})))]));
 export const ROOMS=BASE_ROOMS; // Backwards compatible catalogue; use roomsFor for a building.
 export const roomsFor=id=>BUILDING_ROOMS[id]||[];
@@ -79,6 +80,6 @@ export function documentId(building,room,index){return `${building}:${room}:${in
 export const ALL_DOCUMENTS=BUILDINGS.flatMap(b=>roomsFor(b.id).flatMap(r=>r.docs.map((d,i)=>({id:documentId(b.id,r.id,i),title:d[0],intro:d[1],steps:d[2].split('|'),building:b.id,buildingName:b.name,room:r.id,roomName:r.name,floor:r.floor,zone:r.zone,icon:r.icon,index:i}))));
 export const TOTAL_ROOMS=Object.values(BUILDING_ROOMS).reduce((n,rooms)=>n+rooms.length,0);
 export const OFFICIAL_DEPARTMENT_COUNT=cityOffices.length+4;
-export function loadProgress(storage){try{const raw=JSON.parse(storage.getItem(SAVE_KEY)||'{}'),b=buildingFor(raw.building);return {found:[...new Set((Array.isArray(raw.found)?raw.found:[]).filter(id=>ALL_DOCUMENTS.some(d=>d.id===id)))],building:b?.id||null,floor:b&&Number.isInteger(raw.floor)&&raw.floor>=0&&raw.floor<b.levels.length?raw.floor:0,zone:Number.isInteger(raw.zone)&&raw.zone>=0?raw.zone:0}}catch{return {found:[],building:null,floor:0,zone:0}}}
+export function loadProgress(storage){try{const raw=JSON.parse(storage.getItem(SAVE_KEY)||'{}'),b=buildingFor(raw.building);return {found:[...new Set((Array.isArray(raw.found)?raw.found:[]).filter(id=>ALL_DOCUMENTS.some(d=>d.id===id)))],building:b?.id||null,floor:b&&Number.isInteger(raw.floor)&&raw.floor>=0&&raw.floor<b.levels.length?raw.floor:0,zone:Number.isInteger(raw.zone)&&raw.zone>=0?(raw.layoutVersion===2?raw.zone:Math.floor(raw.zone/3)):0}}catch{return {found:[],building:null,floor:0,zone:0}}}
 export function collect(progress,id){if(!ALL_DOCUMENTS.some(d=>d.id===id)||progress.found.includes(id))return false;progress.found.push(id);return true}
-export function floorRoom(x,z,floor,building='gibae',zone=0){if(z>7)return null;return zoneRooms(building,floor,zone).find(r=>r.side===(x<0?0:1))||null}
+export function floorRoom(x,z,floor,building='gibae',zone=0){return zoneRooms(building,floor,zone).find(r=>{const p=roomLocal(r,x,z);return Math.abs(p.x)<12&&p.z> -13&&p.z<7})||null}

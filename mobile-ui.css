@@ -112,3 +112,18 @@ body.welcome #camera-tools,body.welcome #scene-tools{display:none}
  .scene-label,body.indoors .scene-label,body.indoors .document-label{font-size:13px;min-height:44px;border-width:1px}
 }
 @media(prefers-reduced-motion:reduce){.progress span{transition:none}}
+
+/* Six-office floor: all shortcuts remain available without a taller phone HUD. */
+#zone-tools.six-rooms .room-directory{grid-template-columns:repeat(3,minmax(0,1fr))}
+#zone-tools .vacant-room{display:grid;place-items:center;min-height:44px;padding:7px;font-size:11px;color:#88978c;background:#f2f5ed;border-radius:10px}
+#view-tools #stairs-up,#view-tools #stairs-down{font-size:10px;line-height:1.3;padding:4px}
+.scene-label.stair-label{border-color:#c4a25f;background:#fff9e8;color:#675129}
+@media(max-width:700px) and (min-height:541px){
+ #zone-tools.six-rooms{grid-template-columns:32px minmax(0,1fr) 32px;grid-template-rows:auto 14px}
+ #zone-tools.six-rooms #zone-prev{grid-column:1;grid-row:1}#zone-tools.six-rooms #zone-next{grid-column:3;grid-row:1}
+ #zone-tools.six-rooms .room-directory{grid-column:2;grid-row:1;display:flex;gap:5px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#b7cdbb transparent}
+ #zone-tools.six-rooms .room-directory button,#zone-tools.six-rooms .vacant-room{flex:0 0 122px;scroll-snap-align:start;min-height:44px;grid-column:auto;grid-row:auto}
+ #zone-tools.six-rooms .room-directory b{font-size:12px}
+ #zone-tools.six-rooms .zone-heading>span{grid-column:1/-1}
+ body.first-person #zone-tools.six-rooms .room-directory{display:none}
+}
