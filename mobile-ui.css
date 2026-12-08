@@ -127,3 +127,12 @@ body.welcome #camera-tools,body.welcome #scene-tools{display:none}
  #zone-tools.six-rooms .zone-heading>span{grid-column:1/-1}
  body.first-person #zone-tools.six-rooms .room-directory{display:none}
 }
+/* Keep stair actions beside zoom controls, clear of the floor selector. */
+@media(min-width:701px) and (min-height:541px){
+ #view-tools #stairs-up,#view-tools #stairs-down{position:fixed;right:76px;width:72px;min-height:44px}
+ #view-tools #stairs-up{top:94px}#view-tools #stairs-down{top:143px}
+}
+@media(max-height:540px){
+ #view-tools #stairs-up,#view-tools #stairs-down{position:fixed;right:120px;width:68px;min-height:44px}
+ #view-tools #stairs-up{top:65px}#view-tools #stairs-down{top:114px}
+}
