@@ -9,3 +9,11 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Geographic view
+
+- MapLibre GL JS 5.24.1: BSD-3-Clause; see `vendor/maplibre-LICENSE.txt`.
+- Leaflet 1.9.4: BSD-2-Clause; see `vendor/leaflet-LICENSE`.
+- Map style and hosting: OpenFreeMap (Liberty), https://openfreemap.org/ ; OpenMapTiles attribution https://openmaptiles.org/ . Style acquired 2026-12-08.
+- Geographic data: © OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright . Map tiles and attribution served from provider endpoints; no bulk download.
+- Elevation tiles: © Mapterhorn, underlying source credits and licences at https://mapterhorn.com/attribution/ . DEM rendered without vertical exaggeration.

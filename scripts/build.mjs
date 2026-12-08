@@ -3,3 +3,7 @@ import fs from 'node:fs';
 const result=await build({entryPoints:['src/company.js'],bundle:true,minify:true,format:'iife',target:'es2020',outfile:'company.js',metafile:true,legalComments:'eof'});
 fs.writeFileSync('build-meta.json',JSON.stringify(result.metafile));
 console.log('Built Hwaseong SIA Company');
+
+await build({entryPoints:['src/twin.js'],bundle:true,minify:true,format:'iife',target:'es2020',outfile:'twin.js',legalComments:'eof'});
+fs.mkdirSync('vendor',{recursive:true});
+for(const [src,dest] of [['maplibre-gl/dist/maplibre-gl.js','maplibre-gl.js'],['maplibre-gl/dist/maplibre-gl.css','maplibre-gl.css'],['maplibre-gl/LICENSE.txt','maplibre-LICENSE.txt'],['leaflet/dist/leaflet.js','leaflet.js'],['leaflet/dist/leaflet.css','leaflet.css'],['leaflet/LICENSE','leaflet-LICENSE']])fs.copyFileSync('node_modules/'+src,'vendor/'+dest);
