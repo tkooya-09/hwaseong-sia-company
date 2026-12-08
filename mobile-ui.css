@@ -136,3 +136,21 @@ body.welcome #camera-tools,body.welcome #scene-tools{display:none}
  #view-tools #stairs-up,#view-tools #stairs-down{position:fixed;right:120px;width:68px;min-height:44px}
  #view-tools #stairs-up{top:65px}#view-tools #stairs-down{top:114px}
 }
+
+/* A stable cutaway overview: three offices left, stairs, three offices right. */
+body.floor-overview #zone-tools .room-directory{display:none}
+body.floor-overview #zone-tools{padding:4px 8px}
+body.floor-overview #zone-tools .zone-heading{margin:0}
+body.floor-overview .overview-room-label{white-space:normal;overflow-wrap:anywhere;line-height:1.3;font-size:12px;padding:4px 7px;min-height:44px;background:#fcfff9f2;color:#264e42;border:1px solid #86a99b;box-shadow:0 2px 10px #254b3520}
+body.floor-overview .overview-room-label:disabled{opacity:.7;cursor:default}
+body.floor-overview .stair-label{font-size:11px;padding:4px;min-height:44px;white-space:normal;line-height:1.2}
+#floor-overview[aria-pressed=true]{background:#e4efe6;color:#2d6052;border-color:#9fbeaa}
+@media(max-width:700px) and (min-height:541px){
+ #camera-tools{max-width:none;gap:6px;right:12px}
+ #camera-tools #floor-overview{font-size:11px;padding:8px 10px;border-radius:22px;min-height:44px}
+ body.floor-overview #zone-tools.six-rooms{display:block}
+ body.floor-overview #zone-tools .zone-heading{display:flex;align-items:center;justify-content:space-between}
+ body.floor-overview #zone-tools .zone-heading>span{font-size:11px}
+ body.floor-overview #zone-tools .zone-heading button{min-height:36px}
+ body.floor-overview .overview-room-label{font-size:11px}
+}

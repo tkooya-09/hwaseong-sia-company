@@ -15,8 +15,16 @@ Object.defineProperty(w,'innerWidth',{value:393,configurable:true});Object.defin
 const {ALL_DOCUMENTS,BUILDINGS,BASE_ROOMS,roomsFor,loadProgress,collect,SAVE_KEY}=await import('../src/company-data.js');
 assert.equal(ALL_DOCUMENTS.length,204);assert.equal(new Set(ALL_DOCUMENTS.map(d=>d.id)).size,204);
 for(const b of BUILDINGS)for(const r of BASE_ROOMS)for(let i=0;i<2;i++)assert(ALL_DOCUMENTS.some(d=>d.id===`${b.id}:${r.id}:${i}`),'legacy collection ID preserved');
+const {floorViewport}=await import('../src/floor-view.js');
+function assertFloorView(){
+ assert(w.document.body.classList.contains('floor-overview'),'whole floor view remains active');
+ assert.equal([...w.document.querySelectorAll('.overview-room-label')].filter(b=>!b.hidden).length,6,'all six room names visible together');
+ const vp=floorViewport(w.innerWidth,w.innerHeight);w.__camera.updateMatrixWorld();
+ for(const x of [-18,18])for(const z of [-28,28])for(const y of [-4.5,6]){const p=w.__camera.position.clone().set(x,y,z).project(w.__camera),px=(p.x+1)*w.innerWidth/2,py=(1-p.y)*w.innerHeight/2;assert(px>=vp.left&&px<=vp.right&&py>=vp.top&&py<=vp.bottom,'whole floor fits clear screen area '+w.innerWidth+'x'+w.innerHeight)}
+}
 for(const building of BUILDINGS){
  el('explore').click();assert.equal(w.document.querySelectorAll('[data-building]').length,4);w.document.querySelector(`[data-building="${building.id}"]`).click();el('go-entrance').click();step();assert.equal(w.__scene.name,'hwaseong-outdoors');el('interact').click();step();assert.equal(w.__scene.name,'sia-interior');const hero=w.__scene.getObjectByName('koriyo');assert(hero);assert(el('room-name').textContent.includes('회의실'));
+ for(const [width,height]of [[320,640],[393,852],[1363,936],[852,393]]){Object.defineProperty(w,'innerWidth',{value:width,configurable:true});Object.defineProperty(w,'innerHeight',{value:height,configurable:true});w.dispatchEvent(new w.Event('resize'));step(2);assertFloorView()}Object.defineProperty(w,'innerWidth',{value:393,configurable:true});Object.defineProperty(w,'innerHeight',{value:852,configurable:true});w.dispatchEvent(new w.Event('resize'));step();
  // Compact mobile launchers keep only one utility menu open at a time.
  el('floor-picker').click();assert.equal(el('floor-picker').getAttribute('aria-expanded'),'true');
  el('view-toggle').click();assert.equal(el('floor-picker').getAttribute('aria-expanded'),'false');assert.equal(el('view-toggle').getAttribute('aria-expanded'),'true');
@@ -26,9 +34,9 @@ for(const building of BUILDINGS){
  el('view-toggle').click();el('explore').click();assert.equal(el('view-toggle').getAttribute('aria-expanded'),'false');el('panel-close').click();
  // Restore the meeting-room spawn before the existing movement scenarios.
  el('exit').click();el('explore').click();w.document.querySelector(`[data-building="${building.id}"]`).click();el('enter-building').click();step();
- const model=w.__scene.getObjectByName('sia-dollhouse');for(const f of model.children){assert.equal(f.children.filter(o=>Number.isInteger(o.userData.roomSlot)).length,6,'six physical offices on every floor');assert(f.getObjectByName('central-staircase'),'central staircase on every floor')}assert(model.userData.interiorTheme,'building material theme');const kinds=new Set();model.traverse(o=>{if(o.userData.propKind)kinds.add(o.userData.propKind)});for(const kind of ['desk','chair','window','tree','door','monitor','shelf'])assert(kinds.has(kind),'shared 3D prop '+kind);
+ const model=w.__scene.getObjectByName('sia-dollhouse');for(const f of model.children){assert.equal(f.children.filter(o=>Number.isInteger(o.userData.roomSlot)).length,6,'six physical offices on every floor');assert.equal(f.children.filter(o=>Number.isInteger(o.userData.roomSlot)&&o.position.x<0).length,3,'three offices left');assert.equal(f.children.filter(o=>Number.isInteger(o.userData.roomSlot)&&o.position.x>0).length,3,'three offices right');assert(f.getObjectByName('central-staircase'),'central staircase on every floor')}assert(model.userData.interiorTheme,'building material theme');const kinds=new Set();model.traverse(o=>{if(o.userData.propKind)kinds.add(o.userData.propKind)});for(const kind of ['desk','chair','window','tree','door','monitor','shelf'])assert(kinds.has(kind),'shared 3D prop '+kind);
  step(35);const door=model.getObjectByName('floor-'+building.entryFloor).getObjectByName('prop-door'),leaf=door.children.at(-1);assert(Math.abs(leaf.position.x)>2.8,'glass door opens near player');
- const shortcuts=[...w.document.querySelectorAll('[data-room-shortcut]')];assert(shortcuts.length>=1&&shortcuts.length<=6);assert(!el('zone-tools').hidden,'directory stays visible on single-zone floors');const targetRoom=roomsFor(building.id).find(r=>r.id===shortcuts[1].dataset.roomShortcut);shortcuts[1].click();step(650);assert(el('room-name').textContent.includes(targetRoom.name),'directory shortcut reaches the named room');
+ const shortcuts=[...w.document.querySelectorAll('[data-room-shortcut]')];assert(shortcuts.length>=1&&shortcuts.length<=6);assert(!el('zone-tools').hidden,'directory stays visible on single-zone floors');const targetRoom=roomsFor(building.id).find(r=>r.id===shortcuts[1].dataset.roomShortcut);shortcuts[1].click();step(650);assert(el('room-name').textContent.includes(targetRoom.name),'directory shortcut reaches the named room');assertFloorView();
  // First-person camera stays at player eye height, with no avatar occluding it.
  const eye=el('first-person');eye.click();step();
  assert.equal(eye.getAttribute('aria-pressed'),'true');assert(!hero.visible);assert.equal(w.__camera.fov,72);

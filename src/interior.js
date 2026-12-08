@@ -8,7 +8,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
  const definition=buildingFor(buildingId),levelCount=definition.levels.length;
  const ROOMS=roomsFor(buildingId).filter(r=>r.zone===(selectedZones[r.floor]??0));
  const root=new T.Group();root.name='sia-dollhouse';scene.add(root);const floors=[],obstacles=Array.from({length:levelCount},()=>[]),targets=[],roomDoors=[],mats=new Map(),geos=[],textures=[];
- let currentObstacles=obstacles;const roomKits=[],stairTargets=[];
+ let currentObstacles=obstacles;const roomKits=[],stairTargets=[],officeSlots=[];
  const cube=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(1,1,1,12);let building=buildingId;
  const material=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.75}));return mats.get(c)};
  function box(p,c,x,y,z,w,h,d,solid=false,floor=0){const m=new T.Mesh(cube,material(c));m.position.set(x,y,z);m.scale.set(w,h,d);p.add(m);if(solid)currentObstacles[floor].push({x,z,w,d});return m}
@@ -29,6 +29,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
   for(let slot=0;slot<ROOMS_PER_ZONE;slot++){
    const r=occupied.find(r=>r.slot===slot)||{id:'shared-'+f+'-'+slot,name:'공용 사무실',floor:f,slot,side:slot%2,row:Math.floor(slot/2),color:theme.accent,group:'공용 공간',vacant:true};
    const localObstacles=Array.from({length:levelCount},()=>[]),kit=createInteriorKit({buildingId,obstacles:localObstacles});
+   officeSlots.push({...r,...roomPose(r)});
    const pose=roomPose(r),roomGroup=new T.Group();roomGroup.name='office-'+r.id;roomGroup.userData.roomSlot=slot;roomGroup.userData.vacant=!!r.vacant;roomGroup.position.set(pose.x,0,pose.z);roomGroup.rotation.y=pose.yaw;roomGroup.scale.setScalar(ROOM_SCALE);g.add(roomGroup);
    currentObstacles=localObstacles;
    buildRoom(roomGroup,r,kit);
@@ -45,7 +46,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
    for(let z=-12;z<=6;z+=3)box(g,'#d5dad4',0,.07,z,24,.015,.022);
    box(g,theme.wall,0,.55,-13,24,1.1,.22,true,f);box(g,theme.wall,0,4.98,-13,24,.4,.25);
    for(const x of [-12,0,12])box(g,theme.wall,x,2.8,-13,.3,4.6,.35);
-   for(const x of [-12,12])box(g,theme.wall,x,2.55,-3,.22,5.1,20,true,f);
+   for(const x of [-12,12]){const wall=box(g,theme.wall,x,2.55,-3,.22,5.1,20,true,f);wall.userData.dynamic=true;wall.userData.cutawayWall=true}
    // The corridor partition has a genuine 4-unit doorway at each room centre.
    for(const s of [-1,1])box(g,r.color,cx+s*7,.6,7,10,1.2,.18,true,f);
    for(const side of [-1,1])kit.glassPartition(g,cx+side*7,7,9.8);
@@ -81,6 +82,7 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
   }
  function makeStairs(g,f){
   const stair=new T.Group();stair.name='central-staircase';stair.userData.propKind='stairs';g.add(stair);
+  const title=sign(stair,'중앙 계단',0,.14,7.4,3.6,1);title.rotation.x=-Math.PI/2;
   const steps=16,run=8.8/steps;
   for(const direction of [1,-1]){
    const enabled=direction>0?f<levelCount-1:f>0,x=direction>0?-STAIR_X:STAIR_X;
@@ -110,10 +112,11 @@ export function createInterior(scene,buildingId='gibae',selectedZones={}){
  }
  floors.forEach(batchInteriorFloor);
  function setFloor(index,all=false){floors.forEach((g,i)=>{g.visible=all||i===index;g.position.y=all?i*FLOOR_GAP:0;g.traverse(o=>{if(o.userData.ceiling||o.userData.overviewHide)o.visible=!all})});root.position.set(0,0,0)}
+ function setOverview(enabled){root.traverse(o=>{if(o.userData.ceiling||o.userData.overviewHide)o.visible=!enabled;if(o.userData.cutawayWall){o.scale.y=enabled?1.1:5.1;o.position.y=enabled?.55:2.55}})}
  function setBuilding(id,found=[]){building=id;for(const t of targets){t.id=documentId(id,t.room,t.index);t.mesh.visible=!found.includes(t.id);t.mesh.userData.documentId=t.id;t.mesh.traverse(o=>o.userData.documentId=t.id)}}
  function animate(t,player=CORRIDOR_SPAWN,floor=0,dt=.016,overview=false){for(const {r,kit}of roomKits)kit.animate(roomLocal(r,player.x,player.z),floor,dt,overview);for(const item of targets)if(item.mesh.visible){item.mesh.children.at(-1).rotation.z=t*.7;item.mesh.children.at(-1).material.opacity=.45+Math.sin(t*2)*.18}}
  function dispose(){const gs=new Set(),ms=new Set(),ts=new Set();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)gs.add(o.geometry);if(o.material)for(const m of(Array.isArray(o.material)?o.material:[o.material])){ms.add(m);if(m.map)ts.add(m.map)}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose());roomKits.forEach(({kit})=>kit.dispose());root.removeFromParent()}
- return {theme,drawFloor2D,root,floors,obstacles,targets,roomDoors,stairTargets,setFloor,setBuilding,animate,dispose,
+ return {theme,drawFloor2D,root,floors,obstacles,targets,roomDoors,stairTargets,officeSlots,setFloor,setOverview,setBuilding,animate,dispose,
  heightAt:(x,z,f)=>stairHeight(x,z,f,levelCount),stairTransition:(x,z,f)=>stairTransition(x,z,f,levelCount),
  allowed:(x,z,f)=>indoorAllowed(x,z,obstacles[f]),spawn:roomPoint(ROOMS.find(r=>r.id==='meeting')||ROOMS[0],0,3.5)};
 }
