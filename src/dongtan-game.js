@@ -10,7 +10,7 @@ import {DongtanCar} from './dongtan-car.js?v=sibeom-trace';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js?v=region';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=buildings';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=signs';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -261,6 +261,27 @@ function city(scene,data,texture){
    const [x,z]=hole[j],[u,v]=hole[(j+1)%hole.length];
    quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[Math.hypot(u-x,v-z)/9,0],[Math.hypot(u-x,v-z)/9,h/12],[0,h/12]]);
   }
+  const apartment=data.buildings[i].apartmentSign;
+  if(apartment&&front){
+   signs.push({front,h,name:apartment.filter(Boolean).join(' '),ring,apartment});
+  }
+  if(data.buildings[i].stationShop){
+   // Street-facing ground floor. Local bay dimensions are estimated from the storefront photographs.
+   const [x,z]=ring[12],[u,v]=ring[0],len=Math.hypot(u-x,v-z);
+   const dx=(u-x)/len,dz=(v-z)/len;
+   const at=(t,y,out=.12)=>[x+dx*t+dz*winding*out,y,z+dz*t-dx*winding*out];
+   const panel=(color,l,r,b,t,out)=>quad(bands,new T.Color(color),at(l,b,out),at(r,b,out),at(r,t,out),at(l,t,out));
+   const left=len*.36,right=left+7;
+   panel('#164267',left,right,.1,3.5,.15);
+   panel('#57848c',left+.18,left+4.6,.85,2.95,.18);
+   panel('#456775',left+4.85,right-.15,.12,2.96,.18);
+   for(const t of [left+.15,left+2.4,left+4.65,right-.14])panel('#f5bf34',t,t+.10,.12,3,.22);
+   panel('#f2bd31',left,right,2.95,3.12,.22);
+   const a=at(left,0,.27),b=at(right,0,.27);
+   signs.push({front:[a[0],a[2],b[0],b[2]],h,name:'빽다방',ring,shop:true});
+   const entry=at(2,0,.26),end=at(8,0,.26);
+   signs.push({front:[entry[0],entry[2],end[0],end[2]],h,name:'2층  역전당구장',ring,directory:true});
+  }
   if(name&&front&&longest>9&&(glazed||kind==='school'||name.includes('동탄역')))signs.push({front,h,name,ring});
  }
  // Each streamed block owns a single atlas for the recorded building names.
@@ -268,15 +289,21 @@ function city(scene,data,texture){
   const cvs=document.createElement('canvas'),cols=4,rows=Math.ceil(signs.length/cols);
   cvs.width=cols*256;cvs.height=rows*64;
   const g=cvs.getContext('2d'),faces=batch();
-  signs.forEach(({front:[x,z,u,v],h,name,ring},i)=>{
+  signs.forEach(({front:[x,z,u,v],h,name,ring,apartment,shop,directory},i)=>{
    const col=i%cols,row=Math.floor(i/cols),a=col*256,b=row*64;
-   g.fillStyle='#25363c';g.fillRect(a,b,256,64);g.fillStyle='#faf4db';g.textAlign='center';g.font='bold 31px system-ui';g.fillText(name,a+128,b+43,236);
+   g.fillStyle=shop?'#f6c32e':apartment?'#edf1eb':'#25363c';g.fillRect(a,b,256,64);
+   g.fillStyle=shop?'#15477a':apartment?'#234c51':'#faf4db';g.textAlign='center';
+   if(apartment&&apartment.every(Boolean)){
+    g.font='bold 22px system-ui';g.fillText(apartment[0],a+128,b+23,244);
+    g.font='bold 35px system-ui';g.fillText(apartment[1],a+128,b+58,244);
+   }else{g.font='bold 32px system-ui';g.fillText(name,a+128,b+44,240);}
    const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len;
    const area=ring.reduce((s,p,j)=>{const q=ring[(j+1)%ring.length];return s+p[0]*q[1]-p[1]*q[0];},0);
    const side=area>0?1:-1,cx=(x+u)/2+side*dz*.16,cz=(z+v)/2-side*dx*.16;
-   const radius=Math.min(len*.42,5),y=Math.min(h*.65,5);
+   const radius=shop?len*.5:Math.min(len*.43,apartment?6:5),y=shop?3.12:directory?1.7:apartment?Math.min(9,h*.65,h-2.4):Math.min(h*.65,5);
+   const signHeight=apartment?2.4:1.25;
    const at=(k,dy)=>[cx-side*dx*k,y+dy,cz-side*dz*k];
-   quad(faces,new T.Color('white'),at(-radius,0),at(radius,0),at(radius,1.25),at(-radius,1.25),[[col/cols,1-(row+1)/rows],[(col+1)/cols,1-(row+1)/rows],[(col+1)/cols,1-row/rows],[col/cols,1-row/rows]]);
+   quad(faces,new T.Color('white'),at(-radius,0),at(radius,0),at(radius,signHeight),at(-radius,signHeight),[[col/cols,1-(row+1)/rows],[(col+1)/cols,1-(row+1)/rows],[(col+1)/cols,1-row/rows],[col/cols,1-row/rows]]);
   });
   const atlas=new T.CanvasTexture(cvs);atlas.colorSpace=T.SRGBColorSpace;atlas.userData.owned=true;
   mesh(scene,faces,{map:atlas});
@@ -476,8 +503,9 @@ async function start(){
  const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
  let navigation,records;
  if(byeongjeom){
-  const {loadDistrictBuildings}=await import('./byeongjeom-buildings.js');
+  const {loadDistrictBuildings}=await import('./byeongjeom-buildings.js?v=signs');
   await loadDistrictBuildings(data.buildings);
+  data.destinations.push(['미라클프라자 · 빽다방 병점역점',[127.0342861,37.207012]],['화남아파트 101동',[127.0367348,37.2131391]]);
   navigation={names:data.names};records={signals:data.signals,lamps:data.lamps};
   data.crossings=new Set(data.crossings.map(p=>p.join(',')));
  }else{
