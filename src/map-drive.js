@@ -101,6 +101,7 @@ export class MapDriver extends MapWalker {
       this.sign = leg.sign;
       this.heading = headingOf(leg);
       this.point = this.roads.point(leg.edge, nextT);
+      if(travel>0)options.onTravel?.(leg.edge);
       this.distance += travel;
       this.moving ||= travel > 0;
       remaining -= travel;

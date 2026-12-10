@@ -1,8 +1,9 @@
+import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=green-tour';
+import {DongtanCar} from './dongtan-car.js?v=surface-tour';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js';
@@ -98,7 +99,9 @@ async function photoMaterials(renderer){
   if(name==='sky')texture.mapping=T.EquirectangularReflectionMapping;
   else if(name!=='tree')texture.wrapS=texture.wrapT=T.RepeatWrapping;
   maps[name]=texture;
- }));return maps;
+ }));
+ for(const type of ['residence','office','paver'])maps[type]=makeSurfaceAtlas(T,renderer,type);
+ return maps;
 }
 // Model the station mall on its mapped perimeter. Dimensions of facade details are estimates.
 function stationMall(scene,ring,texture){
@@ -147,8 +150,8 @@ function stationMall(scene,ring,texture){
 const frontageGlass=new Set(['#263e46','#496972','#526e78','#546e76']);
 const pathWidths={cycleway:3,footway:1.8,path:1.4,pedestrian:4,steps:2};
 const surfaceColors={asphalt:'#777a78',concrete:'#c4c0b4',wood:'#9e805d',dirt:'#ac9774',clay:'#b38a67',unpaved:'#b39775',paved:'#bbb6a8',paving_stones:'#c1ac95','보도블록21':'#c1ac95'};
-function renderPaths(paths,flat,tiled){
- for(const [a,b,kind,surface,width] of paths){
+function renderPaths(paths,flat,tiled,pavers){
+ for(const [a,b,kind,surface,width,layout] of paths){
   const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
   const radius=(width||pathWidths[kind])/2;
   const at=(t,w,h)=>[a[0]+(t*dx-w*dz)/length,h,a[1]+(t*dz+w*dx)/length];
@@ -158,7 +161,10 @@ function renderPaths(paths,flat,tiled){
   };
   const color=surfaceColors[surface]||(kind==='cycleway'?'#a87969':kind==='path'?'#ab9c7c':'#c3b8a5');
   const blocks=surface==='paving_stones'||surface==='보도블록21';
-  panel(blocks?tiled:flat,color,0,length,-radius,radius,.092);
+  if(layout){
+   const [cols,rows]=layout;
+   quad(pavers,new T.Color('white'),at(0,-radius,.092),at(length,-radius,.092),at(length,radius,.092),at(0,radius,.092),[[0,0],[cols/4,0],[cols/4,rows/4],[0,rows/4]]);
+  }else panel(blocks?tiled:flat,color,0,length,-radius,radius,.092);
   if(kind==='steps'){
    for(let t=.25;t<length;t+=.42)panel(flat,'#827e74',t,Math.min(t+.065,length),-radius,radius,.098);
   }else if(kind==='cycleway'){
@@ -170,7 +176,8 @@ function city(scene,data,texture){
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
- renderPaths(data.paths,flat,tiled);
+ const apartments=batch(),storeys=batch(),pavers=batch();
+ renderPaths(data.paths,flat,tiled,pavers);
  for(const ring of data.parks)surface(flat,ring,.015,new T.Color('#86a875'));
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
@@ -209,6 +216,13 @@ function city(scene,data,texture){
       quad(lobbies,new T.Color('#ebf2ef'),...world,[[0,0],[repeats,0],[repeats,1],[0,1]]);
      }else quad(bands,new T.Color(color),...world);
     });
+   }
+   const layout=data.buildings[i][6]?.get(j);
+   if(layout){
+    const [cols,rows]=layout,dx=(v-z)*winding*.045/length,dz=(x-u)*winding*.045/length;
+    const low=h-.4-rows*3.2,high=h-.4;
+    quad(glazed?storeys:apartments,new T.Color('white'),[x+dx,low,z+dz],[u+dx,low,v+dz],[u+dx,high,v+dz],[x+dx,high,z+dz],
+     [[0,0],[cols/4,0],[cols/4,rows/4],[0,rows/4]]);
    }
    if(length>longest){longest=length;front=[x,z,u,v];}
    if(stationBlock&&!factory&&length>7&&h>=6){
@@ -335,6 +349,9 @@ function city(scene,data,texture){
   const [x,z]=data.points[id];const ring=Array.from({length:10},(_,i)=>[x+Math.cos(i*Math.PI/5)*width/2,z+Math.sin(i*Math.PI/5)*width/2]);
   surface(pavement,ring,.15,asphalt);
  }
+ mesh(scene,apartments,{map:texture.residence,roughness:.60,metalness:.12});
+ mesh(scene,storeys,{map:texture.office,roughness:.43,metalness:.25});
+ mesh(scene,pavers,{map:texture.paver,roughness:.95});
  mesh(scene,lobbies,{map:texture['station-lobby'],roughness:.38,metalness:.18},true);
  mesh(scene,tiled,{map:texture['station-pavers']});
  mesh(scene,offices,{map:texture.facade,roughnessMap:texture['window-roughness'],metalness:.48,roughness:.6},true);
@@ -458,6 +475,12 @@ async function start(){
  }
  const pathResponse=await fetch('./data/dongtan-active-paths.json.gz');
  data.paths=pathResponse.ok?await new Response(pathResponse.body.pipeThrough(new DecompressionStream('gzip'))).json():[];
+ const finishResponse=await fetch('./data/dongtan-street-finishes.json.gz');
+ if(finishResponse.ok){
+  const layout=await new Response(finishResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();
+  for(const [i,cols,rows] of layout.paths)if(data.paths[i])data.paths[i][5]=[cols,rows];
+  for(const [i,j,cols,rows] of layout.faces)(data.buildings[i][6]??=new Map()).set(j,[cols,rows]);
+ }
  const greenResponse=await fetch('./data/dongtan-green.json.gz');
  if(!greenResponse.ok)throw Error('동탄 녹지 자료');
  data.green=await new Response(greenResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();

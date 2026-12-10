@@ -1,4 +1,4 @@
-import {MapDriver} from './map-drive.js?v=city-speed-1';
+import {MapDriver} from './map-drive.js?v=record-travel';
 import {turnAngle} from './road-network.js';
 import {offsetMetres} from './map-motion.js';
 
@@ -81,9 +81,7 @@ export class DongtanCar extends MapDriver {
     }
     this.turnHint=side<0?'전방 250m 내 좌회전 진입로 없음':'전방 250m 내 우회전 진입로 없음';
   }
-  beginTour(){
-    if(this.reverse){this.halt();this.pedals(.001,0,true,false,false,false,false);}
-    this.requestTurn(0);
+  prepareHistory(){
     this.visits??=new Map();
     this.visitedNodes??=new Set();
     if(!this.tourNodes){
@@ -96,6 +94,11 @@ export class DongtanCar extends MapDriver {
         return coordinates.get(key);
       });
     }
+  }
+  beginTour(){
+    if(this.reverse){this.halt();this.pedals(.001,0,true,false,false,false,false);}
+    this.requestTurn(0);
+    this.prepareHistory();
     const {edge}=this.position;
     this.touring=true;
     if(!this.inTourArea(edge)||this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))return this.newTourStart();
@@ -235,9 +238,13 @@ export class DongtanCar extends MapDriver {
     const gap=this.reverse?Infinity:(this.signalGap??Infinity);
     const signalLimit=Math.min(Math.sqrt(2*3*gap),dt>0?gap/dt:Infinity);
     const oldSign=this.sign;
+    this.recordManualTravel??=edge=>{
+      if(this.lastRecordedEdge===edge)return;
+      this.prepareHistory();this.markTourEdge(edge);this.lastRecordedEdge=edge;
+    };
     super.drive(dt,[stop?0:steer,throttle?1:0],boost,0,stop,
       {returnAtDeadEnd:!this.reverse&&!this.touring,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
-       acceleration:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
+       onTravel:this.touring?null:this.recordManualTravel,acceleration:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
     const current=this.position.edge;
     if(this.touring&&this.blocked){this.newTourStart();return;}
     if(current!==edge)this.lastCorner=this.corner(edge,oldSign,current,this.sign);
