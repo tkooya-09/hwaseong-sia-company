@@ -29,3 +29,7 @@ GeoJSON supports Point/MultiPoint/LineString/MultiLineString/Polygon/MultiPolygo
 
 `npm run build`, `node tests/twin.mjs`, `node tests/official-data.mjs`, `node tests/vworld.mjs`, `node tests/twin-entry.cjs`.
 Live VWorld authentication and actual 3D coverage require the user's domain key and WebGL-capable device.
+
+## Citywide update (2026-12-10)
+
+The OSM boundary added in `data/hwaseong-boundary.geojson` is a community-maintained reference, not official municipal survey data. Its source URL, date and ODbL license are recorded in feature properties. New regional coordinates are approximate navigation centres. Existing address anchors and game interiors are unchanged. Provider links work without API keys; an embedded VWorld 3D scene still requires a domain-authorized key. Session entry does not configure all visitors.
