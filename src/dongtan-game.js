@@ -10,7 +10,7 @@ import {DongtanCar} from './dongtan-car.js?v=sibeom-trace';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js?v=region';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=region';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=buildings';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -81,10 +81,10 @@ function quad(b,c,a,d,e,f,uv=[[0,0],[1,0],[1,1],[0,1]]){
  for(const [j,p] of [a,d,e,f].entries())vertex(b,...p,...uv[j],c);
  b.index.push(i,i+1,i+2,i,i+2,i+3);
 }
-function surface(b,ring,h,c,project){
+function surface(b,ring,h,c,project,holes=[]){
  const pts=ring.map(p=>new T.Vector2(...p)), start=b.pos.length/3;
- for(const [x,z] of ring){const uv=project?project(x,z):[x/4,z/4];vertex(b,x,h,z,uv[0],uv[1],c);}
- for(const [a,d,e] of T.ShapeUtils.triangulateShape(pts,[]))b.index.push(start+a,start+e,start+d);
+ for(const loop of [ring,...holes])for(const [x,z] of loop){const uv=project?project(x,z):[x/4,z/4];vertex(b,x,h,z,uv[0],uv[1],c);}
+ for(const [a,d,e] of T.ShapeUtils.triangulateShape(pts,holes.map(loop=>loop.map(p=>new T.Vector2(...p)))))b.index.push(start+a,start+e,start+d);
 }
 function mesh(scene,b,options={},casts=false){
  if(!b.index.length)return;
@@ -186,7 +186,7 @@ function city(scene,data,texture){
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
-  const frontage=data.buildings[i][4];
+  const frontage=data.buildings[i][4],holes=data.buildings[i].holes||[];
   if(data.buildings[i][2] && ring.some(([x,z])=>x>-230&&x<180&&z>-175&&z<420))continue;
   if(name==='롯데백화점'){stationMall(scene,ring,texture);continue;}
   const glazed=['commercial','office','retail'].includes(kind);
@@ -203,8 +203,8 @@ function city(scene,data,texture){
   const winding=Math.sign(ring.reduce((area,[x,z],j)=>{const q=ring[(j+1)%ring.length];return area+x*q[1]-q[0]*z;},0));
   const area=Math.abs(ring.reduce((sum,[x,z],j)=>{const q=ring[(j+1)%ring.length];return sum+x*q[1]-q[0]*z;},0))/2;
   if(texture.imagery&&!data.buildings[i][2]&&area>=600&&covered(ring,texture.imagery.bounds)){
-   surface(roofPhotos,ring,h,new T.Color('white'),(x,z)=>imageryUV(x,z,texture.imagery.bounds));
-  }else surface(flat,ring,h,new T.Color(finish?.roof??'#b0b8b6'));
+   surface(roofPhotos,ring,h,new T.Color('white'),(x,z)=>imageryUV(x,z,texture.imagery.bounds),holes);
+  }else surface(flat,ring,h,new T.Color(finish?.roof??'#b0b8b6'),null,holes);
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
@@ -256,6 +256,10 @@ function city(scene,data,texture){
     for(let y=3.2;y<h-.4;y+=6.4)quad(bands,new T.Color('#c0bab0'),[x,y,z],[u,y,v],[u,y+.21,v],[x,y+.21,z]);
    }
    quad(factory?industrial:glazed?offices:wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[n/2,0],[n/2,levels/4],[0,levels/4]]);
+  }
+  for(const hole of holes)for(let j=0;j<hole.length;j++){
+   const [x,z]=hole[j],[u,v]=hole[(j+1)%hole.length];
+   quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[Math.hypot(u-x,v-z)/9,0],[Math.hypot(u-x,v-z)/9,h/12],[0,h/12]]);
   }
   if(name&&front&&longest>9&&(glazed||kind==='school'||name.includes('동탄역')))signs.push({front,h,name,ring});
  }
@@ -472,6 +476,8 @@ async function start(){
  const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
  let navigation,records;
  if(byeongjeom){
+  const {loadDistrictBuildings}=await import('./byeongjeom-buildings.js');
+  await loadDistrictBuildings(data.buildings);
   navigation={names:data.names};records={signals:data.signals,lamps:data.lamps};
   data.crossings=new Set(data.crossings.map(p=>p.join(',')));
  }else{

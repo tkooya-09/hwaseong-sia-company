@@ -49,9 +49,10 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const key=x+','+z;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(item);
   }
  }
- for(const [ring,,synthetic,detail] of data.buildings)if(!synthetic){
+ for(const building of data.buildings){
+  const [ring,,synthetic,detail]=building;if(synthetic)continue;
   const name=detail?.[1];
-  index(2,ring,{name:name&&/롯데백화점|동탄역/.test(name)?name:''});
+  index(2,ring,{holes:building.holes,name:name&&/롯데백화점|동탄역/.test(name)?name:''});
  }
  for(const ring of data.parks)index(0,ring);
  for(const ring of data.water)index(1,ring);
@@ -108,7 +109,8 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    path(it.points);
    if(it.type===3){ctx.strokeStyle='#c0bab0';ctx.lineWidth=it.w+2;ctx.stroke();ctx.strokeStyle=it.w>=12?'#ffdb98':'#fff';ctx.lineWidth=it.w;ctx.stroke();}
    else if(it.type===2.5){ctx.strokeStyle=it.cycle?'#a77365':'#b8a885';ctx.lineWidth=it.cycle?2.6:1.7;ctx.stroke();}
-   else{ctx.fillStyle=['#bddeb2','#99d8ec','#d5d2ca'][it.type];ctx.fill();}
+   else{for(const hole of it.holes||[]){ctx.moveTo(...hole[0]);for(let i=1;i<hole.length;i++)ctx.lineTo(...hole[i]);ctx.closePath();}
+    ctx.fillStyle=['#bddeb2','#99d8ec','#d5d2ca'][it.type];ctx.fill('evenodd');}
   }
   ctx.globalAlpha=1;
   let remaining=0,instruction='',turnDistance=0;
