@@ -1,6 +1,6 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=traffic-1';
+import {DongtanCar} from './dongtan-car.js?v=explore-100';
 import {stationFrontage} from './station-frontage.js';
 import {stationTraffic} from './station-traffic.js';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-exits-1';
@@ -421,6 +421,7 @@ async function start(){
  function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
  let hintUntil=0;
  function signal(key){
+  if(driver.touring && key!=='shift')setTour(false);
   if(key==='a'||key==='d'){
    driver.requestTurn(key==='a'?-1:1);
    hintUntil=performance.now()+3500;
@@ -448,6 +449,7 @@ async function start(){
  }catch{}
  driver.speedLimitKmh=Number(limit.value);
  limit.onchange=()=>{
+  if(driver.touring){savedLimit=limit.value;}
   driver.speedLimitKmh=Number(limit.value);
   try{localStorage.setItem('dongtan-speed-limit',limit.value);}catch{}
   limit.blur();
@@ -456,7 +458,24 @@ async function start(){
  let gear=1,rpm=850;
  let cruise=false;
  function setCruise(on){cruise=on;$('cruise').setAttribute('aria-pressed',String(on));$('cruise').textContent=on?'정속 해제':'정속 주행';}
- $('cruise').onclick=()=>setCruise(!cruise);
+ let savedLimit=limit.value;
+ function setTour(on){
+  if(on===Boolean(driver.touring))return;
+  if(on){
+   savedLimit=limit.value;setCruise(false);driver.beginTour();limit.value='100';
+   const dest=$('destination');dest.value='';dest.dispatchEvent(new Event('change'));
+  }else{
+   driver.touring=false;driver.requestTurn(0);limit.value=savedLimit;
+  }
+  driver.speedLimitKmh=Number(limit.value);
+  $('tour').setAttribute('aria-pressed',String(on));
+  $('tour').textContent=on?'탐방 종료':'코리요 자동 탐방';
+ }
+ $('tour').onclick=()=>setTour(!driver.touring);
+ $('cruise').onclick=()=>{setTour(false);setCruise(!cruise);};
+ $('reset').addEventListener('click',()=>setTour(false));
+ $('destination').addEventListener('change',e=>{if(e.target.value)setTour(false);});
+ addEventListener('blur',()=>setTour(false));
  addEventListener('blur',()=>setCruise(false));$('reset').addEventListener('click',()=>setCruise(false));
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
@@ -476,10 +495,11 @@ async function start(){
    badge.dataset.color=traffic.color;
    badge.textContent=traffic.color==='green'?'● 진행':traffic.color==='amber'?'● 황색 · 감속':traffic.gap<.25?'● 적색 · 신호 대기':'● 적색 · 정지선 '+Math.ceil(traffic.gap)+' m';
   }
-  driver.pedals(dt,steering,held('w')||cruise,held('s'),held('brake'),held('shift'),cruise);prev=t;
+  driver.pedals(dt,steering,held('w')||cruise||driver.touring,held('s'),held('brake'),held('shift'),cruise);prev=t;
   if(driver.gearMessage){notice=t+1000;$('msg').hidden=false;$('msg').textContent=driver.gearMessage;}
-  if(driver.blocked && (held('w')||cruise)){
+  if(driver.blocked && (held('w')||cruise||driver.touring)){
    if(cruise)setCruise(false);
+   if(driver.touring)setTour(false);
    notice=t+1500;$('msg').hidden=false;$('msg').textContent='연결된 진행 차도가 끝났어요. 동탄역에서 다시 출발할 수 있어요.';
   }
   const [x,z]=local(driver.point),dx=Math.sin(driver.heading),dz=-Math.cos(driver.heading);

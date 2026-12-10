@@ -51,7 +51,47 @@ export class DongtanCar extends MapDriver {
     }
     this.turnHint=side<0?'전방 250m 내 좌회전 진입로 없음':'전방 250m 내 우회전 진입로 없음';
   }
+  beginTour(){
+    if(this.reverse){this.halt();this.pedals(.001,0,true,false,false,false,false);}
+    this.requestTurn(0);
+    this.visits??=new Map();
+    // Only enter a one-way branch if it has a legal return path to this circuit.
+    const incoming=this.roads.points.map(()=>[]);
+    for(const e of this.roads.edges){
+      if(e.forward)incoming[e.b].push(e.a);
+      if(e.backward)incoming[e.a].push(e.b);
+    }
+    const e=this.position.edge,origin=this.sign>0?e.b:e.a;
+    this.returnable=new Set([origin]);
+    const queue=[origin];
+    for(let i=0;i<queue.length;i++)for(const from of incoming[queue[i]]){
+      if(!this.returnable.has(from)){this.returnable.add(from);queue.push(from);}
+    }
+    this.touring=true;
+    this.visits.set(e,(this.visits.get(e)||0)+1);
+  }
+  tourExit(exits,heading){
+    const safe=exits.filter(e=>this.returnable.has(e.next));
+    if(!safe.length)return null;
+    const least=Math.min(...safe.map(e=>this.visits.get(e.edge)||0));
+    return super.choose(safe.filter(e=>(this.visits.get(e.edge)||0)===least),heading);
+  }
+  tourLimit(){
+    let {edge,t}=this.position,sign=this.sign,ahead=0;
+    const seen=new Set();
+    while(ahead<145&&!seen.has(edge)){
+      seen.add(edge);ahead+=(sign>0?1-t:t)*edge.length;
+      const heading=edge.heading+(sign<0?Math.PI:0);
+      const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
+      const next=this.tourExit(exits,heading);
+      const angle=next?Math.abs(turnAngle(next.edge.heading+(next.sign<0?Math.PI:0),heading)):Math.PI;
+      if(angle>.30)return 3.6*Math.sqrt((angle>.8?4:8)**2+5*Math.max(0,ahead-6));
+      edge=next.edge;sign=next.sign;t=sign>0?0:1;
+    }
+    return 100;
+  }
   choose(exits,heading){
+    if(this.touring)return this.tourExit(exits,heading);
     if(this.pendingTurn){
       const next=this.findBranch(exits,this.heading,this.pendingTurn);
       if(next){
@@ -79,7 +119,7 @@ export class DongtanCar extends MapDriver {
       if(remaining>9)return null;
       const h=edge.heading+(sign<0?Math.PI:0);
       const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
-      const next=(this.pendingTurn&&this.findBranch(exits,h,this.pendingTurn))||
+      const next=this.touring?this.tourExit(exits,h):(this.pendingTurn&&this.findBranch(exits,h,this.pendingTurn))||
         super.choose(exits,h+(this.pendingTurn?0:steer)*Math.PI/2);
       if(!next)return null;
       bend=this.corner(edge,sign,next.edge,next.sign);along=-remaining;
@@ -117,6 +157,7 @@ export class DongtanCar extends MapDriver {
       const approach=Math.max(0,this.turnAt-this.distance-6);
       limitKmh=Math.min(limitKmh,3.6*Math.sqrt(3.3**2+2*2.5*approach));
     }
+    if(this.touring)limitKmh=Math.min(limitKmh,this.tourLimit());
     const gap=this.reverse?Infinity:(this.signalGap??Infinity);
     const signalLimit=Math.min(Math.sqrt(2*3*gap),dt>0?gap/dt:Infinity);
     const oldSign=this.sign;
@@ -124,6 +165,7 @@ export class DongtanCar extends MapDriver {
       {returnAtDeadEnd:!this.reverse,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
        acceleration:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
     const current=this.position.edge;
+    if(this.touring&&current!==edge)this.visits.set(current,(this.visits.get(current)||0)+1);
     if(current!==edge)this.lastCorner=this.corner(edge,oldSign,current,this.sign);
     if(oldSign!==this.sign && current===edge)this.lastCorner=null;
     const pose=!this.reverse&&this.bendPose(current,steer);

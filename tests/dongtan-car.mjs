@@ -93,3 +93,16 @@ for(let n=0;n<140;n++)driveAt(27);
 assert(!approach.pendingTurn && approach.point[0]<127.09615);
 for(let n=0;n<26;n++)assert(!(phase(n,0)==='green'&&phase(n,1)==='green'));
 console.log('Station red stops at line, preserves left turn and clears on green; conflicting axes never both green.');
+const explorer=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
+explorer.beginTour();explorer.speedLimitKmh=100;
+let peak=0;
+for(let i=0;i<18000;i++){
+ const light=lights(i/10,explorer);
+ explorer.signalGap=light&&light.color!=='green'?light.gap:Infinity;
+ explorer.pedals(.1,0,true,false,false,false,false);
+ peak=Math.max(peak,explorer.speed*3.6);
+ assert(!explorer.blocked);
+ assert(explorer.sign>0?explorer.position.edge.forward:explorer.position.edge.backward);
+}
+assert(explorer.visits.size>60 && peak>99.99 && peak<100.01);
+console.log('30 simulated minutes of touring:',explorer.visits.size,'road segments, peak',Math.round(peak),'km/h.');
