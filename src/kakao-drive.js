@@ -20,7 +20,7 @@ function loadMaps(key){
  });
  return sdkTask;
 }
-export function initKakaoDrive(driver){
+export function initKakaoDrive(driver,gaze=()=>({yaw:0,pitch:0}),eyeView=()=>{}){
  const panel=byId('kakao-panel'),setup=byId('kakao-setup'),note=byId('kakao-note'),photo=byId('kakao-photo');
  const speed=byId('kakao-speed');
  const keyInput=byId('kakao-key'),toggle=byId('kakao-toggle'),external=byId('kakao-external');
@@ -28,11 +28,21 @@ export function initKakaoDrive(driver){
  let lastLookup=null,lastTime=-Infinity,lastHeading=null,currentPano=null,lastMap=null,panoPoint=null,lastLink='';
  const position=()=>new api.LatLng(driver.point[1],driver.point[0]);
  const pan=()=>(driver.heading*180/Math.PI+360)%360;
- function heading(){if(viewer&&currentPano)viewer.setViewpoint({pan:pan(),tilt:0,zoom:0});}
+ function heading(){if(viewer&&currentPano)viewer.setViewpoint({pan:(pan()+gaze().yaw*180/Math.PI+360)%360,tilt:gaze().pitch*180/Math.PI,zoom:0});}
  function link(){const loc=driver.point[1].toFixed(6)+','+driver.point[0].toFixed(6);if(loc!==lastLink){external.href='https://map.kakao.com/link/roadview/'+loc;lastLink=loc;}}
  function status(message){note.textContent=message;note.hidden=!message;}
+ const pair=byId('kakao-pair');
+ let paired=false,lastGaze='';
+ function pairMode(on){
+  paired=on;document.body.classList.toggle('kakao-pair',on);pair.setAttribute('aria-pressed',String(on));
+  pair.textContent=on?'로드뷰만':'3D와 대조';
+  if(on){eyeView();lastGaze='';const rect=photo.parentElement.getBoundingClientRect();document.body.style.setProperty('--pair-top',rect.top+'px');document.body.style.setProperty('--pair-size',rect.height+'px');}
+  requestAnimationFrame(()=>{if(active){viewer?.relayout();map?.relayout();}});
+ }
+ pair.onclick=()=>pairMode(!paired);
+ new ResizeObserver(()=>{if(active&&paired){const rect=photo.parentElement.getBoundingClientRect();document.body.style.setProperty('--pair-top',rect.top+'px');document.body.style.setProperty('--pair-size',rect.height+'px');viewer?.relayout();}}).observe(photo.parentElement);
  function off(){
-  active=false;epoch++;request++;busy=false;panel.hidden=true;
+  active=false;pairMode(false);pair.hidden=true;epoch++;request++;busy=false;panel.hidden=true;
   document.body.classList.remove('kakao-drive','kakao-preview');toggle.setAttribute('aria-pressed','false');
   toggle.textContent='실사 주행';
  }
@@ -51,7 +61,7 @@ export function initKakaoDrive(driver){
     viewer=new api.Roadview(photo);client=new api.RoadviewClient();
     api.event.addListener(viewer,'pano_changed',()=>{if(active&&currentPano)heading();});
    }
-   document.body.classList.remove('kakao-preview');
+   document.body.classList.remove('kakao-preview');pair.hidden=false;
    map.relayout();viewer.relayout();currentPano=null;lastLookup=null;lastMap=null;lastHeading=null;lastTime=-Infinity;sync(performance.now());
   }catch(error){if(active&&token===epoch){status(error.message);setup.hidden=false;}}
  }
@@ -67,6 +77,10 @@ export function initKakaoDrive(driver){
   const bearing=pan();
   if(lastHeading===null||Math.abs((bearing-lastHeading+540)%360-180)>2){
    arrow.style.transform='rotate('+bearing+'deg)';heading();lastHeading=bearing;
+  }
+  if(paired){
+   const view=gaze(),key=[bearing,view.yaw,view.pitch].map(n=>n.toFixed(3)).join(',');
+   if(key!==lastGaze){heading();lastGaze=key;}
   }
   const moved=lastLookup?Math.hypot((lon-lastLookup[0])*88600,(lat-lastLookup[1])*111195):Infinity;
   if(busy||t-lastTime<650||moved<9)return;
@@ -89,5 +103,10 @@ export function initKakaoDrive(driver){
  };
  byId('kakao-config').onclick=()=>{setup.hidden=!setup.hidden;if(!setup.hidden)keyInput.focus();};
  if(new URLSearchParams(location.search).get('mode')==='roadview')on();
+ sync.comparePosition=()=>{
+  if(!active||!paired||!currentPano||photo.style.visibility==='hidden'||viewer?.getPanoId?.()!==currentPano)return null;
+  const position=viewer.getPosition?.(),lon=position?.getLng(),lat=position?.getLat();
+  return Math.hypot((lon-driver.point[0])*88600,(lat-driver.point[1])*111195)<=45?[lon,lat]:null;
+ };
  return sync;
 }

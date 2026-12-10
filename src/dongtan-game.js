@@ -1,4 +1,6 @@
-import {initKakaoDrive} from './kakao-drive.js';
+import {bansongStreet} from './bansong-street.js';
+import {nextBlock,bansongTower,towerFace} from './bansong-block.js';
+import {initKakaoDrive} from './kakao-drive.js?v=block-view';
 import {attachBridges} from './dongtan-bridges.js';
 import {streetShop} from './retail-frontage.js?v=station-shops';
 import {sibeomJunction} from './dongtan-sibeom-junction.js';
@@ -12,7 +14,7 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=sibeom-trace';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=region';
+import {stationTraffic} from './station-traffic.js?v=bansong-block';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=survey-bridges';
 
 const $=id=>document.getElementById(id);
@@ -247,6 +249,7 @@ function city(scene,data,texture){
     quad(glazed?storeys:apartments,new T.Color('white'),[x+dx,low,z+dz],[u+dx,low,v+dz],[u+dx,high,v+dz],[x+dx,high,z+dz],
      [[0,0],[cols/4,0],[cols/4,rows/4],[0,rows/4]]);
    }
+   if(bansongTower(data.buildings[i]))towerFace(ring[j],ring[(j+1)%ring.length],winding,h,(c,...points)=>quad(bands,new T.Color(c),...points));
    if(length>longest){longest=length;front=[x,z,u,v];}
    if(stationBlock&&!factory&&length>7&&h>=6){
     const dx=(u-x)/length,dz=(v-z)/length;
@@ -280,7 +283,7 @@ function city(scene,data,texture){
   streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
   const apartment=data.buildings[i].apartmentSign;
   if(apartment&&front){
-   const label={front,h,name:apartment.filter(Boolean).join(' '),ring,apartment};
+   const label={front,h,outset:bansongTower(data.buildings[i]) ? .76 : .16,name:apartment.filter(Boolean).join(' '),ring,apartment};
    signs.push(label);
    const dx=front[2]-front[0],dz=front[3]-front[1];
    let reverseFace=null,best=5;
@@ -316,7 +319,7 @@ function city(scene,data,texture){
   const cvs=document.createElement('canvas'),cols=signs.length>128?8:4,rows=Math.ceil(signs.length/cols);
   cvs.width=cols*256;cvs.height=rows*64;
   const g=cvs.getContext('2d'),faces=batch();
-  signs.forEach(({front:[x,z,u,v],h,name,ring,apartment,shop,directory,retail,boardY,boardH},i)=>{
+  signs.forEach(({front:[x,z,u,v],h,name,ring,apartment,shop,directory,retail,boardY,boardH,outset=.16},i)=>{
    const col=i%cols,row=Math.floor(i/cols),a=col*256,b=row*64;
    g.fillStyle=retail?retail.background:shop?'#f6c32e':apartment?'#edf1eb':'#25363c';g.fillRect(a,b,256,64);
    g.fillStyle=retail?retail.ink:shop?'#15477a':apartment?'#234c51':'#faf4db';g.textAlign='center';
@@ -340,7 +343,7 @@ function city(scene,data,texture){
    }else{g.font=retail?'bold 45px system-ui':'bold 32px system-ui';g.fillText(name,a+128,b+(retail?48:44),240);}
    const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len;
    const area=ring.reduce((s,p,j)=>{const q=ring[(j+1)%ring.length];return s+p[0]*q[1]-p[1]*q[0];},0);
-   const side=area>0?1:-1,cx=(x+u)/2+side*dz*.16,cz=(z+v)/2-side*dx*.16;
+   const side=area>0?1:-1,cx=(x+u)/2+side*dz*outset,cz=(z+v)/2-side*dx*outset;
    const radius=retail?.emblem?1.9:retail?Math.min(len*.5,boardH*Math.max(2,Math.min(5,name.length*.29))):shop?len*.5:Math.min(len*.43,apartment?8:5),y=retail?boardY:shop?3.12:directory?1.7:apartment?Math.min(11,h*.54):Math.min(h*.65,5);
    const signHeight=retail?.emblem ? .95 :retail?boardH:apartment?Math.min(3.1,h*.32):1.25;
    const at=(k,dy)=>[cx-side*dx*k,y+dy,cz-side*dz*k];
@@ -632,6 +635,12 @@ async function start(){
  const [bridgeResponse,streamResponse]=await Promise.all([fetch('./data/dongtan-bridges.json'),fetch('./data/dongtan-streams.json')]);
  data.streams=streamResponse.ok?await streamResponse.json():[];
  data.bridges=bridgeResponse.ok?attachBridges(data,await bridgeResponse.json()):[];
+ // Visible paired lane dividers on the photographed northbound school crossing approach.
+ const schoolApproach=data.roads[3165];
+ if(schoolApproach&&data.points[schoolApproach[1].at(-1)].join(',')==='-2568,179'){
+  const layout=schoolApproach[5]??=new Map();
+  for(let j=schoolApproach[1].length-4;j<schoolApproach[1].length-1;j++)layout.set(j,{...layout.get(j),lanes:3});
+ }
  const belowGround=new Set(tunnels);
  for(const ring of busways){
   const ids=ring.map(point=>data.points.push(point)-1);
@@ -657,6 +666,11 @@ async function start(){
    }
   }
  }
+ if(!byeongjeom){
+  bansongStreet(scene,data.boarding);
+  // The supplied northbound street image shows a signal above this approach.
+  records.approaches=[{point:[-2568,179],from:[-2552,200]}];
+ }
  data.lamps=records.lamps;
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
  const gc=glowCanvas.getContext('2d'),gradient=gc.createRadialGradient(32,32,0,32,32,32);
@@ -679,7 +693,7 @@ async function start(){
  const spawn=nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):[127.09618600454571,37.19678043448666];
  const driver=new DongtanCar(spawn,null,network,start?.[2]??0);if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
- const updateTraffic=stationTraffic(scene,network,data.points,records,startNode,byeongjeom?local(spawn):[0,0]);
+ const updateTraffic=stationTraffic(scene,network,data.points,records,approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
  let clock=0;
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  const animateCar=animateSportsCar(car);
@@ -712,6 +726,7 @@ async function start(){
  windshield.addEventListener('lostpointercapture',()=>{drag=null;});
  windshield.addEventListener('dblclick',faceForward);
  function signal(key){
+  if(blockTrip&&key!=='shift')stopBlock();
   if(driver.touring && key!=='shift')setTour(false);
   if(key==='a'||key==='d'){
    driver.requestTurn(key==='a'?-1:1);
@@ -739,7 +754,9 @@ async function start(){
   $('view').textContent=cockpit?'위에서 보기':overview?'차량 뒤':'운전석';
  };
  $('destination').addEventListener('change',()=>document.activeElement.blur());
- const syncRoadview=initKakaoDrive(driver);
+ const syncRoadview=initKakaoDrive(driver,()=>({yaw:cockpit?gazeYaw:0,pitch:cockpit?gazePitch:0}),()=>{
+  cockpit=true;overview=false;snapCamera=true;$('instruments').hidden=false;$('view').textContent='위에서 보기';
+ });
  const drawNav=initNavigation(data,navigation.names,network,driver,local,imagery?.canvas,imagery?.bounds,data.destinations);
  const limit=$('speed-limit');
  try{
@@ -801,6 +818,23 @@ async function start(){
  $('destination').addEventListener('change',e=>{if(e.target.value)setTour(false);});
  addEventListener('blur',()=>setTour(false));
  addEventListener('blur',()=>setCruise(false));$('reset').addEventListener('click',()=>setCruise(false));
+ let blockTrip=null;
+ const blockButton=$('next-block');
+ blockButton.hidden=byeongjeom;
+ function stopBlock(label='한 블록 주행'){
+  if(blockTrip)driver.halt();
+  blockTrip=null;blockButton.textContent=label;blockButton.setAttribute('aria-pressed','false');
+ }
+ blockButton.onclick=()=>{
+  if(blockTrip){stopBlock();return;}
+  setTour(false);setCruise(false);driver.requestTurn(0);
+  if(driver.reverse){blockButton.textContent='전진 기어에서 시작';return;}
+  blockTrip=nextBlock(driver);
+  blockButton.textContent=blockTrip?'블록 주행 정지':'앞쪽 교차로 없음';
+  blockButton.setAttribute('aria-pressed',String(Boolean(blockTrip)));
+ };
+ for(const id of ['tour','cruise','reset','turn'])$(id).addEventListener('click',()=>stopBlock(),true);
+ addEventListener('blur',()=>stopBlock());
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
@@ -816,8 +850,10 @@ async function start(){
    clock+=dt;
    traffic=updateTraffic(clock,driver);
    waiting=traffic && traffic.color!=='green' && !driver.reverse;
-   driver.signalGap=waiting?traffic.gap:Infinity;
-   driver.pedals(dt,steering,held('w')||cruise||driver.touring,held('s'),held('brake'),held('shift'),cruise);
+   const blockGap=blockTrip?Math.max(0,blockTrip.end-driver.distance):Infinity;
+   driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap);
+   driver.pedals(dt,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise);
+   if(blockTrip&&(blockTrip.end-driver.distance<.12||driver.blocked)){const name=blockTrip.name;stopBlock();notice=t+5500;$('msg').hidden=false;$('msg').textContent=name+' 앞 정차 · 같은 위치에서 실사 주행으로 전환할 수 있어요.';}
    if(driver.blocked)break;
   }
   if(driver.tourRelocated){
@@ -872,6 +908,12 @@ async function start(){
   }
   if(overview){
    cameraGoal.set(x-270,380,z+360);lookGoal.set(x,0,z);
+  }
+  const panoLocation=syncRoadview.comparePosition?.();
+  if(cockpit&&panoLocation){
+   const [photoX,photoZ]=local(panoLocation);
+   lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;
+   cameraGoal.x=photoX;cameraGoal.z=photoZ;
   }
   if(snapCamera||cockpit){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
   else{

@@ -10,7 +10,7 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
  const incoming=new Map(),signals=new Map();
  function add(node,edge,sign){
   const [x,z]=points[node];
-  if(Math.hypot(x-origin[0],z-origin[1])>900)return;
+  if(Math.hypot(x-origin[0],z-origin[1])>900&&!records.approaches?.some(a=>x===a.point[0]&&z===a.point[1]))return;
   if(!incoming.has(node))incoming.set(node,[]);
   incoming.get(node).push({edge,sign});
  }
@@ -18,7 +18,11 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
   if(edge.forward)add(edge.b,edge,1);
   if(edge.backward)add(edge.a,edge,-1);
  }
- const nodes=new Set([startNode]);
+ const nodes=new Set(startNode==null?[]:[startNode]),approaches=new Map();
+ for(const item of records.approaches||[]){
+  const id=points.findIndex(([x,z])=>x===item.point[0]&&z===item.point[1]);
+  if(id>=0){nodes.add(id);approaches.set(id,item.from);}
+ }
  for(const [x,z] of records.signals){
   let best=null,radius=32;
   for(const [id,legs] of incoming){
@@ -39,6 +43,8 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
  for(const node of nodes){
   const [x,z]=points[node];
   for(const {edge,sign} of incoming.get(node)||[]){
+   const source=approaches.get(node),other=points[sign>0?edge.a:edge.b];
+   if(source&&(other[0]!==source[0]||other[1]!==source[1]))continue;
    const h=edge.heading+(sign<0?Math.PI:0),dx=Math.sin(h),dz=-Math.cos(h);
    const width=edge.width||7,arm=Math.min(width*.42,5),right=width*.5+.5;
    const setback=Math.min(8,edge.length*.55),px=x-dx*setback-dz*right,pz=z-dz*setback+dx*right;
