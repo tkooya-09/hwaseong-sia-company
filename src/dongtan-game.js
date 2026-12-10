@@ -1,6 +1,7 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=tour-200';
+import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-exits-1';
@@ -141,6 +142,7 @@ function stationMall(scene,ring,texture){
  mesh(scene,glass,{roughness:.18,metalness:.76,envMapIntensity:1.2});
  mesh(scene,roof,{},true);
 }
+const frontageGlass=new Set(['#263e46','#496972','#526e78','#546e76']);
 function city(scene,data,texture){
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
@@ -149,6 +151,7 @@ function city(scene,data,texture){
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
+  const frontage=data.buildings[i][4];
   if(data.buildings[i][2] && ring.some(([x,z])=>x>-230&&x<180&&z>-175&&z<420))continue;
   if(name==='롯데백화점'){stationMall(scene,ring,texture);continue;}
   const glazed=['commercial','office','retail'].includes(kind);
@@ -161,6 +164,16 @@ function city(scene,data,texture){
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
+   if(frontage && frontage[0]===j){
+    const dx=(u-x)/length,dz=(v-z)/length;
+    drawFrontage(frontage[1],length,h,(color,corners)=>{
+     const world=corners.map(([t,y,out])=>[x+dx*t+out*dz*winding,y,z+dz*t-out*dx*winding]);
+     if(frontageGlass.has(color)){
+      const repeats=Math.max(1,Math.round((corners[1][0]-corners[0][0])/5));
+      quad(lobbies,new T.Color('#ebf2ef'),...world,[[0,0],[repeats,0],[repeats,1],[0,1]]);
+     }else quad(bands,new T.Color(color),...world);
+    });
+   }
    if(length>longest){longest=length;front=[x,z,u,v];}
    if(stationBlock&&!factory&&length>7&&h>=6){
     const dx=(u-x)/length,dz=(v-z)/length;
@@ -377,6 +390,10 @@ async function start(){
  if(responseDetails.ok){
   const details=await responseDetails.json();
   for(const [index,info] of Object.entries(details))data.buildings[index][3]=info;
+ }
+ const frontages=await fetch('./data/dongtan-frontages.json');
+ if(frontages.ok){
+  for(const [index,face,style] of await frontages.json())data.buildings[index][4]=[face,style];
  }
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
  const {lanes:laneTotals,tunnels,busways}=await (await fetch('./data/station-lanes.json')).json();
