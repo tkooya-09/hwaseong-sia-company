@@ -1,3 +1,4 @@
+import {imageryBounds} from './dongtan-imagery.js';
 import {exits,stops} from './station-frontage.js';
 import {RoadNetwork,turnAngle} from './road-network.js';
 
@@ -29,9 +30,12 @@ const destinations=[
 ];
 const fmt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
 
-export function initNavigation(data,names,network,driver,local){
+export function initNavigation(data,names,network,driver,local,image){
  const canvas=document.getElementById('mini'),ctx=canvas.getContext('2d'),select=document.getElementById('destination');
  const info=document.getElementById('nav-info'),road=document.getElementById('road-name');
+ const layer=document.getElementById('nav-layer');let satellite=Boolean(image);
+ layer.disabled=!image;layer.setAttribute('aria-pressed',String(satellite));
+ layer.onclick=()=>{satellite=!satellite;layer.setAttribute('aria-pressed',String(satellite));};
  const panel=canvas.closest('aside'),size=document.getElementById('map-size');
  size.onclick=()=>{const big=panel.classList.toggle('big');size.textContent=big?'축소':'확대';size.setAttribute('aria-expanded',String(big));};
  destinations.forEach(([label],i)=>select.add(new Option(label,i)));
@@ -70,7 +74,7 @@ export function initNavigation(data,names,network,driver,local){
   if(t-lastTime<120)return;lastTime=t;
   const [x,z]=local(driver.point),yaw=driver.heading;
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
-  const frame=[Math.round(x*2),Math.round(z*2),yaw,w,h,dpr,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
+  const frame=[Math.round(x*2),Math.round(z*2),yaw,w,h,dpr,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
   if(lastFrame===frame)return;
   lastFrame=frame;updateRoute();
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
@@ -79,15 +83,21 @@ export function initNavigation(data,names,network,driver,local){
   const items=new Set(),cx=Math.floor(x/tile),cz=Math.floor(z/tile);
   for(let a=-rad;a<=rad;a++)for(let b=-rad;b<=rad;b++)for(const it of grid.get((cx+a)+','+(cz+b))||[])items.add(it);
   ctx.save();ctx.translate(ax,ay);ctx.scale(scale,scale);ctx.rotate(-yaw);ctx.translate(-x,-z);
+  if(satellite){
+   const {west,north,width,depth}=imageryBounds;
+   ctx.drawImage(image,west,north,width,depth);ctx.globalAlpha=.55;
+  }
   const sorted=[...items].sort((a,b)=>a.type-b.type||(a.w||0)-(b.w||0));
   const path=pts=>{ctx.beginPath();pts.forEach(([u,v],i)=>i?ctx.lineTo(u,v):ctx.moveTo(u,v));};
   ctx.lineJoin=ctx.lineCap='round';
   for(const it of sorted){
+   if(satellite&&it.type<2.5)continue;
    path(it.points);
    if(it.type===3){ctx.strokeStyle='#c0bab0';ctx.lineWidth=it.w+2;ctx.stroke();ctx.strokeStyle=it.w>=12?'#ffdb98':'#fff';ctx.lineWidth=it.w;ctx.stroke();}
    else if(it.type===2.5){ctx.strokeStyle=it.cycle?'#a77365':'#b8a885';ctx.lineWidth=it.cycle?2.6:1.7;ctx.stroke();}
    else{ctx.fillStyle=['#bddeb2','#99d8ec','#d5d2ca'][it.type];ctx.fill();}
   }
+  ctx.globalAlpha=1;
   let remaining=0,instruction='',turnDistance=0;
   if(route.length){
    const line=[[x,z]];

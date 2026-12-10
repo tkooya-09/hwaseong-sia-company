@@ -1,3 +1,5 @@
+import {boardingSigns} from './dongtan-boarding.js';
+import {covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js';
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
@@ -7,13 +9,13 @@ import {DongtanCar} from './dongtan-car.js?v=surface-tour';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=path-tour';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=photo-ground';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
 const local=([lng,lat])=>[(lng-127.097)*88600,(37.2-lat)*111195];
 const keys=new Set(), touches=new Map();
-let cockpit=false;
+let cockpit=false,overview=false;
 function animateSportsCar(car){
  const parts=car.children.filter(part=>/wheel/i.test(part.name));
  const tyres=parts.filter(part=>/^Wheel(?:[._]?\d+)?$/i.test(part.name));
@@ -78,9 +80,9 @@ function quad(b,c,a,d,e,f,uv=[[0,0],[1,0],[1,1],[0,1]]){
  for(const [j,p] of [a,d,e,f].entries())vertex(b,...p,...uv[j],c);
  b.index.push(i,i+1,i+2,i,i+2,i+3);
 }
-function surface(b,ring,h,c){
+function surface(b,ring,h,c,project){
  const pts=ring.map(p=>new T.Vector2(...p)), start=b.pos.length/3;
- for(const [x,z] of ring)vertex(b,x,h,z,x/4,z/4,c);
+ for(const [x,z] of ring){const uv=project?project(x,z):[x/4,z/4];vertex(b,x,h,z,uv[0],uv[1],c);}
  for(const [a,d,e] of T.ShapeUtils.triangulateShape(pts,[]))b.index.push(start+a,start+e,start+d);
 }
 function mesh(scene,b,options={},casts=false){
@@ -176,9 +178,10 @@ function city(scene,data,texture){
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
- const apartments=batch(),storeys=batch(),pavers=batch();
+ const apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch();
+ boardingSigns(scene,data.boarding);
  renderPaths(data.paths,flat,tiled,pavers);
- for(const ring of data.parks)surface(flat,ring,.015,new T.Color('#86a875'));
+ for(const ring of data.parks)if(!texture.imagery||!covered(ring))surface(flat,ring,.015,new T.Color('#86a875'));
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
@@ -197,7 +200,10 @@ function city(scene,data,texture){
   const tint=new T.Color(finish?.wall??['#ece9db','#c6d6db','#ead0bb','#c4c9c7','#d3dbdc'][i%5]);
   const stationBlock=Math.hypot(...ring[0])<780;
   const winding=Math.sign(ring.reduce((area,[x,z],j)=>{const q=ring[(j+1)%ring.length];return area+x*q[1]-q[0]*z;},0));
-  surface(flat,ring,h,new T.Color(finish?.roof??'#b0b8b6'));
+  const area=Math.abs(ring.reduce((sum,[x,z],j)=>{const q=ring[(j+1)%ring.length];return sum+x*q[1]-q[0]*z;},0))/2;
+  if(texture.imagery&&!data.buildings[i][2]&&area>=600&&covered(ring)){
+   surface(roofPhotos,ring,h,new T.Color('white'),imageryUV);
+  }else surface(flat,ring,h,new T.Color(finish?.roof??'#b0b8b6'));
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
@@ -349,6 +355,7 @@ function city(scene,data,texture){
   const [x,z]=data.points[id];const ring=Array.from({length:10},(_,i)=>[x+Math.cos(i*Math.PI/5)*width/2,z+Math.sin(i*Math.PI/5)*width/2]);
   surface(pavement,ring,.15,asphalt);
  }
+ if(texture.imagery)mesh(scene,roofPhotos,{map:texture.imagery.texture,roughness:.92},true);
  mesh(scene,apartments,{map:texture.residence,roughness:.60,metalness:.12});
  mesh(scene,storeys,{map:texture.office,roughness:.43,metalness:.25});
  mesh(scene,pavers,{map:texture.paver,roughness:.95});
@@ -399,9 +406,10 @@ function streamCity(scene,data,texture){
  for(const [id,count] of degree)if(count>=3)junctions.set(id,widthAt.get(id)*.52);
  function block([x,z]){
   const key=Math.floor(x/size)+','+Math.floor(z/size);
-  if(!blocks.has(key))blocks.set(key,{junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
+  if(!blocks.has(key))blocks.set(key,{junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],boarding:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
   return blocks.get(key);
  }
+ for(const stop of data.boarding)block(stop).boarding.push(stop);
  indexGreen(data.green.patches,block);
  for(const path of data.paths)block(path[0]).paths.push(path);
  for(const [x,z] of data.lamps)block([x,z]).lamps.push([x,z,1,0]);
@@ -439,15 +447,17 @@ function streamCity(scene,data,texture){
 async function start(){
  const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;
- const texture=await photoMaterials(renderer);
+ const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer).catch(()=>null)]);
+ texture.imagery=imagery;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
- const scene=new T.Scene();scene.background=texture.sky;scene.environment=texture.sky;scene.fog=new T.FogExp2('#c2cfda',.00083);
+ const scene=new T.Scene();scene.background=texture.sky;scene.environment=texture.sky;scene.fog=new T.FogExp2('#c2cfda',imagery ? .00049 : .00083);
  scene.add(new T.HemisphereLight(0xfffaf0,0x8b8c7d,.92));
  const sun=new T.DirectionalLight(0xffe4bb,2.0);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
  Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:480});sun.shadow.camera.updateProjectionMatrix();
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.09;scene.add(sun,sun.target);
- const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
+ const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.position.y=imagery?-450:0;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
+ const positionTerrain=imagery?terrain(scene,imagery):null;
  const response=await fetch('./data/dongtan-game.gz');if(!response.ok)throw Error('지도 데이터');
  const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
  const navResponse=await fetch('./data/dongtan-nav.json');
@@ -484,6 +494,8 @@ async function start(){
  const greenResponse=await fetch('./data/dongtan-green.json.gz');
  if(!greenResponse.ok)throw Error('동탄 녹지 자료');
  data.green=await new Response(greenResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();
+ const stopResponse=await fetch('./data/dongtan-boarding.json');
+ data.boarding=stopResponse.ok?await stopResponse.json():[];
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
  const {lanes:laneTotals,tunnels,busways}=await (await fetch('./data/station-lanes.json')).json();
  for(const [i,lanes] of Object.entries(laneTotals)){
@@ -547,9 +559,14 @@ async function start(){
  let notice=0;
  $('reset').onclick=()=>{driver.heading=0;driver.place(spawn);snapCamera=true;};
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
- $('view').onclick=()=>{cockpit=!cockpit;$('instruments').hidden=!cockpit;snapCamera=true;$('view').textContent=cockpit?'차량 뒤':'운전석';};
+ $('view').onclick=()=>{
+  const nextOverview=cockpit;
+  cockpit=!cockpit&&!overview;overview=nextOverview;
+  $('instruments').hidden=!cockpit;snapCamera=true;
+  $('view').textContent=cockpit?'위에서 보기':overview?'차량 뒤':'운전석';
+ };
  $('destination').addEventListener('change',()=>document.activeElement.blur());
- const drawNav=initNavigation(data,navigation.names,network,driver,local);
+ const drawNav=initNavigation(data,navigation.names,network,driver,local,imagery?.canvas);
  const limit=$('speed-limit');
  try{
   const saved=localStorage.getItem('dongtan-speed-limit');
@@ -567,31 +584,30 @@ async function start(){
  let cruise=false;
  function setCruise(on){cruise=on;$('cruise').setAttribute('aria-pressed',String(on));$('cruise').textContent=on?'정속 해제':'정속 주행';}
  const tourKey='dongtan-fresh-nodes-v1-'+network.points.length+'-'+network.edges.length;
- try{
-  const ids=JSON.parse(localStorage.getItem(tourKey)||'[]');
-  if(Array.isArray(ids))driver.visitedNodes=new Set(ids.filter(id=>Number.isInteger(id)&&id>=0&&id<network.points.length));
- }catch{}
+ function mergeTourHistory(value){
+  const ids=JSON.parse(value||'[]');
+  if(!Array.isArray(ids))return;
+  driver.visitedNodes??=new Set();
+  for(const id of ids)if(Number.isInteger(id)&&id>=0&&id<network.points.length)driver.visitedNodes.add(id);
+ }
+ try{mergeTourHistory(localStorage.getItem(tourKey));}catch{}
  let savedCount=driver.visitedNodes?.size||0,nextSave=0;
  function saveTour(){
   if(!driver.visitedNodes||driver.visitedNodes.size===savedCount)return;
-  try{localStorage.setItem(tourKey,JSON.stringify([...driver.visitedNodes]));savedCount=driver.visitedNodes.size;}catch{}
+  try{mergeTourHistory(localStorage.getItem(tourKey));localStorage.setItem(tourKey,JSON.stringify([...driver.visitedNodes]));savedCount=driver.visitedNodes.size;}catch{}
  }
  addEventListener('pagehide',saveTour);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)saveTour();});
  addEventListener('storage',event=>{
   if(event.key!==tourKey||!event.newValue)return;
-  try{
-   const ids=JSON.parse(event.newValue);
-   if(!Array.isArray(ids))return;
-   driver.visitedNodes??=new Set();
-   for(const id of ids)if(Number.isInteger(id)&&id>=0&&id<network.points.length)driver.visitedNodes.add(id);
-  }catch{}
+  try{mergeTourHistory(event.newValue);}catch{}
  });
  let savedLimit=limit.value;
  function setTour(on){
   if(on===Boolean(driver.touring))return;
   if(on){
    savedLimit=limit.value;setCruise(false);
+   try{mergeTourHistory(localStorage.getItem(tourKey));}catch{}
    if(!driver.beginTour()){
     driver.touring=false;notice=performance.now()+4500;$('msg').hidden=false;$('msg').textContent='이미 지난 지점을 거치지 않고 출발할 새 구간이 없어요.';return;
    }
@@ -649,6 +665,7 @@ async function start(){
    notice=t+3500;$('msg').hidden=false;$('msg').textContent=exhausted?'이미 지난 지점을 거치지 않고 출발할 새 구간이 없어요.':'연결된 진행 차도가 끝났어요. 동탄역에서 다시 출발할 수 있어요.';
   }
   const [x,z]=local(driver.point),dx=Math.sin(driver.heading),dz=-Math.cos(driver.heading);
+  positionTerrain?.(x,z);
   stream(x,z);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-driver.heading;
@@ -675,6 +692,9 @@ async function start(){
   cameraGoal.set(x-dx*distance,cockpit?1.6:3.35+speedFraction*.55,z-dz*distance);
   const ahead=cockpit?18:4+speedFraction*3;
   lookGoal.set(x+dx*ahead,cockpit?1.5:.95,z+dz*ahead);
+  if(overview){
+   cameraGoal.set(x-270,380,z+360);lookGoal.set(x,0,z);
+  }
   if(snapCamera||cockpit){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
   else{
    camera.position.lerp(cameraGoal,1-Math.exp(-6*dt));
