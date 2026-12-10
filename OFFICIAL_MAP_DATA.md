@@ -4,13 +4,13 @@
 
 - `twin.html` → 공식 자료: links to official Hwaseong aerial imagery and data guidance, plus a local GeoJSON overlay.
 - `vworld.html`: VWorld WebGL 3.0 adapter, camera destinations, `facility_build` visibility and virtual interior links.
-- Keys are entered by the viewer and retained only in that tab's sessionStorage. No example or production key is included in this repository.
+- `vworld-config.js` contains the user's public browser-map identifier for `tkooya-09.github.io`. Visitors automatically use it on that host. This is not a server secret: VWorld domain authorization is the security boundary. Optional overrides remain in tab sessionStorage. The issued development key expires 2027-06-10.
 - SDK readiness is reported only after `vw.ws3dInitCallBack`, not script download. This does not verify every terrain/image/building tile.
 - The default map continues to use OSM/OpenFreeMap and Mapterhorn; it is not silently relabeled as official city data.
 
-## Activation still required
+## Live verification and additional data
 
-1. Obtain a VWorld API key for `https://tkooya-09.github.io` and enter it in 연결 설정. Verify the actual city hall model, imagery, supported mobile browser and domain authorization using the issued key. Automated tests use mocks and cannot verify coverage or live authentication.
+1. The issued key is configured for automatic use. Live verification on 2026-12-10 could not load the SDK; a separate HTTP request returned 503. Authentication and 3D imagery/building coverage remain unverified. Verify these on a supported browser when the VWorld endpoint is reachable. Automated tests use mocks and do not prove live authentication.
 2. Obtain an authorized official spatial dataset and confirm its release date, source, coordinate reference system and use conditions. No such dataset has been added to the repository yet.
 3. For temporary comparison, export SHP from QGIS as WGS84 / EPSG:4326 GeoJSON (longitude, latitude), then select it in 공식 자료. The file stays in browser memory. It disappears on refresh and is not published to other visitors.
 4. For a permanent corrected layer, review the dataset before committing it and record provenance and accuracy. Heights must have documented units/reference; uploaded attributes are not automatically used to extrude buildings.
@@ -32,4 +32,4 @@ Live VWorld authentication and actual 3D coverage require the user's domain key 
 
 ## Citywide update (2026-12-10)
 
-The OSM boundary added in `data/hwaseong-boundary.geojson` is a community-maintained reference, not official municipal survey data. Its source URL, date and ODbL license are recorded in feature properties. New regional coordinates are approximate navigation centres. Existing address anchors and game interiors are unchanged. Provider links work without API keys; an embedded VWorld 3D scene still requires a domain-authorized key. Session entry does not configure all visitors.
+The OSM boundary added in `data/hwaseong-boundary.geojson` is a community-maintained reference, not official municipal survey data. Its source URL, date and ODbL license are recorded in feature properties. New regional coordinates are approximate navigation centres. Existing address anchors and game interiors are unchanged. Provider links work without API keys; the embedded VWorld 3D scene now requests its domain-authorized site key automatically. Session entry remains an optional per-tab override.
