@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {gzipSync} from 'node:zlib';
 import {build} from 'esbuild';
 import {Window} from 'happy-dom';
 import {MapWalker,insideCity,offsetMetres} from '../src/map-walk.js';
@@ -18,9 +19,10 @@ walker.place(home);assert(walker.targetAt(offsetMetres(home,3,0)));for(let i=0;i
 const square={type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,1],[0,0]],[[.4,.4],[.6,.4],[.6,.6],[.4,.6],[.4,.4]]]};assert(!insideCity([.5,.5],square));const edge=new MapWalker([.999999,.5],square);assert(!edge.step(.1,[1,0],9));assert(edge.point[0]<1);
 const bundled=await build({stdin:{contents:"import {initMapWalk} from './src/map-walk.js';window.testInit=initMapWalk;",resolveDir:process.cwd()},bundle:true,write:false,format:'iife'});
 const w=new Window({url:'https://example.org/twin.html',settings:{enableJavaScriptEvaluation:true,disableCSSFileLoading:true,disableJavaScriptFileLoading:true,suppressInsecureJavaScriptEnvironmentWarning:true}});
-w.fetch=async()=>({ok:true,json:async()=>({geometry:geo})});let nextFrame;w.requestAnimationFrame=cb=>(nextFrame=cb,1);w.cancelAnimationFrame=()=>{nextFrame=null};w.eval(bundled.outputFiles[0].text);
-let started=0,stopped=0,last,focused;
-const adapter={start:()=>started++,stop:()=>stopped++,update:s=>last={...s,point:[...s.point]},focus:p=>focused=p,bearing:()=>0};
+w.DecompressionStream=DecompressionStream;w.Response=Response;
+w.fetch=async url=>url.includes('roads')?new Response(gzipSync(JSON.stringify({points:[home,offsetMetres(home,0,1500)],ways:[[0,[0,1]]]}))):{ok:true,json:async()=>({geometry:geo})};let nextFrame;w.requestAnimationFrame=cb=>(nextFrame=cb,1);w.cancelAnimationFrame=()=>{nextFrame=null};w.eval(bundled.outputFiles[0].text);
+let started=0,stopped=0,last,focused,eyeCamera;
+const adapter={start:()=>started++,stop:()=>stopped++,update:s=>last={...s,point:[...s.point]},focus:p=>focused=p,eye:(...args)=>eyeCamera=args,exitEye:()=>eyeCamera=null,bearing:()=>0};
 const controller=w.testInit({getView:()=>({center:home})});controller.setAdapter(adapter);for(let i=0;i<12;i++)await Promise.resolve();
 const el=id=>w.document.getElementById(id);assert(!el('walk-toggle').disabled);el('walk-toggle').click();assert.equal(started,1);assert(controller.active);assert(!el('walk-panel').hidden);assert.deepEqual(Array.from(focused),home);
 const original=last.point;w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));nextFrame(1000);nextFrame(1100);assert(last.point[0]>original[0]);
@@ -28,7 +30,7 @@ w.dispatchEvent(new w.Event('blur'));const paused=[...last.point];nextFrame(1200
 assert(controller.pick(offsetMetres(last.point,10,0)));nextFrame(1300);assert(last.point[0]>paused[0]);el('walk-pause').click();const pause2=[...last.point];nextFrame(1400);assert.deepEqual(last.point,pause2);
 const dialog=w.document.createElement('dialog');w.document.body.append(dialog);dialog.showModal();w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'w'}));nextFrame(1500);assert.deepEqual(last.point,pause2);dialog.close();
 const input=w.document.createElement('input');w.document.body.append(input);input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'w',bubbles:true}));nextFrame(1600);assert.deepEqual(last.point,pause2);
-el('walk-speed').click();assert.equal(el('walk-speed').textContent,'달리기');el('walk-car').click();assert.equal(last.vehicle,'sportscar');assert(!el('drive-dashboard').hidden);assert.equal(el('walk-follow').getAttribute('aria-pressed'),'true');w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp'}));for(let t=1700;t<2200;t+=100)nextFrame(t);assert(last.speed>0);w.dispatchEvent(new w.Event('blur'));nextFrame(2300);assert.equal(last.speed,0);el('walk-speed').click();assert.equal(el('walk-speed').textContent,'부스트 ON');el('walk-car').click();assert.equal(last.vehicle,null);assert(el('drive-dashboard').hidden);controller.place(home);assert(distanceMetres(last.point,home)<.001);el('walk-stop').click();assert(!controller.active);assert.equal(stopped,1);assert(el('walk-panel').hidden);assert.equal(nextFrame,null);
+el('walk-speed').click();assert.equal(el('walk-speed').textContent,'달리기');el('walk-eye').click();assert.equal(el('walk-eye').textContent,'위에서 보기');assert.equal(eyeCamera[1],0);el('walk-look').querySelector('[data-look="30,0"]').click();assert.equal(eyeCamera[1],30);el('walk-car').click();await new Promise(resolve=>setTimeout(resolve,40));assert.equal(last.vehicle,'sportscar');assert.equal(eyeCamera[0].vehicle,'sportscar');el('walk-eye').click();assert.equal(eyeCamera,null);assert(!el('drive-dashboard').hidden);assert.equal(el('walk-follow').getAttribute('aria-pressed'),'true');w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp'}));for(let t=1700;t<2200;t+=100)nextFrame(t);assert(last.speed>0);w.dispatchEvent(new w.Event('blur'));nextFrame(2300);assert.equal(last.speed,0);el('walk-speed').click();assert.equal(el('walk-speed').textContent,'부스트 ON');el('walk-car').click();assert.equal(last.vehicle,null);assert(el('drive-dashboard').hidden);controller.place(home);assert(distanceMetres(last.point,home)<.001);el('walk-stop').click();assert(!controller.active);assert.equal(stopped,1);assert(el('walk-panel').hidden);assert.equal(nextFrame,null);
 // Leaflet uses longitude/latitude conversion once and removes its marker on stop.
 globalThis.document=w.document;globalThis.window=w;let coords,removed=false;
 w.L={divIcon:o=>o,marker:p=>{coords=p;return {addTo(){return this},setLatLng:p=>coords=p,remove(){removed=true}}}};
