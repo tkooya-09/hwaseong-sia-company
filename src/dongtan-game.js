@@ -1,7 +1,7 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {MapDriver} from './map-drive.js';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js';
+import {DongtanCar} from './dongtan-car.js';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=gear-1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -39,17 +39,46 @@ async function photoMaterials(renderer){
  }));return maps;
 }
 function city(scene,data,texture){
+ const offices=batch(),industrial=batch(),bands=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[];
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df');
  for(const ring of data.parks)surface(flat,ring,.015,new T.Color('#86a875'));
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
- for(const [i,[ring,h]] of data.buildings.entries()){
+ for(const [i,[ring,h,,detail]] of data.buildings.entries()){
+  const [kind,name]=detail||[];
+  const glazed=['commercial','office','retail'].includes(kind);
+  const factory=kind==='industrial'||kind==='warehouse';
+  let longest=0,front;
   const tint=new T.Color(['#ece9db','#c6d6db','#ead0bb','#c4c9c7','#d3dbdc'][i%5]);
   surface(flat,ring,h,new T.Color('#b0b8b6'));
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
-   quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[n/2,0],[n/2,levels/4],[0,levels/4]]);
+   const length=Math.hypot(u-x,v-z);
+   if(length>longest){longest=length;front=[x,z,u,v];}
+   if(kind==='apartments'&&length>12){
+    for(let y=3.2;y<h-.4;y+=6.4)quad(bands,new T.Color('#c0bab0'),[x,y,z],[u,y,v],[u,y+.21,v],[x,y+.21,z]);
+   }
+   quad(factory?industrial:glazed?offices:wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[n/2,0],[n/2,levels/4],[0,levels/4]]);
   }
+  if(name&&front&&longest>9&&(glazed||kind==='school'||name.includes('동탄역')))signs.push({front,h,name,ring});
+ }
+ // Each streamed block owns a single atlas for the recorded building names.
+ if(signs.length){
+  const cvs=document.createElement('canvas'),cols=4,rows=Math.ceil(signs.length/cols);
+  cvs.width=cols*256;cvs.height=rows*64;
+  const g=cvs.getContext('2d'),faces=batch();
+  signs.forEach(({front:[x,z,u,v],h,name,ring},i)=>{
+   const col=i%cols,row=Math.floor(i/cols),a=col*256,b=row*64;
+   g.fillStyle='#25363c';g.fillRect(a,b,256,64);g.fillStyle='#faf4db';g.textAlign='center';g.font='bold 31px system-ui';g.fillText(name,a+128,b+43,236);
+   const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len;
+   const area=ring.reduce((s,p,j)=>{const q=ring[(j+1)%ring.length];return s+p[0]*q[1]-p[1]*q[0];},0);
+   const side=area>0?1:-1,cx=(x+u)/2+side*dz*.16,cz=(z+v)/2-side*dx*.16;
+   const radius=Math.min(len*.42,5),y=Math.min(h*.65,5);
+   const at=(k,dy)=>[cx-side*dx*k,y+dy,cz-side*dz*k];
+   quad(faces,new T.Color('white'),at(-radius,0),at(radius,0),at(radius,1.25),at(-radius,1.25),[[col/cols,1-(row+1)/rows],[(col+1)/cols,1-(row+1)/rows],[(col+1)/cols,1-row/rows],[col/cols,1-row/rows]]);
+  });
+  const atlas=new T.CanvasTexture(cvs);atlas.colorSpace=T.SRGBColorSpace;atlas.userData.owned=true;
+  mesh(scene,faces,{map:atlas});
  }
  for(const [,nodes,width] of data.roads){
   for(let j=1;j<nodes.length;j++){
@@ -89,6 +118,9 @@ function city(scene,data,texture){
   const [x,z]=data.points[id];const ring=Array.from({length:10},(_,i)=>[x+Math.cos(i*Math.PI/5)*width/2,z+Math.sin(i*Math.PI/5)*width/2]);
   surface(pavement,ring,.15,asphalt);
  }
+ mesh(scene,offices,{map:texture.facade,roughnessMap:texture['window-roughness'],metalness:.48,roughness:.6},true);
+ mesh(scene,industrial,{map:texture.concrete},true);
+ mesh(scene,bands,{polygonOffset:true,polygonOffsetFactor:-2});
  mesh(scene,flat);mesh(scene,wall,{map:texture.facade,roughnessMap:texture['window-roughness'],roughness:1,metalness:.18},true);
  mesh(scene,sidewalk,{map:texture.concrete});
  mesh(scene,pavement,{map:texture.road,normalMap:texture.grain,normalScale:new T.Vector2(.64,.64)});mesh(scene,road);
@@ -136,7 +168,7 @@ function streamCity(scene,data,texture){
    }
    queue.sort((a,b)=>b.d-a.d);
    for(const [id,group] of loaded)if(!wanted.has(id)){
-    group.traverse(m=>{m.geometry?.dispose();m.material?.dispose();});scene.remove(group);loaded.delete(id);
+    group.traverse(m=>{if(m.material?.map?.userData.owned)m.material.map.dispose();m.geometry?.dispose();m.material?.dispose();});scene.remove(group);loaded.delete(id);
    }
   }
   if(queue.length){const {id}=queue.pop(),group=new T.Group();city(group,blocks.get(id),texture);loaded.set(id,group);scene.add(group);}
@@ -159,10 +191,15 @@ async function start(){
  const navResponse=await fetch('./data/dongtan-nav.json');
  if(!navResponse.ok)throw Error('도로명 데이터');
  const navigation=await navResponse.json();
+ const responseDetails=await fetch('./data/dongtan-buildings.json');
+ if(responseDetails.ok){
+  const details=await responseDetails.json();
+  for(const [index,info] of Object.entries(details))data.buildings[index][3]=info;
+ }
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
  const stream=streamCity(scene,data,texture);
  const network=makeDriveNetwork(data,navigation.names,geo);
- const spawn=[127.097,37.2],driver=new MapDriver(spawn,null,network);if(!driver.position)throw Error('출발 차도');
+ const spawn=[127.097349887,37.201281532],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}resize();addEventListener('resize',resize);
@@ -170,8 +207,8 @@ async function start(){
   button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.key);};
   button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touches.delete(e.pointerId);
  }
- const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'s'};
- onkeydown=e=>{const k=alias[e.key]||e.key.toLowerCase();if(['w','a','s','d','shift'].includes(k)){e.preventDefault();keys.add(k);}};
+ const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
+ onkeydown=e=>{const k=alias[e.key]||e.key.toLowerCase();if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();keys.add(k);}};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();driver.halt();};
  let notice=0;
  $('reset').onclick=()=>driver.place(spawn);
@@ -185,8 +222,9 @@ async function start(){
  let prev=performance.now();$('msg').hidden=true;
  function frame(t){
   const held=k=>keys.has(k)||Array.from(touches.values()).includes(k);
-  if(held('s')&&cruise)setCruise(false);
-  driver.drive((t-prev)/1000,[Number(held('d'))-Number(held('a')),Number(held('w')||cruise)],held('shift'),0,held('s'),{returnAtDeadEnd:true,speedLimit:cruise?60/3.6:Infinity});prev=t;
+  if((held('s')||held('brake'))&&cruise)setCruise(false);
+  driver.pedals((t-prev)/1000,Number(held('d'))-Number(held('a')),held('w')||cruise,held('s'),held('brake'),held('shift'),cruise);prev=t;
+  if(driver.gearMessage){notice=t+1000;$('msg').hidden=false;$('msg').textContent=driver.gearMessage;}
   if(driver.blocked && (held('w')||cruise)){
    if(cruise)setCruise(false);
    notice=t+1500;$('msg').hidden=false;$('msg').textContent='연결된 진행 차도가 끝났어요. 동탄역에서 다시 출발할 수 있어요.';
@@ -197,7 +235,7 @@ async function start(){
   car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-driver.heading;
   camera.position.set(x-dx*(cockpit?-1:13),cockpit?1.6:6.8,z-dz*(cockpit?-1:13));camera.lookAt(x+dx*18,cockpit?1.5:1.8,z+dz*18);
   $('street-photo').href='https://map.kakao.com/link/roadview/'+driver.point[1].toFixed(6)+','+driver.point[0].toFixed(6);
-  $('speed').textContent=Math.round(driver.speed*3.6)+' km/h';
+  $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
   drawNav(t);
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(scene,camera);requestAnimationFrame(frame);
  }

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {DongtanCar} from '../src/dongtan-car.js';
+import {makeDriveNetwork} from '../src/dongtan-nav.js';
+const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
+const roads=makeDriveNetwork({points:[[0,50],[0,-50],[0,-100]],roads:[[0,[0,1,2],8,1]]},[],geo);
+const car=new DongtanCar(geo([0,0]),null,roads);
+const pedals=(steer=0,w=false,s=false,brake=false)=>car.pedals(.1,steer,w,s,brake,false,false);
+for(let i=0;i<10;i++)pedals(0,false,true);
+assert(car.reverse && car.point[1]<37.2 && Math.cos(car.heading)>.99);
+for(let i=0;i<10;i++)pedals(0,false,false,true);
+assert.equal(car.speed,0);
+for(let i=0;i<12;i++)pedals(1,true);
+assert(!car.reverse && car.offset>2 && car.offset<=2.75);
+for(let i=0;i<12;i++)pedals(-1,true);
+assert(car.offset<0 && car.offset>=-2.75);
+console.log('Reverse displacement, stable nose, separate brake, forward gear and both road-width limits passed.');

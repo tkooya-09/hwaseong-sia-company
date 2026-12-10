@@ -10,14 +10,15 @@ export function makeDriveNetwork(data,names,geo){
   const a=nodes[j-1],b=nodes[j];
   if(data.points[a][0]===data.points[b][0]&&data.points[a][1]===data.points[b][1])parent[root(b)]=root(a);
  }
- const labels=new Map();
- data.roads.forEach(([direction,nodes,,open],i)=>{
+ const labels=new Map(),widths=new Map();
+ data.roads.forEach(([direction,nodes,width,open],i)=>{
   if(!open)return;
   const ids=nodes.map(root);ways.push([direction,ids]);
+  for(let j=1;j<ids.length;j++)widths.set(ids[j-1]+','+ids[j],width);
   if(names[i])for(let j=1;j<ids.length;j++)labels.set(ids[j-1]+','+ids[j],names[i]);
  });
  const network=new RoadNetwork({points:data.points.map(geo),ways});
- for(const edge of network.edges)edge.name=labels.get(edge.a+','+edge.b)||'';
+ for(const edge of network.edges){const id=edge.a+','+edge.b;edge.name=labels.get(id)||'';edge.width=widths.get(id);}
  return network;
 }
 

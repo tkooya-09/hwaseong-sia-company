@@ -1,0 +1,51 @@
+import {MapDriver} from './map-drive.js';
+import {offsetMetres} from './map-motion.js';
+
+export class DongtanCar extends MapDriver {
+  place(point) {
+    if(!super.place(point))return false;
+    this.reverse=false;this.offset=0;this.steer=0;
+    return true;
+  }
+  turnAround(){
+    if(this.reverse){
+      const {edge}=this.position;
+      if(this.speed>.1||!(edge.forward&&edge.backward))return false;
+      this.halt();
+      this.heading=edge.heading+(this.sign<0?Math.PI:0);
+    }else if(!super.turnAround())return false;
+    this.reverse=false;this.offset=0;this.steer=0;
+    return true;
+  }
+  pedals(dt,steer,forward,back,brake,boost,cruise){
+    dt=Math.min(.1,Math.max(0,dt));
+    const changing=back&&!this.reverse || forward&&this.reverse;
+    const {edge}=this.position;
+    this.gearMessage='';
+    if(changing && !brake && !(forward&&back) && this.speed<.1){
+      const wanted=-this.sign;
+      if(wanted===1?edge.forward:edge.backward){this.sign=wanted;this.reverse=!this.reverse;}
+      else this.gearMessage='일방통행 방향으로만 주행할 수 있어요.';
+    }
+    const opposing=back&&!this.reverse||forward&&this.reverse;
+    const stop=brake||opposing||(forward&&back);
+    const throttle=!stop&&(forward||back||cruise||steer!==0);
+    // The base driver selects exits in the direction of travel. Keep body yaw
+    // independent so the vehicle and camera never spin around when backing up.
+    this.heading=edge.heading+(this.sign<0?Math.PI:0);
+    const before=this.distance;
+    super.drive(dt,[stop?0:steer,throttle?1:0],boost,0,stop,
+      {returnAtDeadEnd:!this.reverse,speedLimit:this.reverse?15/3.6:cruise?60/3.6:Infinity});
+    const current=this.position.edge;
+    const body=current.heading+(this.sign<0?Math.PI:0)+(this.reverse?Math.PI:0);
+    const travel=this.distance-before;
+    const maxOffset=Math.max(0,(current.width||6)/2-1.25);
+    const previous=this.offset;
+    this.offset=Math.max(-maxOffset,Math.min(maxOffset,previous+steer*travel*.45*(this.reverse?-1:1)));
+    const lateral=this.offset-previous;
+    const aim=travel>.00001?Math.atan2(lateral*(this.reverse?-1:1),travel):0;
+    this.steer+=(aim-this.steer)*(1-Math.exp(-dt*10));
+    this.heading=body+this.steer;
+    this.point=offsetMetres(this.roads.point(current,this.position.t),this.offset*Math.cos(body),-this.offset*Math.sin(body));
+  }
+}
