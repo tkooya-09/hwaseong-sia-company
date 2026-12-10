@@ -1,3 +1,4 @@
+import {createEyeMap} from './eye-map.js';
 import {PLACES} from './twin-data.js';
 import {MapWalker,insideCity} from './map-motion.js';
 import {MapDriver} from './map-drive.js';
@@ -7,12 +8,13 @@ export function initMapWalk({getView,onStart=()=>{}}){
  const host=document.createElement('section');host.id='map-walk';host.setAttribute('aria-label','코리요 지도 산책');
  host.innerHTML=`<button id="walk-toggle" aria-expanded="false" disabled><img src="./assets/koriyo-sculpt/map-marker.png" alt="">코리요 산책 · 스포츠카</button><div id="walk-panel" hidden><div class="walk-title"><b>코리요와 화성 산책</b><span><button id="walk-compact" aria-label="조작창 접기" aria-pressed="false" hidden>−</button><button id="walk-stop" aria-label="산책 끝내기">×</button></span></div><p id="walk-message" role="status">지도를 준비하고 있어요.</p><div class="walk-actions"><button id="walk-focus">코리요 찾기</button><button id="walk-place">화면 중심으로</button><button id="walk-speed" aria-pressed="false">걷기</button></div><div class="walk-vehicle"><button id="walk-car" aria-pressed="false">🏎 스포츠카 타기</button><button id="walk-follow" aria-pressed="false">따라가기</button><button id="walk-eye" aria-pressed="false">코리요 눈높이</button></div><div id="walk-look" class="walk-actions" hidden><button data-look="-30,0" aria-label="왼쪽 보기">←</button><button data-look="30,0" aria-label="오른쪽 보기">→</button><button data-look="0,15" aria-label="위로 보기">↑</button><button data-look="0,-15" aria-label="아래로 보기">↓</button><button data-look="0,0">정면</button></div><div id="drive-dashboard" hidden><img src="./assets/sportscar/marker.png" alt="코리요 스포츠카"><div><b id="drive-speed">0</b><span>km/h · 게임 속도</span><small id="drive-mode">SPORT · 최고 320</small></div></div><div class="walk-lower"><div class="walk-pad" aria-label="이동 방향"><button data-step="0,1" aria-label="앞으로 이동">▲</button><button data-step="-1,0" aria-label="왼쪽 이동">◀</button><button id="walk-pause" aria-label="이동 멈추기">■</button><button data-step="1,0" aria-label="오른쪽 이동">▶</button><button data-step="0,-1" aria-label="뒤로 이동">▼</button></div><p class="walk-help"><span id="walk-instruction">방향키·WASD 또는 버튼을 길게 누르세요.<br>지도에서 가까운 곳을 누르면 이동합니다.</span></p></div><output id="walk-position" aria-live="off"></output></div>`;
  document.body.append(host);const el=id=>host.querySelector('#'+id);let adapter=null,geometry=null,walker=null,active=false,fast=false,vehicle=false,follow=false,cameraTime=0,frame=0,last=0,keys=new Set(),pointer=null;
+ const mini=createEyeMap();
  let roadsPromise, eye=false, yaw=0, pitch=0, boarding=false, heldBearing=null;
  fetch('./data/hwaseong-boundary.geojson').then(r=>{if(!r.ok)throw Error();return r.json();}).then(data=>{geometry=data.geometry;if(!geometry||!['Polygon','MultiPolygon'].includes(geometry.type))throw Error();el('walk-toggle').disabled=!adapter;}).catch(()=>{el('walk-toggle').disabled=true;el('walk-toggle').textContent='산책 경계를 불러오지 못했어요';});
  const say=text=>el('walk-message').textContent=text;
  function state(){return {point:walker.point,heading:walker.heading,moving:walker.moving,time:performance.now()/1000,vehicle:vehicle?'sportscar':null,speed:walker.speed||0,boost:vehicle&&(fast||keys.has('Shift'))};}
  function clearInput(halt=true){keys.clear();pointer=null;heldBearing=null;if(walker){walker.target=null;walker.moving=false;if(halt&&vehicle)walker.halt();} }
- function viewFocus(){if(eye)adapter.eye(state(),yaw,pitch);else adapter.focus(walker.point,vehicle);}
+ function viewFocus(){if(eye){adapter.eye(state(),yaw,pitch);mini.update(state(),yaw);}else adapter.focus(walker.point,vehicle);}
  function compactPanel(compact){
   host.classList.toggle('eye-compact',compact);
   el('walk-compact').textContent=compact?'+':'−';
@@ -20,7 +22,7 @@ export function initMapWalk({getView,onStart=()=>{}}){
   el('walk-compact').setAttribute('aria-label',compact?'조작창 펼치기':'조작창 접기');
  }
  el('walk-compact').onclick=()=>compactPanel(!host.classList.contains('eye-compact'));
- function resetEye(){eye=false;heldBearing=null;compactPanel(false);el('walk-compact').hidden=true;yaw=0;pitch=0;el('walk-eye').textContent='코리요 눈높이';el('walk-eye').setAttribute('aria-pressed','false');el('walk-look').hidden=true;adapter?.exitEye?.();}
+ function resetEye(){mini.hide();eye=false;heldBearing=null;compactPanel(false);el('walk-compact').hidden=true;yaw=0;pitch=0;el('walk-eye').textContent='코리요 눈높이';el('walk-eye').setAttribute('aria-pressed','false');el('walk-look').hidden=true;adapter?.exitEye?.();}
  el('walk-eye').onclick=()=>{if(!adapter.eye){say('코리요 눈높이는 3D 지도에서 볼 수 있어요.');return;}
   if(eye)resetEye();else{eye=true;el('walk-compact').hidden=false;el('walk-eye').textContent='위에서 보기';el('walk-eye').setAttribute('aria-pressed','true');el('walk-look').hidden=false;}
   viewFocus();paint();
@@ -31,7 +33,7 @@ export function initMapWalk({getView,onStart=()=>{}}){
   pitch=dx||dy?Math.max(-30,Math.min(15,pitch+dy)):0;
   viewFocus();
  };
- function paint(){const s=state();adapter.update(s);if(vehicle){el('drive-speed').textContent=String(Math.round(s.speed*3.6));el('drive-mode').textContent=s.boost?'BOOST · 최고 480':'SPORT · 최고 320';host.classList.toggle('is-boosting',s.boost&&s.moving);}if(eye&&s.moving){adapter.eye(s,yaw,pitch);}else if(!eye&&follow&&s.moving&&s.time-cameraTime>.1){adapter.follow?.(walker.point,vehicle);cameraTime=s.time;}el('walk-position').textContent=`${walker.point[1].toFixed(5)}° N · ${walker.point[0].toFixed(5)}° E · ${Math.round(walker.distance)} m ${vehicle?'주행':'산책'}`;}
+ function paint(){const s=state();adapter.update(s);if(vehicle){el('drive-speed').textContent=String(Math.round(s.speed*3.6));el('drive-mode').textContent=s.boost?'BOOST · 최고 480':'SPORT · 최고 320';host.classList.toggle('is-boosting',s.boost&&s.moving);}if(eye&&s.moving){mini.update(s,yaw);adapter.eye(s,yaw,pitch);}else if(!eye&&follow&&s.moving&&s.time-cameraTime>.1){adapter.follow?.(walker.point,vehicle);cameraTime=s.time;}el('walk-position').textContent=`${walker.point[1].toFixed(5)}° N · ${walker.point[0].toFixed(5)}° E · ${Math.round(walker.distance)} m ${vehicle?'주행':'산책'}`;}
  function movementBearing(){
   if(!eye)return adapter.bearing?.()||0;
   return heldBearing??(walker.heading*180/Math.PI+(vehicle?0:yaw));
