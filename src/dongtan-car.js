@@ -79,7 +79,8 @@ export class DongtanCar extends MapDriver {
   tourLimit(){
     let {edge,t}=this.position,sign=this.sign,ahead=0;
     const seen=new Set();
-    while(ahead<145&&!seen.has(edge)){
+    const lookAhead=Math.max(145,(this.speed+1)**2/5+10);
+    while(ahead<lookAhead&&!seen.has(edge)){
       seen.add(edge);ahead+=(sign>0?1-t:t)*edge.length;
       const heading=edge.heading+(sign<0?Math.PI:0);
       const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
@@ -88,7 +89,7 @@ export class DongtanCar extends MapDriver {
       if(angle>.30)return 3.6*Math.sqrt((angle>.8?4:8)**2+5*Math.max(0,ahead-6));
       edge=next.edge;sign=next.sign;t=sign>0?0:1;
     }
-    return 100;
+    return 200;
   }
   choose(exits,heading){
     if(this.touring)return this.tourExit(exits,heading);

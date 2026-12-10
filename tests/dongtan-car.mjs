@@ -94,7 +94,7 @@ assert(!approach.pendingTurn && approach.point[0]<127.09615);
 for(let n=0;n<26;n++)assert(!(phase(n,0)==='green'&&phase(n,1)==='green'));
 console.log('Station red stops at line, preserves left turn and clears on green; conflicting axes never both green.');
 const explorer=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
-explorer.beginTour();explorer.speedLimitKmh=100;
+explorer.beginTour();explorer.speedLimitKmh=200;
 let peak=0;
 for(let i=0;i<18000;i++){
  const light=lights(i/10,explorer);
@@ -104,5 +104,15 @@ for(let i=0;i<18000;i++){
  assert(!explorer.blocked);
  assert(explorer.sign>0?explorer.position.edge.forward:explorer.position.edge.backward);
 }
-assert(explorer.visits.size>60 && peak>99.99 && peak<100.01);
+assert(explorer.visits.size>60 && peak>100 && peak<=200.01);
 console.log('30 simulated minutes of touring:',explorer.visits.size,'road segments, peak',Math.round(peak),'km/h.');
+const straight=makeDriveNetwork({points:[[0,0],[0,-5000]],roads:[[0,[0,1],8,1]]},[],geo);
+const fastTour=new DongtanCar(geo([0,-50]),null,straight);
+fastTour.beginTour();fastTour.speedLimitKmh=200;
+let straightPeak=0;
+for(let i=0;i<1600;i++){
+ fastTour.pedals(.05,0,true,false,false,false,false);
+ straightPeak=Math.max(straightPeak,fastTour.speed*3.6);
+}
+assert(Math.abs(straightPeak-200)<.01);
+console.log('Long straight auto tour reaches 200 km/h.');

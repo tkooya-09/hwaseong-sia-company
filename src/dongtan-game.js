@@ -1,6 +1,6 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=explore-100';
+import {DongtanCar} from './dongtan-car.js?v=tour-200';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-exits-1';
@@ -462,7 +462,7 @@ async function start(){
  function setTour(on){
   if(on===Boolean(driver.touring))return;
   if(on){
-   savedLimit=limit.value;setCruise(false);driver.beginTour();limit.value='100';
+   savedLimit=limit.value;setCruise(false);driver.beginTour();limit.value='200';
    const dest=$('destination');dest.value='';dest.dispatchEvent(new Event('change'));
   }else{
    driver.touring=false;driver.requestTurn(0);limit.value=savedLimit;
