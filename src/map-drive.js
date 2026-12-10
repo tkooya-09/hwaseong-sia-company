@@ -57,7 +57,7 @@ export class MapDriver extends MapWalker {
       Math.abs(turnAngle(headingOf(choice), heading)) < Math.abs(turnAngle(headingOf(best), heading)) ? choice : best);
   }
 
-  drive(dt, input = [0, 0], boost = false, bearing = 0, brake = false) {
+  drive(dt, input = [0, 0], boost = false, bearing = 0, brake = false, options = {}) {
     dt = Math.min(.1, Math.max(0, dt));
     this.moving = false;
     if (!dt || !this.position) return false;
@@ -67,7 +67,8 @@ export class MapDriver extends MapWalker {
     const manual = !brake && Boolean(x || y);
     if (manual) this.target = null;
 
-    const limit = boost ? BOOST_LIMIT : SPORT_LIMIT;
+    this.blocked = false;
+    const limit = Math.min(boost ? BOOST_LIMIT : SPORT_LIMIT, options.speedLimit ?? Infinity);
     this.speed = Math.max(0, Math.min(limit, this.speed + dt * (manual || this.target ? 32 : brake ? -90 : -28)));
     let remaining = this.speed * dt;
     while (remaining > 1e-7) {
@@ -81,7 +82,12 @@ export class MapDriver extends MapWalker {
             .filter(candidate => candidate.edge !== edge);
           // Forward follows the road through bends. Steering selects a branch.
           next = this.choose(exits, this.heading + (brake ? 0 : x) * Math.PI / 2);
-          if (!next) { this.halt(); break; }
+          if (!next && options.returnAtDeadEnd && manual && edge.forward && edge.backward) {
+            next = {edge, sign: -this.sign};
+            this.speed = Math.min(this.speed, 5);
+            remaining = Math.min(remaining, this.speed * dt);
+          }
+          if (!next) { this.halt(); this.blocked = true; break; }
         }
         leg = {...next, end: next.sign === 1 ? 1 : 0};
       }

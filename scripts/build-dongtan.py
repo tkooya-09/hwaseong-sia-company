@@ -19,7 +19,11 @@ def idx(n,p):
         ids[n.ref]=len(points)
         points.append(p)
     return ids[n.ref]
+names, crossings = [], []
 class District(osmium.SimpleHandler):
+    def node(self,n):
+        if n.tags.get('highway')=='crossing' and n.location.valid() and 127.032<n.lon<127.158 and 37.136<n.lat<37.252:
+            crossings.append(xy(n))
     def way(self,w):
         t=w.tags
         highway=t.get('highway','')
@@ -40,6 +44,7 @@ class District(osmium.SimpleHandler):
             direction=-1 if d=='-1' else int(d in ('yes','1','true') or (d is None and (kind=='motorway' or t.get('junction')=='roundabout')))
             width=widths[kind]
             access=next((t[k] for k in ('motorcar','motor_vehicle','vehicle','access') if k in t),'')
+            names.append(t.get('name:ko') or t.get('name') or '')
             roads.append([direction,[idx(n,p) for n,p in zip(ns,ring)],width,int(access not in ('no','private','delivery','customers','agricultural','forestry') and t.get('service')!='driveway')])
             blocked.append(LineString(ring).buffer(width/2+4))
         elif len(ring)>3 and ring[0]==ring[-1]:
@@ -69,3 +74,6 @@ for zone in zones:
 data=dict(points=points,roads=roads,buildings=buildings,parks=parks,water=water)
 with open('data/dongtan-game.gz','wb') as f:f.write(gzip.compress(json.dumps(data,separators=(',',':')).encode(),mtime=0))
 print({k:len(v) for k,v in data.items()},'game buildings',len(occupied))
+
+with open('data/dongtan-nav.json','w') as f:
+    json.dump(dict(names=names,crossings=crossings),f,ensure_ascii=False,separators=(',',':'))
