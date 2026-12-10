@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node tests/location-labels.mjs && node tests/company.cjs && node tests/cutaway.cjs && node tests/twin.mjs && node tests/twin-entry.cjs && node tests/official-data.mjs && node tests/vworld.mjs && node tests/citywide.mjs"
+    "test": "node tests/location-labels.mjs && node tests/company.cjs && node tests/cutaway.cjs && node tests/twin.mjs && node tests/twin-entry.cjs && node tests/official-data.mjs && node tests/vworld.mjs && node tests/citywide.mjs && node tests/map-walk.mjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.80",

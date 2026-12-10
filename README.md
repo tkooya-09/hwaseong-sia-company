@@ -104,3 +104,11 @@ Three.js 라이선스는 THIRD_PARTY_NOTICES.md에 있습니다. 코리요 모�
 - SDK 로드 실패·초기화 실패·시간 초과 시 재시도와 기본 지도 링크를 제공합니다. 2026-12-10 점검 환경에서 SDK 요청 실패가 발생했으므로 실제 인증 및 지형·건물 렌더링은 아직 검증되지 않았습니다.
 
 공식 링크 형식: [Kakao 지도 URL](https://apis.map.kakao.com/web/guide/#mapurl), [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started). 경계 원본: https://www.openstreetmap.org/relation/2409173
+
+## 실제 지도 코리요 산책 (2026-12-10)
+
+- `twin.html`과 `vworld.html`의 **코리요 산책** 버튼으로 시작합니다. 기본 지도는 3D 모델을 지형 높이에 맞춰 표시하고, WebGL 미지원 시 같은 기존 GLB로 렌더링한 캐릭터 표식을 2D 지도에 표시합니다. 브이월드는 엔진 준비 후 Cesium 엔티티로 기존 GLB를 표시합니다.
+- 방향키/WASD/길게 누르는 터치 버튼, 걷기·달리기, 캐릭터 찾기, 화면 중심으로 이동, 300m 이내 지점 클릭 이동을 지원합니다. 산책 위치는 기기의 GPS가 아니며 전송·저장하지 않습니다.
+- 공개 화성시 경계 안에서만 이동합니다. 실제 도로 경로 탐색, 수면·건물 충돌, 실측 캐릭터 크기는 적용하지 않았습니다. 구역 선택은 이동 위치를 바꾸며, 화면 중심이 경계 밖이면 현재 캐릭터 위치를 유지합니다.
+- 3D 모듈은 산책 시작 시에만 불러옵니다. `scripts/render-map-koriyo.py`는 기존 GLB에서 2D 표식을 재생성합니다.
+- 검증: `node tests/map-walk.mjs`, 기존 지도 테스트 및 빌드. 브이월드 실사 배경 연결은 앞서 기록한 엔진 로드 문제로 여전히 확인 대기입니다.

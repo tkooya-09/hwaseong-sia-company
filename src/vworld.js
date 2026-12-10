@@ -1,3 +1,5 @@
+import {initMapWalk} from './map-walk.js';
+import {vworldWalkAdapter} from './map-walk-adapters.js';
 import {PLACES,REGIONS,CITY_VIEW,CITY_BOUNDS,initialView,interiorUrl,viewUrl,inCityExtent} from './twin-data.js';
 import {initProviders} from './map-providers.js';
 const $=id=>document.getElementById(id),message=t=>$('vw-status').textContent=t,initial=initialView(location.search);
@@ -6,6 +8,7 @@ let api=null,ready=false,shown=true,timer;
 const height=p=>p.zoom<=11?65000:p.zoom<13?24000:p.zoom<15?6500:1000;
 const viewer=()=>window.ws3d?.viewer||window.viewer;
 function currentView(){const pos=viewer()?.camera?.positionCartographic;if(pos&&window.Cesium){const center=[Cesium.Math.toDegrees(pos.longitude),Cesium.Math.toDegrees(pos.latitude)];if(inCityExtent(...center))return {center,zoom:selected.zoom};}return selected;}
+const walk=initMapWalk({getView:currentView});
 const openProviders=initProviders(currentView,{vworld:true});$('providers-open').onclick=()=>openProviders();
 for(const p of PLACES){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;$('vw-place').append(option);}
 for(const r of REGIONS){const button=document.createElement('button');button.textContent=r.name;button.onclick=()=>choose(PLACES.find(p=>p.id===r.id));$('vw-regions').append(button);}
@@ -18,7 +21,7 @@ function fly(p){
   v.camera.flyTo({destination,orientation:{heading:0,pitch:Cesium.Math.toRadians(p.zoom<=11?-90:-60),roll:0},duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1.5});
  }catch{message('장소 이동을 적용하지 못했어요. 새로고침하면 선택한 위치로 시작합니다.');}
 }
-function choose(p){selected=p;updateLink(p);$('vw-place').value=p.id||'';history.replaceState(null,'',p.id?'?place='+encodeURIComponent(p.id):p===CITY_VIEW?location.pathname:viewUrl('vworld.html',p.center,p.zoom));fly(p);}
+function choose(p){selected=p;updateLink(p);$('vw-place').value=p.id||'';history.replaceState(null,'',p.id?'?place='+encodeURIComponent(p.id):p===CITY_VIEW?location.pathname:viewUrl('vworld.html',p.center,p.zoom));if(walk.active&&p!==CITY_VIEW)walk.place(p.center);else fly(p);}
 $('vw-place').value=selected.id||'';updateLink(selected);
 $('vw-overview').onclick=()=>choose(CITY_VIEW);
 $('vw-place').onchange=()=>choose(PLACES.find(p=>p.id===$('vw-place').value)||CITY_VIEW);
@@ -41,7 +44,7 @@ else if(!window.vw?.Map){recover('브이월드 지도 엔진을 불러오지 못
 else {try{
  message('화성시 전체 브이월드 3D 엔진을 준비하고 있어요…');timer=setTimeout(()=>{if(!ready)recover('3D 초기화가 지연되고 있습니다. 브라우저의 WebGL 지원과 인증키 등록 도메인을 확인하거나 기본 지도를 이용해 주세요.');},25000);
  vw.ws3dInitCallBack=()=>{ready=true;clearTimeout(timer);$('vw-recovery').hidden=true;$('vw-buildings').disabled=false;try{api.getLayerElement('facility_build')?.show();}catch{}message('브이월드 3D 엔진 연결 · 영상·건물 자료는 위치에 따라 순차적으로 표시됩니다.');fly(selected);boundary();
-  const v=viewer();if(v?.camera?.moveEnd?.addEventListener)v.camera.moveEnd.addEventListener(()=>{const p=v.camera.positionCartographic;if(!p||!window.Cesium)return;const lon=Cesium.Math.toDegrees(p.longitude),lat=Cesium.Math.toDegrees(p.latitude);if(!inCityExtent(lon,lat))fly(CITY_VIEW);});
+  const v=viewer();if(v?.entities&&v?.scene&&window.Cesium)walk.setAdapter(vworldWalkAdapter(v,window.Cesium,point=>walk.pick(point)));if(v?.camera?.moveEnd?.addEventListener)v.camera.moveEnd.addEventListener(()=>{const p=v.camera.positionCartographic;if(!p||!window.Cesium)return;const lon=Cesium.Math.toDegrees(p.longitude),lat=Cesium.Math.toDegrees(p.latitude);if(!inCityExtent(lon,lat))fly(CITY_VIEW);});
  };
  const position=new vw.CameraPosition(new vw.CoordZ(...selected.center,height(selected)),new vw.Direction(0,selected.zoom<=11?-90:-60,0));
  api=new vw.Map();api.setOption({mapId:'vmap',initPosition:position,logo:true,navigation:true});api.setMapId('vmap');api.setInitPosition(position);api.setLogoVisible(true);api.setNavigationZoomVisible(false);api.start();
