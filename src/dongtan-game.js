@@ -87,7 +87,7 @@ function mesh(scene,b,options={},casts=false){
 }
 async function photoMaterials(renderer){
  const loader=new T.TextureLoader(), maps={};
- await Promise.all(['road','grain','concrete','facade','window-roughness','tree','sky'].map(async name=>{
+ await Promise.all(['road','grain','concrete','facade','window-roughness','tree','sky','station-pavers','station-lobby'].map(async name=>{
   const texture=await loader.loadAsync('./assets/dongtan/'+name+'.webp');
   if(!['grain','window-roughness'].includes(name))texture.colorSpace=T.SRGBColorSpace;
   texture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
@@ -97,8 +97,8 @@ async function photoMaterials(renderer){
  }));return maps;
 }
 // Model the station mall on its mapped perimeter. Dimensions of facade details are estimates.
-function stationMall(scene,ring){
- const panels=batch(),glass=batch(),roof=batch(),height=34;
+function stationMall(scene,ring,texture){
+ const panels=batch(),glass=batch(),shopfront=batch(),roof=batch(),height=34;
  const charcoal=new T.Color('#474f54'),silver=new T.Color('#b9c3c6'),blue=new T.Color('#7295a8');
  const area=ring.reduce((sum,[x,z],i)=>{const [u,v]=ring[(i+1)%ring.length];return sum+x*v-u*z;},0);
  surface(roof,ring,height,silver);
@@ -111,7 +111,9 @@ function stationMall(scene,ring){
    quad(batch,color,at(a,lo,out),at(b,lo,out),at(b,hi,out),at(a,hi,out));
   }
   face(panels,charcoal,0,len,0,height,0);
-  face(glass,blue,0,len,.25,5.8,.06);
+  const shops=Math.max(1,Math.round(len/7));
+  quad(shopfront,new T.Color('#f0eee2'),at(0,.25,.06),at(len,.25,.06),at(len,5.65,.06),at(0,5.65,.06),[[0,0],[shops,0],[shops,1],[0,1]]);
+  for(let t=4;t<len-.45;t+=8)face(panels,silver,t,t+.32,.2,5.85,.22);
   // Full-height glazing and paired entrance frames on the street-facing elevation.
   if(x===-36 && u===-26 && z===-6){
    const mid=len/2;
@@ -133,29 +135,41 @@ function stationMall(scene,ring){
   }
   face(panels,silver,0,len,height-.65,height,.24);
  }
+ mesh(scene,shopfront,{map:texture['station-lobby'],roughness:.32,metalness:.2},true);
  mesh(scene,panels,{roughness:.58,metalness:.26},true);
  mesh(scene,glass,{roughness:.18,metalness:.76,envMapIntensity:1.2});
  mesh(scene,roof,{},true);
 }
 function city(scene,data,texture){
- const offices=batch(),industrial=batch(),bands=batch(),signs=[];
+ const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
- const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df');
+ const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
  for(const ring of data.parks)surface(flat,ring,.015,new T.Color('#86a875'));
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
   if(data.buildings[i][2] && ring.some(([x,z])=>x>-230&&x<180&&z>-175&&z<420))continue;
-  if(name==='롯데백화점'){stationMall(scene,ring);continue;}
+  if(name==='롯데백화점'){stationMall(scene,ring,texture);continue;}
   const glazed=['commercial','office','retail'].includes(kind);
   const factory=kind==='industrial'||kind==='warehouse';
   let longest=0,front;
   const tint=new T.Color(['#ece9db','#c6d6db','#ead0bb','#c4c9c7','#d3dbdc'][i%5]);
+  const stationBlock=Math.hypot(...ring[0])<780;
+  const winding=Math.sign(ring.reduce((area,[x,z],j)=>{const q=ring[(j+1)%ring.length];return area+x*q[1]-q[0]*z;},0));
   surface(flat,ring,h,new T.Color('#b0b8b6'));
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
    if(length>longest){longest=length;front=[x,z,u,v];}
+   if(stationBlock&&!factory&&length>7&&h>=6){
+    const dx=(u-x)/length,dz=(v-z)/length;
+    const at=(t,y,out)=>[x+t*dx+out*dz*winding,y,z+t*dz-out*dx*winding];
+    const top=Math.min(4.1,h*.55),bays=Math.max(1,Math.round(length/6.4));
+    quad(lobbies,new T.Color('#faf8ee'),at(0,.22,.07),at(length,.22,.07),at(length,top,.07),at(0,top,.07),[[0,0],[bays,0],[bays,1],[0,1]]);
+    const metal=new T.Color(glazed?'#546368':'#7f817e');
+    quad(bands,metal,at(0,top,.06),at(length,top,.06),at(length,top,.84),at(0,top,.84));
+    quad(bands,metal,at(0,top,.84),at(length,top,.84),at(length,top+.22,.84),at(0,top+.22,.84));
+   }
    if(name?.startsWith('동탄역롯데캐슬오피스텔')&&length>8){
     const at=(f,y)=>[x+(u-x)*f,y,z+(v-z)*f];
     for(const f of [.1,.85])quad(bands,new T.Color('#eee8dc'),at(f,5),at(f+.045,5),at(f+.045,h),at(f,h));
@@ -196,7 +210,14 @@ function city(scene,data,texture){
   for(let j=1;j<nodes.length;j++){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
    const nx=-dz/len,nz=dx/len;
+   const trimA=data.junctions.get(nodes[j-1])||0,trimB=data.junctions.get(nodes[j])||0;
+   const pathStart=Math.min(len,trimA),pathEnd=Math.max(0,len-trimB);
+   const stationBlock=Math.hypot(a[0],a[1])<780;
    function strip(r,h,color,start=0,end=len,offset=0){
+    if(color===white||color===yellow){
+     start=Math.max(start,pathStart);end=Math.min(end,pathEnd);
+     if(end<=start)return;
+    }
     const pt=(t,w)=>[a[0]+dx*t/len+nx*(w+offset),h,a[1]+dz*t/len+nz*(w+offset)];
     const corners=[pt(start,-r),pt(start,r),pt(end,r),pt(end,-r)];
     quad(color===asphalt?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
@@ -209,16 +230,33 @@ function city(scene,data,texture){
    }
    // A raised curb and narrow gutter separate each sidewalk from the driving surface.
    for(const side of [-1,1]){
-    strip(.8,.28,pave,0,len,side*(width/2+.8));
-    strip(.12,.17,pave,0,len,side*(width/2-.12));
+    if(pathEnd<=pathStart)continue;
+    const depth=stationBlock&&width>=9?2.4:1.6;
+    if(stationBlock){
+     const corner=(t,w)=>[a[0]+dx*t/len+nx*w,.28,a[1]+dz*t/len+nz*w];
+     const near=side*width/2,far=near+side*depth;
+     quad(tiled,new T.Color('#f4f0e8'),corner(pathStart,near),corner(pathStart,far),corner(pathEnd,far),corner(pathEnd,near),[[0,0],[0,depth/3],[ (pathEnd-pathStart)/3,depth/3],[(pathEnd-pathStart)/3,0]]);
+    }else strip(depth/2,.28,pave,pathStart,pathEnd,side*(width/2+depth/2));
+    strip(.14,.285,new T.Color('#c6c7bf'),pathStart,pathEnd,side*(width/2-.14));
     const w=side*width/2;
-    quad(sidewalk,pave,[a[0]+nx*w,.13,a[1]+nz*w],[b[0]+nx*w,.13,b[1]+nz*w],[b[0]+nx*w,.28,b[1]+nz*w],[a[0]+nx*w,.28,a[1]+nz*w]);
+    const curb=(t,y)=>[a[0]+dx*t/len+nx*w,y,a[1]+dz*t/len+nz*w];
+    quad(sidewalk,pave,curb(pathStart,.13),curb(pathEnd,.13),curb(pathEnd,.28),curb(pathStart,.28));
+   }
+   if(stationBlock&&width>=9){
+    for(let t=14;t<len-7;t+=30){
+     if(t<pathStart+1||t>pathEnd-1)continue;
+     for(const side of [-1,1]){
+      const offset=side*(width/2-.46);
+      strip(.18,.172,new T.Color('#55595b'),t,t+.72,offset);
+      for(let slot=0;slot<5;slot++)strip(.135,.175,new T.Color('#2d3335'),t+.08+slot*.13,t+.14+slot*.13,offset);
+     }
+    }
    }
    strip(width/2,.13,asphalt);
    for(const id of [nodes[j-1],nodes[j]])roadNodes.set(id,Math.max(width,roadNodes.get(id)||0));
    if(len>6 && (data.crossings.has(a.join(','))||data.crossings.has(b.join(',')))){
     const start=data.crossings.has(a.join(','))?0:len-1.8;
-    for(let offset=-width/2+1;offset<width/2-.5;offset+=1.1)strip(.30,.205,white,start,start+1.8,offset);
+    for(let offset=-width/2+1;offset<width/2-.5;offset+=1.1)strip(.30,.205,crossingPaint,start,start+1.8,offset);
    }
    if(width>=12&&len>14){
     for(const side of [-1,1])strip(.075,.183,white,2,len-2,side*(width/2-.38));
@@ -242,6 +280,8 @@ function city(scene,data,texture){
   const [x,z]=data.points[id];const ring=Array.from({length:10},(_,i)=>[x+Math.cos(i*Math.PI/5)*width/2,z+Math.sin(i*Math.PI/5)*width/2]);
   surface(pavement,ring,.15,asphalt);
  }
+ mesh(scene,lobbies,{map:texture['station-lobby'],roughness:.38,metalness:.18},true);
+ mesh(scene,tiled,{map:texture['station-pavers']});
  mesh(scene,offices,{map:texture.facade,roughnessMap:texture['window-roughness'],metalness:.48,roughness:.6},true);
  mesh(scene,industrial,{map:texture.concrete},true);
  mesh(scene,bands,{polygonOffset:true,polygonOffsetFactor:-2});
@@ -277,9 +317,16 @@ function city(scene,data,texture){
 // Keep only nearby blocks on the GPU, sharing one facade atlas across the district.
 function streamCity(scene,data,texture){
  const blocks=new Map(),loaded=new Map(),size=440;
+ const degree=new Map(),widthAt=new Map(),junctions=new Map();
+ for(const [,nodes,w] of data.roads){
+  for(let i=1;i<nodes.length;i++)for(const id of [nodes[i-1],nodes[i]]){
+   degree.set(id,(degree.get(id)||0)+1);widthAt.set(id,Math.max(widthAt.get(id)||0,w));
+  }
+ }
+ for(const [id,count] of degree)if(count>=3)junctions.set(id,widthAt.get(id)*.52);
  function block([x,z]){
   const key=Math.floor(x/size)+','+Math.floor(z/size);
-  if(!blocks.has(key))blocks.set(key,{crossings:data.crossings,points:data.points,lamps:[],roads:[],buildings:[],parks:[],water:[]});
+  if(!blocks.has(key))blocks.set(key,{junctions,crossings:data.crossings,points:data.points,lamps:[],roads:[],buildings:[],parks:[],water:[]});
   return blocks.get(key);
  }
  for(const [x,z] of data.lamps)block([x,z]).lamps.push([x,z,1,0]);
