@@ -49,25 +49,25 @@ export function initNavigation(data,names,network,driver,local){
  for(const ring of data.parks)index(0,ring);
  for(const ring of data.water)index(1,ring);
  data.roads.forEach(([,ids,w],i)=>index(3,ids.map(id=>data.points[id]),{w,name:names[i]}));
- let goal=null,route=[],lastEdge=null,lastTime=-Infinity,failed=false,selected='',lastFrame='';
+ let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
  select.onchange=()=>{
   selected=select.value;goal=selected===''?null:network.nearest(destinations[Number(selected)][1],400);
   route=[];lastEdge=null;lastTime=-Infinity;lastFrame='';failed=!goal;
  };
  function updateRoute(){
   const e=driver.position.edge;
-  if(goal&&e!==lastEdge){
+  if(goal&&(e!==lastEdge||driver.sign!==lastSign)){
    const i=route.findIndex(leg=>leg.edge===e);
    if(i>=0)route=route.slice(i);
    else{route=network.route(driver.position,goal,16000)||[];failed=!route.length;}
   }
-  lastEdge=e;
+  lastEdge=e;lastSign=driver.sign;
  }
  function draw(t){
   if(t-lastTime<120)return;lastTime=t;
   const [x,z]=local(driver.point),yaw=driver.heading;
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
-  const frame=[Math.round(x*2),Math.round(z*2),yaw,w,h,dpr,selected].join(',');
+  const frame=[Math.round(x*2),Math.round(z*2),yaw,w,h,dpr,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
   if(lastFrame===frame)return;
   lastFrame=frame;updateRoute();
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
@@ -98,6 +98,11 @@ export function initNavigation(data,names,network,driver,local){
     remaining+=delta;line.push(local(network.point(leg.edge,leg.end)));
    }
    path(line);ctx.lineWidth=10/scale;ctx.strokeStyle='#fff';ctx.stroke();ctx.lineWidth=6/scale;ctx.strokeStyle='#007768';ctx.stroke();
+  }
+  if(driver.pendingTurn && driver.turnPoint){
+   const [tx,tz]=local(driver.turnPoint);
+   ctx.beginPath();ctx.arc(tx,tz,8/scale,0,2*Math.PI);
+   ctx.fillStyle='#df7900';ctx.fill();ctx.lineWidth=2/scale;ctx.strokeStyle='#fff';ctx.stroke();
   }
   ctx.restore();
   const labels=new Set(),boxes=[];

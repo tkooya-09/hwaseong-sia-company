@@ -5,7 +5,7 @@ import {offsetMetres} from './map-motion.js';
 export class DongtanCar extends MapDriver {
   place(point) {
     if(!super.place(point))return false;
-    this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
+    this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
     return true;
   }
   turnAround(){
@@ -15,28 +15,53 @@ export class DongtanCar extends MapDriver {
       this.halt();
       this.heading=edge.heading+(this.sign<0?Math.PI:0);
     }else if(!super.turnAround())return false;
-    this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
+    this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
     return true;
   }
+  findBranch(exits,incoming,side){
+    if(exits.length<2)return null;
+    const branches=exits.filter(({edge,sign})=>{
+      const angle=turnAngle(edge.heading+(sign<0?Math.PI:0),incoming)*side;
+      return angle>Math.PI/12 && angle<Math.PI*.93;
+    });
+    return super.choose(branches,incoming+side*Math.PI/2);
+  }
   requestTurn(side){
-    this.pendingTurn=Math.sign(side);
-    this.assistUntil=side && !this.reverse && this.speed<.1 ? this.distance+40 : 0;
+    this.pendingTurn=0;
+    this.assistUntil=0;
+    this.turnHint='';
+    if(!side || this.reverse)return;
+    let {edge,t}=this.position, sign=this.sign;
+    let ahead=(sign>0?1-t:t)*edge.length;
+    const seen=new Set();
+    while(ahead<=250 && !seen.has(edge)){
+      seen.add(edge);
+      const incoming=edge.heading+(sign<0?Math.PI:0);
+      const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(option=>option.edge!==edge);
+      if(this.findBranch(exits,incoming,side)){
+        this.pendingTurn=Math.sign(side);
+        this.turnAt=this.distance+ahead;
+        this.turnPoint=this.roads.point(edge,sign>0?1:0);
+        this.assistUntil=this.turnAt+1;
+        return;
+      }
+      const next=super.choose(exits,incoming);
+      if(!next)break;
+      edge=next.edge;sign=next.sign;ahead+=edge.length;
+    }
+    this.turnHint=side<0?'전방 250m 내 좌회전 진입로 없음':'전방 250m 내 우회전 진입로 없음';
   }
   choose(exits,heading){
-    if(this.pendingTurn && exits.length>1){
-      const incoming=this.heading;
-      const branches=exits.filter(({edge,sign})=>{
-        const angle=turnAngle(edge.heading+(sign<0?Math.PI:0),incoming)*this.pendingTurn;
-        return angle>Math.PI/7 && angle<Math.PI*.89;
-      });
-      if(branches.length){
-        const next=super.choose(branches,incoming+this.pendingTurn*Math.PI/2);
+    if(this.pendingTurn){
+      const next=this.findBranch(exits,this.heading,this.pendingTurn);
+      if(next){
         this.pendingTurn=0;
-        if(this.assistUntil>this.distance)this.assistUntil=this.distance+7;
+        this.assistUntil=this.distance+7;
         return next;
       }
+      return super.choose(exits,this.heading);
     }
-    return super.choose(exits,this.pendingTurn?this.heading:heading);
+    return super.choose(exits,heading);
   }
   pedals(dt,steer,forward,back,brake,boost,cruise){
     dt=Math.min(.1,Math.max(0,dt));
@@ -50,14 +75,15 @@ export class DongtanCar extends MapDriver {
     }
     const opposing=back&&!this.reverse||forward&&this.reverse;
     const stop=brake||opposing||(forward&&back);
-    if(stop||forward||back||cruise)this.assistUntil=0;
+    if(stop||back){this.requestTurn(0);}
+    if(!this.pendingTurn&&(forward||cruise))this.assistUntil=0;
     const assisting=this.distance<this.assistUntil;
     const throttle=!stop&&(forward||back||cruise||steer!==0||assisting);
     // The base driver selects exits in the direction of travel. Keep body yaw
     // independent so the vehicle and camera never spin around when backing up.
     this.heading=edge.heading+(this.sign<0?Math.PI:0);
     const before=this.distance;
-    const limitKmh=assisting?10:this.reverse?8:cruise?20:boost?45:30;
+    const limitKmh=assisting&&!forward&&!cruise?10:this.reverse?8:cruise?20:boost?45:30;
     super.drive(dt,[stop?0:steer,throttle?1:0],boost,0,stop,
       {returnAtDeadEnd:!this.reverse,speedLimit:limitKmh/3.6,
        acceleration:2,braking:7,coasting:2.8});

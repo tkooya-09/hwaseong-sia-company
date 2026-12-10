@@ -1,7 +1,7 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=city-speed-1';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-turn-4';
+import {DongtanCar} from './dongtan-car.js?v=turn-distance-1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=turn-distance-1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -283,13 +283,19 @@ async function start(){
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
- function signal(key){if(key==='a'||key==='d')driver.requestTurn(key==='a'?-1:1);}
+ let hintUntil=0;
+ function signal(key){
+  if(key==='a'||key==='d'){
+   driver.requestTurn(key==='a'?-1:1);
+   hintUntil=performance.now()+3500;
+  }
+ }
  for(const button of document.querySelectorAll('[data-key]')){
   button.onpointerdown=e=>{signal(button.dataset.key);button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.key);};
   button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touches.delete(e.pointerId);
  }
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
- onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}};
+ onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{driver.requestTurn(0);keys.clear();touches.clear();driver.halt();};
  let notice=0;
  $('reset').onclick=()=>{driver.heading=0;driver.place(spawn);};
@@ -302,8 +308,10 @@ async function start(){
  $('cruise').onclick=()=>setCruise(!cruise);
  addEventListener('blur',()=>setCruise(false));$('reset').addEventListener('click',()=>setCruise(false));
  let prev=performance.now();$('msg').hidden=true;
+ const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
   const held=k=>keys.has(k)||Array.from(touches.values()).includes(k);
+  for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));
   if((held('s')||held('brake'))&&cruise)setCruise(false);
   driver.pedals((t-prev)/1000,Number(held('d'))-Number(held('a')),held('w')||cruise,held('s'),held('brake'),held('shift'),cruise);prev=t;
   if(driver.gearMessage){notice=t+1000;$('msg').hidden=false;$('msg').textContent=driver.gearMessage;}
@@ -318,7 +326,7 @@ async function start(){
   camera.position.set(x-dx*(cockpit?-1:13),cockpit?1.6:6.8,z-dz*(cockpit?-1:13));camera.lookAt(x+dx*18,cockpit?1.5:1.8,z+dz*18);
   $('street-photo').href='https://map.kakao.com/link/roadview/'+driver.point[1].toFixed(6)+','+driver.point[0].toFixed(6);
   $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
-  $('signal').textContent=driver.pendingTurn<0?'↰ 좌회전 대기':driver.pendingTurn>0?'↱ 우회전 대기':'';
+  $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   drawNav(t);
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(scene,camera);requestAnimationFrame(frame);
  }

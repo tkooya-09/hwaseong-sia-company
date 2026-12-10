@@ -48,3 +48,12 @@ for(let tick=1;tick<=420;tick++){
 assert.equal(slow.speed,30/3.6);
 assert(junctionTime>4 && junctionTime<5);
 console.log('First junction at',junctionTime,'seconds; normal speed capped at 30 km/h.');
+const rolling=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
+for(let i=0;i<8;i++)rolling.pedals(.1,0,true,false,false,false,false);
+rolling.requestTurn(-1);
+for(let i=0;i<150;i++)rolling.pedals(.1,0,false,false,false,false,false);
+assert(rolling.point[0]<127.09615 && rolling.speed===0 && !rolling.pendingTurn);
+const late=new DongtanCar(geo([0,0]),null,roads);
+late.requestTurn(-1);
+assert(!late.pendingTurn && late.turnHint.includes('진입로 없음'));
+console.log('Moving tap with accelerator released reaches the left branch; absent exit shows feedback.');
