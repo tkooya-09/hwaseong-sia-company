@@ -1,3 +1,4 @@
+import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=tour-200';
@@ -156,14 +157,26 @@ function city(scene,data,texture){
   if(name==='롯데백화점'){stationMall(scene,ring,texture);continue;}
   const glazed=['commercial','office','retail'].includes(kind);
   const factory=kind==='industrial'||kind==='warehouse';
+  const style=data.buildings[i][5], finish=finishes[style];
+  let mainEdge=0;
+  if(finish){
+   let best=0;
+   ring.forEach(([x,z],j)=>{const q=ring[(j+1)%ring.length],sq=(q[0]-x)**2+(q[1]-z)**2;if(sq>best){best=sq;mainEdge=j;}});
+  }
   let longest=0,front;
-  const tint=new T.Color(['#ece9db','#c6d6db','#ead0bb','#c4c9c7','#d3dbdc'][i%5]);
+  const tint=new T.Color(finish?.wall??['#ece9db','#c6d6db','#ead0bb','#c4c9c7','#d3dbdc'][i%5]);
   const stationBlock=Math.hypot(...ring[0])<780;
   const winding=Math.sign(ring.reduce((area,[x,z],j)=>{const q=ring[(j+1)%ring.length];return area+x*q[1]-q[0]*z;},0));
-  surface(flat,ring,h,new T.Color('#b0b8b6'));
+  surface(flat,ring,h,new T.Color(finish?.roof??'#b0b8b6'));
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
+   if(finish && length>0){
+    const at=(t,y,out)=>[x+(u-x)*t/length+(v-z)*out*winding/length,y,z+(v-z)*t/length-(u-x)*out*winding/length];
+    facadeEdge(style,length,h,j===mainEdge,(color,a,b,lo,hi,out)=>{
+     quad(bands,new T.Color(color),at(a,lo,out),at(b,lo,out),at(b,hi,out),at(a,hi,out));
+    });
+   }
    if(frontage && frontage[0]===j){
     const dx=(u-x)/length,dz=(v-z)/length;
     drawFrontage(frontage[1],length,h,(color,corners)=>{
@@ -220,7 +233,8 @@ function city(scene,data,texture){
   const atlas=new T.CanvasTexture(cvs);atlas.colorSpace=T.SRGBColorSpace;atlas.userData.owned=true;
   mesh(scene,faces,{map:atlas});
  }
- for(const [direction,nodes,width,lanes] of data.roads){
+ for(const [direction,nodes,width,lanes,style,phase] of data.roads){
+  const surfaceColor=style?new T.Color(streetFinishes[style]):asphalt;
   for(let j=1;j<nodes.length;j++){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
    const nx=-dz/len,nz=dx/len;
@@ -234,7 +248,7 @@ function city(scene,data,texture){
     }
     const pt=(t,w)=>[a[0]+dx*t/len+nx*(w+offset),h,a[1]+dz*t/len+nz*(w+offset)];
     const corners=[pt(start,-r),pt(start,r),pt(end,r),pt(end,-r)];
-    quad(color===asphalt?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
+    quad(color===surfaceColor?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
    }
    if(width>=9 && len>=20){
     for(let t=12;t<len-5;t+=33){
@@ -246,7 +260,7 @@ function city(scene,data,texture){
    for(const side of [-1,1]){
     if(pathEnd<=pathStart)continue;
     const depth=stationBlock&&width>=9?2.4:1.6;
-    if(stationBlock){
+    if(stationBlock || style==='local'){
      const corner=(t,w)=>[a[0]+dx*t/len+nx*w,.28,a[1]+dz*t/len+nz*w];
      const near=side*width/2,far=near+side*depth;
      quad(tiled,new T.Color('#f4f0e8'),corner(pathStart,near),corner(pathStart,far),corner(pathEnd,far),corner(pathEnd,near),[[0,0],[0,depth/3],[ (pathEnd-pathStart)/3,depth/3],[(pathEnd-pathStart)/3,0]]);
@@ -266,7 +280,7 @@ function city(scene,data,texture){
      }
     }
    }
-   strip(width/2,.13,asphalt);
+   strip(width/2,.13,surfaceColor);
    for(const id of [nodes[j-1],nodes[j]])roadNodes.set(id,Math.max(width,roadNodes.get(id)||0));
    if(len>6 && (data.crossings.has(a.join(','))||data.crossings.has(b.join(',')))){
     const start=data.crossings.has(a.join(','))?0:len-1.8;
@@ -279,7 +293,7 @@ function city(scene,data,texture){
     for(let k=1;k<lanes;k++){
      const offset=width*(k/lanes-.5);
      if(!direction && k===Math.floor(lanes/2))strip(.10,.18,yellow,0,len,offset);
-     else for(let t=2;t<len;t+=10)strip(.08,.19,white,t,Math.min(t+3,len),offset);
+     else for(let t=2-(phase||0)%10;t<len;t+=10)strip(.08,.19,white,Math.max(0,t),Math.min(t+3,len),offset);
     }
    }else if(width>=9){
     if(!direction)strip(.10,.18,yellow);
@@ -348,8 +362,14 @@ function streamCity(scene,data,texture){
   const ring=property==='buildings'?item[0]:item;
   if(ring.length>=3)block(ring[0])[property].push(item);
  }
- for(const [direction,nodes,width,,lanes] of data.roads)for(let i=1;i<nodes.length;i++){
-  block(data.points[nodes[i-1]]).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes]);
+ for(const [direction,nodes,width,,lanes,segments] of data.roads){
+  let phase=0;
+  for(let i=1;i<nodes.length;i++){
+   const a=data.points[nodes[i-1]],b=data.points[nodes[i]];
+   const design=segments?.get(i-1);
+   block(a).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes||design?.lanes,design?.style,design?phase:0]);
+   phase+=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  }
  }
  let queue=[],previous='';
  return (x,z)=>{
@@ -394,6 +414,15 @@ async function start(){
  const frontages=await fetch('./data/dongtan-frontages.json');
  if(frontages.ok){
   for(const [index,face,style] of await frontages.json())data.buildings[index][4]=[face,style];
+ }
+ const districtResponse=await fetch('./data/dongtan-district-design.json.gz');
+ if(districtResponse.ok){
+  const district=await new Response(districtResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();
+  for(const [i,style] of district.building)data.buildings[i][5]=style;
+  for(const [i,segment,style,lanes] of district.road){
+   const r=data.roads[i];
+   (r[5]??=new Map()).set(segment,{style,lanes});
+  }
  }
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
  const {lanes:laneTotals,tunnels,busways}=await (await fetch('./data/station-lanes.json')).json();
