@@ -117,9 +117,11 @@ export class DongtanCar extends MapDriver {
       const approach=Math.max(0,this.turnAt-this.distance-6);
       limitKmh=Math.min(limitKmh,3.6*Math.sqrt(3.3**2+2*2.5*approach));
     }
+    const gap=this.reverse?Infinity:(this.signalGap??Infinity);
+    const signalLimit=Math.min(Math.sqrt(2*3*gap),dt>0?gap/dt:Infinity);
     const oldSign=this.sign;
     super.drive(dt,[stop?0:steer,throttle?1:0],boost,0,stop,
-      {returnAtDeadEnd:!this.reverse,speedLimit:Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt),
+      {returnAtDeadEnd:!this.reverse,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
        acceleration:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
     const current=this.position.edge;
     if(current!==edge)this.lastCorner=this.corner(edge,oldSign,current,this.sign);

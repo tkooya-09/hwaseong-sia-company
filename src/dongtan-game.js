@@ -1,6 +1,7 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=corner-speed-1';
+import {DongtanCar} from './dongtan-car.js?v=traffic-1';
+import {stationTraffic} from './station-traffic.js';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=turn-distance-1';
 
 const $=id=>document.getElementById(id);
@@ -138,7 +139,7 @@ function stationMall(scene,ring){
 }
 function city(scene,data,texture){
  const offices=batch(),industrial=batch(),bands=batch(),signs=[];
- const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[];
+ const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df');
  for(const ring of data.parks)surface(flat,ring,.015,new T.Color('#86a875'));
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
@@ -254,7 +255,7 @@ function city(scene,data,texture){
   for(const [i,item] of items.entries()){
    obj.rotation.set(0,0,0);obj.scale.set(1,1,1);transform(item,i,obj);obj.updateMatrix();group.setMatrixAt(i,obj.matrix);
   }
-  group.castShadow=true;group.receiveShadow=true;scene.add(group);
+  group.castShadow=true;group.receiveShadow=true;scene.add(group);return group;
  }
  for(const angle of [0,Math.PI/3,Math.PI*2/3]){
   instances(trees,new T.PlaneGeometry(1,1),0xffffff,([x,z],i,o)=>{
@@ -263,15 +264,25 @@ function city(scene,data,texture){
  }
  instances(lamps,new T.CylinderGeometry(.08,.14,7,6),0x66747a,([x,z],i,o)=>o.position.set(x,3.5,z));
  instances(lamps,new T.BoxGeometry(.48,.19,2.1),0xc4c8bc,([x,z,nx,nz],i,o)=>{o.position.set(x+nx*.85,7,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);});
+ const lens=instances(lamps,new T.BoxGeometry(.39,.06,1.7),0xffe6a2,([x,z,nx,nz],i,o)=>{
+  o.position.set(x+nx*.85,6.88,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);
+ },{emissive:0xffdf99,emissiveIntensity:1.6});
+ if(lens){lens.layers.set(1);lens.castShadow=false;}
+ const glow=instances(lamps,new T.PlaneGeometry(7,11),0xffdf91,([x,z,nx,nz],i,o)=>{
+  o.rotation.x=-Math.PI/2;o.rotation.z=-Math.atan2(nx,nz);o.position.set(x+nx*2,.23,z+nz*2);
+ },{map:texture.lampGlow,transparent:true,opacity:.42,depthWrite:false,emissive:0xffcc76});
+ if(glow){glow.layers.set(1);glow.castShadow=false;glow.receiveShadow=false;}
+
 }
 // Keep only nearby blocks on the GPU, sharing one facade atlas across the district.
 function streamCity(scene,data,texture){
  const blocks=new Map(),loaded=new Map(),size=440;
  function block([x,z]){
   const key=Math.floor(x/size)+','+Math.floor(z/size);
-  if(!blocks.has(key))blocks.set(key,{crossings:data.crossings,points:data.points,roads:[],buildings:[],parks:[],water:[]});
+  if(!blocks.has(key))blocks.set(key,{crossings:data.crossings,points:data.points,lamps:[],roads:[],buildings:[],parks:[],water:[]});
   return blocks.get(key);
  }
+ for(const [x,z] of data.lamps)block([x,z]).lamps.push([x,z,1,0]);
  for(const property of ['parks','water','buildings'])for(const item of data[property]){
   const ring=property==='buildings'?item[0]:item;
   if(ring.length>=3)block(ring[0])[property].push(item);
@@ -334,12 +345,30 @@ async function start(){
  }
  data.roads=data.roads.filter((_,i)=>!belowGround.has(i));
  navigation.names=navigation.names.filter((_,i)=>!belowGround.has(i));
+ const records=await (await fetch('./data/station-traffic.json')).json();
+ data.lamps=records.lamps;
+ const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
+ const gc=glowCanvas.getContext('2d'),gradient=gc.createRadialGradient(32,32,0,32,32,32);
+ gradient.addColorStop(0,'#fff');gradient.addColorStop(1,'rgba(255,255,255,0)');gc.fillStyle=gradient;gc.fillRect(0,0,64,64);
+ texture.lampGlow=new T.CanvasTexture(glowCanvas);
  const stream=streamCity(scene,data,texture);
  const network=makeDriveNetwork(data,navigation.names,geo);
  const spawn=[127.09618600454571,37.19678043448666],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
+ const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
+ const updateTraffic=stationTraffic(scene,network,data.points,records,startNode);
+ let clock=0;
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  const animateCar=animateSportsCar(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
+ let night=false;
+ $('night').onclick=()=>{
+  night=!night;
+  if(night)camera.layers.enable(1);else camera.layers.disable(1);
+  scene.background=night?new T.Color('#192b46'):texture.sky;
+  scene.environmentIntensity=night?.25:1;
+  scene.fog.color.set(night?'#253448':'#c2cfda');sun.intensity=night?.23:2;
+  $('night').setAttribute('aria-pressed',String(night));$('night').textContent=night?'낮 보기':'야간 보기';
+ };
  function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
  let hintUntil=0;
  function signal(key){
@@ -389,6 +418,15 @@ async function start(){
   const dt=Math.max(.001,Math.min(.1,(t-prev)/1000));
   const startDistance=driver.distance,startYaw=driver.heading;
   const steering=Number(held('d'))-Number(held('a'));
+  clock+=dt;
+  const traffic=updateTraffic(clock,driver);
+  const waiting=traffic && traffic.color!=='green' && !driver.reverse;
+  driver.signalGap=waiting?traffic.gap:Infinity;
+  const badge=$('traffic-state');badge.hidden=!traffic;
+  if(traffic){
+   badge.dataset.color=traffic.color;
+   badge.textContent=traffic.color==='green'?'● 진행':traffic.color==='amber'?'● 황색 · 감속':traffic.gap<.25?'● 적색 · 신호 대기':'● 적색 · 정지선 '+Math.ceil(traffic.gap)+' m';
+  }
   driver.pedals(dt,steering,held('w')||cruise,held('s'),held('brake'),held('shift'),cruise);prev=t;
   if(driver.gearMessage){notice=t+1000;$('msg').hidden=false;$('msg').textContent=driver.gearMessage;}
   if(driver.blocked && (held('w')||cruise)){
@@ -402,7 +440,7 @@ async function start(){
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
-  const frontAngle=animateCar(travel*(driver.reverse?-1:1),T.MathUtils.clamp(wheelAngle+steering*.16,-.52,.52),held('brake')||(held('s')&&!driver.reverse),dt);
+  const frontAngle=animateCar(travel*(driver.reverse?-1:1),T.MathUtils.clamp(wheelAngle+steering*.16,-.52,.52),held('brake')||waiting||(held('s')&&!driver.reverse),dt);
   const kmh=driver.speed*3.6;
   if(driver.reverse||kmh<1)gear=1;
   else if(gear<4&&kmh>gear*14+3)gear++;

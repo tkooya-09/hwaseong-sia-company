@@ -1,0 +1,93 @@
+import * as T from './game/three.module.js';
+
+// Alternating axes with a clearance interval. Timings are for the game.
+export function phase(seconds,axis){
+ const time=(seconds+axis*13)%26;
+ return time<9?'green':time<11?'amber':'red';
+}
+
+export function stationTraffic(scene,network,points,records,startNode){
+ const incoming=new Map(),signals=new Map();
+ function add(node,edge,sign){
+  const [x,z]=points[node];
+  if(Math.hypot(x,z)>900)return;
+  if(!incoming.has(node))incoming.set(node,[]);
+  incoming.get(node).push({edge,sign});
+ }
+ for(const edge of network.edges){
+  if(edge.forward)add(edge.b,edge,1);
+  if(edge.backward)add(edge.a,edge,-1);
+ }
+ const nodes=new Set([startNode]);
+ for(const [x,z] of records.signals){
+  let best=null,radius=32;
+  for(const [id,legs] of incoming){
+   if(legs.length<2||network.outgoing[id].length<2)continue;
+   const p=points[id],d=Math.hypot(p[0]-x,p[1]-z);
+   if(d<radius){radius=d;best=id;}
+  }
+  if(best!==null)nodes.add(best);
+ }
+ const lights=[],drawings=new Map();
+ function shape(name,geometry,color,x,y,z,yaw=0,sx=1){
+  if(!drawings.has(name))drawings.set(name,{geometry:geometry(),color,matrices:[]});
+  const obj=new T.Object3D();obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.x=sx;obj.updateMatrix();
+  drawings.get(name).matrices.push(obj.matrix);
+ }
+ const pole=()=>new T.CylinderGeometry(.09,.13,5.6,8),bar=()=>new T.BoxGeometry(1,.12,.13);
+ const housing=()=>new T.BoxGeometry(1.65,.66,.3),line=()=>new T.BoxGeometry(1,.018,.32);
+ for(const node of nodes){
+  const [x,z]=points[node];
+  for(const {edge,sign} of incoming.get(node)||[]){
+   const h=edge.heading+(sign<0?Math.PI:0),dx=Math.sin(h),dz=-Math.cos(h);
+   const width=edge.width||7,arm=Math.min(width*.42,5),right=width*.5+.5;
+   const setback=Math.min(8,edge.length*.55),px=x-dx*setback-dz*right,pz=z-dz*setback+dx*right;
+   shape('pole',pole,0x657378,px,2.8,pz);
+   shape('arm',bar,0x69787d,px+dz*arm*.5,5.48,pz-dx*arm*.5,-h,arm);
+   const hx=px+dz*arm,hz=pz-dx*arm;
+   shape('case',housing,0x222c30,hx,5.25,hz,-h);
+   const twoWay=edge.forward&&edge.backward;
+   const span=twoWay?width*.46:width*.9;
+   const offset=twoWay?width*.25:0;
+   shape('line',line,0xfaf5e2,x-dx*setback-dz*offset,.214,z-dz*setback+dx*offset,-h,span);
+   const axis=Math.abs(dx)>Math.abs(dz)?1:0;
+   const rule={axis,setback:Math.min(edge.length-.01,setback+2.3),offset:node===startNode?0:node%13};
+   if(!signals.has(edge))signals.set(edge,new Map());
+   signals.get(edge).set(sign,rule);
+   for(const [i,color] of ['red','amber','green'].entries()){
+    lights.push({x:hx-dx*.19-dz*(i-1)*.52,z:hz-dz*.19+dx*(i-1)*.52,color,rule});
+   }
+  }
+ }
+ for(const {geometry,color,matrices} of drawings.values()){
+  const group=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({color}),matrices.length);
+  matrices.forEach((m,i)=>group.setMatrixAt(i,m));scene.add(group);
+ }
+ const bulbs=new T.InstancedMesh(new T.SphereGeometry(.205,10,8),new T.MeshBasicMaterial(),lights.length);
+ const colors={green:new T.Color('#26fb8b'),amber:new T.Color('#ffbb24'),red:new T.Color('#ff342d'),off:new T.Color('#293331')};
+ lights.forEach((l,i)=>bulbs.setMatrixAt(i,new T.Matrix4().makeTranslation(l.x,5.25,l.z)));
+ scene.add(bulbs);
+ let tick=-1;
+ return (seconds,driver)=>{
+  if(tick!==Math.floor(seconds)){
+   tick=Math.floor(seconds);
+   lights.forEach(({color,rule},i)=>bulbs.setColorAt(i,phase(tick+rule.offset,rule.axis)===color?colors[color]:colors.off));
+   if(bulbs.instanceColor)bulbs.instanceColor.needsUpdate=true;
+  }
+  if(driver.reverse)return null;
+  let {edge,t}=driver.position,sign=driver.sign,distance=0;
+  const seen=new Set();
+  while(distance<65&&!seen.has(edge)){
+   seen.add(edge);distance+=edge.length*(sign>0?1-t:t);
+   const rule=signals.get(edge)?.get(sign);
+   if(rule){
+    const gap=distance-rule.setback;
+    if(gap>=-.02 && gap<65)return {color:phase(tick+rule.offset,rule.axis),gap:Math.max(0,gap)};
+   }
+   const exits=network.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
+   if(exits.length!==1)break;
+   ({edge,sign}=exits[0]);t=sign>0?0:1;
+  }
+  return null;
+ };
+}

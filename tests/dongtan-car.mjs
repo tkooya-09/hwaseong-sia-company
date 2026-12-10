@@ -76,3 +76,20 @@ for(const side of [-1,1]){
  assert.equal(drive.speed,5/3.6);
 }
 console.log('Both station turns have intermediate headings, continuous yaw and adjustable cruise limits.');
+const {stationTraffic,phase}=await import('../src/station-traffic.js');
+const {Scene}=await import('../src/game/three.module.js');
+const approach=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
+const first=approach.sign>0?approach.position.edge.b:approach.position.edge.a;
+const lights=stationTraffic(new Scene(),station,raw.points,{signals:[]},first);
+function driveAt(seconds){
+ const light=lights(seconds,approach);
+ approach.signalGap=light&&light.color!=='green'?light.gap:Infinity;
+ approach.pedals(.05,0,true,false,false,false,false);
+}
+approach.requestTurn(-1);
+for(let n=0;n<180;n++)driveAt(17);
+assert(approach.speed<.01 && approach.pendingTurn===-1 && lights(17,approach).gap<.02);
+for(let n=0;n<140;n++)driveAt(27);
+assert(!approach.pendingTurn && approach.point[0]<127.09615);
+for(let n=0;n<26;n++)assert(!(phase(n,0)==='green'&&phase(n,1)==='green'));
+console.log('Station red stops at line, preserves left turn and clears on green; conflicting axes never both green.');
