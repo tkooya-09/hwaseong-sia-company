@@ -7,7 +7,31 @@ const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
 const local=([lng,lat])=>[(lng-127.097)*88600,(37.2-lat)*111195];
 const keys=new Set(), touches=new Map();
-let cockpit=true;
+let cockpit=false;
+function animateSportsCar(car){
+ const parts=car.children.filter(part=>/wheel/i.test(part.name));
+ const tyres=parts.filter(part=>/^Wheel(?:[._]?\d+)?$/i.test(part.name));
+ const lights=new Set();
+ car.traverse(part=>{if(part.isMesh&&/rear.?light/i.test(part.name))lights.add(part.material);});
+ const wheels=tyres.map(tyre=>{
+  const pivot=new T.Group(),axle=new T.Group();
+  pivot.position.copy(tyre.position);
+  car.add(pivot);pivot.add(axle);
+  for(const part of parts){
+   if(part.parent===car && part.position.distanceTo(pivot.position)<.35)axle.attach(part);
+  }
+  return {pivot,axle,front:pivot.position.z>0};
+ });
+ let steering=0;
+ return (travel,angle,braking,dt)=>{
+  steering+=(angle-steering)*(1-Math.exp(-10*dt));
+  for(const {pivot,axle,front} of wheels){
+   if(front)pivot.rotation.y=-steering;
+   axle.rotation.x=(axle.rotation.x+travel/.39)%(Math.PI*2);
+  }
+  for(const material of lights)material.emissiveIntensity=braking?4:.8;
+ };
+}
 function batch(){return {pos:[],uv:[],color:[],index:[]};}
 function vertex(b,x,h,z,u,v,c){b.pos.push(x,h,z);b.uv.push(u,v);b.color.push(c.r,c.g,c.b);}
 function quad(b,c,a,d,e,f,uv=[[0,0],[1,0],[1,1],[0,1]]){
@@ -281,6 +305,7 @@ async function start(){
  const network=makeDriveNetwork(data,navigation.names,geo);
  const spawn=[127.09618600454571,37.19678043448666],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
+ const animateCar=animateSportsCar(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
  let hintUntil=0;
@@ -294,13 +319,15 @@ async function start(){
   button.onpointerdown=e=>{signal(button.dataset.key);button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.key);};
   button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touches.delete(e.pointerId);
  }
+ let snapCamera=true;
+ const cameraGoal=new T.Vector3(),lookGoal=new T.Vector3(),lookPoint=new T.Vector3();
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
  onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{driver.requestTurn(0);keys.clear();touches.clear();driver.halt();};
  let notice=0;
- $('reset').onclick=()=>{driver.heading=0;driver.place(spawn);};
+ $('reset').onclick=()=>{driver.heading=0;driver.place(spawn);snapCamera=true;};
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
- $('view').onclick=()=>{cockpit=!cockpit;$('view').textContent=cockpit?'차량 뒤':'운전석';};
+ $('view').onclick=()=>{cockpit=!cockpit;snapCamera=true;$('view').textContent=cockpit?'차량 뒤':'운전석';};
  $('destination').addEventListener('change',()=>document.activeElement.blur());
  const drawNav=initNavigation(data,navigation.names,network,driver,local);
  const limit=$('speed-limit');
@@ -324,7 +351,10 @@ async function start(){
   const held=k=>keys.has(k)||Array.from(touches.values()).includes(k);
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));
   if((held('s')||held('brake'))&&cruise)setCruise(false);
-  driver.pedals((t-prev)/1000,Number(held('d'))-Number(held('a')),held('w')||cruise,held('s'),held('brake'),held('shift'),cruise);prev=t;
+  const dt=Math.max(.001,Math.min(.1,(t-prev)/1000));
+  const startDistance=driver.distance,startYaw=driver.heading;
+  const steering=Number(held('d'))-Number(held('a'));
+  driver.pedals(dt,steering,held('w')||cruise,held('s'),held('brake'),held('shift'),cruise);prev=t;
   if(driver.gearMessage){notice=t+1000;$('msg').hidden=false;$('msg').textContent=driver.gearMessage;}
   if(driver.blocked && (held('w')||cruise)){
    if(cruise)setCruise(false);
@@ -334,7 +364,21 @@ async function start(){
   stream(x,z);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-driver.heading;
-  camera.position.set(x-dx*(cockpit?-1:13),cockpit?1.6:6.8,z-dz*(cockpit?-1:13));camera.lookAt(x+dx*18,cockpit?1.5:1.8,z+dz*18);
+  const travel=driver.distance-startDistance;
+  const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
+  const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
+  animateCar(travel*(driver.reverse?-1:1),T.MathUtils.clamp(wheelAngle+steering*.16,-.52,.52),held('brake')||(held('s')&&!driver.reverse),dt);
+  const speedFraction=Math.min(driver.speed/16.67,1);
+  const distance=cockpit?-1:7.8+speedFraction*2.2;
+  cameraGoal.set(x-dx*distance,cockpit?1.6:3.35+speedFraction*.55,z-dz*distance);
+  const ahead=cockpit?18:4+speedFraction*3;
+  lookGoal.set(x+dx*ahead,cockpit?1.5:.95,z+dz*ahead);
+  if(snapCamera||cockpit){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
+  else{
+   camera.position.lerp(cameraGoal,1-Math.exp(-6*dt));
+   lookPoint.lerp(lookGoal,1-Math.exp(-10*dt));
+  }
+  camera.lookAt(lookPoint);snapCamera=false;
   $('street-photo').href='https://map.kakao.com/link/roadview/'+driver.point[1].toFixed(6)+','+driver.point[0].toFixed(6);
   $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
