@@ -57,7 +57,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  for(const building of data.buildings){
   const [ring,,synthetic,detail]=building;if(synthetic)continue;
   const name=detail?.[1];
-  index(2,ring,{holes:building.holes,name:building.streetShop?building.streetShop.name:building.apartmentSign?building.apartmentSign.filter(Boolean).join(' '):building.stationShop?'미라클 프라자':name&&/롯데백화점|동탄역/.test(name)?name:''});
+  index(2,ring,{holes:building.holes,name:building.streetShops?.length?building.streetShops.map(s=>s.text).join(' · '):building.apartmentSign?building.apartmentSign.filter(Boolean).join(' '):building.stationShop?'미라클 프라자':name&&/롯데백화점|동탄역/.test(name)?name:''});
  }
  for(const ring of data.parks)index(0,ring);
  for(const ring of data.water)index(1,ring);

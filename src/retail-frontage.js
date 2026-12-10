@@ -1,18 +1,41 @@
 // Facades are reconstructed shapes. The source photos stay on their publishers' sites.
 export function streetShop(building,draw,signs){
- const shop=building.streetShop;
- if(!shop)return;
+ for(const shop of building.streetShops||[])drawShop(building,shop,draw,signs);
+}
+
+function drawShop(building,shop,draw,signs){
  const [ring,height]=building;
  const a=ring[shop.edge],b=ring[(shop.edge+1)%ring.length];
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
  const side=Math.sign(ring.reduce((sum,p,i)=>{const q=ring[(i+1)%ring.length];return sum+p[0]*q[1]-q[0]*p[1];},0));
  const dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
- const width=Math.min(length*.9,shop.style==='warehouse'?30:15);
- const offset=(length-width)/2,base=Math.min((shop.floor-1)*3.4,Math.max(0,height-4));
+ const width=Math.min(length*(shop.widthFraction??.9),shop.style==='warehouse'?30:15);
+ const offset=length*(shop.centerFraction??.5)-width/2,base=Math.min((shop.floor-1)*3.4,Math.max(0,height-4));
  const at=(t,y,out)=>[a[0]+dx*(offset+t)+side*dz*out,y+base,a[1]+dz*(offset+t)-side*dx*out];
  const rect=(color,l,r,lo,hi,out)=>draw(color,at(l,lo,out),at(r,lo,out),at(r,hi,out),at(l,hi,out));
  const warehouse=shop.style==='warehouse';
  const top=Math.min(height-base-.4,warehouse?6.5:3.85),sill=top-.9;
+ const sign=(from,to,boardY,boardH)=>{
+  const l=at(from,0,.38),r=at(to,0,.38);
+  signs.push({front:[l[0],l[2],r[0],r[2]],ring,h:height,name:shop.text,retail:shop,boardY,boardH});
+ };
+ if(shop.style==='wallSign'){
+  sign(0,width,3.84,1.02);
+  return;
+ }
+ if(shop.style==='stairs'){
+  // Brick wall and continuous second-floor glazing seen above the entrance.
+  const lo=-offset,hi=length-offset;
+  rect('#9a8877',lo,hi,3.66,Math.min(height,8.7),.28);
+  for(let y=3.84;y<Math.min(height,8.65);y+=.24)
+   rect('#ae9985',lo,hi,y,y+.025,.29);
+  rect('#343739',lo+.35,hi-.35,5.95,7.55,.31);
+  for(let left=lo+.42;left<hi-.65;left+=1.25){
+   rect('#68737b',left,Math.min(left+1.14,hi-.42),6.02,7.46,.33);
+  }
+  // Upper tenant board spans the two neighbouring ground-floor bays in the reference view.
+  sign(length*.035-offset,length*.64-offset,4.89,1.02);
+ }
  rect(shop.background,0,width,.06,top,.19);
  const bays=Math.max(3,Math.round(width/2));
  for(let i=0;i<bays;i++){
@@ -20,6 +43,22 @@ export function streetShop(building,draw,signs){
   rect(i===Math.floor(bays/2)?'#405457':'#688087',l+.07,r-.07,.14,sill-.13,.22);
   rect(shop.trim,l,l+.09,.08,sill,.26);
   rect('#9da9a7',l+.1,r-.1,sill*.72,sill*.72+.05,.27);
+ }
+ if(shop.style==='awning'){
+  rect('#bd554a',0,width,sill-.19,sill+.02,.47);
+  rect('#fff1ce',.12,.32,.25,sill-.22,.30);
+ }
+ if(shop.style==='stairs'){
+  rect('#463b35',.16,width-.16,.06,sill-.05,.30);
+  for(let i=0;i<6;i++){
+   const inset=.22+i*.08;
+   rect(i%2?'#b2a69c':'#8d8278',inset,width-inset,.15+i*.15,.27+i*.15,.32);
+  }
+  rect('#ba412c',width-.49,width-.12,.25,sill-.04,.36);
+ }
+ if(shop.style==='pub'){
+  rect('#792f28',0,width,.05,.55,.28);
+  for(let t=.22;t<width;t+=.7)rect('#60443c',t,t+.07,.53,sill-.12,.29);
  }
  if(shop.style==='timber'){
   for(let t=.1;t<width;t+=.72)rect(shop.trim,t,Math.min(width,t+.14),sill,top,.27);
@@ -30,6 +69,5 @@ export function streetShop(building,draw,signs){
    rect('#efd393',t,Math.min(t+.10,width),top-.1,top,.34);
   }
  }
- const l=at(width*.05,0,.37),r=at(width*.95,0,.37);
- signs.push({front:[l[0],l[2],r[0],r[2]],ring,h:height,name:shop.text,retail:shop,boardY:base+sill+.12,boardH:top-sill-.24});
+ sign(width*.05,width*.95,base+sill+.12,top-sill-.24);
 }

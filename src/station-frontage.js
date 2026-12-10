@@ -50,7 +50,14 @@ export function stationFrontage(scene){
  }
  // East is +x, south is +z. West frontage faces the station road.
  for(const [kit,z] of [['stone',-74],['atrium',-54],['media',-36]])decorate(group(-39.4,z,-Math.PI/2),kit);
- decorate(group(-31,-5,.19), 'door');
+ const entrance=group(-31,-5,.19);
+ decorate(entrance,'door');
+ // Tiled threshold and tactile approach in front of the photographed glazed entrance.
+ solid(entrance,0,-.08,6.7,13,.14,13.4,'#b7b1a6');
+ for(let x=-5.4;x<6.5;x+=1.8)solid(entrance,x,.003,6.7,.035,.014,13.4,'#918c83');
+ for(let z=1.6;z<13.4;z+=1.6)solid(entrance,0,.004,z,13,.014,.035,'#918c83');
+ solid(entrance,-.7,.024,7,.38,.035,11.8,'#e1b333');
+ solid(entrance,-.7,.025,1.05,.74,.035,.62,'#e1b333');
  for(const z of [-68,-50,-27])decorate(group(-52,z),'walk');
  const steel='#435860',stone='#a8aaa1',wood='#a77348';
  function board(g,top,bottom,w,h,y,background,accent,bothSides=true){
@@ -67,6 +74,17 @@ export function stationFrontage(scene){
   }
   solid(g,0,y,0,w+.12,h+.12,.16,steel);
  }
+ // Letter faces stand clear of the stone panels and the entrance canopy.
+ function wallLetters(text,x,y,z,width,height,yaw,color){
+  const c=document.createElement('canvas');c.width=1024;c.height=128;
+  const ctx=c.getContext('2d');ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='500 84px system-ui';ctx.fillStyle=color;ctx.fillText(text,512,64,990);
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+  const letters=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+  letters.position.set(x,y,z);letters.rotation.y=yaw;scene.add(letters);
+ }
+ wallLetters('LOTTE DEPARTMENT STORE',-40.5,30,-95,34,3.3,-Math.PI/2,'#3d3936');
+ wallLetters('롯데백화점',-31,5.08,-2.1,7.3,1.55,.19,'#fff9eb');
  for(const [n,x,z] of exits){
   const g=group(x,z);
   decorate(g,'exit');

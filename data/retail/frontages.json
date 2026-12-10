@@ -652,5 +652,130 @@
   "status": "existing",
   "addressSource": "https://www.diningcode.com/profile.php?rid=i4nXcjuU717A",
   "photoSource": "https://d12zq4w4guyljn.cloudfront.net/20250802043110924_photo_e6a9323109a2.webp"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 249,
+  "anchor": [
+   -5574,
+   -761
+  ],
+  "edge": 12,
+  "name": "쌍둥이반점",
+  "address": "떡전골로 96-4",
+  "position": [
+   127.0342861,
+   37.207012
+  ],
+  "style": "awning",
+  "text": "쌍둥이반점",
+  "background": "#232426",
+  "ink": "#fff7ef",
+  "trim": "#b34438",
+  "floor": 1,
+  "widthFraction": 0.24,
+  "centerFraction": 0.82,
+  "addressSource": "https://www.diningcode.com/profile.php?rid=62jmuiliuQzp",
+  "photoSource": "https://blog.naver.com/greenstonebelt/224466438811"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 1535,
+  "anchor": [
+   -5645,
+   -872
+  ],
+  "edge": 3,
+  "name": "역전주막",
+  "address": "떡전골로 105 2층",
+  "position": [
+   127.03321,
+   37.20789
+  ],
+  "style": "stairs",
+  "text": "역전주막",
+  "background": "#ba401e",
+  "ink": "#fff0be",
+  "trim": "#bd4532",
+  "floor": 1,
+  "widthFraction": 0.31,
+  "centerFraction": 0.81,
+  "addressSource": "https://www.diningcode.com/profile.php?rid=MWmxUmm7kVH8",
+  "photoSource": "https://blog.naver.com/deekdms303/223841662058"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 1535,
+  "anchor": [
+   -5645,
+   -872
+  ],
+  "edge": 3,
+  "name": "투다리 병점역점",
+  "address": "떡전골로 105 1층",
+  "position": [
+   127.03321,
+   37.20789
+  ],
+  "style": "pub",
+  "text": "투다리",
+  "background": "#272323",
+  "ink": "#ff553b",
+  "trim": "#80473a",
+  "floor": 1,
+  "widthFraction": 0.32,
+  "centerFraction": 0.49,
+  "addressSource": "https://www.diningcode.com/rank/경기도-화성시-병점구-떡전골로-105",
+  "photoSource": "https://blog.naver.com/deekdms303/223841662058"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 1535,
+  "anchor": [
+   -5645,
+   -872
+  ],
+  "edge": 3,
+  "name": "헤어짱",
+  "address": "떡전골로 105 1층",
+  "position": [
+   127.03321,
+   37.20789
+  ],
+  "style": "glass",
+  "text": "HAIR JJANG",
+  "background": "#e3ded3",
+  "ink": "#392e2b",
+  "trim": "#846945",
+  "floor": 1,
+  "widthFraction": 0.28,
+  "centerFraction": 0.17,
+  "addressSource": "https://place.clariosync.com/p/7496203/헤어짱",
+  "photoSource": "https://blog.naver.com/deekdms303/223841662058"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 1535,
+  "anchor": [
+   -5645,
+   -872
+  ],
+  "edge": 3,
+  "name": "아씨노래방",
+  "address": "떡전골로 105 지하 1층",
+  "position": [
+   127.03321,
+   37.20789
+  ],
+  "style": "wallSign",
+  "text": "아씨노래방",
+  "background": "#282735",
+  "ink": "#fc7678",
+  "trim": "#80473a",
+  "floor": 1,
+  "widthFraction": 0.33,
+  "centerFraction": 0.81,
+  "addressSource": "https://blog.naver.com/deekdms303/223841662058",
+  "photoSource": "https://blog.naver.com/deekdms303/223841662058"
  }
 ]
