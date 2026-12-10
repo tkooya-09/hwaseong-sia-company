@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
 const local=([lng,lat])=>[(lng-127.097)*88600,(37.2-lat)*111195];
 const keys=new Set(), touches=new Map();
-let cockpit=false;
+let cockpit=true;
 function batch(){return {pos:[],uv:[],color:[],index:[]};}
 function vertex(b,x,h,z,u,v,c){b.pos.push(x,h,z);b.uv.push(u,v);b.color.push(c.r,c.g,c.b);}
 function quad(b,c,a,d,e,f,uv=[[0,0],[1,0],[1,1],[0,1]]){
@@ -38,6 +38,38 @@ async function photoMaterials(renderer){
   maps[name]=texture;
  }));return maps;
 }
+// Model the station mall on its mapped perimeter. Dimensions of facade details are estimates.
+function stationMall(scene,ring){
+ const panels=batch(),glass=batch(),roof=batch(),height=34;
+ const charcoal=new T.Color('#474f54'),silver=new T.Color('#b9c3c6'),blue=new T.Color('#7295a8');
+ const area=ring.reduce((sum,[x,z],i)=>{const [u,v]=ring[(i+1)%ring.length];return sum+x*v-u*z;},0);
+ surface(roof,ring,height,silver);
+ for(let j=0;j<ring.length;j++){
+  const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],len=Math.hypot(u-x,v-z);
+  if(len<.05)continue;
+  const dx=(u-x)/len,dz=(v-z)/len,side=Math.sign(area);
+  const at=(t,y,out)=>[x+dx*t+dz*out*side,y,z+dz*t-dx*out*side];
+  function face(batch,color,a,b,lo,hi,out){
+   quad(batch,color,at(a,lo,out),at(b,lo,out),at(b,hi,out),at(a,hi,out));
+  }
+  face(panels,charcoal,0,len,0,height,0);
+  face(glass,blue,0,len,.25,5.8,.06);
+  quad(panels,silver,at(0,5.9,0),at(len,5.9,0),at(len,5.9,2.1),at(0,5.9,2.1));
+  face(panels,silver,0,len,5.7,5.95,2.1);
+  const bays=Math.max(1,Math.round(len/13)),step=len/bays;
+  for(let k=0;k<bays;k++){
+   const a=k*step,b=a+step*.68;
+   face(glass,blue,a,b,7,height-2,.08);
+   for(let t=a;t<b;t+=2.4)face(panels,silver,t,Math.min(b,t+.12),7,height-2,.19);
+   for(let y=10;y<height-2;y+=3.5)face(panels,charcoal,a,b,y,y+.13,.16);
+   for(let t=b;t<a+step;t+=.85)face(panels,silver,t,Math.min(len,t+.13),7,height-.9,.22);
+  }
+  face(panels,silver,0,len,height-.65,height,.24);
+ }
+ mesh(scene,panels,{roughness:.58,metalness:.26},true);
+ mesh(scene,glass,{roughness:.18,metalness:.76,envMapIntensity:1.2});
+ mesh(scene,roof,{},true);
+}
 function city(scene,data,texture){
  const offices=batch(),industrial=batch(),bands=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[];
@@ -46,6 +78,7 @@ function city(scene,data,texture){
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
+  if(name==='롯데백화점'){stationMall(scene,ring);continue;}
   const glazed=['commercial','office','retail'].includes(kind);
   const factory=kind==='industrial'||kind==='warehouse';
   let longest=0,front;
@@ -55,6 +88,12 @@ function city(scene,data,texture){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
    if(length>longest){longest=length;front=[x,z,u,v];}
+   if(h>=45&&length>9){
+    for(let t=1;t<length-.5;t+=10){
+     const point=(k,y)=>[x+(u-x)*k/length,y,z+(v-z)*k/length];
+     quad(bands,new T.Color('#eeeae0'),point(t,1),point(t+.48,1),point(t+.48,h),point(t,h));
+    }
+   }
    if(kind==='apartments'&&length>12){
     for(let y=3.2;y<h-.4;y+=6.4)quad(bands,new T.Color('#c0bab0'),[x,y,z],[u,y,v],[u,y+.21,v],[x,y+.21,z]);
    }
@@ -202,13 +241,13 @@ async function start(){
  const spawn=[127.097349887,37.201281532],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
- function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}resize();addEventListener('resize',resize);
+ function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
  for(const button of document.querySelectorAll('[data-key]')){
   button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.key);};
   button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touches.delete(e.pointerId);
  }
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
- onkeydown=e=>{const k=alias[e.key]||e.key.toLowerCase();if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();keys.add(k);}};
+ onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();keys.add(k);}};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();driver.halt();};
  let notice=0;
  $('reset').onclick=()=>driver.place(spawn);
