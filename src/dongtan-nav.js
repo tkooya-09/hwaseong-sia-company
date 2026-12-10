@@ -12,15 +12,16 @@ export function makeDriveNetwork(data,names,geo){
   const a=nodes[j-1],b=nodes[j];
   if(data.points[a][0]===data.points[b][0]&&data.points[a][1]===data.points[b][1])parent[root(b)]=root(a);
  }
- const labels=new Map(),widths=new Map();
+ const labels=new Map(),widths=new Map(),bridges=new Map();
  data.roads.forEach(([direction,nodes,width,open],i)=>{
   if(!open)return;
   const ids=nodes.map(root);ways.push([direction,ids]);
   for(let j=1;j<ids.length;j++)widths.set(ids[j-1]+','+ids[j],width);
+  for(const [step,bridge] of data.roads[i].bridgeSegments||[])bridges.set(ids[step]+','+ids[step+1],bridge);
   if(names[i])for(let j=1;j<ids.length;j++)labels.set(ids[j-1]+','+ids[j],names[i]);
  });
  const network=new RoadNetwork({points:data.points.map(geo),ways});
- for(const edge of network.edges){const id=edge.a+','+edge.b;edge.name=labels.get(id)||'';edge.width=widths.get(id);}
+ for(const edge of network.edges){const id=edge.a+','+edge.b;edge.name=labels.get(id)||'';edge.width=widths.get(id);edge.bridge=bridges.get(id);}
  return network;
 }
 
@@ -32,6 +33,12 @@ const fmt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
 
 export function initNavigation(data,names,network,driver,local,image,bounds=imageryBounds,places){
  const destinations=[...(places||dongtanDestinations),...(data.streetShops||[]).map(s=>[s.name,s.position])];
+ for(const bridge of data.bridges||[]){
+  if(destinations.some(([name])=>name===bridge.name))continue;
+  const [a,b]=bridge.lines[0];
+  destinations.push([bridge.name,[127.097+(a[0]+b[0])/177200,37.2-(a[1]+b[1])/222390]]);
+ }
+ const source=document.getElementById('source-map');
  const query=new URLSearchParams(location.search);
  if(query.has('lng')&&query.has('lat')&&query.get('store')){
   const target=[Number(query.get('lng')),Number(query.get('lat'))],label=query.get('store').slice(0,120);
@@ -57,12 +64,14 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  for(const building of data.buildings){
   const [ring,,synthetic,detail]=building;if(synthetic)continue;
   const name=detail?.[1];
-  index(2,ring,{holes:building.holes,name:building.streetShops?.length?building.streetShops.map(s=>s.text).join(' · '):building.apartmentSign?building.apartmentSign.filter(Boolean).join(' '):building.stationShop?'미라클 프라자':name&&/롯데백화점|동탄역/.test(name)?name:''});
+  index(2,ring,{holes:building.holes,estate:building.apartmentSign?.[0],name:building.streetShops?.length?building.streetShops.map(s=>s.text).join(' · '):building.apartmentSign?building.apartmentSign.filter(Boolean).join(' '):building.stationShop?'미라클 프라자':name&&/롯데백화점|동탄역/.test(name)?name:''});
  }
  for(const ring of data.parks)index(0,ring);
  for(const ring of data.water)index(1,ring);
  for(const [a,b,kind] of data.paths||[])index(2.5,[a,b],{cycle:kind==='cycleway'});
  data.roads.forEach(([,ids,w],i)=>index(3,ids.map(id=>data.points[id]),{w,name:names[i]}));
+ for(const stream of data.streams||[])for(const line of stream.lines)index(1.5,line,{name:stream.name,w:stream.width});
+ for(const bridge of data.bridges||[])for(const line of bridge.lines)index(3.5,line,{name:bridge.name});
  let indexedVisits=0;
  let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
  select.onchange=()=>{
@@ -113,9 +122,11 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
     }
     continue;
    }
-   if(satellite&&it.type<2.5)continue;
+   if(satellite&&it.type<2.5&&it.type!==1.5)continue;
    path(it.points);
-   if(it.type===3){ctx.strokeStyle='#c0bab0';ctx.lineWidth=it.w+2;ctx.stroke();ctx.strokeStyle=it.w>=12?'#ffdb98':'#fff';ctx.lineWidth=it.w;ctx.stroke();}
+   if(it.type===1.5){ctx.strokeStyle='#68aabc';ctx.lineWidth=Math.max(it.w,2/scale);ctx.stroke();}
+   else if(it.type===3.5){ctx.strokeStyle='#397073';ctx.lineWidth=2/scale;ctx.setLineDash([4/scale,3/scale]);ctx.stroke();ctx.setLineDash([]);}
+   else if(it.type===3){ctx.strokeStyle='#c0bab0';ctx.lineWidth=it.w+2;ctx.stroke();ctx.strokeStyle=it.w>=12?'#ffdb98':'#fff';ctx.lineWidth=it.w;ctx.stroke();}
    else if(it.type===2.5){ctx.strokeStyle=it.cycle?'#a77365':'#b8a885';ctx.lineWidth=it.cycle?2.6:1.7;ctx.stroke();}
    else{for(const hole of it.holes||[]){ctx.moveTo(...hole[0]);for(let i=1;i<hole.length;i++)ctx.lineTo(...hole[i]);ctx.closePath();}
     ctx.fillStyle=['#bddeb2','#99d8ec','#d5d2ca'][it.type];ctx.fill('evenodd');}
@@ -143,12 +154,31 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   }
   ctx.restore();
   const labels=new Set(),boxes=[];
+  let nearEstate='',shortest=140*140;
+  for(const it of items){
+   if(!it.estate)continue;
+   for(let i=0;i<it.points.length;i++){
+    const [a,b]=it.points[i],[c,d]=it.points[(i+1)%it.points.length],dx=c-a,dz=d-b;
+    const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+    const distance=(x-a-t*dx)**2+(z-b-t*dz)**2;
+    if(distance<shortest){shortest=distance;nearEstate=it.estate;}
+   }
+  }
+  const nearby=document.getElementById('near-estate');
+  nearby.hidden=!nearEstate;
+  if(nearEstate)nearby.textContent='인근 · '+nearEstate;
+
   for(const it of sorted.reverse()){
-   if(!it.name||labels.has(it.name))continue;
+   const label=it.estate&&!panel.classList.contains('big')?it.estate:it.name;
+   if(!label||labels.has(label))continue;
    const p=it.points[Math.floor(it.points.length/2)],dx=p[0]-x,dz=p[1]-z;
    const u=ax+scale*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),v=ay+scale*(-Math.sin(yaw)*dx+Math.cos(yaw)*dz);
-   if(u<32||u>w-32||v<12||v>h-12||boxes.some(([a,b])=>Math.abs(u-a)<72&&Math.abs(v-b)<18))continue;
-   labels.add(it.name);boxes.push([u,v]);ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(it.name,u,v);ctx.fillStyle='#474943';ctx.fillText(it.name,u,v);
+   if(u<8||u>w-8||v<12||v>h-9)continue;
+   ctx.font='600 12px system-ui';
+   const half=Math.min(ctx.measureText(label).width/2,(w-12)/2);
+   const lx=Math.max(half+5,Math.min(w-half-5,u));
+   if(boxes.some(([a,b,r])=>Math.abs(lx-a)<r+half+6&&Math.abs(v-b)<17))continue;
+   labels.add(label);boxes.push([lx,v,half]);ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(label,lx,v,w-12);ctx.fillStyle='#474943';ctx.fillText(label,lx,v,w-12);
   }
   // Point symbols keep adjacent station exits distinct on the heading-up map.
   for(const [label,px,pz] of (places?[]:[...stops,...exits])){
@@ -161,7 +191,10 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    if(exit){ctx.fillStyle='#172d37';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(label,u,v+4);}
   }
   ctx.beginPath();ctx.moveTo(ax,ay-14);ctx.lineTo(ax+10,ay+9);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-10,ay+9);ctx.closePath();ctx.fillStyle='#1265cf';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke();
-  road.textContent=driver.position.edge.name||(places?'병점구':'동탄')+' · 도로명 미등록 구간';
+  const bridge=driver.position.edge.bridge;
+  source.href=bridge?'https://www.openstreetmap.org/way/'+bridge.osm:'https://www.openstreetmap.org/?mlat='+driver.point[1].toFixed(6)+'&mlon='+driver.point[0].toFixed(6)+'#map=18/'+driver.point[1].toFixed(6)+'/'+driver.point[0].toFixed(6);
+  source.textContent=bridge?'교량 원본 지도 ↗':'현재 위치 지도 ↗';
+  road.textContent=bridge?.name||driver.position.edge.name||(places?'병점구':'동탄')+' · 도로명 미등록 구간';
   info.textContent=selected===''?(driver.visits?.size?'보라 점선 · 이번 주행 진입 구간':'진행 방향 ↑'):failed?'연결 경로 없음':remaining<12?'목적지 인근 도착':(instruction?fmt(turnDistance)+' 앞 '+instruction:'경로 따라 주행')+' · 남은 '+fmt(remaining);
  }
  return draw;

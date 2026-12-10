@@ -1,3 +1,5 @@
+import {initKakaoDrive} from './kakao-drive.js';
+import {attachBridges} from './dongtan-bridges.js';
 import {streetShop} from './retail-frontage.js?v=station-shops';
 import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {boardingSigns} from './dongtan-boarding.js';
@@ -11,7 +13,7 @@ import {DongtanCar} from './dongtan-car.js?v=sibeom-trace';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=region';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-shops';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=survey-bridges';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -196,6 +198,7 @@ function city(scene,data,texture){
  boardingSigns(scene,data.boarding);
  renderPaths(data.paths,flat,tiled,pavers);
  for(const ring of data.parks)if(!texture.imagery||!covered(ring,texture.imagery.bounds))surface(flat,ring,.015,new T.Color('#86a875'));
+ for(const corners of data.streamQuads)quad(flat,new T.Color('#6fa7b9'),...corners);
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
@@ -277,7 +280,17 @@ function city(scene,data,texture){
   streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
   const apartment=data.buildings[i].apartmentSign;
   if(apartment&&front){
-   signs.push({front,h,name:apartment.filter(Boolean).join(' '),ring,apartment});
+   const label={front,h,name:apartment.filter(Boolean).join(' '),ring,apartment};
+   signs.push(label);
+   const dx=front[2]-front[0],dz=front[3]-front[1];
+   let reverseFace=null,best=5;
+   for(let j=0;j<ring.length;j++){
+    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],length=Math.hypot(u-x,v-z);
+    if(length>best&&(dx*(u-x)+dz*(v-z))<-.7*longest*length){
+     best=length;reverseFace=[x,z,u,v];
+    }
+   }
+   if(reverseFace)signs.push({...label,front:reverseFace});
   }
   if(data.buildings[i].stationShop){
    // Street-facing ground floor. Local bay dimensions are estimated from the storefront photographs.
@@ -296,11 +309,11 @@ function city(scene,data,texture){
    const entry=at(2,0,.26),end=at(8,0,.26);
    signs.push({front:[entry[0],entry[2],end[0],end[2]],h,name:'2층  역전당구장',ring,directory:true});
   }
-  if(!data.buildings[i].streetShops?.length&&name&&front&&longest>9&&(glazed||kind==='school'||name.includes('동탄역')))signs.push({front,h,name,ring});
+  if(!apartment&&!data.buildings[i].streetShops?.length&&name&&front&&longest>9&&(glazed||kind==='school'||name.includes('동탄역')))signs.push({front,h,name,ring});
  }
  // Each streamed block owns a single atlas for the recorded building names.
  if(signs.length){
-  const cvs=document.createElement('canvas'),cols=4,rows=Math.ceil(signs.length/cols);
+  const cvs=document.createElement('canvas'),cols=signs.length>128?8:4,rows=Math.ceil(signs.length/cols);
   cvs.width=cols*256;cvs.height=rows*64;
   const g=cvs.getContext('2d'),faces=batch();
   signs.forEach(({front:[x,z,u,v],h,name,ring,apartment,shop,directory,retail,boardY,boardH},i)=>{
@@ -311,22 +324,32 @@ function city(scene,data,texture){
     g.fillStyle='#237452';g.beginPath();g.ellipse(a+128,b+32,27,27,0,0,Math.PI*2);g.fill();
     g.strokeStyle='#f4eee1';g.lineWidth=2;g.beginPath();g.ellipse(a+128,b+32,22,22,0,0,Math.PI*2);g.stroke();
     g.font='bold 24px system-ui';g.fillStyle='#fff';g.fillText('S',a+128,b+41);
-   }else if(apartment&&apartment.every(Boolean)){
-    g.font='bold 22px system-ui';g.fillText(apartment[0],a+128,b+23,244);
-    g.font='bold 35px system-ui';g.fillText(apartment[1],a+128,b+58,244);
+   }else if(apartment?.[0]){
+    const [estate,unit]=apartment;
+    g.font='bold 22px system-ui';
+    if(g.measureText(estate).width>242){
+     const mid=Math.ceil(estate.length/2);
+     const lines=[estate.slice(0,mid).trim(),estate.slice(mid).trim()];
+     g.font='bold 19px system-ui';
+     lines.forEach((line,k)=>g.fillText(line,a+128,b+(unit?18:27)+k*20,244));
+     if(unit){g.font='bold 24px system-ui';g.fillText(unit,a+128,b+61,244);}
+    }else{
+     g.fillText(estate,a+128,b+(unit?24:40),244);
+     if(unit){g.font='bold 34px system-ui';g.fillText(unit,a+128,b+59,244);}
+    }
    }else{g.font=retail?'bold 45px system-ui':'bold 32px system-ui';g.fillText(name,a+128,b+(retail?48:44),240);}
    const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len;
    const area=ring.reduce((s,p,j)=>{const q=ring[(j+1)%ring.length];return s+p[0]*q[1]-p[1]*q[0];},0);
    const side=area>0?1:-1,cx=(x+u)/2+side*dz*.16,cz=(z+v)/2-side*dx*.16;
-   const radius=retail?.emblem?1.9:retail?Math.min(len*.5,boardH*Math.max(2,Math.min(5,name.length*.29))):shop?len*.5:Math.min(len*.43,apartment?6:5),y=retail?boardY:shop?3.12:directory?1.7:apartment?Math.min(9,h*.65,h-2.4):Math.min(h*.65,5);
-   const signHeight=retail?.emblem ? .95 :retail?boardH:apartment?2.4:1.25;
+   const radius=retail?.emblem?1.9:retail?Math.min(len*.5,boardH*Math.max(2,Math.min(5,name.length*.29))):shop?len*.5:Math.min(len*.43,apartment?8:5),y=retail?boardY:shop?3.12:directory?1.7:apartment?Math.min(11,h*.54):Math.min(h*.65,5);
+   const signHeight=retail?.emblem ? .95 :retail?boardH:apartment?Math.min(3.1,h*.32):1.25;
    const at=(k,dy)=>[cx-side*dx*k,y+dy,cz-side*dz*k];
    quad(faces,new T.Color('white'),at(-radius,0),at(radius,0),at(radius,signHeight),at(-radius,signHeight),[[col/cols,1-(row+1)/rows],[(col+1)/cols,1-(row+1)/rows],[(col+1)/cols,1-row/rows],[col/cols,1-row/rows]]);
   });
   const atlas=new T.CanvasTexture(cvs);atlas.colorSpace=T.SRGBColorSpace;atlas.userData.owned=true;
   mesh(scene,faces,{map:atlas});
  }
- for(const [direction,nodes,width,lanes,style,phase,newStreet] of data.roads){
+ for(const [direction,nodes,width,lanes,style,phase,newStreet,bridge] of data.roads){
   const surfaceColor=style?new T.Color(streetFinishes[style]):asphalt;
   for(let j=1;j<nodes.length;j++){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
@@ -343,7 +366,7 @@ function city(scene,data,texture){
     const corners=[pt(start,-r),pt(start,r),pt(end,r),pt(end,-r)];
     quad(color===surfaceColor?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
    }
-   if(width>=9 && len>=20){
+   if(!bridge && width>=9 && len>=20){
     for(let t=12;t<len-5;t+=33){
      const x=a[0]+dx*t/len,z=a[1]+dz*t/len,r=width/2+1;
      trees.push([x+nx*r,z+nz*r]);lamps.push([x-nx*r,z-nz*r,nx,nz]);
@@ -363,6 +386,20 @@ function city(scene,data,texture){
     const curb=(t,y)=>[a[0]+dx*t/len+nx*w,y,a[1]+dz*t/len+nz*w];
     quad(sidewalk,pave,curb(pathStart,.13),curb(pathEnd,.13),curb(pathEnd,.28),curb(pathStart,.28));
    }
+   if(bridge&&pathEnd>pathStart){
+    // On divided roads keep the central side clear. The carriageway itself stays driveable.
+    for(const side of direction?[direction]:[-1,1]){
+     const edge=side*(width/2+(stationBlock&&width>=9?2.4:1.6)-.16);
+     const panel=(l,r,low,high,color)=>{
+      const pt=(t,y)=>[a[0]+dx*t/len+nx*edge,y,a[1]+dz*t/len+nz*edge];
+      quad(bands,new T.Color(color),pt(l,low),pt(r,low),pt(r,high),pt(l,high));
+     };
+     panel(pathStart,pathEnd,.15,.46,'#a8a8a1');
+     panel(pathStart,pathEnd,.83,.90,'#697676');
+     panel(pathStart,pathEnd,1.31,1.41,'#879493');
+     for(let t=pathStart+.15;t<pathEnd;t+=3)panel(t,Math.min(t+.14,pathEnd),.44,1.40,'#596767');
+    }
+   }
    if(stationBlock&&width>=9){
     for(let t=14;t<len-7;t+=30){
      if(t<pathStart+1||t>pathEnd-1)continue;
@@ -381,7 +418,9 @@ function city(scene,data,texture){
    for(const id of [nodes[j-1],nodes[j]])roadNodes.set(id,Math.max(width,roadNodes.get(id)||0));
    if(len>6 && (data.crossings.has(a.join(','))||data.crossings.has(b.join(',')))){
     const start=data.crossings.has(a.join(','))?0:len-1.8;
-    for(let offset=-width/2+1;offset<width/2-.5;offset+=1.1)strip(.30,.205,crossingPaint,start,start+1.8,offset);
+    const bansong=[a,b].some(([x,z])=>(x===-2552&&z===200)||(x===-2565&&z===204));
+    const paint=bansong?new T.Color('#f2bf3d'):crossingPaint;
+    for(let offset=-width/2+1;offset<width/2-.5;offset+=1.1)strip(.30,.205,paint,start,start+1.8,offset);
    }
    if(width>=12&&len>14){
     for(const side of [-1,1])strip(.075,.183,white,2,len-2,side*(width/2-.38));
@@ -456,8 +495,20 @@ function streamCity(scene,data,texture){
  for(const [id,count] of degree)if(count>=3)junctions.set(id,widthAt.get(id)*.52);
  function block([x,z]){
   const key=Math.floor(x/size)+','+Math.floor(z/size);
-  if(!blocks.has(key))blocks.set(key,{junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],boarding:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
+  if(!blocks.has(key))blocks.set(key,{junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],boarding:[],streamQuads:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
   return blocks.get(key);
+ }
+ for(const stream of data.streams||[])for(const line of stream.missing){
+  const margins=line.map(([x,z],i)=>{
+   const prev=line[Math.max(0,i-1)],next=line[Math.min(line.length-1,i+1)];
+   const dx=next[0]-prev[0],dz=next[1]-prev[1],length=Math.hypot(dx,dz)||1;
+   const ox=-dz*stream.width/(2*length),oz=dx*stream.width/(2*length);
+   return [[x+ox,.03,z+oz],[x-ox,.03,z-oz]];
+  });
+  for(let i=1;i<line.length;i++){
+   const [left,right]=margins[i-1],[nextLeft,nextRight]=margins[i];
+   block(line[i-1]).streamQuads.push([left,right,nextRight,nextLeft]);
+  }
  }
  for(const stop of data.boarding)block(stop).boarding.push(stop);
  indexGreen(data.green.patches,block);
@@ -467,12 +518,13 @@ function streamCity(scene,data,texture){
   const ring=property==='buildings'?item[0]:item;
   if(ring.length>=3)block(ring[0])[property].push(item);
  }
- for(const [direction,nodes,width,,lanes,segments] of data.roads){
+ for(const road of data.roads){
+  const [direction,nodes,width,,lanes,segments]=road;
   let phase=0;
   for(let i=1;i<nodes.length;i++){
    const a=data.points[nodes[i-1]],b=data.points[nodes[i]];
    const design=segments?.get(i-1);
-   block(a).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes||design?.lanes,design?.style,design?phase:0,design?.newStreet]);
+   block(a).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes||design?.lanes,design?.style,design?phase:0,design?.newStreet,road.bridgeSegments?.get(i-1)]);
    phase+=Math.hypot(b[0]-a[0],b[1]-a[1]);
   }
  }
@@ -535,6 +587,13 @@ async function start(){
   const details=await responseDetails.json();
   for(const [index,info] of Object.entries(details))data.buildings[index][3]=info;
  }
+ const aptResponse=await fetch('./data/dongtan-apartment-names.json');
+ if(aptResponse.ok){
+  for(const [estate,members] of await aptResponse.json())for(const [id,unit,x,z] of members){
+   const building=data.buildings[id];
+   if(building?.[3]?.[0]==='apartments'&&building[0][0][0]===x&&building[0][0][1]===z)building.apartmentSign=[estate,unit];
+  }
+ }
  const frontages=await fetch('./data/dongtan-frontages.json');
  if(frontages.ok){
   for(const [index,face,style] of await frontages.json())data.buildings[index][4]=[face,style];
@@ -570,6 +629,9 @@ async function start(){
   data.roads[i][2]=Math.max(3.5,lanes*3.25);
  }
  // This scene follows surface streets. Keep tunnel decks out of both the view and snap targets.
+ const [bridgeResponse,streamResponse]=await Promise.all([fetch('./data/dongtan-bridges.json'),fetch('./data/dongtan-streams.json')]);
+ data.streams=streamResponse.ok?await streamResponse.json():[];
+ data.bridges=bridgeResponse.ok?attachBridges(data,await bridgeResponse.json()):[];
  const belowGround=new Set(tunnels);
  for(const ring of busways){
   const ids=ring.map(point=>data.points.push(point)-1);
@@ -607,9 +669,14 @@ async function start(){
  for(const [first,n] of data.green.nodes)network.tourArea.fill(1,first,first+n);
  const compareJunction=!byeongjeom&&new URLSearchParams(location.search).get('view')==='junction';
  const approach=new URLSearchParams(location.search).get('approach');
- const approaches=byeongjeom?{shops:[-5595,-785,-.45]}:{left:[-42,-167,-Math.PI/2],right:[-87,-152,Math.PI/2]};
- const start=Object.hasOwn(approaches,approach)?approaches[approach]:null;
- const spawn=start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):[127.09618600454571,37.19678043448666];
+ const approaches=byeongjeom?{shops:[-5595,-785,-.45]}:{bansong:[-2543,231,-.35],left:[-42,-167,-Math.PI/2],right:[-87,-152,Math.PI/2]};
+ const sourceBridge=data.bridges?.find(b=>String(b.osm)===new URLSearchParams(location.search).get('bridge'));
+ const line=sourceBridge?.lines[0];
+ const start=line?[(line[0][0]+line[1][0])/2,(line[0][1]+line[1][1])/2,Math.atan2(line[1][0]-line[0][0],line[0][1]-line[1][1])]:Object.hasOwn(approaches,approach)?approaches[approach]:null;
+ const requestedEstate=new URLSearchParams(location.search).get('estate');
+ const estate=requestedEstate&&data.buildings.find(b=>b.apartmentSign?.[0]===requestedEstate);
+ const nearbyRoad=estate&&network.nearest(geo(estate[0][0]),500);
+ const spawn=nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):[127.09618600454571,37.19678043448666];
  const driver=new DongtanCar(spawn,null,network,start?.[2]??0);if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const updateTraffic=stationTraffic(scene,network,data.points,records,startNode,byeongjeom?local(spawn):[0,0]);
@@ -663,7 +730,7 @@ async function start(){
  let notice=0;
  $('reset').onclick=()=>{faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
- if(compareJunction||start){cockpit=true;$('instruments').hidden=false;$('view').textContent='위에서 보기';}
+ if(compareJunction||start||nearbyRoad){cockpit=true;$('instruments').hidden=false;$('view').textContent='위에서 보기';}
  $('view').onclick=()=>{
   faceForward();
   const nextOverview=cockpit;
@@ -672,6 +739,7 @@ async function start(){
   $('view').textContent=cockpit?'위에서 보기':overview?'차량 뒤':'운전석';
  };
  $('destination').addEventListener('change',()=>document.activeElement.blur());
+ const syncRoadview=initKakaoDrive(driver);
  const drawNav=initNavigation(data,navigation.names,network,driver,local,imagery?.canvas,imagery?.bounds,data.destinations);
  const limit=$('speed-limit');
  try{
@@ -814,7 +882,7 @@ async function start(){
   $('street-photo').href='https://map.kakao.com/link/roadview/'+driver.point[1].toFixed(6)+','+driver.point[0].toFixed(6);
   $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
-  drawNav(t);
+  drawNav(t);syncRoadview(t);
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(scene,camera);requestAnimationFrame(frame);
  }
  requestAnimationFrame(frame);
