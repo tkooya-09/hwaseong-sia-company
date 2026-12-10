@@ -6,12 +6,12 @@ export function basicWalkAdapter({map,leaf,lib}){
  return {
   start(state){stop();latest=state;element=document.createElement('div');element.className='koriyo-map-marker';element.setAttribute('aria-label','코리요 위치');element.innerHTML=markerHTML;if(state.vehicle){element.classList.add('is-car');element.querySelector('img').src='./assets/sportscar/top.png';element.querySelector('span').textContent='코리요 스포츠카';}
    if(map){marker=new lib.Marker({element,anchor:state.vehicle?'top-left':'bottom',offset:state.vehicle?[-40,-40]:[0,0]}).setLngLat(state.point).addTo(map);const token=generation;
-    import(new URL('./map-koriyo-3d.js?v=20261210-car-1',document.baseURI).href).then(m=>{if(token!==generation)return;model=m.addMapKoriyo(map,lib,()=>eyeActive?null:latest);}).catch(()=>{/* The rendered character marker remains available without a 3D model. */});
+    import(new URL('./map-koriyo-3d.js?v=20261210-drive-hd',document.baseURI).href).then(m=>{if(token!==generation)return;model=m.addMapKoriyo(map,lib,()=>eyeActive?null:latest);}).catch(()=>{/* The rendered character marker remains available without a 3D model. */});
    }else{marker=window.L.marker([state.point[1],state.point[0]],{icon:window.L.divIcon({html:element,className:'koriyo-leaf-marker',iconSize:state.vehicle?[80,100]:[60,94],iconAnchor:state.vehicle?[40,40]:[30,94]}),interactive:false,zIndexOffset:1000}).addTo(leaf);}
   },
   update(state){latest=state;if(!marker)return;if(map)marker.setLngLat(state.point);else marker.setLatLng([state.point[1],state.point[0]]);if(state.vehicle)element.querySelector('img').style.transform='rotate('+((state.heading*180/Math.PI)-(map?.getBearing?.()||0))+'deg)';element.classList.toggle('is-moving',state.moving);element.classList.toggle('is-boosting',Boolean(state.boost&&state.moving));element.classList.toggle('model-visible',Boolean(model?.rendered&&map.getZoom()>=17.5));if(model)map.triggerRepaint();},
   focus(point,car=false){if(map)map.flyTo({center:point,zoom:car?17.5:19,pitch:55,duration:500});else leaf.flyTo([point[1],point[0]],car?17:18,{duration:.4});},
-  follow(point){if(map)map.easeTo({center:point,duration:100,easing:t=>t});else leaf.panTo([point[1],point[0]],{animate:false});},
+  follow(point,car=false){if(map)map.easeTo({center:point,...(car?{bearing:latest.heading*180/Math.PI,pitch:62,zoom:18}:{}),duration:100,easing:t=>t});else leaf.panTo([point[1],point[0]],{animate:false});},
   eye:map?(state,yaw,tilt)=>{
    if(!eyeActive){
     previousPitch=map.getMaxPitch();
@@ -50,9 +50,15 @@ export function vworldWalkAdapter(viewer,C,onPick){
    entity=viewer.entities.add({id:'sia-map-koriyo',name:state.vehicle?'코리요 스포츠카':'코리요',position:C.Cartesian3.fromDegrees(...state.point,0),model,label:{text:state.vehicle?'코리요 스포츠카':'코리요',font:'bold 14px sans-serif',fillColor:C.Color.WHITE,outlineColor:C.Color.BLACK,outlineWidth:3,style:C.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new C.Cartesian2(0,-50),heightReference:C.HeightReference.CLAMP_TO_GROUND}});
    handler=new C.ScreenSpaceEventHandler(viewer.scene.canvas);handler.setInputAction(click=>{const ray=viewer.camera.getPickRay(click.position),point=ray&&viewer.scene.globe.pick(ray,viewer.scene);if(!point)return;const cart=C.Cartographic.fromCartesian(point);onPick([C.Math.toDegrees(cart.longitude),C.Math.toDegrees(cart.latitude)]);},C.ScreenSpaceEventType.LEFT_CLICK);
   },
-  update(next){state=next;if(!entity)return;const position=C.Cartesian3.fromDegrees(...state.point,0);entity.position=position;if(C.Transforms?.headingPitchRollQuaternion)entity.orientation=C.Transforms.headingPitchRollQuaternion(position,new C.HeadingPitchRoll(state.heading,0,0));viewer.scene.requestRender?.();},
+  update(next){state=next;if(!entity)return;const position=C.Cartesian3.fromDegrees(...state.point,0);entity.position=position;if(C.Transforms?.headingPitchRollQuaternion)entity.orientation=C.Transforms.headingPitchRollQuaternion(position,new C.HeadingPitchRoll(state.heading-(state.vehicle?Math.PI/2:0),0,0));viewer.scene.requestRender?.();},
   focus(point,car=false){const cart=C.Cartographic.fromDegrees(...point),height=viewer.scene.globe.getHeight(cart)||0;viewer.camera.flyToBoundingSphere(new C.BoundingSphere(C.Cartesian3.fromDegrees(...point,height),1),{offset:new C.HeadingPitchRange(0,C.Math.toRadians(-50),car?220:90),duration:1});},
-  follow(point,car=false){const altitude=viewer.scene.globe.getHeight(C.Cartographic.fromDegrees(...point))||0,height=car?160:90;viewer.camera.setView({destination:C.Cartesian3.fromDegrees(point[0],point[1]-height/Math.tan(55*Math.PI/180)/111195,altitude+height),orientation:{heading:0,pitch:C.Math.toRadians(-55),roll:0}});},
+  follow(point,car=false){
+   const heading=car?state.heading:0;
+   const distance=car?36:64;
+   const behind=offsetMetres(point,-Math.sin(heading)*distance,-Math.cos(heading)*distance);
+   const ground=viewer.scene.globe.getHeight(C.Cartographic.fromDegrees(...behind))||0;
+   viewer.camera.setView({destination:C.Cartesian3.fromDegrees(...behind,ground+(car?17:90)),orientation:{heading,pitch:C.Math.toRadians(car?-23:-55),roll:0}});
+  },
   eye(next,yaw,tilt){
    if(entity)entity.show=false;
    const terrain=viewer.scene.globe.getHeight(C.Cartographic.fromDegrees(...next.point))||0;

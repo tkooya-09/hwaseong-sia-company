@@ -6,7 +6,7 @@ import {RoadNetwork} from './road-network.js';
 export {MapWalker,insideCity,offsetMetres} from './map-motion.js';
 export function initMapWalk({getView,onStart=()=>{}}){
  const host=document.createElement('section');host.id='map-walk';host.setAttribute('aria-label','코리요 지도 산책');
- host.innerHTML=`<button id="walk-toggle" aria-expanded="false" disabled><img src="./assets/koriyo-sculpt/map-marker.png" alt="">코리요 산책 · 스포츠카</button><div id="walk-panel" hidden><div class="walk-title"><b>코리요와 화성 산책</b><span><button id="walk-compact" aria-label="조작창 접기" aria-pressed="false" hidden>−</button><button id="walk-stop" aria-label="산책 끝내기">×</button></span></div><p id="walk-message" role="status">지도를 준비하고 있어요.</p><div class="walk-actions"><button id="walk-focus">코리요 찾기</button><button id="walk-place">화면 중심으로</button><button id="walk-speed" aria-pressed="false">걷기</button></div><div class="walk-vehicle"><button id="walk-car" aria-pressed="false">🏎 스포츠카 타기</button><button id="walk-follow" aria-pressed="false">따라가기</button><button id="walk-eye" aria-pressed="false">코리요 눈높이</button></div><div id="walk-look" class="walk-actions" hidden><button data-look="-30,0" aria-label="왼쪽 보기">←</button><button data-look="30,0" aria-label="오른쪽 보기">→</button><button data-look="0,15" aria-label="위로 보기">↑</button><button data-look="0,-15" aria-label="아래로 보기">↓</button><button data-look="0,0">정면</button></div><div id="drive-dashboard" hidden><img src="./assets/sportscar/marker.png" alt="코리요 스포츠카"><div><b id="drive-speed">0</b><span>km/h · 게임 속도</span><small id="drive-mode">SPORT · 최고 320</small></div></div><div class="walk-lower"><div class="walk-pad" aria-label="이동 방향"><button data-step="0,1" aria-label="앞으로 이동">▲</button><button data-step="-1,0" aria-label="왼쪽 이동">◀</button><button id="walk-pause" aria-label="이동 멈추기">■</button><button data-step="1,0" aria-label="오른쪽 이동">▶</button><button data-step="0,-1" aria-label="뒤로 이동">▼</button></div><p class="walk-help"><span id="walk-instruction">방향키·WASD 또는 버튼을 길게 누르세요.<br>지도에서 가까운 곳을 누르면 이동합니다.</span></p></div><output id="walk-position" aria-live="off"></output></div>`;
+ host.innerHTML=`<button id="walk-toggle" aria-expanded="false" disabled><img src="./assets/koriyo-sculpt/map-marker.png" alt="">코리요 산책 · 스포츠카</button><div id="walk-panel" hidden><div class="walk-title"><b>코리요와 화성 산책</b><span><button id="walk-compact" aria-label="조작창 접기" aria-pressed="false" hidden>−</button><button id="walk-stop" aria-label="산책 끝내기">×</button></span></div><p id="walk-message" role="status">지도를 준비하고 있어요.</p><div class="walk-actions"><button id="walk-focus">코리요 찾기</button><button id="walk-place">화면 중심으로</button><button id="walk-speed" aria-pressed="false">걷기</button></div><div class="walk-vehicle"><button id="walk-car" aria-pressed="false">🏎 스포츠카 타기</button><button id="walk-follow" aria-pressed="false">따라가기</button><button id="walk-eye" aria-pressed="false">코리요 눈높이</button></div><div id="walk-look" class="walk-actions" hidden><button data-look="-30,0" aria-label="왼쪽 보기">←</button><button data-look="30,0" aria-label="오른쪽 보기">→</button><button data-look="0,15" aria-label="위로 보기">↑</button><button data-look="0,-15" aria-label="아래로 보기">↓</button><button data-look="0,0">정면</button></div><div id="drive-dashboard" hidden><img src="./assets/sportscar/marker.png" alt="코리요 스포츠카"><div><b id="drive-speed">0</b><span>km/h · 게임 속도</span><button id="drive-turn" type="button">유턴</button><small id="drive-mode">SPORT · 최고 320</small></div></div><div class="walk-lower"><div class="walk-pad" aria-label="이동 방향"><button data-step="0,1" aria-label="앞으로 이동">▲</button><button data-step="-1,0" aria-label="왼쪽 이동">◀</button><button id="walk-pause" aria-label="이동 멈추기">■</button><button data-step="1,0" aria-label="오른쪽 이동">▶</button><button data-step="0,-1" aria-label="뒤로 이동">▼</button></div><p class="walk-help"><span id="walk-instruction">방향키·WASD 또는 버튼을 길게 누르세요.<br>지도에서 가까운 곳을 누르면 이동합니다.</span></p></div><output id="walk-position" aria-live="off"></output></div>`;
  document.body.append(host);const el=id=>host.querySelector('#'+id);let adapter=null,geometry=null,walker=null,active=false,fast=false,vehicle=false,follow=false,cameraTime=0,frame=0,last=0,keys=new Set(),pointer=null;
  const mini=createEyeMap();
  let roadsPromise, eye=false, yaw=0, pitch=0, boarding=false, heldBearing=null;
@@ -54,7 +54,7 @@ export function initMapWalk({getView,onStart=()=>{}}){
   el('walk-car').setAttribute('aria-pressed',String(vehicle));
   el('walk-follow').setAttribute('aria-pressed',String(follow));
   el('drive-dashboard').hidden=!vehicle;
-  el('walk-instruction').textContent=vehicle?'방향키·WASD로 연결된 차도를 주행합니다. 차도를 누르면 경로를 따라갑니다. Space로 브레이크, Shift로 부스트.':'방향키·WASD 또는 버튼을 길게 누르세요. 지도에서 가까운 곳을 누르면 이동합니다.';
+  el('walk-instruction').textContent=vehicle?'▲ 가속 · ◀ ▶ 교차로 조향 · ▼ 또는 Space 제동 · Shift 부스트':'방향키·WASD 또는 버튼을 길게 누르세요. 지도에서 가까운 곳을 누르면 이동합니다.';
   speedUI();
  }
  function loadRoads(){
@@ -73,7 +73,7 @@ export function initMapWalk({getView,onStart=()=>{}}){
    try {
     const roads=await loadRoads();
     if(!active||walker!==old)return;
-    next=new MapDriver(old.point,geometry,roads);
+    next=new MapDriver(old.point,geometry,roads,(adapter.bearing?.()||0)*Math.PI/180);
     if(!next.position){say('100m 안에 차도가 있어야 탑승할 수 있어요. 차도 가까이 이동해 주세요.');return;}
    }catch{if(active&&walker===old)say('차도 지도를 불러오지 못했어요. 스포츠카 버튼을 눌러 다시 시도해 주세요.');return;}
    finally{boarding=false;el('walk-car').disabled=false;}
@@ -86,6 +86,11 @@ export function initMapWalk({getView,onStart=()=>{}}){
   vehicle=!vehicle;fast=false;follow=vehicle;walker=next;
   adapter.start(state());viewFocus();vehicleUI();paint();
   say(vehicle?'스포츠카 탑승! 연결된 차도에서 주행할 수 있어요.':'스포츠카에서 내렸어요.');
+ };
+ el('drive-turn').onclick=()=>{
+  if(!vehicle)return;
+  if(!walker.turnAround()){say('양방향 차도에서 완전히 멈춘 뒤 유턴하세요.');return;}
+  viewFocus();paint();say('차량 방향을 돌렸어요.');
  };
  el('walk-pause').onclick=()=>{clearInput();say('잠시 쉬고 있어요.');};
  for(const button of host.querySelectorAll('[data-step]')){const vector=button.dataset.step.split(',').map(Number);button.addEventListener('pointerdown',e=>{e.preventDefault();clearInput(false);pointer=vector;button.setPointerCapture?.(e.pointerId);});for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,()=>{pointer=null;});button.addEventListener('click',e=>{if(e.detail===0){if(vehicle)walker.drive(.1,vector,fast,movementBearing());else walker.step(.1,vector,fast?9:3,movementBearing());paint();}});}

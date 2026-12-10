@@ -7,11 +7,12 @@ const radians = Math.PI / 180;
 const headingOf = ({edge, sign}) => edge.heading + (sign === -1 ? Math.PI : 0);
 
 export class MapDriver extends MapWalker {
-  constructor(point, geometry, roads) {
+  constructor(point, geometry, roads, initialHeading = 0) {
     super(point, geometry);
     this.roads = roads;
     this.speed = 0;
     this.sign = 1;
+    this.heading = initialHeading;
     this.place(point);
   }
 
@@ -22,9 +23,21 @@ export class MapDriver extends MapWalker {
     if (!position) return false;
     this.halt();
     this.position = position;
-    this.sign = position.edge.forward ? 1 : -1;
+    this.sign = position.edge.forward && position.edge.backward
+      ? (Math.cos(position.edge.heading - this.heading) >= 0 ? 1 : -1)
+      : position.edge.forward ? 1 : -1;
     this.heading = headingOf({...position, sign: this.sign});
     this.point = this.roads.point(position.edge, position.t);
+    return true;
+  }
+
+  turnAround() {
+    if (this.speed > .1 || !this.position) return false;
+    const {edge} = this.position;
+    if (!(edge.forward && edge.backward)) return false;
+    this.halt();
+    this.sign *= -1;
+    this.heading = headingOf({edge, sign: this.sign});
     return true;
   }
 
@@ -48,11 +61,12 @@ export class MapDriver extends MapWalker {
     dt = Math.min(.1, Math.max(0, dt));
     this.moving = false;
     if (!dt || !this.position) return false;
-    if (brake) this.target = null;
     const [x, y] = input;
+    brake ||= y < 0;
+    if (brake) this.target = null;
     const manual = !brake && Boolean(x || y);
     if (manual) this.target = null;
-    const desired = manual ? Math.atan2(x, y) + bearing * radians : this.heading;
+
     const limit = boost ? BOOST_LIMIT : SPORT_LIMIT;
     this.speed = Math.max(0, Math.min(limit, this.speed + dt * (manual || this.target ? 32 : brake ? -90 : -28)));
     let remaining = this.speed * dt;
@@ -61,12 +75,14 @@ export class MapDriver extends MapWalker {
       let leg = this.target?.[0];
       if (this.target && !leg) { this.halt(); break; }
       if (!leg) {
-        const choices = t === 0 ? this.roads.outgoing[edge.a] : t === 1 ? this.roads.outgoing[edge.b] : [
-          ...(edge.forward ? [{edge, sign: 1}] : []),
-          ...(edge.backward ? [{edge, sign: -1}] : [])
-        ];
-        const next = manual || t === 0 || t === 1 ? this.choose(choices, desired) : {edge, sign: this.sign};
-        if (!next || (Math.abs(turnAngle(headingOf(next), desired)) > (manual ? 2.05 : 1.3))) { this.halt(); break; }
+        let next = {edge, sign: this.sign};
+        if (t === (this.sign === 1 ? 1 : 0)) {
+          const exits = this.roads.outgoing[t === 0 ? edge.a : edge.b]
+            .filter(candidate => candidate.edge !== edge);
+          // Forward follows the road through bends. Steering selects a branch.
+          next = this.choose(exits, this.heading + (brake ? 0 : x) * Math.PI / 2);
+          if (!next) { this.halt(); break; }
+        }
         leg = {...next, end: next.sign === 1 ? 1 : 0};
       }
       const from = leg.edge === edge ? t : leg.sign === 1 ? 0 : 1;

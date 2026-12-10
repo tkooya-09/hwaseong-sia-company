@@ -14,7 +14,7 @@ export function addMapKoriyo(map,lib,getState){
    const altitude=map.queryTerrainElevation({lng:state.point[0],lat:state.point[1]})||0;
    const c=lib.MercatorCoordinate.fromLngLat(state.point,altitude),s=c.meterInMercatorCoordinateUnits();
    const local=new T.Matrix4().makeTranslation(c.x,c.y,c.z).scale(new T.Vector3(s,-s,s)).multiply(new T.Matrix4().makeRotationX(Math.PI/2));
-   current.visual.rotation.y=state.heading;current.visual.scale.setScalar(state.vehicle?1.6:2);current.rig?.animate(state.time,state.moving,state.time*8);
+   current.visual.rotation.y=state.vehicle?Math.PI-state.heading:state.heading;current.visual.scale.setScalar(state.vehicle?1.6:2);current.rig?.animate(state.time,state.moving,state.time*8);
    camera.projectionMatrix.fromArray(m).multiply(local);renderer.resetState();renderer.render(scene,camera);renderedMode=mode;
   },
   onRemove(){disposed=true;renderer?.dispose();scene?.clear();}

@@ -44,7 +44,16 @@ else if(!window.vw?.Map){recover('브이월드 지도 엔진을 불러오지 못
 else {try{
  message('화성시 전체 브이월드 3D 엔진을 준비하고 있어요…');timer=setTimeout(()=>{if(!ready)recover('3D 초기화가 지연되고 있습니다. 브라우저의 WebGL 지원과 인증키 등록 도메인을 확인하거나 기본 지도를 이용해 주세요.');},25000);
  vw.ws3dInitCallBack=()=>{ready=true;clearTimeout(timer);$('vw-recovery').hidden=true;$('vw-buildings').disabled=false;try{api.getLayerElement('facility_build')?.show();}catch{}message('브이월드 3D 엔진 연결 · 영상·건물 자료는 위치에 따라 순차적으로 표시됩니다.');fly(selected);boundary();
-  const v=viewer();if(v?.entities&&v?.scene&&window.Cesium)walk.setAdapter(vworldWalkAdapter(v,window.Cesium,point=>walk.pick(point)));if(v?.camera?.moveEnd?.addEventListener)v.camera.moveEnd.addEventListener(()=>{const p=v.camera.positionCartographic;if(!p||!window.Cesium)return;const lon=Cesium.Math.toDegrees(p.longitude),lat=Cesium.Math.toDegrees(p.latitude);if(!inCityExtent(lon,lat))fly(CITY_VIEW);});
+  const v=viewer();
+  if(v?.scene?.globe){
+   v.useBrowserRecommendedResolution=false;
+   v.resolutionScale=1;
+   v.scene.globe.maximumScreenSpaceError=1;
+   const aa=v.scene.postProcessStages?.fxaa;
+   if(aa)aa.enabled=true;
+   v.scene.requestRender?.();
+  }
+  if(v?.entities&&v?.scene&&window.Cesium)walk.setAdapter(vworldWalkAdapter(v,window.Cesium,point=>walk.pick(point)));if(v?.camera?.moveEnd?.addEventListener)v.camera.moveEnd.addEventListener(()=>{const p=v.camera.positionCartographic;if(!p||!window.Cesium)return;const lon=Cesium.Math.toDegrees(p.longitude),lat=Cesium.Math.toDegrees(p.latitude);if(!inCityExtent(lon,lat))fly(CITY_VIEW);});
  };
  const position=new vw.CameraPosition(new vw.CoordZ(...selected.center,height(selected)),new vw.Direction(0,selected.zoom<=11?-90:-60,0));
  api=new vw.Map();api.setOption({mapId:'vmap',initPosition:position,logo:true,navigation:true});api.setMapId('vmap');api.setInitPosition(position);api.setLogoVisible(true);api.setNavigationZoomVisible(false);api.start();
