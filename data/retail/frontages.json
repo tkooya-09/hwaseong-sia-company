@@ -1,0 +1,656 @@
+[
+ {
+  "region": "byeongjeom",
+  "building": 248,
+  "anchor": [
+   -5599,
+   -817
+  ],
+  "edge": 5,
+  "name": "투썸플레이스 병점역점",
+  "address": "떡전골로 98",
+  "position": [
+   127.03405698,
+   37.20726769
+  ],
+  "style": "glass",
+  "text": "TWOSOME PLACE",
+  "background": "#395262",
+  "ink": "#f4f0e8",
+  "trim": "#b5b8ad",
+  "floor": 1,
+  "addressSource": "https://www.ecoyouguide.com/detail.php?number=98857",
+  "photoSource": "https://d12zq4w4guyljn.cloudfront.net/750_750_20260312022543612_photo_7c14c0da3d1c.webp"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 1534,
+  "anchor": [
+   -5638,
+   -856
+  ],
+  "edge": 0,
+  "name": "병점중식한끼",
+  "address": "떡전골로 103",
+  "position": [
+   127.033266,
+   37.207755
+  ],
+  "style": "marquee",
+  "text": "중식한끼",
+  "background": "#344630",
+  "ink": "#f4cb76",
+  "trim": "#a57b37",
+  "floor": 1,
+  "addressSource": "https://www.diningcode.com/profile.php?rid=ERnFnGhQnj7l",
+  "photoSource": "https://blog.naver.com/kso21111/224338140849"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 250,
+  "anchor": [
+   -5486,
+   -848
+  ],
+  "edge": 6,
+  "name": "교동짬뽕",
+  "address": "경기대로 1027",
+  "position": [
+   127.0351287,
+   37.2074871
+  ],
+  "style": "timber",
+  "text": "교동짬뽕",
+  "background": "#775746",
+  "ink": "#b62e26",
+  "trim": "#4b382c",
+  "floor": 1,
+  "addressSource": "https://www.diningcode.com/profile.php?rid=OEWohtRdoLXg",
+  "photoSource": "https://d12zq4w4guyljn.cloudfront.net/750_750_20260126060744318_photo_8a63108eab40.webp"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 5133,
+  "anchor": [
+   -3845.7,
+   -1466.2
+  ],
+  "edge": 1,
+  "name": "송도갈매기 동탄점",
+  "address": "동탄지성로 210",
+  "position": [
+   127.053711,
+   37.2130967
+  ],
+  "style": "glass",
+  "text": "송도갈매기",
+  "background": "#394853",
+  "ink": "#f44a45",
+  "trim": "#735342",
+  "floor": 1,
+  "addressSource": "https://food.sailing-blog.click/5759",
+  "photoSource": "https://tong.visitkorea.or.kr/cms/resource/45/2830545_image2_1.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 8296,
+  "anchor": [
+   -49,
+   758
+  ],
+  "edge": 4,
+  "name": "트레이더스 홀세일 클럽 동탄점",
+  "address": "동탄대로 451",
+  "position": [
+   127.097201307959,
+   37.19380367822294
+  ],
+  "style": "warehouse",
+  "text": "TRADERS",
+  "background": "#454c43",
+  "ink": "#b4d951",
+  "trim": "#769b36",
+  "floor": 1,
+  "addressSource": "https://eapp.emart.com/branch/view.do?id=1424",
+  "photoSource": "https://biz.chosun.com/distribution/channel/2022/07/01/MJSX7RZFCVHGNP6KIRGIGN2IXE/"
+ },
+ {
+  "region": "dongtan",
+  "building": 7535,
+  "anchor": [
+   -1652,
+   -1881
+  ],
+  "edge": 0,
+  "name": "경복궁불고기 동탄점",
+  "address": "삼성1로 144-9",
+  "position": [
+   127.0785071,
+   37.2170675
+  ],
+  "style": "timber",
+  "text": "경복궁  불고기",
+  "background": "#443c32",
+  "ink": "#dfc68f",
+  "trim": "#514737",
+  "floor": 2,
+  "addressSource": "https://opengo.kr/5601fb3b0e887edf2ce26876",
+  "photoSource": "https://d12zq4w4guyljn.cloudfront.net/750_750_20220607091245035_photo_3d3e41888167.webp"
+ },
+ {
+  "region": "dongtan",
+  "building": 7537,
+  "anchor": [
+   -1697,
+   -1992
+  ],
+  "edge": 3,
+  "name": "동해복집",
+  "address": "삼성1로 160",
+  "position": [
+   127.0778808,
+   37.2182101
+  ],
+  "style": "glass",
+  "text": "동해복집",
+  "background": "#606469",
+  "ink": "#db5757",
+  "trim": "#3b444a",
+  "floor": 1,
+  "addressSource": "https://www.tabling.co.kr/place/677cca5866de5f06987b0f01",
+  "photoSource": "https://blog.naver.com/dkzdmom/223568011613"
+ },
+ {
+  "region": "dongtan",
+  "building": 7653,
+  "anchor": [
+   1414,
+   143
+  ],
+  "edge": 6,
+  "name": "스타벅스 동탄카림",
+  "address": "동탄대로시범길 134",
+  "position": [
+   127.11294627624395,
+   37.19921081770612
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#9c8268",
+  "ink": "#274338",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1393",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2023/12/%5B3599%5D_20231204020343_6nrtp.jpg",
+  "emblem": true
+ },
+ {
+  "region": "byeongjeom",
+  "name": "스타벅스 동탄능동DT",
+  "address": "동탄지성로 201",
+  "position": [
+   127.053557,
+   37.212139
+  ],
+  "status": "unmatched",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1384",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2026/06/3528_20260604045140_w6upv.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 887,
+  "anchor": [
+   95,
+   200
+  ],
+  "edge": 6,
+  "name": "스타벅스 동탄역",
+  "address": "동탄대로 495",
+  "position": [
+   127.0984027054538,
+   37.19779562354546
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#937d67",
+  "ink": "#2e392d",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1276",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2022/09/%5B3484%5D_20220918030605_9w5zz.jpg",
+  "emblem": true
+ },
+ {
+  "region": "byeongjeom",
+  "building": 864,
+  "anchor": [
+   -5220,
+   -1412
+  ],
+  "edge": 2,
+  "name": "스타벅스 화성병점DT",
+  "address": "효행로 1015",
+  "position": [
+   127.038292,
+   37.212704
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#49554f",
+  "ink": "#f4f1e6",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1163",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2026/06/3277_20260602095141_1k3kz.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 829,
+  "anchor": [
+   1259,
+   -763
+  ],
+  "edge": 0,
+  "name": "스타벅스 동탄영천",
+  "address": "동탄순환대로 692",
+  "position": [
+   127.11138038332655,
+   37.2067360762558
+  ],
+  "style": "glass",
+  "text": "STARBUCKS COFFEE",
+  "background": "#706c61",
+  "ink": "#2aa05b",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1086",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2016/06/%5B3299%5D_20160627090745_sl7js.jpg"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 1748,
+  "anchor": [
+   -3024,
+   -3831
+  ],
+  "edge": 2,
+  "name": "스타벅스 신영통DT",
+  "address": "영통로 43",
+  "position": [
+   127.062955,
+   37.234379
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#353b3a",
+  "ink": "#f1f1eb",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1016",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2026/06/3194_20260601031640_nl13q.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 4911,
+  "anchor": [
+   -2940,
+   -930
+  ],
+  "edge": 3,
+  "name": "스타벅스 동탄센트럴파크",
+  "address": "동탄지성로 104 센트럴파티오",
+  "position": [
+   127.0638898,
+   37.2082443
+  ],
+  "style": "glass",
+  "text": "STARBUCKS COFFEE",
+  "background": "#363938",
+  "ink": "#f4f0e7",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=888",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2017/07/%5B3068%5D_20170716113519_1zy51.JPG"
+ },
+ {
+  "region": "dongtan",
+  "building": 764,
+  "anchor": [
+   -2143,
+   -191
+  ],
+  "edge": 9,
+  "name": "스타벅스 동탄",
+  "address": "메타폴리스로 54",
+  "position": [
+   127.072973,
+   37.201742
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#75645d",
+  "ink": "#f1e9da",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=617",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2024/10/%5B9809%5D_20241027022911_extkl.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 5338,
+  "anchor": [
+   -2255,
+   -501
+  ],
+  "edge": 1,
+  "name": "스타벅스 동탄광장",
+  "address": "동탄지성로 17",
+  "position": [
+   127.07186,
+   37.205275
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#625c50",
+  "ink": "#f2efe5",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=589",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2026/05/9776_20260529025326_h2jcj.jpg"
+ },
+ {
+  "region": "dongtan",
+  "name": "스타벅스 스타필드마켓동탄",
+  "address": "동탄중앙로 376",
+  "position": [
+   127.079398,
+   37.21417
+  ],
+  "status": "indoor",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=388",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2025/07/9591_20250730053428_b64sj.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 5340,
+  "anchor": [
+   -1997,
+   -786
+  ],
+  "edge": 0,
+  "name": "스타벅스 동탄북광장",
+  "address": "동탄원천로 153",
+  "position": [
+   127.074505,
+   37.206887
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#80684c",
+  "ink": "#f1eee2",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=2253",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2024/08/%5B4356%5D_20240822100847_fedvl.gif"
+ },
+ {
+  "region": "dongtan",
+  "name": "스타벅스 동탄산단DT",
+  "address": "동탄산단2길 7-36",
+  "position": [
+   127.08653493054737,
+   37.16444559525663
+  ],
+  "status": "unmatched",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=2228",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2024/04/%5B4280%5D_20240414043303_s8uwe.jpg"
+ },
+ {
+  "region": "dongtan",
+  "name": "스타벅스 동탄라크몽",
+  "address": "동탄대로5길 21",
+  "position": [
+   127.10500600289996,
+   37.16724647044769
+  ],
+  "status": "unmatched",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=2011",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2022/08/%5B4325%5D_20220812081712_3josq.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 7895,
+  "anchor": [
+   2433,
+   1947
+  ],
+  "edge": 2,
+  "name": "스타벅스 동탄목동",
+  "address": "동탄순환대로20길 124",
+  "position": [
+   127.12466,
+   37.1825
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#806952",
+  "ink": "#f1ede6",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1785",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2022/12/%5B4067%5D_20221228082627_9xjpo.jpg"
+ },
+ {
+  "region": "byeongjeom",
+  "name": "스타벅스 화성반월DT",
+  "address": "효행로 1241",
+  "position": [
+   127.058281,
+   37.220273
+  ],
+  "status": "unmatched",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1671",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2026/05/3799_20260529125841_bq7xs.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 9014,
+  "anchor": [
+   -635,
+   -114
+  ],
+  "edge": 2,
+  "name": "스타벅스 동탄여울공원",
+  "address": "동탄기흥로 447-30",
+  "position": [
+   127.08991959567788,
+   37.20125564665495
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#394048",
+  "ink": "#f3efe5",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=2134",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2023/05/%5B4425%5D_20230509052807_vxugp.jpg",
+  "emblem": true
+ },
+ {
+  "region": "dongtan",
+  "name": "스타벅스 동탄산척",
+  "address": "동탄순환대로 257",
+  "position": [
+   127.11877018710705,
+   37.170736330530296
+  ],
+  "status": "unmatched",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=2598",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2026/06/4804_20260625091548_c6twm.jpg"
+ },
+ {
+  "region": "byeongjeom",
+  "name": "스타벅스 삼성전자DSR",
+  "address": "삼성전자로 1",
+  "position": [
+   127.070494,
+   37.226129
+  ],
+  "status": "indoor",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=2328",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2024/10/%5B4600%5D_20241025104534_v15mw.jpg"
+ },
+ {
+  "region": "dongtan",
+  "name": "스타벅스 동탄트레이더스",
+  "address": "동탄대로 451",
+  "position": [
+   127.09728759646569,
+   37.19340616742762
+  ],
+  "status": "indoor",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1997",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2022/06/%5B4358%5D_20220629112309_4faf8.jpg"
+ },
+ {
+  "region": "dongtan",
+  "name": "스타벅스 동탄신리천공원",
+  "address": "동탄신리천로 264",
+  "position": [
+   127.10731223960644,
+   37.18381931548709
+  ],
+  "status": "unmatched",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=2110",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2024/01/%5B4214%5D_20240116101520_pki91.jpg"
+ },
+ {
+  "region": "dongtan",
+  "name": "스타벅스 동탄메타폴리스몰",
+  "address": "동탄중앙로 220",
+  "position": [
+   127.069308,
+   37.204292
+  ],
+  "status": "indoor",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1951",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2022/03/%5B4276%5D_20220331060409_ewa20.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 7744,
+  "anchor": [
+   -640,
+   -1275
+  ],
+  "edge": 4,
+  "name": "스타벅스 동탄IX타워",
+  "address": "동탄첨단산업1로 27",
+  "position": [
+   127.08912861119589,
+   37.21111373899295
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#797267",
+  "ink": "#f7f1e4",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1924",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2022/01/%5B4196%5D_20220123012542_2cad7.jpg"
+ },
+ {
+  "region": "dongtan",
+  "name": "스타벅스 동탄역롯데R",
+  "address": "동탄역로 160 롯데백화점 동탄점",
+  "position": [
+   127.09652425307661,
+   37.199829040652936
+  ],
+  "status": "unmatched",
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1852",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2021/12/%5B4119%5D_20211219113812_tjs57.jpg"
+ },
+ {
+  "region": "byeongjeom",
+  "building": 8502,
+  "anchor": [
+   -7459.1,
+   -291.0
+  ],
+  "edge": 5,
+  "name": "스타벅스 화성안녕DT",
+  "address": "효행로 751",
+  "position": [
+   127.012915698922,
+   37.2026342484652
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#454651",
+  "ink": "#eceee5",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1842",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2021/08/%5B3963%5D_20210808124143_ojsuu.jpg",
+  "emblem": true
+ },
+ {
+  "region": "dongtan",
+  "building": 7772,
+  "anchor": [
+   223,
+   -1073
+  ],
+  "edge": 13,
+  "name": "스타벅스 동탄디엠시티",
+  "address": "동탄대로 636-14",
+  "position": [
+   127.09951369757151,
+   37.209675052899826
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#a49e8c",
+  "ink": "#373d35",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1837",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2022/09/%5B4005%5D_20220911012924_ifbs9.jpg"
+ },
+ {
+  "region": "dongtan",
+  "building": 8072,
+  "anchor": [
+   720,
+   3276
+  ],
+  "edge": 24,
+  "name": "스타벅스 동탄호수공원",
+  "address": "동탄대로 181",
+  "position": [
+   127.10620071092708,
+   37.17215165644
+  ],
+  "style": "glass",
+  "text": "STARBUCKS",
+  "background": "#66655d",
+  "ink": "#f4f1ed",
+  "trim": "#4a5148",
+  "floor": 1,
+  "addressSource": "https://www.starbucks.co.kr/store/store_map.do?in_scode=1687",
+  "photoSource": "https://image.istarbucks.co.kr/upload/store/2022/09/%5B3957%5D_20220921093813_nrp74.jpg"
+ },
+ {
+  "region": "byeongjeom",
+  "name": "빽다방 병점역점",
+  "address": "떡전골로 96-4",
+  "position": [
+   127.0342861,
+   37.207012
+  ],
+  "status": "existing",
+  "addressSource": "https://www.diningcode.com/profile.php?rid=i4nXcjuU717A",
+  "photoSource": "https://d12zq4w4guyljn.cloudfront.net/20250802043110924_photo_e6a9323109a2.webp"
+ }
+]

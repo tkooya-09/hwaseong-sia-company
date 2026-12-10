@@ -31,7 +31,12 @@ const dongtanDestinations=[
 const fmt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
 
 export function initNavigation(data,names,network,driver,local,image,bounds=imageryBounds,places){
- const destinations=places||dongtanDestinations;
+ const destinations=[...(places||dongtanDestinations),...(data.streetShops||[]).map(s=>[s.name,s.position])];
+ const query=new URLSearchParams(location.search);
+ if(query.has('lng')&&query.has('lat')&&query.get('store')){
+  const target=[Number(query.get('lng')),Number(query.get('lat'))],label=query.get('store').slice(0,120);
+  if(target.every(Number.isFinite)&&target[0]>126.9&&target[0]<127.2&&target[1]>37.1&&target[1]<37.3)destinations.push([label,target]);
+ }
  const canvas=document.getElementById('mini'),ctx=canvas.getContext('2d'),select=document.getElementById('destination');
  const info=document.getElementById('nav-info'),road=document.getElementById('road-name');
  const layer=document.getElementById('nav-layer');let satellite=Boolean(image);
@@ -52,7 +57,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  for(const building of data.buildings){
   const [ring,,synthetic,detail]=building;if(synthetic)continue;
   const name=detail?.[1];
-  index(2,ring,{holes:building.holes,name:building.apartmentSign?building.apartmentSign.filter(Boolean).join(' '):building.stationShop?'미라클 프라자':name&&/롯데백화점|동탄역/.test(name)?name:''});
+  index(2,ring,{holes:building.holes,name:building.streetShop?building.streetShop.name:building.apartmentSign?building.apartmentSign.filter(Boolean).join(' '):building.stationShop?'미라클 프라자':name&&/롯데백화점|동탄역/.test(name)?name:''});
  }
  for(const ring of data.parks)index(0,ring);
  for(const ring of data.water)index(1,ring);
@@ -64,6 +69,9 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   selected=select.value;goal=selected===''?null:network.nearest(destinations[Number(selected)][1],400);
   route=[];lastEdge=null;lastTime=-Infinity;lastFrame='';failed=!goal;
  };
+ const shopName=new URLSearchParams(location.search).get('store');
+ const preset=shopName?destinations.map(d=>d[0]).lastIndexOf(shopName):-1;
+ if(preset>=0){select.value=String(preset);select.onchange();}
  function updateRoute(){
   const e=driver.position.edge;
   if(goal&&(e!==lastEdge||driver.sign!==lastSign)){

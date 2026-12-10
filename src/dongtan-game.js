@@ -1,3 +1,4 @@
+import {streetShop} from './retail-frontage.js';
 import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {boardingSigns} from './dongtan-boarding.js';
 import {covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=nov22';
@@ -10,7 +11,7 @@ import {DongtanCar} from './dongtan-car.js?v=sibeom-trace';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js?v=region';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=signs';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=stores';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -261,6 +262,7 @@ function city(scene,data,texture){
    const [x,z]=hole[j],[u,v]=hole[(j+1)%hole.length];
    quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[Math.hypot(u-x,v-z)/9,0],[Math.hypot(u-x,v-z)/9,h/12],[0,h/12]]);
   }
+  streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
   const apartment=data.buildings[i].apartmentSign;
   if(apartment&&front){
    signs.push({front,h,name:apartment.filter(Boolean).join(' '),ring,apartment});
@@ -282,26 +284,30 @@ function city(scene,data,texture){
    const entry=at(2,0,.26),end=at(8,0,.26);
    signs.push({front:[entry[0],entry[2],end[0],end[2]],h,name:'2층  역전당구장',ring,directory:true});
   }
-  if(name&&front&&longest>9&&(glazed||kind==='school'||name.includes('동탄역')))signs.push({front,h,name,ring});
+  if(!data.buildings[i].streetShop&&name&&front&&longest>9&&(glazed||kind==='school'||name.includes('동탄역')))signs.push({front,h,name,ring});
  }
  // Each streamed block owns a single atlas for the recorded building names.
  if(signs.length){
   const cvs=document.createElement('canvas'),cols=4,rows=Math.ceil(signs.length/cols);
   cvs.width=cols*256;cvs.height=rows*64;
   const g=cvs.getContext('2d'),faces=batch();
-  signs.forEach(({front:[x,z,u,v],h,name,ring,apartment,shop,directory},i)=>{
+  signs.forEach(({front:[x,z,u,v],h,name,ring,apartment,shop,directory,retail,boardY,boardH},i)=>{
    const col=i%cols,row=Math.floor(i/cols),a=col*256,b=row*64;
-   g.fillStyle=shop?'#f6c32e':apartment?'#edf1eb':'#25363c';g.fillRect(a,b,256,64);
-   g.fillStyle=shop?'#15477a':apartment?'#234c51':'#faf4db';g.textAlign='center';
-   if(apartment&&apartment.every(Boolean)){
+   g.fillStyle=retail?retail.background:shop?'#f6c32e':apartment?'#edf1eb':'#25363c';g.fillRect(a,b,256,64);
+   g.fillStyle=retail?retail.ink:shop?'#15477a':apartment?'#234c51':'#faf4db';g.textAlign='center';
+   if(retail?.emblem){
+    g.fillStyle='#237452';g.beginPath();g.ellipse(a+128,b+32,27,27,0,0,Math.PI*2);g.fill();
+    g.strokeStyle='#f4eee1';g.lineWidth=2;g.beginPath();g.ellipse(a+128,b+32,22,22,0,0,Math.PI*2);g.stroke();
+    g.font='bold 24px system-ui';g.fillStyle='#fff';g.fillText('S',a+128,b+41);
+   }else if(apartment&&apartment.every(Boolean)){
     g.font='bold 22px system-ui';g.fillText(apartment[0],a+128,b+23,244);
     g.font='bold 35px system-ui';g.fillText(apartment[1],a+128,b+58,244);
-   }else{g.font='bold 32px system-ui';g.fillText(name,a+128,b+44,240);}
+   }else{g.font=retail?'bold 45px system-ui':'bold 32px system-ui';g.fillText(name,a+128,b+(retail?48:44),240);}
    const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len;
    const area=ring.reduce((s,p,j)=>{const q=ring[(j+1)%ring.length];return s+p[0]*q[1]-p[1]*q[0];},0);
    const side=area>0?1:-1,cx=(x+u)/2+side*dz*.16,cz=(z+v)/2-side*dx*.16;
-   const radius=shop?len*.5:Math.min(len*.43,apartment?6:5),y=shop?3.12:directory?1.7:apartment?Math.min(9,h*.65,h-2.4):Math.min(h*.65,5);
-   const signHeight=apartment?2.4:1.25;
+   const radius=retail?.emblem?1.9:retail?Math.min(len*.5,boardH*Math.max(2,Math.min(5,name.length*.29))):shop?len*.5:Math.min(len*.43,apartment?6:5),y=retail?boardY:shop?3.12:directory?1.7:apartment?Math.min(9,h*.65,h-2.4):Math.min(h*.65,5);
+   const signHeight=retail?.emblem ? .95 :retail?boardH:apartment?2.4:1.25;
    const at=(k,dy)=>[cx-side*dx*k,y+dy,cz-side*dz*k];
    quad(faces,new T.Color('white'),at(-radius,0),at(radius,0),at(radius,signHeight),at(-radius,signHeight),[[col/cols,1-(row+1)/rows],[(col+1)/cols,1-(row+1)/rows],[(col+1)/cols,1-row/rows],[col/cols,1-row/rows]]);
   });
@@ -561,6 +567,19 @@ async function start(){
  data.roads=data.roads.filter((_,i)=>!belowGround.has(i));
  navigation.names=navigation.names.filter((_,i)=>!belowGround.has(i));
  records=await (await fetch('./data/station-traffic.json')).json();
+ }
+ const district=byeongjeom?'byeongjeom':'dongtan';
+ const catalogLink=$('store-index');
+ catalogLink.href='./docs/retail.html?region='+district;
+ const shopResponse=await fetch('./data/retail/frontages.json');
+ if(shopResponse.ok){
+  const shops=await shopResponse.json();
+  data.streetShops=shops.filter(s=>s.region===district);
+  for(const shop of data.streetShops){
+   if(shop.status)continue;
+   const building=data.buildings[shop.building],p=building?.[0]?.[0];
+   if(p&&p[0]===shop.anchor[0]&&p[1]===shop.anchor[1])building.streetShop=shop;
+  }
  }
  data.lamps=records.lamps;
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
