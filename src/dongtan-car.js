@@ -5,7 +5,7 @@ import {offsetMetres} from './map-motion.js';
 export class DongtanCar extends MapDriver {
   place(point) {
     if(!super.place(point))return false;
-    this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
+    this.lastCorner=null;this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
     return true;
   }
   turnAround(){
@@ -15,7 +15,7 @@ export class DongtanCar extends MapDriver {
       this.halt();
       this.heading=edge.heading+(this.sign<0?Math.PI:0);
     }else if(!super.turnAround())return false;
-    this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
+    this.lastCorner=null;this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
     return true;
   }
   findBranch(exits,incoming,side){
@@ -63,6 +63,34 @@ export class DongtanCar extends MapDriver {
     }
     return super.choose(exits,heading);
   }
+  // Trim both road segments equally and join them with a quadratic through the junction.
+  corner(inEdge,inSign,outEdge,outSign){
+    const a=inEdge.heading+(inSign<0?Math.PI:0),b=outEdge.heading+(outSign<0?Math.PI:0);
+    const angle=Math.abs(turnAngle(b,a));
+    if(angle<.09||angle>2.85)return null;
+    const radius=Math.min(inEdge.length*.45,outEdge.length*.45,(inEdge.width||6)*.65,(outEdge.width||6)*.65,9);
+    return {a,b,radius,node:this.roads.point(inEdge,inSign>0?1:0)};
+  }
+  bendPose(edge,steer){
+    const {t}=this.position,sign=this.sign;
+    const passed=(sign>0?t:1-t)*edge.length,remaining=edge.length-passed;
+    let bend=this.lastCorner,along=passed;
+    if(!bend||passed>=bend.radius){
+      if(remaining>9)return null;
+      const h=edge.heading+(sign<0?Math.PI:0);
+      const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
+      const next=(this.pendingTurn&&this.findBranch(exits,h,this.pendingTurn))||
+        super.choose(exits,h+(this.pendingTurn?0:steer)*Math.PI/2);
+      if(!next)return null;
+      bend=this.corner(edge,sign,next.edge,next.sign);along=-remaining;
+    }
+    if(!bend||Math.abs(along)>=bend.radius)return null;
+    const {a,b,radius,node}=bend,u=(along/radius+1)/2,v=1-u;
+    const east=radius*(u*u*Math.sin(b)-v*v*Math.sin(a));
+    const north=radius*(u*u*Math.cos(b)-v*v*Math.cos(a));
+    const heading=Math.atan2(v*Math.sin(a)+u*Math.sin(b),v*Math.cos(a)+u*Math.cos(b));
+    return {point:offsetMetres(node,east,north),heading};
+  }
   pedals(dt,steer,forward,back,brake,boost,cruise){
     dt=Math.min(.1,Math.max(0,dt));
     const changing=back&&!this.reverse || forward&&this.reverse;
@@ -83,12 +111,21 @@ export class DongtanCar extends MapDriver {
     // independent so the vehicle and camera never spin around when backing up.
     this.heading=edge.heading+(this.sign<0?Math.PI:0);
     const before=this.distance;
-    const limitKmh=assisting&&!forward&&!cruise?10:this.reverse?8:cruise?20:boost?45:30;
+    const selected=this.speedLimitKmh??30;
+    let limitKmh=this.reverse?Math.min(8,selected):assisting&&!forward&&!cruise?Math.min(10,selected):selected;
+    if(this.pendingTurn){
+      const approach=Math.max(0,this.turnAt-this.distance-6);
+      limitKmh=Math.min(limitKmh,3.6*Math.sqrt(3.3**2+2*2.5*approach));
+    }
+    const oldSign=this.sign;
     super.drive(dt,[stop?0:steer,throttle?1:0],boost,0,stop,
-      {returnAtDeadEnd:!this.reverse,speedLimit:limitKmh/3.6,
-       acceleration:2,braking:7,coasting:2.8});
+      {returnAtDeadEnd:!this.reverse,speedLimit:Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt),
+       acceleration:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
     const current=this.position.edge;
-    const body=current.heading+(this.sign<0?Math.PI:0)+(this.reverse?Math.PI:0);
+    if(current!==edge)this.lastCorner=this.corner(edge,oldSign,current,this.sign);
+    if(oldSign!==this.sign && current===edge)this.lastCorner=null;
+    const pose=!this.reverse&&this.bendPose(current,steer);
+    const body=pose?pose.heading:current.heading+(this.sign<0?Math.PI:0)+(this.reverse?Math.PI:0);
     const travel=this.distance-before;
     const maxOffset=Math.max(0,(current.width||6)/2-1.25);
     const previous=this.offset;
@@ -97,6 +134,6 @@ export class DongtanCar extends MapDriver {
     const aim=travel>.00001?Math.atan2(lateral*(this.reverse?-1:1),travel):0;
     this.steer+=(aim-this.steer)*(1-Math.exp(-dt*10));
     this.heading=body+this.steer;
-    this.point=offsetMetres(this.roads.point(current,this.position.t),this.offset*Math.cos(body),-this.offset*Math.sin(body));
+    this.point=offsetMetres(pose?pose.point:this.roads.point(current,this.position.t),this.offset*Math.cos(body),-this.offset*Math.sin(body));
   }
 }

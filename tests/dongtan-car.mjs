@@ -57,3 +57,22 @@ const late=new DongtanCar(geo([0,0]),null,roads);
 late.requestTurn(-1);
 assert(!late.pendingTurn && late.turnHint.includes('진입로 없음'));
 console.log('Moving tap with accelerator released reaches the left branch; absent exit shows feedback.');
+for(const side of [-1,1]){
+ const drive=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
+ drive.speedLimitKmh=10;
+ drive.requestTurn(side);
+ let middle=false,previous=drive.heading;
+ for(let i=0;i<660;i++){
+  drive.pedals(1/60,0,true,false,false,false,false);
+  const step=Math.atan2(Math.sin(drive.heading-previous),Math.cos(drive.heading-previous));
+  assert(Math.abs(step)<.10);
+  middle ||= side*drive.heading>.4 && side*drive.heading<1.1;
+  previous=drive.heading;
+  assert(drive.speed<=10/3.6+1e-8);
+ }
+ assert(middle);
+ drive.speedLimitKmh=5;
+ for(let i=0;i<120;i++)drive.pedals(1/60,0,false,false,false,false,true);
+ assert.equal(drive.speed,5/3.6);
+}
+console.log('Both station turns have intermediate headings, continuous yaw and adjustable cruise limits.');

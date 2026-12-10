@@ -1,6 +1,6 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=turn-distance-1';
+import {DongtanCar} from './dongtan-car.js?v=corner-speed-1';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=turn-distance-1';
 
 const $=id=>document.getElementById(id);
@@ -303,6 +303,17 @@ async function start(){
  $('view').onclick=()=>{cockpit=!cockpit;$('view').textContent=cockpit?'차량 뒤':'운전석';};
  $('destination').addEventListener('change',()=>document.activeElement.blur());
  const drawNav=initNavigation(data,navigation.names,network,driver,local);
+ const limit=$('speed-limit');
+ try{
+  const saved=localStorage.getItem('dongtan-speed-limit');
+  if([...limit.options].some(option=>option.value===saved))limit.value=saved;
+ }catch{}
+ driver.speedLimitKmh=Number(limit.value);
+ limit.onchange=()=>{
+  driver.speedLimitKmh=Number(limit.value);
+  try{localStorage.setItem('dongtan-speed-limit',limit.value);}catch{}
+  limit.blur();
+ };
  let cruise=false;
  function setCruise(on){cruise=on;$('cruise').setAttribute('aria-pressed',String(on));$('cruise').textContent=on?'정속 해제':'정속 주행';}
  $('cruise').onclick=()=>setCruise(!cruise);
