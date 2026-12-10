@@ -1,3 +1,4 @@
+import {exits,stops} from './station-frontage.js';
 import {RoadNetwork,turnAngle} from './road-network.js';
 
 export function makeDriveNetwork(data,names,geo){
@@ -23,7 +24,8 @@ export function makeDriveNetwork(data,names,geo){
 }
 
 const destinations=[
- ['동탄역',[127.097,37.2]],['동탄호수공원',[127.105,37.171]],['여울공원 인근',[127.0880271,37.2045]],['롯데백화점 동탄역로 쪽',[127.09620,37.19997]]
+ ['동탄역',[127.097,37.2]],['동탄호수공원',[127.105,37.171]],['여울공원 인근',[127.0880271,37.2045]],['롯데백화점 동탄역로 쪽',[127.09620,37.19997]],
+ ...exits.map(([number,x,z])=>[`동탄역 ${number}번 출구 인근`,[127.097+x/88600,37.2-z/111195]])
 ];
 const fmt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
 
@@ -112,6 +114,16 @@ export function initNavigation(data,names,network,driver,local){
    const u=ax+scale*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),v=ay+scale*(-Math.sin(yaw)*dx+Math.cos(yaw)*dz);
    if(u<32||u>w-32||v<12||v>h-12||boxes.some(([a,b])=>Math.abs(u-a)<72&&Math.abs(v-b)<18))continue;
    labels.add(it.name);boxes.push([u,v]);ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(it.name,u,v);ctx.fillStyle='#474943';ctx.fillText(it.name,u,v);
+  }
+  // Point symbols keep adjacent station exits distinct on the heading-up map.
+  for(const [label,px,pz] of [...stops,...exits]){
+   const dx=px-x,dz=pz-z;
+   const u=ax+scale*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),v=ay+scale*(-Math.sin(yaw)*dx+Math.cos(yaw)*dz);
+   if(u<8||u>w-8||v<8||v>h-8)continue;
+   const exit=typeof label==='number';
+   ctx.fillStyle=exit?'#ffe178':'#155270';
+   ctx.beginPath();ctx.arc(u,v,exit?8:4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#3e4947';ctx.lineWidth=1;ctx.stroke();
+   if(exit){ctx.fillStyle='#172d37';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(label,u,v+4);}
   }
   ctx.beginPath();ctx.moveTo(ax,ay-14);ctx.lineTo(ax+10,ay+9);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-10,ay+9);ctx.closePath();ctx.fillStyle='#1265cf';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke();
   road.textContent=driver.position.edge.name||'동탄 · 도로명 미등록 구간';

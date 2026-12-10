@@ -1,8 +1,9 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=traffic-1';
+import {stationFrontage} from './station-frontage.js';
 import {stationTraffic} from './station-traffic.js';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=turn-distance-1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-exits-1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -398,6 +399,7 @@ async function start(){
  const gc=glowCanvas.getContext('2d'),gradient=gc.createRadialGradient(32,32,0,32,32,32);
  gradient.addColorStop(0,'#fff');gradient.addColorStop(1,'rgba(255,255,255,0)');gc.fillStyle=gradient;gc.fillRect(0,0,64,64);
  texture.lampGlow=new T.CanvasTexture(glowCanvas);
+ stationFrontage(scene);
  const stream=streamCity(scene,data,texture);
  const network=makeDriveNetwork(data,navigation.names,geo);
  const spawn=[127.09618600454571,37.19678043448666],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
