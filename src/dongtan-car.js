@@ -1,10 +1,11 @@
 import {MapDriver} from './map-drive.js';
+import {turnAngle} from './road-network.js';
 import {offsetMetres} from './map-motion.js';
 
 export class DongtanCar extends MapDriver {
   place(point) {
     if(!super.place(point))return false;
-    this.reverse=false;this.offset=0;this.steer=0;
+    this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
     return true;
   }
   turnAround(){
@@ -14,8 +15,26 @@ export class DongtanCar extends MapDriver {
       this.halt();
       this.heading=edge.heading+(this.sign<0?Math.PI:0);
     }else if(!super.turnAround())return false;
-    this.reverse=false;this.offset=0;this.steer=0;
+    this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
     return true;
+  }
+  requestTurn(side){
+    this.pendingTurn=Math.sign(side);
+  }
+  choose(exits,heading){
+    if(this.pendingTurn && exits.length>1){
+      const incoming=this.heading;
+      const branches=exits.filter(({edge,sign})=>{
+        const angle=turnAngle(edge.heading+(sign<0?Math.PI:0),incoming)*this.pendingTurn;
+        return angle>Math.PI/7 && angle<Math.PI*.89;
+      });
+      if(branches.length){
+        const next=super.choose(branches,incoming+this.pendingTurn*Math.PI/2);
+        this.pendingTurn=0;
+        return next;
+      }
+    }
+    return super.choose(exits,this.pendingTurn?this.heading:heading);
   }
   pedals(dt,steer,forward,back,brake,boost,cruise){
     dt=Math.min(.1,Math.max(0,dt));
@@ -24,7 +43,7 @@ export class DongtanCar extends MapDriver {
     this.gearMessage='';
     if(changing && !brake && !(forward&&back) && this.speed<.1){
       const wanted=-this.sign;
-      if(wanted===1?edge.forward:edge.backward){this.sign=wanted;this.reverse=!this.reverse;}
+      if(wanted===1?edge.forward:edge.backward){this.sign=wanted;this.reverse=!this.reverse;this.pendingTurn=0;}
       else this.gearMessage='일방통행 방향으로만 주행할 수 있어요.';
     }
     const opposing=back&&!this.reverse||forward&&this.reverse;

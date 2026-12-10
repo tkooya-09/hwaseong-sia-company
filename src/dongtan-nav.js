@@ -42,7 +42,10 @@ export function initNavigation(data,names,network,driver,local){
    const key=x+','+z;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(item);
   }
  }
- for(const [ring,,synthetic] of data.buildings)if(!synthetic)index(2,ring);
+ for(const [ring,,synthetic,detail] of data.buildings)if(!synthetic){
+  const name=detail?.[1];
+  index(2,ring,{name:name&&/롯데백화점|동탄역/.test(name)?name:''});
+ }
  for(const ring of data.parks)index(0,ring);
  for(const ring of data.water)index(1,ring);
  data.roads.forEach(([,ids,w],i)=>index(3,ids.map(id=>data.points[id]),{w,name:names[i]}));

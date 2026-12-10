@@ -1,7 +1,7 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=gear-1';
+import {DongtanCar} from './dongtan-car.js?v=station-turn-3';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-turn-3';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -88,6 +88,11 @@ function city(scene,data,texture){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
    if(length>longest){longest=length;front=[x,z,u,v];}
+   if(name?.startsWith('동탄역롯데캐슬오피스텔')&&length>8){
+    const at=(f,y)=>[x+(u-x)*f,y,z+(v-z)*f];
+    for(const f of [.1,.85])quad(bands,new T.Color('#eee8dc'),at(f,5),at(f+.045,5),at(f+.045,h),at(f,h));
+    quad(bands,new T.Color('#c9d7da'),at(0,h-2.8),at(1,h-2.8),at(1,h),at(0,h));
+   }
    if(h>=45&&length>9){
     for(let t=1;t<length-.5;t+=10){
      const point=(k,y)=>[x+(u-x)*k/length,y,z+(v-z)*k/length];
@@ -150,7 +155,13 @@ function city(scene,data,texture){
    if(width>=12&&len>14){
     for(const side of [-1,1])strip(.075,.183,white,2,len-2,side*(width/2-.38));
    }
-   if(width>=9){strip(.10,.18,yellow);for(let t=4;t<len-3;t+=12)strip(.09,.19,white,t,Math.min(t+4,len),width*.26);}
+   if(width>=9){
+    strip(.10,.18,yellow);
+    const lanes=Math.max(1,Math.floor(width/6.4));
+    for(let lane=1;lane<lanes;lane++)for(const side of [-1,1]){
+     for(let t=4;t<len-3;t+=12)strip(.09,.19,white,t,Math.min(t+4,len),side*width*.5*lane/lanes);
+    }
+   }
   }
  }
  for(const [id,width] of roadNodes){
@@ -238,21 +249,23 @@ async function start(){
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
  const stream=streamCity(scene,data,texture);
  const network=makeDriveNetwork(data,navigation.names,geo);
- const spawn=[127.097349887,37.201281532],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
+ const spawn=[127.09618600454571,37.19678043448666],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
+ function signal(key){if(key==='a'||key==='d')driver.requestTurn(key==='a'?-1:1);}
  for(const button of document.querySelectorAll('[data-key]')){
-  button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.key);};
+  button.onpointerdown=e=>{signal(button.dataset.key);button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.key);};
   button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touches.delete(e.pointerId);
  }
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
- onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();keys.add(k);}};
- onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();driver.halt();};
+ onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}};
+ onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{driver.requestTurn(0);keys.clear();touches.clear();driver.halt();};
  let notice=0;
- $('reset').onclick=()=>driver.place(spawn);
+ $('reset').onclick=()=>{driver.heading=0;driver.place(spawn);};
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
  $('view').onclick=()=>{cockpit=!cockpit;$('view').textContent=cockpit?'차량 뒤':'운전석';};
+ $('destination').addEventListener('change',()=>document.activeElement.blur());
  const drawNav=initNavigation(data,navigation.names,network,driver,local);
  let cruise=false;
  function setCruise(on){cruise=on;$('cruise').setAttribute('aria-pressed',String(on));$('cruise').textContent=on?'정속 해제':'정속 주행';}
@@ -275,6 +288,7 @@ async function start(){
   camera.position.set(x-dx*(cockpit?-1:13),cockpit?1.6:6.8,z-dz*(cockpit?-1:13));camera.lookAt(x+dx*18,cockpit?1.5:1.8,z+dz*18);
   $('street-photo').href='https://map.kakao.com/link/roadview/'+driver.point[1].toFixed(6)+','+driver.point[0].toFixed(6);
   $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
+  $('signal').textContent=driver.pendingTurn<0?'↰ 좌회전 대기':driver.pendingTurn>0?'↱ 우회전 대기':'';
   drawNav(t);
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(scene,camera);requestAnimationFrame(frame);
  }

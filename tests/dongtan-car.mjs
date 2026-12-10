@@ -14,3 +14,20 @@ assert(!car.reverse && car.offset>2 && car.offset<=2.75);
 for(let i=0;i<12;i++)pedals(-1,true);
 assert(car.offset<0 && car.offset>=-2.75);
 console.log('Reverse displacement, stable nose, separate brake, forward gear and both road-width limits passed.');
+
+// A tap before an intermediate shape node must survive until the real station junction.
+const {readFileSync}=await import('node:fs');
+const {gunzipSync}=await import('node:zlib');
+const raw=JSON.parse(gunzipSync(readFileSync(new URL('../data/dongtan-game.gz',import.meta.url))));
+const nav=JSON.parse(readFileSync(new URL('../data/dongtan-nav.json',import.meta.url)));
+const station=makeDriveNetwork(raw,nav.names,geo);
+for(const side of [-1,0,1]){
+ const testCar=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
+ const initial=testCar.heading;
+ testCar.requestTurn(side);
+ while(testCar.distance<28){testCar.pedals(.1,0,true,false,false,false,false);assert(!testCar.blocked);}
+ const delta=Math.atan2(Math.sin(testCar.heading-initial),Math.cos(testCar.heading-initial));
+ assert(side?side*delta>1:Math.abs(delta)<.15);
+ assert.equal(testCar.pendingTurn,0);
+}
+console.log('Station spawn: tap left, straight ahead, tap right select three distinct exits.');
