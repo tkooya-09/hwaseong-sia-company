@@ -31,3 +31,8 @@ for(const side of [-1,0,1]){
  assert.equal(testCar.pendingTurn,0);
 }
 console.log('Station spawn: tap left, straight ahead, tap right select three distinct exits.');
+const tapped=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
+tapped.requestTurn(-1);
+for(let i=0;i<200;i++)tapped.pedals(.1,0,false,false,false,false,false);
+assert(tapped.point[0]<127.09615 && tapped.speed===0 && !tapped.pendingTurn);
+console.log('One left tap from rest drives onto the west branch and stops.');

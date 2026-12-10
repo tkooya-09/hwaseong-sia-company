@@ -1,7 +1,7 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=station-turn-3';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-turn-3';
+import {DongtanCar} from './dongtan-car.js?v=station-turn-4';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-turn-4';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -54,6 +54,15 @@ function stationMall(scene,ring){
   }
   face(panels,charcoal,0,len,0,height,0);
   face(glass,blue,0,len,.25,5.8,.06);
+  // Full-height glazing and paired entrance frames on the street-facing elevation.
+  if(x===-36 && u===-26 && z===-6){
+   const mid=len/2;
+   for(const shift of [-2.6,0,2.6]){
+    face(panels,silver,mid+shift-.07,mid+shift+.07,.1,3.4,.21);
+   }
+   face(panels,silver,mid-2.7,mid+2.7,3.32,3.48,.22);
+   for(const shift of [-3,2.65])face(panels,charcoal,mid+shift,mid+shift+.35,.1,2.5,.28);
+  }
   quad(panels,silver,at(0,5.9,0),at(len,5.9,0),at(len,5.9,2.1),at(0,5.9,2.1));
   face(panels,silver,0,len,5.7,5.95,2.1);
   const bays=Math.max(1,Math.round(len/13)),step=len/bays;
@@ -78,6 +87,7 @@ function city(scene,data,texture){
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
+  if(data.buildings[i][2] && ring.some(([x,z])=>x>-230&&x<180&&z>-175&&z<420))continue;
   if(name==='롯데백화점'){stationMall(scene,ring);continue;}
   const glazed=['commercial','office','retail'].includes(kind);
   const factory=kind==='industrial'||kind==='warehouse';
@@ -124,7 +134,7 @@ function city(scene,data,texture){
   const atlas=new T.CanvasTexture(cvs);atlas.colorSpace=T.SRGBColorSpace;atlas.userData.owned=true;
   mesh(scene,faces,{map:atlas});
  }
- for(const [,nodes,width] of data.roads){
+ for(const [direction,nodes,width,lanes] of data.roads){
   for(let j=1;j<nodes.length;j++){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
    const nx=-dz/len,nz=dx/len;
@@ -155,8 +165,14 @@ function city(scene,data,texture){
    if(width>=12&&len>14){
     for(const side of [-1,1])strip(.075,.183,white,2,len-2,side*(width/2-.38));
    }
-   if(width>=9){
-    strip(.10,.18,yellow);
+   if(lanes){
+    for(let k=1;k<lanes;k++){
+     const offset=width*(k/lanes-.5);
+     if(!direction && k===Math.floor(lanes/2))strip(.10,.18,yellow,0,len,offset);
+     else for(let t=2;t<len;t+=10)strip(.08,.19,white,t,Math.min(t+3,len),offset);
+    }
+   }else if(width>=9){
+    if(!direction)strip(.10,.18,yellow);
     const lanes=Math.max(1,Math.floor(width/6.4));
     for(let lane=1;lane<lanes;lane++)for(const side of [-1,1]){
      for(let t=4;t<len-3;t+=12)strip(.09,.19,white,t,Math.min(t+4,len),side*width*.5*lane/lanes);
@@ -203,8 +219,8 @@ function streamCity(scene,data,texture){
   const ring=property==='buildings'?item[0]:item;
   if(ring.length>=3)block(ring[0])[property].push(item);
  }
- for(const [direction,nodes,width] of data.roads)for(let i=1;i<nodes.length;i++){
-  block(data.points[nodes[i-1]]).roads.push([direction,[nodes[i-1],nodes[i]],width]);
+ for(const [direction,nodes,width,,lanes] of data.roads)for(let i=1;i<nodes.length;i++){
+  block(data.points[nodes[i-1]]).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes]);
  }
  let queue=[],previous='';
  return (x,z)=>{
@@ -235,7 +251,7 @@ async function start(){
  const sun=new T.DirectionalLight(0xffe4bb,2.0);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
  Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:480});sun.shadow.camera.updateProjectionMatrix();
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.09;scene.add(sun,sun.target);
- const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+ const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
  const response=await fetch('./data/dongtan-game.gz');if(!response.ok)throw Error('지도 데이터');
  const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
  const navResponse=await fetch('./data/dongtan-nav.json');
@@ -247,6 +263,20 @@ async function start(){
   for(const [index,info] of Object.entries(details))data.buildings[index][3]=info;
  }
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
+ const {lanes:laneTotals,tunnels,busways}=await (await fetch('./data/station-lanes.json')).json();
+ for(const [i,lanes] of Object.entries(laneTotals)){
+  data.roads[i][4]=lanes;
+  data.roads[i][2]=Math.max(3.5,lanes*3.25);
+ }
+ // This scene follows surface streets. Keep tunnel decks out of both the view and snap targets.
+ const belowGround=new Set(tunnels);
+ for(const ring of busways){
+  const ids=ring.map(point=>data.points.push(point)-1);
+  data.roads.push([1,ids,3.5,0,1]);
+  navigation.names.push('동탄역로 버스전용');
+ }
+ data.roads=data.roads.filter((_,i)=>!belowGround.has(i));
+ navigation.names=navigation.names.filter((_,i)=>!belowGround.has(i));
  const stream=streamCity(scene,data,texture);
  const network=makeDriveNetwork(data,navigation.names,geo);
  const spawn=[127.09618600454571,37.19678043448666],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');

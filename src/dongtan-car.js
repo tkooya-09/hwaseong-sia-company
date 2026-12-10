@@ -5,7 +5,7 @@ import {offsetMetres} from './map-motion.js';
 export class DongtanCar extends MapDriver {
   place(point) {
     if(!super.place(point))return false;
-    this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
+    this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
     return true;
   }
   turnAround(){
@@ -15,11 +15,12 @@ export class DongtanCar extends MapDriver {
       this.halt();
       this.heading=edge.heading+(this.sign<0?Math.PI:0);
     }else if(!super.turnAround())return false;
-    this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
+    this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
     return true;
   }
   requestTurn(side){
     this.pendingTurn=Math.sign(side);
+    this.assistUntil=side && !this.reverse && this.speed<.1 ? this.distance+40 : 0;
   }
   choose(exits,heading){
     if(this.pendingTurn && exits.length>1){
@@ -31,6 +32,7 @@ export class DongtanCar extends MapDriver {
       if(branches.length){
         const next=super.choose(branches,incoming+this.pendingTurn*Math.PI/2);
         this.pendingTurn=0;
+        if(this.assistUntil>this.distance)this.assistUntil=this.distance+7;
         return next;
       }
     }
@@ -48,13 +50,15 @@ export class DongtanCar extends MapDriver {
     }
     const opposing=back&&!this.reverse||forward&&this.reverse;
     const stop=brake||opposing||(forward&&back);
-    const throttle=!stop&&(forward||back||cruise||steer!==0);
+    if(stop||forward||back||cruise)this.assistUntil=0;
+    const assisting=this.distance<this.assistUntil;
+    const throttle=!stop&&(forward||back||cruise||steer!==0||assisting);
     // The base driver selects exits in the direction of travel. Keep body yaw
     // independent so the vehicle and camera never spin around when backing up.
     this.heading=edge.heading+(this.sign<0?Math.PI:0);
     const before=this.distance;
     super.drive(dt,[stop?0:steer,throttle?1:0],boost,0,stop,
-      {returnAtDeadEnd:!this.reverse,speedLimit:this.reverse?15/3.6:cruise?60/3.6:Infinity});
+      {returnAtDeadEnd:!this.reverse,speedLimit:assisting?5:this.reverse?15/3.6:cruise?60/3.6:Infinity});
     const current=this.position.edge;
     const body=current.heading+(this.sign<0?Math.PI:0)+(this.reverse?Math.PI:0);
     const travel=this.distance-before;
