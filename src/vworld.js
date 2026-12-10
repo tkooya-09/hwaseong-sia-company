@@ -1,3 +1,4 @@
+import {initStreetScene} from './vworld-streets.js';
 import {initMapWalk} from './map-walk.js';
 import {vworldWalkAdapter} from './map-walk-adapters.js';
 import {PLACES,REGIONS,CITY_VIEW,CITY_BOUNDS,initialView,interiorUrl,viewUrl,inCityExtent} from './twin-data.js';
@@ -53,6 +54,7 @@ else {try{
    if(aa)aa.enabled=true;
    v.scene.requestRender?.();
   }
+  initStreetScene(v,window.Cesium,$('vw-evening'));
   if(v?.entities&&v?.scene&&window.Cesium)walk.setAdapter(vworldWalkAdapter(v,window.Cesium,point=>walk.pick(point)));if(v?.camera?.moveEnd?.addEventListener)v.camera.moveEnd.addEventListener(()=>{const p=v.camera.positionCartographic;if(!p||!window.Cesium)return;const lon=Cesium.Math.toDegrees(p.longitude),lat=Cesium.Math.toDegrees(p.latitude);if(!inCityExtent(lon,lat))fly(CITY_VIEW);});
  };
  const position=new vw.CameraPosition(new vw.CoordZ(...selected.center,height(selected)),new vw.Direction(0,selected.zoom<=11?-90:-60,0));
