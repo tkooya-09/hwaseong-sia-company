@@ -1,6 +1,6 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=station-turn-4';
+import {DongtanCar} from './dongtan-car.js?v=city-speed-1';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-turn-4';
 
 const $=id=>document.getElementById(id);

@@ -1,4 +1,4 @@
-import {MapDriver} from './map-drive.js';
+import {MapDriver} from './map-drive.js?v=city-speed-1';
 import {turnAngle} from './road-network.js';
 import {offsetMetres} from './map-motion.js';
 
@@ -57,8 +57,10 @@ export class DongtanCar extends MapDriver {
     // independent so the vehicle and camera never spin around when backing up.
     this.heading=edge.heading+(this.sign<0?Math.PI:0);
     const before=this.distance;
+    const limitKmh=assisting?10:this.reverse?8:cruise?20:boost?45:30;
     super.drive(dt,[stop?0:steer,throttle?1:0],boost,0,stop,
-      {returnAtDeadEnd:!this.reverse,speedLimit:assisting?5:this.reverse?15/3.6:cruise?60/3.6:Infinity});
+      {returnAtDeadEnd:!this.reverse,speedLimit:limitKmh/3.6,
+       acceleration:2,braking:7,coasting:2.8});
     const current=this.position.edge;
     const body=current.heading+(this.sign<0?Math.PI:0)+(this.reverse?Math.PI:0);
     const travel=this.distance-before;

@@ -69,7 +69,9 @@ export class MapDriver extends MapWalker {
 
     this.blocked = false;
     const limit = Math.min(boost ? BOOST_LIMIT : SPORT_LIMIT, options.speedLimit ?? Infinity);
-    this.speed = Math.max(0, Math.min(limit, this.speed + dt * (manual || this.target ? 32 : brake ? -90 : -28)));
+    const acceleration = manual || this.target ? (options.acceleration ?? 32)
+      : brake ? -(options.braking ?? 90) : -(options.coasting ?? 28);
+    this.speed = Math.max(0, Math.min(limit, this.speed + dt * acceleration));
     let remaining = this.speed * dt;
     while (remaining > 1e-7) {
       const {edge, t} = this.position;

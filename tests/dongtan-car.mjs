@@ -9,9 +9,9 @@ for(let i=0;i<10;i++)pedals(0,false,true);
 assert(car.reverse && car.point[1]<37.2 && Math.cos(car.heading)>.99);
 for(let i=0;i<10;i++)pedals(0,false,false,true);
 assert.equal(car.speed,0);
-for(let i=0;i<12;i++)pedals(1,true);
+for(let i=0;i<30;i++)pedals(1,true);
 assert(!car.reverse && car.offset>2 && car.offset<=2.75);
-for(let i=0;i<12;i++)pedals(-1,true);
+for(let i=0;i<30;i++)pedals(-1,true);
 assert(car.offset<0 && car.offset>=-2.75);
 console.log('Reverse displacement, stable nose, separate brake, forward gear and both road-width limits passed.');
 
@@ -36,3 +36,15 @@ tapped.requestTurn(-1);
 for(let i=0;i<200;i++)tapped.pedals(.1,0,false,false,false,false,false);
 assert(tapped.point[0]<127.09615 && tapped.speed===0 && !tapped.pendingTurn);
 console.log('One left tap from rest drives onto the west branch and stops.');
+
+const slow=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
+const startEdge=slow.position.edge;
+let junctionTime;
+for(let tick=1;tick<=420;tick++){
+ slow.pedals(1/60,0,true,false,false,false,false);
+ if(tick===60)assert(Math.abs(slow.speed*3.6-7.2)<.01);
+ if(!junctionTime && slow.position.edge!==startEdge)junctionTime=tick/60;
+}
+assert.equal(slow.speed,30/3.6);
+assert(junctionTime>4 && junctionTime<5);
+console.log('First junction at',junctionTime,'seconds; normal speed capped at 30 km/h.');
