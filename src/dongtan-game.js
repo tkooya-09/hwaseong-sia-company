@@ -1,11 +1,11 @@
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=fresh-tour';
+import {DongtanCar} from './dongtan-car.js?v=path-tour';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-exits-1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=path-tour';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -144,10 +144,32 @@ function stationMall(scene,ring,texture){
  mesh(scene,roof,{},true);
 }
 const frontageGlass=new Set(['#263e46','#496972','#526e78','#546e76']);
+const pathWidths={cycleway:3,footway:1.8,path:1.4,pedestrian:4,steps:2};
+const surfaceColors={asphalt:'#777a78',concrete:'#c4c0b4',wood:'#9e805d',dirt:'#ac9774',clay:'#b38a67',unpaved:'#b39775',paved:'#bbb6a8',paving_stones:'#c1ac95','보도블록21':'#c1ac95'};
+function renderPaths(paths,flat,tiled){
+ for(const [a,b,kind,surface,width] of paths){
+  const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+  const radius=(width||pathWidths[kind])/2;
+  const at=(t,w,h)=>[a[0]+(t*dx-w*dz)/length,h,a[1]+(t*dz+w*dx)/length];
+  const panel=(batch,color,start,end,left,right,h)=>{
+   quad(batch,new T.Color(color),at(start,left,h),at(end,left,h),at(end,right,h),at(start,right,h),
+    [[0,0],[(end-start)/3,0],[(end-start)/3,(right-left)/3],[0,(right-left)/3]]);
+  };
+  const color=surfaceColors[surface]||(kind==='cycleway'?'#a87969':kind==='path'?'#ab9c7c':'#c3b8a5');
+  const blocks=surface==='paving_stones'||surface==='보도블록21';
+  panel(blocks?tiled:flat,color,0,length,-radius,radius,.092);
+  if(kind==='steps'){
+   for(let t=.25;t<length;t+=.42)panel(flat,'#827e74',t,Math.min(t+.065,length),-radius,radius,.098);
+  }else if(kind==='cycleway'){
+   panel(flat,'#d5cabe',0,length,radius-.09,radius,.098);
+  }
+ }
+}
 function city(scene,data,texture){
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
+ renderPaths(data.paths,flat,tiled);
  for(const ring of data.parks)surface(flat,ring,.015,new T.Color('#86a875'));
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
@@ -358,9 +380,10 @@ function streamCity(scene,data,texture){
  for(const [id,count] of degree)if(count>=3)junctions.set(id,widthAt.get(id)*.52);
  function block([x,z]){
   const key=Math.floor(x/size)+','+Math.floor(z/size);
-  if(!blocks.has(key))blocks.set(key,{junctions,crossings:data.crossings,points:data.points,lamps:[],roads:[],buildings:[],parks:[],water:[]});
+  if(!blocks.has(key))blocks.set(key,{junctions,crossings:data.crossings,points:data.points,lamps:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
   return blocks.get(key);
  }
+ for(const path of data.paths)block(path[0]).paths.push(path);
  for(const [x,z] of data.lamps)block([x,z]).lamps.push([x,z,1,0]);
  for(const property of ['parks','water','buildings'])for(const item of data[property]){
   const ring=property==='buildings'?item[0]:item;
@@ -430,6 +453,8 @@ async function start(){
    }
   }
  }
+ const pathResponse=await fetch('./data/dongtan-active-paths.json.gz');
+ data.paths=pathResponse.ok?await new Response(pathResponse.body.pipeThrough(new DecompressionStream('gzip'))).json():[];
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
  const {lanes:laneTotals,tunnels,busways}=await (await fetch('./data/station-lanes.json')).json();
  for(const [i,lanes] of Object.entries(laneTotals)){
@@ -521,6 +546,16 @@ async function start(){
   try{localStorage.setItem(tourKey,JSON.stringify([...driver.visitedNodes]));savedCount=driver.visitedNodes.size;}catch{}
  }
  addEventListener('pagehide',saveTour);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveTour();});
+ addEventListener('storage',event=>{
+  if(event.key!==tourKey||!event.newValue)return;
+  try{
+   const ids=JSON.parse(event.newValue);
+   if(!Array.isArray(ids))return;
+   driver.visitedNodes??=new Set();
+   for(const id of ids)if(Number.isInteger(id)&&id>=0&&id<network.points.length)driver.visitedNodes.add(id);
+  }catch{}
+ });
  let savedLimit=limit.value;
  function setTour(on){
   if(on===Boolean(driver.touring))return;

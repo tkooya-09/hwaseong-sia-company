@@ -2,6 +2,36 @@ import {MapDriver} from './map-drive.js?v=city-speed-1';
 import {turnAngle} from './road-network.js';
 import {offsetMetres} from './map-motion.js';
 
+// The map export uses metre coordinates. Index coincident centreline intervals
+// even when two ways split the same physical pavement at different vertices.
+function overlappingEdges(roads){
+  const origin=roads.points[0];
+  const metres=roads.points.map(([lng,lat])=>[Math.round((lng-origin[0])*88600),Math.round((lat-origin[1])*111195)]);
+  const lines=new Map(),overlaps=new Map();
+  for(const edge of roads.edges){
+    const [x,y]=metres[edge.a],[u,v]=metres[edge.b];
+    let dx=u-x,dy=v-y,a=Math.abs(dx),b=Math.abs(dy);
+    while(b){const r=a%b;a=b;b=r;}
+    if(!a)continue;
+    dx/=a;dy/=a;
+    if(dx<0||(!dx&&dy<0)){dx=-dx;dy=-dy;}
+    const key=dx+','+dy+','+(dy*x-dx*y);
+    const from=x*dx+y*dy,to=u*dx+v*dy;
+    if(!lines.has(key))lines.set(key,[]);
+    lines.get(key).push({lo:Math.min(from,to),hi:Math.max(from,to),edge});
+  }
+  for(const line of lines.values()){
+    line.sort((a,b)=>a.lo-b.lo);
+    for(let i=0;i<line.length;i++)for(let j=i+1;j<line.length&&line[j].lo<line[i].hi;j++){
+      const a=line[i].edge,b=line[j].edge;
+      if(!overlaps.has(a))overlaps.set(a,[]);
+      if(!overlaps.has(b))overlaps.set(b,[]);
+      overlaps.get(a).push(b);overlaps.get(b).push(a);
+    }
+  }
+  return overlaps;
+}
+
 export class DongtanCar extends MapDriver {
   place(point) {
     if(!super.place(point))return false;
@@ -57,6 +87,7 @@ export class DongtanCar extends MapDriver {
     this.visits??=new Map();
     this.visitedNodes??=new Set();
     if(!this.tourNodes){
+      this.overlaps=overlappingEdges(this.roads);
       const coordinates=new Map();
       this.tourNodes=this.roads.points.map((point,i)=>{
         const key=point.join(',');
@@ -66,9 +97,12 @@ export class DongtanCar extends MapDriver {
     }
     const {edge}=this.position;
     this.touring=true;
-    if(this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b]))return this.newTourStart();
+    if(this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))return this.newTourStart();
     this.markTourEdge(edge);
     return true;
+  }
+  usedPavement(edge){
+    return this.overlaps.get(edge)?.some(other=>this.visitedNodes.has(this.tourNodes[other.a])&&this.visitedNodes.has(this.tourNodes[other.b]));
   }
   markTourEdge(edge){
     this.visits.set(edge,1);
@@ -80,7 +114,7 @@ export class DongtanCar extends MapDriver {
     let best=null,nearest=Infinity;
     const [lng,lat]=this.point,cos=Math.cos(lat*Math.PI/180);
     for(const edge of this.roads.edges){
-      if(this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b]))continue;
+      if(this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))continue;
       const p=this.roads.points[edge.forward?edge.a:edge.b];
       const d=((p[0]-lng)*cos)**2+(p[1]-lat)**2;
       if(d<nearest){nearest=d;best=edge;}
@@ -97,10 +131,10 @@ export class DongtanCar extends MapDriver {
     return true;
   }
   tourExit(exits,heading){
-    const fresh=exits.filter(option=>!this.visitedNodes.has(this.tourNodes[option.next]));
+    const fresh=exits.filter(option=>!this.visitedNodes.has(this.tourNodes[option.next])&&!this.usedPavement(option.edge));
     if(fresh.length<2)return fresh[0]||null;
     const onward=fresh.filter(option=>this.roads.outgoing[option.next].some(
-      next=>next.edge!==option.edge&&!this.visitedNodes.has(this.tourNodes[next.next])));
+      next=>next.edge!==option.edge&&!this.usedPavement(next.edge)&&!this.visitedNodes.has(this.tourNodes[next.next])));
     return super.choose(onward.length?onward:fresh,heading);
   }
   tourLimit(){

@@ -50,6 +50,7 @@ export function initNavigation(data,names,network,driver,local){
  }
  for(const ring of data.parks)index(0,ring);
  for(const ring of data.water)index(1,ring);
+ for(const [a,b,kind] of data.paths||[])index(2.5,[a,b],{cycle:kind==='cycleway'});
  data.roads.forEach(([,ids,w],i)=>index(3,ids.map(id=>data.points[id]),{w,name:names[i]}));
  let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
  select.onchange=()=>{
@@ -84,6 +85,7 @@ export function initNavigation(data,names,network,driver,local){
   for(const it of sorted){
    path(it.points);
    if(it.type===3){ctx.strokeStyle='#c0bab0';ctx.lineWidth=it.w+2;ctx.stroke();ctx.strokeStyle=it.w>=12?'#ffdb98':'#fff';ctx.lineWidth=it.w;ctx.stroke();}
+   else if(it.type===2.5){ctx.strokeStyle=it.cycle?'#a77365':'#b8a885';ctx.lineWidth=it.cycle?2.6:1.7;ctx.stroke();}
    else{ctx.fillStyle=['#bddeb2','#99d8ec','#d5d2ca'][it.type];ctx.fill();}
   }
   let remaining=0,instruction='',turnDistance=0;

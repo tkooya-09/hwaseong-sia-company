@@ -133,3 +133,13 @@ fastTour.position.t=1;
 fastTour.pedals(.05,0,true,false,false,false,false);
 assert(fastTour.blocked && fastTour.speed===0 && fastTour.sign===1);
 console.log('No repeated segments, no revisited destinations, fresh start after restore, no dead-end U-turn.');
+// Two ways with disjoint node IDs share the same 60 m of physical pavement.
+const duplicated=makeDriveNetwork({points:[[0,0],[0,100],[0,20],[0,80],[15,20],[15,80]],roads:[
+ [0,[0,1],7,1],[0,[2,3],7,1],[0,[4,5],7,1]
+]},[],geo);
+const uniqueCar=new DongtanCar(geo([0,2]),null,duplicated);
+assert(uniqueCar.beginTour());
+assert(uniqueCar.usedPavement(duplicated.edges[1]));
+assert(uniqueCar.newTourStart());
+assert.equal(uniqueCar.position.edge,duplicated.edges[2]);
+console.log('Overlapping centrelines with distinct endpoints are skipped; the parallel street remains available.');
