@@ -30,6 +30,39 @@ function animateSportsCar(car){
    axle.rotation.x=(axle.rotation.x+travel/.39)%(Math.PI*2);
   }
   for(const material of lights)material.emissiveIntensity=braking?4:.8;
+  return steering;
+ };
+}
+function engineSound(button){
+ let ctx,voice,filter,volume,enabled=false;
+ if(!window.AudioContext){button.hidden=true;return ()=>{};}
+ function off(){
+  enabled=false;button.setAttribute('aria-pressed','false');
+  button.textContent='엔진음 켜기';
+  if(ctx)ctx.suspend().catch(()=>{});
+ }
+ button.onclick=async()=>{
+  if(enabled){off();return;}
+  try{
+   if(!ctx){
+    ctx=new AudioContext();
+    voice=ctx.createOscillator();filter=ctx.createBiquadFilter();volume=ctx.createGain();
+    voice.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(7),new Float32Array([0,1,.52,.24,.17,.09,.06])));
+    filter.type='lowpass';filter.Q.value=.65;volume.gain.value=0;
+    voice.connect(filter).connect(volume).connect(ctx.destination);voice.start();
+   }
+   enabled=true;await ctx.resume();
+   if(enabled){button.setAttribute('aria-pressed','true');button.textContent='엔진음 끄기';}
+  }catch{off();}
+ };
+ addEventListener('blur',off);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)off();});
+ return (rpm,load)=>{
+  if(!enabled||!ctx)return;
+  const now=ctx.currentTime;
+  voice.frequency.setTargetAtTime(rpm/30,now,.075);
+  filter.frequency.setTargetAtTime(240+rpm*.13+load*230,now,.09);
+  volume.gain.setTargetAtTime(.027+load*.026,now,.09);
  };
 }
 function batch(){return {pos:[],uv:[],color:[],index:[]};}
@@ -327,7 +360,7 @@ async function start(){
  let notice=0;
  $('reset').onclick=()=>{driver.heading=0;driver.place(spawn);snapCamera=true;};
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
- $('view').onclick=()=>{cockpit=!cockpit;snapCamera=true;$('view').textContent=cockpit?'차량 뒤':'운전석';};
+ $('view').onclick=()=>{cockpit=!cockpit;$('instruments').hidden=!cockpit;snapCamera=true;$('view').textContent=cockpit?'차량 뒤':'운전석';};
  $('destination').addEventListener('change',()=>document.activeElement.blur());
  const drawNav=initNavigation(data,navigation.names,network,driver,local);
  const limit=$('speed-limit');
@@ -341,6 +374,8 @@ async function start(){
   try{localStorage.setItem('dongtan-speed-limit',limit.value);}catch{}
   limit.blur();
  };
+ const sound=engineSound($('engine-sound'));
+ let gear=1,rpm=850;
  let cruise=false;
  function setCruise(on){cruise=on;$('cruise').setAttribute('aria-pressed',String(on));$('cruise').textContent=on?'정속 해제':'정속 주행';}
  $('cruise').onclick=()=>setCruise(!cruise);
@@ -367,7 +402,21 @@ async function start(){
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
-  animateCar(travel*(driver.reverse?-1:1),T.MathUtils.clamp(wheelAngle+steering*.16,-.52,.52),held('brake')||(held('s')&&!driver.reverse),dt);
+  const frontAngle=animateCar(travel*(driver.reverse?-1:1),T.MathUtils.clamp(wheelAngle+steering*.16,-.52,.52),held('brake')||(held('s')&&!driver.reverse),dt);
+  const kmh=driver.speed*3.6;
+  if(driver.reverse||kmh<1)gear=1;
+  else if(gear<4&&kmh>gear*14+3)gear++;
+  else if(gear>1&&kmh<(gear-1)*14-2)gear--;
+  const load=Number((held('w')||held('s')||cruise||driver.assistUntil>driver.distance)&&!held('brake'));
+  const ratio=[0,155,93,66,52][gear];
+  const targetRpm=850+kmh*ratio+load*230;
+  rpm+=(targetRpm-rpm)*(1-Math.exp(-4*dt));
+  sound(rpm,load);
+  if(cockpit){
+   $('steering-ring').style.transform='rotate('+frontAngle*6+'rad)';
+   $('transmission').textContent=driver.reverse?'R':'D'+gear;
+   $('tach').textContent=Math.round(rpm/50)*50+' rpm';
+  }
   const speedFraction=Math.min(driver.speed/16.67,1);
   const distance=cockpit?-1:7.8+speedFraction*2.2;
   cameraGoal.set(x-dx*distance,cockpit?1.6:3.35+speedFraction*.55,z-dz*distance);
