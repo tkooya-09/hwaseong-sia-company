@@ -33,3 +33,10 @@ Live VWorld authentication and actual 3D coverage require the user's domain key 
 ## Citywide update (2026-12-10)
 
 The OSM boundary added in `data/hwaseong-boundary.geojson` is a community-maintained reference, not official municipal survey data. Its source URL, date and ODbL license are recorded in feature properties. New regional coordinates are approximate navigation centres. Existing address anchors and game interiors are unchanged. Provider links work without API keys; the embedded VWorld 3D scene now requests its domain-authorized site key automatically. Session entry remains an optional per-tab override.
+
+## Digital-twin feasibility review (2026-12-10)
+
+- Naver offers map overlays and Panorama through documented APIs. This is useful for viewing and comparison; it is not an export of the entire city as a freely reusable 3D game model. https://navermaps.github.io/maps.js.ncp/docs/naver.maps.Panorama.html
+- Google's official coverage table lists South Korea without Maps 3D availability. Do not assume satellite basemap availability means photorealistic 3D coverage. https://developers.google.com/maps/coverage
+- Google prohibits extracting content and creating derived 3D/terrain models from its imagery outside permitted uses. Use supported APIs under their terms rather than tracing/copying imagery. https://developers.google.com/maps/documentation/mapmanagement/policies
+- Recommended project path: verify VWorld rendering first; obtain licensed road/building footprints and measured heights; add routing and collisions; then improve selected landmarks using permitted models and imagery. The new sports car adds interaction only and does not upgrade the geographic dataset's accuracy.
