@@ -113,6 +113,8 @@ export class DongtanCar extends MapDriver {
     return this.overlaps.get(edge)?.some(other=>this.visitedNodes.has(this.tourNodes[other.a])&&this.visitedNodes.has(this.tourNodes[other.b]));
   }
   markTourEdge(edge){
+    this.trace??=[];
+    if(!this.visits.has(edge))this.trace.push(edge);
     this.visits.set(edge,1);
     this.visitedNodes.add(this.tourNodes[edge.a]);
     this.visitedNodes.add(this.tourNodes[edge.b]);

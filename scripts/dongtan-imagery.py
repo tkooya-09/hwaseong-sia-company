@@ -10,7 +10,7 @@ from scipy.ndimage import gaussian_filter
 root=Path(__file__).resolve().parents[1]
 dest=root/'assets/dongtan/satellite'
 dest.mkdir(parents=True,exist_ok=True)
-rgb='https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CG/2025/4/S2B_52SCG_20250426_0_L2A/TCI.tif'
+rgb='https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CG/2026/11/S2C_52SCG_20261122_0_L2A/TCI.tif'
 tile='Copernicus_DSM_COG_10_N37_00_E127_00_DEM'
 dsm=f'https://copernicus-dem-30m.s3.amazonaws.com/{tile}/{tile}.tif'
 

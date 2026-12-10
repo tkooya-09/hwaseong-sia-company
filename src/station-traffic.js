@@ -6,11 +6,11 @@ export function phase(seconds,axis){
  return time<9?'green':time<11?'amber':'red';
 }
 
-export function stationTraffic(scene,network,points,records,startNode){
+export function stationTraffic(scene,network,points,records,startNode,origin=[0,0]){
  const incoming=new Map(),signals=new Map();
  function add(node,edge,sign){
   const [x,z]=points[node];
-  if(Math.hypot(x,z)>900)return;
+  if(Math.hypot(x-origin[0],z-origin[1])>900)return;
   if(!incoming.has(node))incoming.set(node,[]);
   incoming.get(node).push({edge,sign});
  }

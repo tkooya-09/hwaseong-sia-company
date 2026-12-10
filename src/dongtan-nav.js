@@ -24,13 +24,14 @@ export function makeDriveNetwork(data,names,geo){
  return network;
 }
 
-const destinations=[
- ['동탄역',[127.097,37.2]],['동탄호수공원',[127.105,37.171]],['여울공원 인근',[127.0880271,37.2045]],['롯데백화점 동탄역로 쪽',[127.09620,37.19997]],
+const dongtanDestinations=[
+ ['동탄역',[127.097,37.2]],['동탄대로·동탄대로시범길 사거리',[127.09894,37.19693]],['동탄호수공원',[127.105,37.171]],['여울공원 인근',[127.0880271,37.2045]],['롯데백화점 동탄역로 쪽',[127.09620,37.19997]],
  ...exits.map(([number,x,z])=>[`동탄역 ${number}번 출구 인근`,[127.097+x/88600,37.2-z/111195]])
 ];
 const fmt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
 
-export function initNavigation(data,names,network,driver,local,image){
+export function initNavigation(data,names,network,driver,local,image,bounds=imageryBounds,places){
+ const destinations=places||dongtanDestinations;
  const canvas=document.getElementById('mini'),ctx=canvas.getContext('2d'),select=document.getElementById('destination');
  const info=document.getElementById('nav-info'),road=document.getElementById('road-name');
  const layer=document.getElementById('nav-layer');let satellite=Boolean(image);
@@ -56,6 +57,7 @@ export function initNavigation(data,names,network,driver,local,image){
  for(const ring of data.water)index(1,ring);
  for(const [a,b,kind] of data.paths||[])index(2.5,[a,b],{cycle:kind==='cycleway'});
  data.roads.forEach(([,ids,w],i)=>index(3,ids.map(id=>data.points[id]),{w,name:names[i]}));
+ let indexedVisits=0;
  let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
  select.onchange=()=>{
   selected=select.value;goal=selected===''?null:network.nearest(destinations[Number(selected)][1],400);
@@ -74,23 +76,34 @@ export function initNavigation(data,names,network,driver,local,image){
   if(t-lastTime<120)return;lastTime=t;
   const [x,z]=local(driver.point),yaw=driver.heading;
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
-  const frame=[Math.round(x*2),Math.round(z*2),yaw,w,h,dpr,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
+  const frame=[Math.round(x*2),Math.round(z*2),yaw,w,h,dpr,driver.visits?.size,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
   if(lastFrame===frame)return;
   lastFrame=frame;updateRoute();
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#ecebe6';ctx.fillRect(0,0,w,h);
   const scale=panel.classList.contains('big')?.69:.56, ax=w*.5,ay=h*.67,rad=Math.ceil(Math.hypot(w,h)/scale/tile);
+  while(indexedVisits<(driver.trace?.length||0)){
+   const edge=driver.trace[indexedVisits++];
+   index(4,[local(network.points[edge.a]),local(network.points[edge.b])],{edge});
+  }
   const items=new Set(),cx=Math.floor(x/tile),cz=Math.floor(z/tile);
   for(let a=-rad;a<=rad;a++)for(let b=-rad;b<=rad;b++)for(const it of grid.get((cx+a)+','+(cz+b))||[])items.add(it);
   ctx.save();ctx.translate(ax,ay);ctx.scale(scale,scale);ctx.rotate(-yaw);ctx.translate(-x,-z);
   if(satellite){
-   const {west,north,width,depth}=imageryBounds;
+   const {west,north,width,depth}=bounds;
    ctx.drawImage(image,west,north,width,depth);ctx.globalAlpha=.55;
   }
   const sorted=[...items].sort((a,b)=>a.type-b.type||(a.w||0)-(b.w||0));
   const path=pts=>{ctx.beginPath();pts.forEach(([u,v],i)=>i?ctx.lineTo(u,v):ctx.moveTo(u,v));};
   ctx.lineJoin=ctx.lineCap='round';
   for(const it of sorted){
+   if(it.type===4){
+    if(driver.visits?.has(it.edge)){
+     path(it.points);ctx.save();ctx.globalAlpha=.93;ctx.strokeStyle='#844d88';ctx.lineWidth=2.4/scale;
+     ctx.setLineDash([4/scale,3/scale]);ctx.stroke();ctx.restore();
+    }
+    continue;
+   }
    if(satellite&&it.type<2.5)continue;
    path(it.points);
    if(it.type===3){ctx.strokeStyle='#c0bab0';ctx.lineWidth=it.w+2;ctx.stroke();ctx.strokeStyle=it.w>=12?'#ffdb98':'#fff';ctx.lineWidth=it.w;ctx.stroke();}
@@ -128,7 +141,7 @@ export function initNavigation(data,names,network,driver,local,image){
    labels.add(it.name);boxes.push([u,v]);ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(it.name,u,v);ctx.fillStyle='#474943';ctx.fillText(it.name,u,v);
   }
   // Point symbols keep adjacent station exits distinct on the heading-up map.
-  for(const [label,px,pz] of [...stops,...exits]){
+  for(const [label,px,pz] of (places?[]:[...stops,...exits])){
    const dx=px-x,dz=pz-z;
    const u=ax+scale*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),v=ay+scale*(-Math.sin(yaw)*dx+Math.cos(yaw)*dz);
    if(u<8||u>w-8||v<8||v>h-8)continue;
@@ -138,8 +151,8 @@ export function initNavigation(data,names,network,driver,local,image){
    if(exit){ctx.fillStyle='#172d37';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(label,u,v+4);}
   }
   ctx.beginPath();ctx.moveTo(ax,ay-14);ctx.lineTo(ax+10,ay+9);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-10,ay+9);ctx.closePath();ctx.fillStyle='#1265cf';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke();
-  road.textContent=driver.position.edge.name||'동탄 · 도로명 미등록 구간';
-  info.textContent=selected===''?'진행 방향 ↑':failed?'연결 경로 없음':remaining<12?'목적지 인근 도착':(instruction?fmt(turnDistance)+' 앞 '+instruction:'경로 따라 주행')+' · 남은 '+fmt(remaining);
+  road.textContent=driver.position.edge.name||(places?'병점구':'동탄')+' · 도로명 미등록 구간';
+  info.textContent=selected===''?(driver.visits?.size?'보라 점선 · 이번 주행 진입 구간':'진행 방향 ↑'):failed?'연결 경로 없음':remaining<12?'목적지 인근 도착':(instruction?fmt(turnDistance)+' 앞 '+instruction:'경로 따라 주행')+' · 남은 '+fmt(remaining);
  }
  return draw;
 }

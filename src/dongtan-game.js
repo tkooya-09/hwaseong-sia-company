@@ -1,15 +1,16 @@
+import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {boardingSigns} from './dongtan-boarding.js';
-import {covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js';
+import {covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=nov22';
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=surface-tour';
+import {DongtanCar} from './dongtan-car.js?v=sibeom-trace';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
-import {stationTraffic} from './station-traffic.js';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=photo-ground';
+import {stationTraffic} from './station-traffic.js?v=region';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=region';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -181,7 +182,7 @@ function city(scene,data,texture){
  const apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch();
  boardingSigns(scene,data.boarding);
  renderPaths(data.paths,flat,tiled,pavers);
- for(const ring of data.parks)if(!texture.imagery||!covered(ring))surface(flat,ring,.015,new T.Color('#86a875'));
+ for(const ring of data.parks)if(!texture.imagery||!covered(ring,texture.imagery.bounds))surface(flat,ring,.015,new T.Color('#86a875'));
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
@@ -201,8 +202,8 @@ function city(scene,data,texture){
   const stationBlock=Math.hypot(...ring[0])<780;
   const winding=Math.sign(ring.reduce((area,[x,z],j)=>{const q=ring[(j+1)%ring.length];return area+x*q[1]-q[0]*z;},0));
   const area=Math.abs(ring.reduce((sum,[x,z],j)=>{const q=ring[(j+1)%ring.length];return sum+x*q[1]-q[0]*z;},0))/2;
-  if(texture.imagery&&!data.buildings[i][2]&&area>=600&&covered(ring)){
-   surface(roofPhotos,ring,h,new T.Color('white'),imageryUV);
+  if(texture.imagery&&!data.buildings[i][2]&&area>=600&&covered(ring,texture.imagery.bounds)){
+   surface(roofPhotos,ring,h,new T.Color('white'),(x,z)=>imageryUV(x,z,texture.imagery.bounds));
   }else surface(flat,ring,h,new T.Color(finish?.roof??'#b0b8b6'));
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
@@ -444,10 +445,19 @@ function streamCity(scene,data,texture){
   if(queue.length){const {id}=queue.pop(),group=new T.Group();city(group,blocks.get(id),texture);loaded.set(id,group);scene.add(group);}
  };
 }
+const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
+const regionName=byeongjeom?'병점구':'동탄';
 async function start(){
+ if(byeongjeom){
+  document.title='병점구 3D 드라이브';document.querySelector('header strong').textContent=document.title;
+  $('road-name').textContent='병점구';$('msg').textContent='병점구 도로와 건물을 준비하고 있어요…';
+  $('district-link').href='./dongtan.html';$('district-link').textContent='동탄으로';
+  for(const el of document.querySelectorAll('button'))el.textContent=el.textContent.replace('동탄역','병점역');
+ }
+ const region=byeongjeom?await (await fetch('./data/byeongjeom-map.json')).json():null;
  const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;
- const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer).catch(()=>null)]);
+ const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer,region).catch(()=>null)]);
  texture.imagery=imagery;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
@@ -458,11 +468,16 @@ async function start(){
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.09;scene.add(sun,sun.target);
  const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.position.y=imagery?-450:0;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
  const positionTerrain=imagery?terrain(scene,imagery):null;
- const response=await fetch('./data/dongtan-game.gz');if(!response.ok)throw Error('지도 데이터');
+ const response=await fetch(byeongjeom?'./data/byeongjeom-city.gz':'./data/dongtan-game.gz');if(!response.ok)throw Error('지도 데이터');
  const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+ let navigation,records;
+ if(byeongjeom){
+  navigation={names:data.names};records={signals:data.signals,lamps:data.lamps};
+  data.crossings=new Set(data.crossings.map(p=>p.join(',')));
+ }else{
  const navResponse=await fetch('./data/dongtan-nav.json');
  if(!navResponse.ok)throw Error('도로명 데이터');
- const navigation=await navResponse.json();
+ navigation=await navResponse.json();
  const responseDetails=await fetch('./data/dongtan-buildings.json');
  if(responseDetails.ok){
   const details=await responseDetails.json();
@@ -511,20 +526,22 @@ async function start(){
  }
  data.roads=data.roads.filter((_,i)=>!belowGround.has(i));
  navigation.names=navigation.names.filter((_,i)=>!belowGround.has(i));
- const records=await (await fetch('./data/station-traffic.json')).json();
+ records=await (await fetch('./data/station-traffic.json')).json();
+ }
  data.lamps=records.lamps;
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
  const gc=glowCanvas.getContext('2d'),gradient=gc.createRadialGradient(32,32,0,32,32,32);
  gradient.addColorStop(0,'#fff');gradient.addColorStop(1,'rgba(255,255,255,0)');gc.fillStyle=gradient;gc.fillRect(0,0,64,64);
  texture.lampGlow=new T.CanvasTexture(glowCanvas);
- stationFrontage(scene);
+ if(!byeongjeom){stationFrontage(scene);sibeomJunction(scene);}
  const stream=streamCity(scene,data,texture);
  const network=makeDriveNetwork(data,navigation.names,geo);
  network.tourArea=new Uint8Array(network.points.length);
  for(const [first,n] of data.green.nodes)network.tourArea.fill(1,first,first+n);
- const spawn=[127.09618600454571,37.19678043448666],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
+ const compareJunction=!byeongjeom&&new URLSearchParams(location.search).get('view')==='junction';
+ const spawn=byeongjeom?data.spawn:compareJunction?geo([172,345]):[127.09618600454571,37.19678043448666],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
- const updateTraffic=stationTraffic(scene,network,data.points,records,startNode);
+ const updateTraffic=stationTraffic(scene,network,data.points,records,startNode,byeongjeom?local(spawn):[0,0]);
  let clock=0;
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  const animateCar=animateSportsCar(car);
@@ -559,6 +576,7 @@ async function start(){
  let notice=0;
  $('reset').onclick=()=>{driver.heading=0;driver.place(spawn);snapCamera=true;};
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
+ if(compareJunction){cockpit=true;$('instruments').hidden=false;$('view').textContent='위에서 보기';}
  $('view').onclick=()=>{
   const nextOverview=cockpit;
   cockpit=!cockpit&&!overview;overview=nextOverview;
@@ -566,7 +584,7 @@ async function start(){
   $('view').textContent=cockpit?'위에서 보기':overview?'차량 뒤':'운전석';
  };
  $('destination').addEventListener('change',()=>document.activeElement.blur());
- const drawNav=initNavigation(data,navigation.names,network,driver,local,imagery?.canvas);
+ const drawNav=initNavigation(data,navigation.names,network,driver,local,imagery?.canvas,imagery?.bounds,data.destinations);
  const limit=$('speed-limit');
  try{
   const saved=localStorage.getItem('dongtan-speed-limit');
@@ -583,7 +601,7 @@ async function start(){
  let gear=1,rpm=850;
  let cruise=false;
  function setCruise(on){cruise=on;$('cruise').setAttribute('aria-pressed',String(on));$('cruise').textContent=on?'정속 해제':'정속 주행';}
- const tourKey='dongtan-fresh-nodes-v1-'+network.points.length+'-'+network.edges.length;
+ const tourKey=(byeongjeom?'byeongjeom':'dongtan')+'-fresh-nodes-v1-'+network.points.length+'-'+network.edges.length;
  function mergeTourHistory(value){
   const ids=JSON.parse(value||'[]');
   if(!Array.isArray(ids))return;
@@ -647,7 +665,7 @@ async function start(){
    if(driver.blocked)break;
   }
   if(driver.tourRelocated){
-   driver.tourRelocated=false;snapCamera=true;notice=t+1800;$('msg').hidden=false;$('msg').textContent='동탄의 미방문 도로에서 새 탐방을 시작합니다.';
+   driver.tourRelocated=false;snapCamera=true;notice=t+1800;$('msg').hidden=false;$('msg').textContent=regionName+'의 미방문 도로에서 새 탐방을 시작합니다.';
    traffic=null;
   }
   if(t>nextSave){nextSave=t+5000;saveTour();}
@@ -662,7 +680,7 @@ async function start(){
    if(cruise)setCruise(false);
    const exhausted=driver.touring;
    if(exhausted)setTour(false);
-   notice=t+3500;$('msg').hidden=false;$('msg').textContent=exhausted?'이미 지난 지점을 거치지 않고 출발할 새 구간이 없어요.':'연결된 진행 차도가 끝났어요. 동탄역에서 다시 출발할 수 있어요.';
+   notice=t+3500;$('msg').hidden=false;$('msg').textContent=exhausted?'이미 지난 지점을 거치지 않고 출발할 새 구간이 없어요.':'연결된 진행 차도가 끝났어요. 출발 지점에서 다시 출발할 수 있어요.';
   }
   const [x,z]=local(driver.point),dx=Math.sin(driver.heading),dz=-Math.cos(driver.heading);
   positionTerrain?.(x,z);
@@ -709,4 +727,4 @@ async function start(){
  }
  requestAnimationFrame(frame);
 }
-start().catch(error=>{$('msg').textContent='동탄 3D 장면을 열지 못했어요. '+error.message;});
+start().catch(error=>{$('msg').textContent=regionName+' 3D 장면을 열지 못했어요. '+error.message;});
