@@ -78,15 +78,28 @@ for r in matches:
 segments.sort(key=lambda r:((r[2]*2654435761)%4294967296,r[-1]))
 chosen=build+segments[:10000-len(build)]
 assert len(chosen)==len({(r[0],r[1],r[-1]) for r in chosen})==10000
-data={'building':[[r[1],r[7]] for r in build],
+release='dongtan-district-design'
+if '--new-streets' in sys.argv[2:]:
+    from zipfile import ZipFile
+    from io import TextIOWrapper
+    with ZipFile(root/'docs/dongtan-district-design.zip') as old:
+        with old.open('dongtan-district-design.csv') as buf:
+            previous={int(r['osm_way']) for r in csv.DictReader(TextIOWrapper(buf,encoding='utf-8-sig')) if r['type']=='road'}
+    fresh=[r for r in segments if r[2] not in previous]
+    fresh.sort(key=lambda r:(not bool(r[8]),not bool(r[4]),(r[2]*2654435761)%4294967296,r[-1]))
+    chosen=fresh[:1000]
+    assert len({(r[1],r[-1]) for r in chosen})==1000
+    build=[]
+    release='dongtan-new-streets'
+data={'building' :[[r[1],r[7]] for r in build],
       'road':[[r[1],r[-1],r[7],r[8]] for r in chosen if r[0]=='road']}
-(root/'data/dongtan-district-design.json.gz').write_bytes(gzip.compress(json.dumps(data,separators=(',',':')).encode(),mtime=0))
+(root/'data'/f'{release}.json.gz').write_bytes(gzip.compress(json.dumps(data,separators=(',',':')).encode(),mtime=0))
 from io import StringIO
 from zipfile import ZipFile,ZIP_DEFLATED,ZipInfo
 out=StringIO(newline='')
 w=csv.writer(out);w.writerow(['type','game_index','osm_way','mapped_type','mapped_name','longitude','latitude','design','mapped_lanes','segment','source'])
 for r in chosen:
     w.writerow([*r,'https://www.openstreetmap.org/way/'+str(r[2])])
-with ZipFile(root/'docs/dongtan-district-design.zip','w') as archive:
-    archive.writestr(ZipInfo('dongtan-district-design.csv'),out.getvalue().encode('utf-8-sig'),compress_type=ZIP_DEFLATED)
+with ZipFile(root/'docs'/f'{release}.zip','w') as archive:
+    archive.writestr(ZipInfo(release+'.csv'),out.getvalue().encode('utf-8-sig'),compress_type=ZIP_DEFLATED)
 print('Selected',collections.Counter(r[7] for r in chosen),len(set(r[2] for r in chosen if r[0]=='road')),'road ways')

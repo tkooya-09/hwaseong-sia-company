@@ -55,26 +55,53 @@ export class DongtanCar extends MapDriver {
     if(this.reverse){this.halt();this.pedals(.001,0,true,false,false,false,false);}
     this.requestTurn(0);
     this.visits??=new Map();
-    // Only enter a one-way branch if it has a legal return path to this circuit.
-    const incoming=this.roads.points.map(()=>[]);
-    for(const e of this.roads.edges){
-      if(e.forward)incoming[e.b].push(e.a);
-      if(e.backward)incoming[e.a].push(e.b);
+    this.visitedNodes??=new Set();
+    if(!this.tourNodes){
+      const coordinates=new Map();
+      this.tourNodes=this.roads.points.map((point,i)=>{
+        const key=point.join(',');
+        if(!coordinates.has(key))coordinates.set(key,i);
+        return coordinates.get(key);
+      });
     }
-    const e=this.position.edge,origin=this.sign>0?e.b:e.a;
-    this.returnable=new Set([origin]);
-    const queue=[origin];
-    for(let i=0;i<queue.length;i++)for(const from of incoming[queue[i]]){
-      if(!this.returnable.has(from)){this.returnable.add(from);queue.push(from);}
-    }
+    const {edge}=this.position;
     this.touring=true;
-    this.visits.set(e,(this.visits.get(e)||0)+1);
+    if(this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b]))return this.newTourStart();
+    this.markTourEdge(edge);
+    return true;
+  }
+  markTourEdge(edge){
+    this.visits.set(edge,1);
+    this.visitedNodes.add(this.tourNodes[edge.a]);
+    this.visitedNodes.add(this.tourNodes[edge.b]);
+  }
+  newTourStart(){
+    // Start a separate leg instead of driving back through an explored junction.
+    let best=null,nearest=Infinity;
+    const [lng,lat]=this.point,cos=Math.cos(lat*Math.PI/180);
+    for(const edge of this.roads.edges){
+      if(this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b]))continue;
+      const p=this.roads.points[edge.forward?edge.a:edge.b];
+      const d=((p[0]-lng)*cos)**2+(p[1]-lat)**2;
+      if(d<nearest){nearest=d;best=edge;}
+    }
+    this.halt();
+    if(!best){this.blocked=true;return false;}
+    this.sign=best.forward?1:-1;
+    this.position={edge:best,t:this.sign>0?0:1};
+    this.heading=best.heading+(this.sign<0?Math.PI:0);
+    this.point=this.roads.point(best,this.position.t);
+    this.lastCorner=null;this.offset=0;this.steer=0;this.reverse=false;
+    this.requestTurn(0);this.signalGap=Infinity;this.blocked=false;
+    this.markTourEdge(best);this.tourRelocated=true;
+    return true;
   }
   tourExit(exits,heading){
-    const safe=exits.filter(e=>this.returnable.has(e.next));
-    if(!safe.length)return null;
-    const least=Math.min(...safe.map(e=>this.visits.get(e.edge)||0));
-    return super.choose(safe.filter(e=>(this.visits.get(e.edge)||0)===least),heading);
+    const fresh=exits.filter(option=>!this.visitedNodes.has(this.tourNodes[option.next]));
+    if(fresh.length<2)return fresh[0]||null;
+    const onward=fresh.filter(option=>this.roads.outgoing[option.next].some(
+      next=>next.edge!==option.edge&&!this.visitedNodes.has(this.tourNodes[next.next])));
+    return super.choose(onward.length?onward:fresh,heading);
   }
   tourLimit(){
     let {edge,t}=this.position,sign=this.sign,ahead=0;
@@ -92,7 +119,11 @@ export class DongtanCar extends MapDriver {
     return 200;
   }
   choose(exits,heading){
-    if(this.touring)return this.tourExit(exits,heading);
+    if(this.touring){
+      const next=this.tourExit(exits,heading);
+      if(next)this.markTourEdge(next.edge);
+      return next;
+    }
     if(this.pendingTurn){
       const next=this.findBranch(exits,this.heading,this.pendingTurn);
       if(next){
@@ -163,10 +194,10 @@ export class DongtanCar extends MapDriver {
     const signalLimit=Math.min(Math.sqrt(2*3*gap),dt>0?gap/dt:Infinity);
     const oldSign=this.sign;
     super.drive(dt,[stop?0:steer,throttle?1:0],boost,0,stop,
-      {returnAtDeadEnd:!this.reverse,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
+      {returnAtDeadEnd:!this.reverse&&!this.touring,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
        acceleration:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
     const current=this.position.edge;
-    if(this.touring&&current!==edge)this.visits.set(current,(this.visits.get(current)||0)+1);
+    if(this.touring&&this.blocked){this.newTourStart();return;}
     if(current!==edge)this.lastCorner=this.corner(edge,oldSign,current,this.sign);
     if(oldSign!==this.sign && current===edge)this.lastCorner=null;
     const pose=!this.reverse&&this.bendPose(current,steer);

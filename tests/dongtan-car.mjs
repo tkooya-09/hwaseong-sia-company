@@ -94,6 +94,12 @@ assert(!approach.pendingTurn && approach.point[0]<127.09615);
 for(let n=0;n<26;n++)assert(!(phase(n,0)==='green'&&phase(n,1)==='green'));
 console.log('Station red stops at line, preserves left turn and clears on green; conflicting axes never both green.');
 const explorer=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
+const originalMark=explorer.markTourEdge.bind(explorer),entered=new Set();
+explorer.markTourEdge=function(edge){
+ assert(!entered.has(edge),'auto tour re-entered a segment');
+ assert(!this.visitedNodes.has(this.tourNodes[edge.a]) || !this.visitedNodes.has(this.tourNodes[edge.b]),'both endpoints already explored');
+ entered.add(edge);originalMark(edge);
+};
 explorer.beginTour();explorer.speedLimitKmh=200;
 let peak=0;
 for(let i=0;i<18000;i++){
@@ -116,3 +122,14 @@ for(let i=0;i<1600;i++){
 }
 assert(Math.abs(straightPeak-200)<.01);
 console.log('Long straight auto tour reaches 200 km/h.');
+
+const savedNodes=new Set(explorer.visitedNodes);
+const resumed=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
+resumed.visitedNodes=new Set(savedNodes);
+assert(resumed.beginTour());
+assert(!savedNodes.has(resumed.tourNodes[resumed.position.edge.a]));
+assert(!savedNodes.has(resumed.tourNodes[resumed.position.edge.b]));
+fastTour.position.t=1;
+fastTour.pedals(.05,0,true,false,false,false,false);
+assert(fastTour.blocked && fastTour.speed===0 && fastTour.sign===1);
+console.log('No repeated segments, no revisited destinations, fresh start after restore, no dead-end U-turn.');

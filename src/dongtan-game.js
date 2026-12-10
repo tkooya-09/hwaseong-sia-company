@@ -1,7 +1,7 @@
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=tour-200';
+import {DongtanCar} from './dongtan-car.js?v=fresh-tour';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js';
@@ -233,7 +233,7 @@ function city(scene,data,texture){
   const atlas=new T.CanvasTexture(cvs);atlas.colorSpace=T.SRGBColorSpace;atlas.userData.owned=true;
   mesh(scene,faces,{map:atlas});
  }
- for(const [direction,nodes,width,lanes,style,phase] of data.roads){
+ for(const [direction,nodes,width,lanes,style,phase,newStreet] of data.roads){
   const surfaceColor=style?new T.Color(streetFinishes[style]):asphalt;
   for(let j=1;j<nodes.length;j++){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
@@ -281,6 +281,10 @@ function city(scene,data,texture){
     }
    }
    strip(width/2,.13,surfaceColor);
+   if(newStreet && pathEnd>pathStart){
+    // Flush asphalt seams along both margins follow the mapped segment.
+    for(const side of [-1,1])strip(.10,.162,new T.Color('#777c79'),pathStart,pathEnd,side*(width/2-.32));
+   }
    for(const id of [nodes[j-1],nodes[j]])roadNodes.set(id,Math.max(width,roadNodes.get(id)||0));
    if(len>6 && (data.crossings.has(a.join(','))||data.crossings.has(b.join(',')))){
     const start=data.crossings.has(a.join(','))?0:len-1.8;
@@ -367,7 +371,7 @@ function streamCity(scene,data,texture){
   for(let i=1;i<nodes.length;i++){
    const a=data.points[nodes[i-1]],b=data.points[nodes[i]];
    const design=segments?.get(i-1);
-   block(a).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes||design?.lanes,design?.style,design?phase:0]);
+   block(a).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes||design?.lanes,design?.style,design?phase:0,design?.newStreet]);
    phase+=Math.hypot(b[0]-a[0],b[1]-a[1]);
   }
  }
@@ -415,13 +419,15 @@ async function start(){
  if(frontages.ok){
   for(const [index,face,style] of await frontages.json())data.buildings[index][4]=[face,style];
  }
- const districtResponse=await fetch('./data/dongtan-district-design.json.gz');
- if(districtResponse.ok){
-  const district=await new Response(districtResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();
-  for(const [i,style] of district.building)data.buildings[i][5]=style;
-  for(const [i,segment,style,lanes] of district.road){
-   const r=data.roads[i];
-   (r[5]??=new Map()).set(segment,{style,lanes});
+ for(const dataset of ['dongtan-district-design','dongtan-new-streets']){
+  const districtResponse=await fetch('./data/'+dataset+'.json.gz');
+  if(districtResponse.ok){
+   const district=await new Response(districtResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();
+   for(const [i,style] of district.building)data.buildings[i][5]=style;
+   for(const [i,segment,style,lanes] of district.road){
+    const r=data.roads[i];
+    (r[5]??=new Map()).set(segment,{style,lanes,newStreet:dataset==='dongtan-new-streets'});
+   }
   }
  }
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
@@ -504,14 +510,29 @@ async function start(){
  let gear=1,rpm=850;
  let cruise=false;
  function setCruise(on){cruise=on;$('cruise').setAttribute('aria-pressed',String(on));$('cruise').textContent=on?'정속 해제':'정속 주행';}
+ const tourKey='dongtan-fresh-nodes-v1-'+network.points.length+'-'+network.edges.length;
+ try{
+  const ids=JSON.parse(localStorage.getItem(tourKey)||'[]');
+  if(Array.isArray(ids))driver.visitedNodes=new Set(ids.filter(id=>Number.isInteger(id)&&id>=0&&id<network.points.length));
+ }catch{}
+ let savedCount=driver.visitedNodes?.size||0,nextSave=0;
+ function saveTour(){
+  if(!driver.visitedNodes||driver.visitedNodes.size===savedCount)return;
+  try{localStorage.setItem(tourKey,JSON.stringify([...driver.visitedNodes]));savedCount=driver.visitedNodes.size;}catch{}
+ }
+ addEventListener('pagehide',saveTour);
  let savedLimit=limit.value;
  function setTour(on){
   if(on===Boolean(driver.touring))return;
   if(on){
-   savedLimit=limit.value;setCruise(false);driver.beginTour();limit.value='200';
+   savedLimit=limit.value;setCruise(false);
+   if(!driver.beginTour()){
+    driver.touring=false;notice=performance.now()+4500;$('msg').hidden=false;$('msg').textContent='이미 지난 지점을 거치지 않고 출발할 새 구간이 없어요.';return;
+   }
+   limit.value='200';
    const dest=$('destination');dest.value='';dest.dispatchEvent(new Event('change'));
   }else{
-   driver.touring=false;driver.requestTurn(0);limit.value=savedLimit;
+   driver.touring=false;driver.requestTurn(0);limit.value=savedLimit;saveTour();
   }
   driver.speedLimitKmh=Number(limit.value);
   $('tour').setAttribute('aria-pressed',String(on));
@@ -543,6 +564,11 @@ async function start(){
    driver.pedals(dt,steering,held('w')||cruise||driver.touring,held('s'),held('brake'),held('shift'),cruise);
    if(driver.blocked)break;
   }
+  if(driver.tourRelocated){
+   driver.tourRelocated=false;snapCamera=true;notice=t+1800;$('msg').hidden=false;$('msg').textContent='가까운 미방문 도로에서 새 탐방을 시작합니다.';
+   traffic=null;
+  }
+  if(t>nextSave){nextSave=t+5000;saveTour();}
   prev=t;
   const badge=$('traffic-state');badge.hidden=!traffic;
   if(traffic){
@@ -552,8 +578,9 @@ async function start(){
   if(driver.gearMessage){notice=t+1000;$('msg').hidden=false;$('msg').textContent=driver.gearMessage;}
   if(driver.blocked && (held('w')||cruise||driver.touring)){
    if(cruise)setCruise(false);
-   if(driver.touring)setTour(false);
-   notice=t+1500;$('msg').hidden=false;$('msg').textContent='연결된 진행 차도가 끝났어요. 동탄역에서 다시 출발할 수 있어요.';
+   const exhausted=driver.touring;
+   if(exhausted)setTour(false);
+   notice=t+3500;$('msg').hidden=false;$('msg').textContent=exhausted?'이미 지난 지점을 거치지 않고 출발할 새 구간이 없어요.':'연결된 진행 차도가 끝났어요. 동탄역에서 다시 출발할 수 있어요.';
   }
   const [x,z]=local(driver.point),dx=Math.sin(driver.heading),dz=-Math.cos(driver.heading);
   stream(x,z);
