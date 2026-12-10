@@ -17,26 +17,30 @@ function quad(b,c,a,d,e,f,uv=[[0,0],[1,0],[1,1],[0,1]]){
 }
 function surface(b,ring,h,c){
  const pts=ring.map(p=>new T.Vector2(...p)), start=b.pos.length/3;
- for(const [x,z] of ring)vertex(b,x,h,z,0,0,c);
+ for(const [x,z] of ring)vertex(b,x,h,z,x/4,z/4,c);
  for(const [a,d,e] of T.ShapeUtils.triangulateShape(pts,[]))b.index.push(start+a,start+e,start+d);
 }
-function mesh(scene,b,map){
+function mesh(scene,b,options={},casts=false){
+ if(!b.index.length)return;
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setAttribute('color',new T.Float32BufferAttribute(b.color,3));g.setIndex(b.index);g.computeVertexNormals();
- scene.add(new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,map:map||null,side:T.DoubleSide})));
+ const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));
+ obj.castShadow=casts;obj.receiveShadow=true;scene.add(obj);
 }
-function facade(){
- const c=document.createElement('canvas');c.width=128;c.height=96;
- const g=c.getContext('2d');g.fillStyle='#ece8dc';g.fillRect(0,0,128,96);
- g.fillStyle='#c2c0b7';g.fillRect(0,89,128,7);
- for(const x of [10,72]){
- const glass=g.createLinearGradient(0,10,0,76);glass.addColorStop(0,'#759aa9');glass.addColorStop(.55,'#bed6dc');glass.addColorStop(1,'#536e7a');
- g.fillStyle='#646d72';g.fillRect(x,12,45,59);g.fillStyle=glass;g.fillRect(x+3,15,39,50);g.fillStyle='#e6e6dc';g.fillRect(x+21,15,3,50);g.fillRect(x-2,70,49,5);}
- const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;return tex;
+async function photoMaterials(renderer){
+ const loader=new T.TextureLoader(), maps={};
+ await Promise.all(['road','grain','concrete','facade','window-roughness','tree','sky'].map(async name=>{
+  const texture=await loader.loadAsync('./assets/dongtan/'+name+'.webp');
+  if(!['grain','window-roughness'].includes(name))texture.colorSpace=T.SRGBColorSpace;
+  texture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
+  if(name==='sky')texture.mapping=T.EquirectangularReflectionMapping;
+  else if(name!=='tree')texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  maps[name]=texture;
+ }));return maps;
 }
 function city(scene,data,texture){
- const wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[];
- const asphalt=new T.Color('#454e56'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df');
+ const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[];
+ const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df');
  for(const ring of data.parks)surface(flat,ring,.015,new T.Color('#86a875'));
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h]] of data.buildings.entries()){
@@ -44,7 +48,7 @@ function city(scene,data,texture){
   surface(flat,ring,h,new T.Color('#b0b8b6'));
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
-   quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[n,0],[n,levels],[0,levels]]);
+   quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[n/2,0],[n/2,levels/4],[0,levels/4]]);
   }
  }
  for(const [,nodes,width] of data.roads){
@@ -53,7 +57,8 @@ function city(scene,data,texture){
    const nx=-dz/len,nz=dx/len;
    function strip(r,h,color,start=0,end=len,offset=0){
     const pt=(t,w)=>[a[0]+dx*t/len+nx*(w+offset),h,a[1]+dz*t/len+nz*(w+offset)];
-    quad(road,color,pt(start,-r),pt(start,r),pt(end,r),pt(end,-r));
+    const corners=[pt(start,-r),pt(start,r),pt(end,r),pt(end,-r)];
+    quad(color===asphalt?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
    }
    if(width>=9 && len>=20){
     for(let t=12;t<len-5;t+=33){
@@ -61,33 +66,45 @@ function city(scene,data,texture){
      trees.push([x+nx*r,z+nz*r]);lamps.push([x-nx*r,z-nz*r,nx,nz]);
     }
    }
-   strip(width/2+1.6,.08,pave);strip(width/2,.13,asphalt);
+   // A raised curb and narrow gutter separate each sidewalk from the driving surface.
+   for(const side of [-1,1]){
+    strip(.8,.28,pave,0,len,side*(width/2+.8));
+    strip(.12,.17,pave,0,len,side*(width/2-.12));
+    const w=side*width/2;
+    quad(sidewalk,pave,[a[0]+nx*w,.13,a[1]+nz*w],[b[0]+nx*w,.13,b[1]+nz*w],[b[0]+nx*w,.28,b[1]+nz*w],[a[0]+nx*w,.28,a[1]+nz*w]);
+   }
+   strip(width/2,.13,asphalt);
    for(const id of [nodes[j-1],nodes[j]])roadNodes.set(id,Math.max(width,roadNodes.get(id)||0));
    if(width>=9){strip(.10,.18,yellow);for(let t=4;t<len-3;t+=12)strip(.09,.19,white,t,Math.min(t+4,len),width*.26);}
   }
  }
  for(const [id,width] of roadNodes){
   const [x,z]=data.points[id];const ring=Array.from({length:10},(_,i)=>[x+Math.cos(i*Math.PI/5)*width/2,z+Math.sin(i*Math.PI/5)*width/2]);
-  surface(road,ring,.15,asphalt);
+  surface(pavement,ring,.15,asphalt);
  }
- mesh(scene,flat);mesh(scene,wall,texture);mesh(scene,road);
+ mesh(scene,flat);mesh(scene,wall,{map:texture.facade,roughnessMap:texture['window-roughness'],roughness:1,metalness:.18},true);
+ mesh(scene,sidewalk,{map:texture.concrete});
+ mesh(scene,pavement,{map:texture.road,normalMap:texture.grain,normalScale:new T.Vector2(.64,.64)});mesh(scene,road);
  const obj=new T.Object3D();
- function instances(items,geometry,color,transform){
+ function instances(items,geometry,color,transform,options={}){
   if(!items.length){geometry.dispose();return;}
-  const group=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({color}),items.length);
+  const group=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({color,...options}),items.length);
   for(const [i,item] of items.entries()){
    obj.rotation.set(0,0,0);obj.scale.set(1,1,1);transform(item,i,obj);obj.updateMatrix();group.setMatrixAt(i,obj.matrix);
   }
-  scene.add(group);
+  group.castShadow=true;group.receiveShadow=true;scene.add(group);
  }
- instances(trees,new T.CylinderGeometry(.14,.21,3.2,7),0x76644e,([x,z],i,o)=>o.position.set(x,1.6,z));
- instances(trees,new T.IcosahedronGeometry(1,1),0x588150,([x,z],i,o)=>{o.position.set(x,4.1,z);o.scale.set(2.1,2.5+(i%3)*.2,1.8);o.rotation.y=x;});
+ for(const angle of [0,Math.PI/3,Math.PI*2/3]){
+  instances(trees,new T.PlaneGeometry(1,1),0xffffff,([x,z],i,o)=>{
+   const h=7+Math.abs(x%4)*.42;o.position.set(x,h/2,z);o.scale.set(h*.75,h,1);o.rotation.y=angle+Math.sin(z);
+  },{map:texture.tree,alphaTest:.44,side:T.DoubleSide});
+ }
  instances(lamps,new T.CylinderGeometry(.08,.14,7,6),0x66747a,([x,z],i,o)=>o.position.set(x,3.5,z));
  instances(lamps,new T.BoxGeometry(.48,.19,2.1),0xc4c8bc,([x,z,nx,nz],i,o)=>{o.position.set(x+nx*.85,7,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);});
 }
 // Keep only nearby blocks on the GPU, sharing one facade atlas across the district.
-function streamCity(scene,data){
- const blocks=new Map(),loaded=new Map(),size=440,texture=facade();
+function streamCity(scene,data,texture){
+ const blocks=new Map(),loaded=new Map(),size=440;
  function block([x,z]){
   const key=Math.floor(x/size)+','+Math.floor(z/size);
   if(!blocks.has(key))blocks.set(key,{points:data.points,roads:[],buildings:[],parks:[],water:[]});
@@ -121,15 +138,20 @@ function streamCity(scene,data){
 async function start(){
  const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;
- const scene=new T.Scene();scene.background=new T.Color('#b9dbea');scene.fog=new T.FogExp2('#c8dfe6',.0012);
- scene.add(new T.HemisphereLight(0xfffaf0,0xa4ac93,1.8));
- const sun=new T.DirectionalLight(0xffe4bb,2.0);sun.position.set(-300,480,190);scene.add(sun);
- const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+ const texture=await photoMaterials(renderer);
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+ const scene=new T.Scene();scene.background=texture.sky;scene.environment=texture.sky;scene.fog=new T.FogExp2('#c2cfda',.00083);
+ scene.add(new T.HemisphereLight(0xfffaf0,0x8b8c7d,.92));
+ const sun=new T.DirectionalLight(0xffe4bb,2.0);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:480});sun.shadow.camera.updateProjectionMatrix();
+ sun.shadow.bias=-.00025;sun.shadow.normalBias=.09;scene.add(sun,sun.target);
+ const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
  const response=await fetch('./data/dongtan-game.gz');if(!response.ok)throw Error('지도 데이터');
- const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();const stream=streamCity(scene,data);
+ const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();const stream=streamCity(scene,data,texture);
  const network=new RoadNetwork({points:data.points.map(geo),ways:data.roads.filter(r=>r[3])});
  const spawn=[127.097,37.2],driver=new MapDriver(spawn,null,network);if(!driver.position)throw Error('출발 차도');
- const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;scene.add(car);
+ const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}resize();addEventListener('resize',resize);
  for(const button of document.querySelectorAll('[data-key]')){
@@ -152,8 +174,11 @@ async function start(){
   const held=k=>keys.has(k)||Array.from(touches.values()).includes(k);
   driver.drive((t-prev)/1000,[Number(held('d'))-Number(held('a')),Number(held('w'))],held('shift'),0,held('s'));prev=t;
   const [x,z]=local(driver.point),dx=Math.sin(driver.heading),dz=-Math.cos(driver.heading);
-  stream(x,z);car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-driver.heading;
+  stream(x,z);
+  const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
+  car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-driver.heading;
   camera.position.set(x-dx*(cockpit?-1:13),cockpit?1.6:6.8,z-dz*(cockpit?-1:13));camera.lookAt(x+dx*18,cockpit?1.5:1.8,z+dz*18);
+  $('street-photo').href='https://map.kakao.com/link/roadview/'+driver.point[1].toFixed(6)+','+driver.point[0].toFixed(6);
   $('speed').textContent=Math.round(driver.speed*3.6)+' km/h';
   mini.drawImage(atlas,mapPx(x)-34,mapPx(z)-34,68,68,0,0,200,200);mini.save();mini.translate(100,100);mini.rotate(driver.heading);mini.beginPath();mini.moveTo(0,-14);mini.lineTo(9,10);mini.lineTo(-9,10);mini.closePath();mini.fillStyle='#e84132';mini.fill();mini.restore();
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(scene,camera);requestAnimationFrame(frame);
