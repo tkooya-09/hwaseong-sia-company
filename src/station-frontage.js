@@ -1,3 +1,4 @@
+import {details} from './station-details.js';
 import * as T from './game/three.module.js';
 
 // Metres in the district frame, rounded from OSM station entrance/platform nodes.
@@ -19,6 +20,38 @@ export function stationFrontage(scene){
  function group(x,z,yaw=0){
   const g=new T.Group();g.position.set(x,.28,z);g.rotation.y=yaw;scene.add(g);return g;
  }
+ const palette={
+  limestone:'#d8d4c9',ivory:'#e7e4d8',coal:'#253034',sandstone:'#bcb3a0',basalt:'#686d6a',bronze:'#81786a',
+  zinc:'#a7adae',mist:'#a7bec4',brass:'#bb9c63',aqua:'#81a4ab',charcoal:'#36454b',teal:'#446a70',graphite:'#40484b',
+  pearl:'#fff1ce',sand:'#cecabf',grey:'#9c9d97',ochre:'#dfa944',amber:'#f1bf55',stone:'#abb1ae',navy:'#294853',
+  steel:'#54666c',wood:'#a77348',honey:'#c59463',bark:'#654c3a',moss:'#516e43',sage:'#95a96b',mauve:'#a16c91',blush:'#d8a1a9',straw:'#aeab70'
+ };
+ function graphic(g,x,y,z,w,h,kind){
+  const c=document.createElement('canvas');c.width=512;c.height=256;
+  const ctx=c.getContext('2d');ctx.fillStyle=kind==='screen'?'#244745':'#ece8db';ctx.fillRect(0,0,512,256);
+  if(kind==='screen'){
+   for(let j=0;j<11;j++){
+    ctx.strokeStyle=['#338e9d','#8abf60','#5d6ab6','#e4ba54','#a54c82'][j%5];ctx.lineWidth=19;
+    ctx.beginPath();ctx.moveTo(-20,18+j*24);ctx.bezierCurveTo(190,240-j*7,260,-90+j*10,545,j*28);ctx.stroke();
+   }
+  }else{
+   ctx.fillStyle='#235660';ctx.fillRect(0,0,512,63);ctx.fillStyle='white';ctx.font='bold 38px system-ui';ctx.fillText('승차 안내',24,45);
+   ctx.fillStyle='#667778';for(let j=0;j<4;j++)ctx.fillRect(42,90+j*37,415-j*41,5);
+  }
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+  const plane=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
+  plane.position.set(x,y,z);g.add(plane);
+ }
+ function decorate(g,kit){
+  for(const [,x,y,z,w,h,d,color,form] of details[kit]){
+   if(color==='screen'||color==='timetable')graphic(g,x,y,z+d/2,w,h,color);
+   else solid(g,x,y,z,w,h,d,palette[color],form==='leaf'?shrub:unit);
+  }
+ }
+ // East is +x, south is +z. West frontage faces the station road.
+ for(const [kit,z] of [['stone',-74],['atrium',-54],['media',-36]])decorate(group(-39.4,z,-Math.PI/2),kit);
+ decorate(group(-31,-5,.19), 'door');
+ for(const z of [-68,-50,-27])decorate(group(-52,z),'walk');
  const steel='#435860',stone='#a8aaa1',wood='#a77348';
  function board(g,top,bottom,w,h,y,background,accent,bothSides=true){
   const c=document.createElement('canvas');c.width=768;c.height=256;
@@ -36,6 +69,7 @@ export function stationFrontage(scene){
  }
  for(const [n,x,z] of exits){
   const g=group(x,z);
+  decorate(g,'exit');
   solid(g,0,1.7,0,.25,3.4,.24,steel);
   board(g,'동탄역','출구  '+n,3.35,1.38,3.65,'#1c3842','#ffda61');
  }
@@ -44,6 +78,7 @@ export function stationFrontage(scene){
  solid(guide,0,3.65,0,.26,7.3,.26,steel);
  solid(guide,-4.25,7.15,0,8.5,.22,.22,steel);
  const approachPanel=group(-71.5,310);
+ decorate(approachPanel,'guide');
  board(approachPanel,'동탄역  ↑','1·2·3·4번 출구',6.5,2.2,6.3,'#185542','#d5f2df',false);
 
  function bench(g,x,z){
@@ -53,7 +88,8 @@ export function stationFrontage(scene){
  }
  for(const [name,x,z,side] of stops){
   // Put the shelter on the waiting side of the mapped boarding point.
-  const g=group(x+side*1.9,z,side>0?-Math.PI/2:Math.PI/2);
+  const g=group(x+side*(side>0?12:2.1),z,side>0?-Math.PI/2:Math.PI/2);
+  decorate(g,'stop');decorate(g,'seat');
   for(const k of [-2.15,2.15])solid(g,k,1.29,-.66,.12,2.58,.12,steel);
   solid(g,0,2.62,0,4.8,.19,1.82,'#426775');
   const glass=new T.Mesh(new T.BoxGeometry(4.25,1.76,.045),new T.MeshStandardMaterial({color:'#98c7cb',transparent:true,opacity:.38,depthWrite:false}));
@@ -64,6 +100,7 @@ export function stationFrontage(scene){
  // Approximate planters on the mall frontage. Individual planting beds are not mapped.
  for(const z of [-62,-38,-17]){
   const g=group(-49,z,Math.PI/2);
+  decorate(g,'garden');
   solid(g,0,.23,0,4.6,.46,1.24,stone);solid(g,0,.48,0,4.38,.07,1.05,'#574739');
   for(let i=0;i<6;i++)solid(g,-1.78+i*.71,.79,(i%2-.5)*.16,.49,.37+(i%3)*.07,.46,i%2?'#55784c':'#759055',shrub);
  }

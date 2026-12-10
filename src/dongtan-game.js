@@ -1,7 +1,7 @@
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=explore-100';
-import {stationFrontage} from './station-frontage.js';
+import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=station-exits-1';
 
@@ -471,6 +471,7 @@ async function start(){
   $('tour').setAttribute('aria-pressed',String(on));
   $('tour').textContent=on?'탐방 종료':'코리요 자동 탐방';
  }
+ $('tour-rate').onchange=()=>$('tour-rate').blur();
  $('tour').onclick=()=>setTour(!driver.touring);
  $('cruise').onclick=()=>{setTour(false);setCruise(!cruise);};
  $('reset').addEventListener('click',()=>setTour(false));
@@ -486,16 +487,22 @@ async function start(){
   const dt=Math.max(.001,Math.min(.1,(t-prev)/1000));
   const startDistance=driver.distance,startYaw=driver.heading;
   const steering=Number(held('d'))-Number(held('a'));
-  clock+=dt;
-  const traffic=updateTraffic(clock,driver);
-  const waiting=traffic && traffic.color!=='green' && !driver.reverse;
-  driver.signalGap=waiting?traffic.gap:Infinity;
+  const steps=driver.touring?Number($('tour-rate').value):1;
+  let traffic,waiting;
+  for(let step=0;step<steps;step++){
+   clock+=dt;
+   traffic=updateTraffic(clock,driver);
+   waiting=traffic && traffic.color!=='green' && !driver.reverse;
+   driver.signalGap=waiting?traffic.gap:Infinity;
+   driver.pedals(dt,steering,held('w')||cruise||driver.touring,held('s'),held('brake'),held('shift'),cruise);
+   if(driver.blocked)break;
+  }
+  prev=t;
   const badge=$('traffic-state');badge.hidden=!traffic;
   if(traffic){
    badge.dataset.color=traffic.color;
    badge.textContent=traffic.color==='green'?'● 진행':traffic.color==='amber'?'● 황색 · 감속':traffic.gap<.25?'● 적색 · 신호 대기':'● 적색 · 정지선 '+Math.ceil(traffic.gap)+' m';
   }
-  driver.pedals(dt,steering,held('w')||cruise||driver.touring,held('s'),held('brake'),held('shift'),cruise);prev=t;
   if(driver.gearMessage){notice=t+1000;$('msg').hidden=false;$('msg').textContent=driver.gearMessage;}
   if(driver.blocked && (held('w')||cruise||driver.touring)){
    if(cruise)setCruise(false);
