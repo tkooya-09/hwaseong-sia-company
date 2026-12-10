@@ -93,9 +93,13 @@ for(let n=0;n<140;n++)driveAt(27);
 assert(!approach.pendingTurn && approach.point[0]<127.09615);
 for(let n=0;n<26;n++)assert(!(phase(n,0)==='green'&&phase(n,1)==='green'));
 console.log('Station red stops at line, preserves left turn and clears on green; conflicting axes never both green.');
+const green=JSON.parse(gunzipSync(readFileSync(new URL('../data/dongtan-green.json.gz',import.meta.url))));
+station.tourArea=new Uint8Array(station.points.length);
+for(const [first,count] of green.nodes)station.tourArea.fill(1,first,first+count);
 const explorer=new DongtanCar([127.09618600454571,37.19678043448666],null,station);
 const originalMark=explorer.markTourEdge.bind(explorer),entered=new Set();
 explorer.markTourEdge=function(edge){
+ assert(station.tourArea[edge.a] && station.tourArea[edge.b]);
  assert(!entered.has(edge),'auto tour re-entered a segment');
  assert(!this.visitedNodes.has(this.tourNodes[edge.a]) || !this.visitedNodes.has(this.tourNodes[edge.b]),'both endpoints already explored');
  entered.add(edge);originalMark(edge);
@@ -143,3 +147,15 @@ assert(uniqueCar.usedPavement(duplicated.edges[1]));
 assert(uniqueCar.newTourStart());
 assert.equal(uniqueCar.position.edge,duplicated.edges[2]);
 console.log('Overlapping centrelines with distinct endpoints are skipped; the parallel street remains available.');
+
+const districts=makeDriveNetwork({points:[[0,0],[0,20],[30,0],[30,20],[640,10],[640,30],[500,0],[500,20]],
+ roads:[[0,[0,1],7,1],[0,[2,3],7,1],[0,[4,5],7,1],[0,[6,7],7,1]]},[],geo);
+districts.tourArea=Uint8Array.from([1,1,1,1,1,1,0,0]);
+const districtTour=new DongtanCar(geo([0,1]),null,districts);
+assert(districtTour.beginTour());
+assert(districtTour.newTourStart());
+assert.equal(districtTour.position.edge,districts.edges[2]);
+assert(districtTour.newTourStart());
+assert.equal(districtTour.position.edge,districts.edges[1]);
+assert(!districtTour.newTourStart());
+console.log('Fresh districts first; residual unvisited roads next; outside roads excluded.');

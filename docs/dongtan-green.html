@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>동탄 녹지 비교 기록</title>
+<style>body{max-width:850px;margin:auto;padding:24px;font:16px/1.6 system-ui;color:#19382e;background:#fafbf7}h1{line-height:1.18}img{width:100%;height:auto}button{font:inherit;padding:8px 16px}td,th{padding:5px 12px;text-align:left}a{color:#12654b}table{border-collapse:collapse}tr{border-bottom:1px solid #d0d9d2}</style>
+<h1>동탄 녹지 비교 기록</h1><p>동탄구 경계 안에서 원본 지도에 숲이나 초지로 기록된 면을 골랐습니다. 나무와 풀 포기의 위치·크기는 게임용 배치입니다. 도로와 건물, 수면, 이전에 추가한 보행로·자전거길 주변은 배치에서 제외했습니다.</p>
+<figure style="margin:0"><img src="dongtan-green.jpg" alt="같은 위치에서 본 변경 전과 변경 후"><figcaption>왼쪽은 변경 전, 오른쪽은 변경 후입니다.</figcaption></figure>
+<p id="total" role="status">배치 기록을 불러오는 중입니다.</p><button disabled id="download">전체 좌표 CSV 다운로드</button>
+<h2>원본 지도와 대조</h2><table><thead><tr><th>원본 도형</th><th>지도 분류</th><th>게임 배치 수</th></tr></thead><tbody id="rows"></tbody></table>
+<p>지도 데이터 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 기여자</a></p>
+<script type="module">
+const labels={wood:'수림',forest:'산림',grass:'잔디',grassland:'초지'};
+try{
+ const response=await fetch('../data/dongtan-green.json.gz');
+ if(!response.ok)throw Error();
+ const {patches}=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+ const csv=['번호,원본 도형,지도 분류,게임 경도,게임 위도,출처'];let n=0;
+ for(const [id,kind,rows] of patches){
+  const start=n,source='https://www.openstreetmap.org/way/'+id;
+  for(const [z,...runs] of rows)for(let i=0;i<runs.length;i+=2)for(let x=runs[i];x<runs[i]+runs[i+1];x++){
+   const seed=(Math.imul(x,73856093)^Math.imul(z,19349663))>>>0;
+   const east=4*x+seed%3-1,south=4*z+(seed>>>10)%3-1;
+   csv.push([++n,id,kind,(127.097+east/88600).toFixed(7),(37.2-south/111195).toFixed(7),source].join(','));
+  }
+  const row=document.querySelector('#rows').insertRow(),link=document.createElement('a');
+  link.href=source;link.textContent=id;row.insertCell().append(link);
+  row.insertCell().textContent=labels[kind]||kind;row.insertCell().textContent=(n-start).toLocaleString('ko-KR');
+ }
+ document.querySelector('#total').textContent='지도 도형 '+patches.length+'곳 · 게임 배치 '+n.toLocaleString('ko-KR')+'개';
+ const button=document.querySelector('#download');button.disabled=false;button.onclick=()=>{
+  const url=URL.createObjectURL(new Blob(['\ufeff',csv.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='dongtan-green.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ };
+}catch{document.querySelector('#total').textContent='배치 기록을 불러오지 못했습니다. 새로고침해 주세요.';}
+</script></html>

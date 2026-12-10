@@ -1,7 +1,8 @@
+import {indexGreen,drawGreen} from './dongtan-green.js';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=path-tour';
+import {DongtanCar} from './dongtan-car.js?v=green-tour';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=city-design-100';
 import {stationTraffic} from './station-traffic.js';
@@ -351,6 +352,7 @@ function city(scene,data,texture){
   }
   group.castShadow=true;group.receiveShadow=true;scene.add(group);return group;
  }
+ drawGreen(T,data,texture,instances);
  for(const angle of [0,Math.PI/3,Math.PI*2/3]){
   instances(trees,new T.PlaneGeometry(1,1),0xffffff,([x,z],i,o)=>{
    const h=7+Math.abs(x%4)*.42;o.position.set(x,h/2,z);o.scale.set(h*.75,h,1);o.rotation.y=angle+Math.sin(z);
@@ -380,9 +382,10 @@ function streamCity(scene,data,texture){
  for(const [id,count] of degree)if(count>=3)junctions.set(id,widthAt.get(id)*.52);
  function block([x,z]){
   const key=Math.floor(x/size)+','+Math.floor(z/size);
-  if(!blocks.has(key))blocks.set(key,{junctions,crossings:data.crossings,points:data.points,lamps:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
+  if(!blocks.has(key))blocks.set(key,{junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
   return blocks.get(key);
  }
+ indexGreen(data.green.patches,block);
  for(const path of data.paths)block(path[0]).paths.push(path);
  for(const [x,z] of data.lamps)block([x,z]).lamps.push([x,z,1,0]);
  for(const property of ['parks','water','buildings'])for(const item of data[property]){
@@ -455,6 +458,9 @@ async function start(){
  }
  const pathResponse=await fetch('./data/dongtan-active-paths.json.gz');
  data.paths=pathResponse.ok?await new Response(pathResponse.body.pipeThrough(new DecompressionStream('gzip'))).json():[];
+ const greenResponse=await fetch('./data/dongtan-green.json.gz');
+ if(!greenResponse.ok)throw Error('동탄 녹지 자료');
+ data.green=await new Response(greenResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
  const {lanes:laneTotals,tunnels,busways}=await (await fetch('./data/station-lanes.json')).json();
  for(const [i,lanes] of Object.entries(laneTotals)){
@@ -479,6 +485,8 @@ async function start(){
  stationFrontage(scene);
  const stream=streamCity(scene,data,texture);
  const network=makeDriveNetwork(data,navigation.names,geo);
+ network.tourArea=new Uint8Array(network.points.length);
+ for(const [first,n] of data.green.nodes)network.tourArea.fill(1,first,first+n);
  const spawn=[127.09618600454571,37.19678043448666],driver=new DongtanCar(spawn,null,network);if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const updateTraffic=stationTraffic(scene,network,data.points,records,startNode);
@@ -600,7 +608,7 @@ async function start(){
    if(driver.blocked)break;
   }
   if(driver.tourRelocated){
-   driver.tourRelocated=false;snapCamera=true;notice=t+1800;$('msg').hidden=false;$('msg').textContent='가까운 미방문 도로에서 새 탐방을 시작합니다.';
+   driver.tourRelocated=false;snapCamera=true;notice=t+1800;$('msg').hidden=false;$('msg').textContent='동탄의 미방문 도로에서 새 탐방을 시작합니다.';
    traffic=null;
   }
   if(t>nextSave){nextSave=t+5000;saveTour();}

@@ -88,6 +88,7 @@ export class DongtanCar extends MapDriver {
     this.visitedNodes??=new Set();
     if(!this.tourNodes){
       this.overlaps=overlappingEdges(this.roads);
+      this.tourBlocks=this.roads.points.map(([lng,lat])=>Math.floor((lng-127.097)*88600/440)+','+Math.floor((37.2-lat)*111195/440));
       const coordinates=new Map();
       this.tourNodes=this.roads.points.map((point,i)=>{
         const key=point.join(',');
@@ -97,9 +98,13 @@ export class DongtanCar extends MapDriver {
     }
     const {edge}=this.position;
     this.touring=true;
-    if(this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))return this.newTourStart();
+    if(!this.inTourArea(edge)||this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))return this.newTourStart();
     this.markTourEdge(edge);
     return true;
+  }
+  inTourArea(edge){
+    const area=this.roads.tourArea;
+    return !area||(area[edge.a]&&area[edge.b]);
   }
   usedPavement(edge){
     return this.overlaps.get(edge)?.some(other=>this.visitedNodes.has(this.tourNodes[other.a])&&this.visitedNodes.has(this.tourNodes[other.b]));
@@ -111,13 +116,16 @@ export class DongtanCar extends MapDriver {
   }
   newTourStart(){
     // Start a separate leg instead of driving back through an explored junction.
-    let best=null,nearest=Infinity;
+    const explored=new Set();
+    for(const id of this.visitedNodes)explored.add(this.tourBlocks[id]);
+    let best=null,nearest=Infinity,bestRank=2;
     const [lng,lat]=this.point,cos=Math.cos(lat*Math.PI/180);
     for(const edge of this.roads.edges){
-      if(this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))continue;
+      if(!this.inTourArea(edge)||this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))continue;
       const p=this.roads.points[edge.forward?edge.a:edge.b];
       const d=((p[0]-lng)*cos)**2+(p[1]-lat)**2;
-      if(d<nearest){nearest=d;best=edge;}
+      const rank=Number(explored.has(this.tourBlocks[edge.forward?edge.a:edge.b]));
+      if(rank<bestRank||(rank===bestRank&&d<nearest)){bestRank=rank;nearest=d;best=edge;}
     }
     this.halt();
     if(!best){this.blocked=true;return false;}
@@ -131,10 +139,10 @@ export class DongtanCar extends MapDriver {
     return true;
   }
   tourExit(exits,heading){
-    const fresh=exits.filter(option=>!this.visitedNodes.has(this.tourNodes[option.next])&&!this.usedPavement(option.edge));
+    const fresh=exits.filter(option=>this.inTourArea(option.edge)&&!this.visitedNodes.has(this.tourNodes[option.next])&&!this.usedPavement(option.edge));
     if(fresh.length<2)return fresh[0]||null;
     const onward=fresh.filter(option=>this.roads.outgoing[option.next].some(
-      next=>next.edge!==option.edge&&!this.usedPavement(next.edge)&&!this.visitedNodes.has(this.tourNodes[next.next])));
+      next=>next.edge!==option.edge&&this.inTourArea(next.edge)&&!this.usedPavement(next.edge)&&!this.visitedNodes.has(this.tourNodes[next.next])));
     return super.choose(onward.length?onward:fresh,heading);
   }
   tourLimit(){
