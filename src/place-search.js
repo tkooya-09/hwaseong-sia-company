@@ -1,5 +1,5 @@
 // One search box for the drive: road addresses, business names, building and apartment names and mapped places.
-// Everything is local data already shipped with the site; an online VWorld lookup is only a fallback.
+// Everything is local data shipped with the site: no third-party script runs for a search.
 const toGeo=([x,z])=>[127.097+x/88600,37.2-z/111195];
 export const normalize=value=>String(value||'').replace(/^경기도\s*/,'').replace(/^화성(?:특례)?시\s*/,'').replace(/^(동탄구|병점구|만세구|효행구)\s*/,'').replace(/[\s·,()]+/g,'').replace(/(?<!\d)-|-(?!\d)/g,'').toLowerCase();
 const centroid=ring=>{let x=0,z=0;for(const p of ring){x+=p[0];z+=p[1];}return toGeo([x/ring.length,z/ring.length]);};
@@ -49,22 +49,4 @@ export function searchPlaces(rows,query,limit=12,origin=null){
  }
  hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
  return hits.slice(0,limit).map(h=>origin?{...h[2],meters:Math.round(h[1])}:h[2]);
-}
-
-/** Online fallback (VWorld search API 2.0, JSONP). Resolves [] when unavailable. */
-export function vworldSearch(query,{key,bbox,timeout=6000}={}){
- if(!key||typeof document==='undefined')return Promise.resolve([]);
- const calls=[['place',''],['address','road'],['address','parcel']];
- return calls.reduce((p,[type,category])=>p.then(found=>found.length?found:jsonp(type,category)),Promise.resolve([]));
- function jsonp(type,category){
-  return new Promise(resolve=>{
-   const cb='__vw'+Math.random().toString(36).slice(2),script=document.createElement('script');
-   const done=items=>{clearTimeout(timer);delete window[cb];script.remove();resolve(items);};
-   const timer=setTimeout(()=>done([]),timeout);
-   window[cb]=res=>{try{done((res?.response?.result?.items||[]).map(it=>({label:it.title||it.address?.road||it.address?.parcel||query,detail:it.address?.road||it.address?.parcel||'',coords:[Number(it.point.x),Number(it.point.y)],kind:type==='place'?'장소':'주소'})).filter(r=>Number.isFinite(r.coords[0])))}catch{done([])}};
-   const params=new URLSearchParams({service:'search',request:'search',version:'2.0',crs:'EPSG:4326',size:'10',page:'1',query:'화성시 '+query,type,format:'json',errorformat:'json',key,domain:location.hostname,callback:cb});
-   if(category)params.set('category',category);if(bbox)params.set('bbox',bbox.join(','));
-   script.src='https://api.vworld.kr/req/search?'+params;script.onerror=()=>done([]);document.head.append(script);
-  });
- }
 }

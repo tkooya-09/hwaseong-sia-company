@@ -1,5 +1,5 @@
 import {landColors} from './district-survey.js';
-import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
+import {buildPlaceIndex,searchPlaces,normalize} from './place-search.js?v=security';
 import {insideHwaseong as insideRing} from './hwaseong-limit.js';
 import {imageryBounds} from './dongtan-imagery.js';
 import {exits,stops} from './station-frontage.js';
@@ -163,15 +163,9 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   results.replaceChildren();results.hidden=false;if(!term){results.textContent='주소·상호·건물·아파트 이름을 입력하세요.';return;}
   try{
    const rows=await loadIndex();if(ticket!==revision)return;
-   let hits=searchPlaces(rows,term,12,driver.point);
-   if(!hits.length){
-    results.textContent='등록 자료에 없어 온라인 주소 검색 중…';
-    const cfg=window.SIA_VWORLD_CONFIG,key=cfg&&location.hostname===cfg.hostname?cfg.apiKey:null;
-    const online=(await vworldSearch(term,{key,bbox:bounds&&[127.02,37.11,127.17,37.27]})).filter(r=>!data.hwaseongRing||insideRing(r.coords,data.hwaseongRing));
-    if(ticket!==revision)return;results.replaceChildren();
-    if(!online.length){results.textContent='화성시 안에서 찾을 수 없습니다. 도로명과 건물번호(예: 동탄대로 181) 또는 상호를 입력해 보세요.';return;}
-    hits=online;
-   }
+   const hits=searchPlaces(rows,term,12,driver.point);
+   // Local data only: a JSONP lookup would run a third-party script on the shared tkooya-09.github.io origin.
+   if(!hits.length){results.textContent='화성시 안에서 찾을 수 없습니다. 도로명과 건물번호(예: 동탄대로 181) 또는 상호를 입력해 보세요.';return;}
    // Start at once only on an exact name, or a single result that begins with what was typed; otherwise let the person pick.
    const want=normalize(term),first=normalize(hits[0].label);
    const sameName=hits.filter(h=>normalize(h.label)===first).length;
