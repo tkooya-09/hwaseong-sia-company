@@ -86,6 +86,7 @@ export class DongtanCar extends MapDriver {
     this.visitedNodes??=new Set();
     if(!this.tourNodes){
       this.overlaps=overlappingEdges(this.roads);
+      this.tourBlocks=this.roads.points.map(([lng,lat])=>Math.floor((lng-127.097)*88600/440)+','+Math.floor((37.2-lat)*111195/440));
       const coordinates=new Map();
       this.tourNodes=this.roads.points.map((point,i)=>{
         const key=point.join(',');
@@ -100,22 +101,7 @@ export class DongtanCar extends MapDriver {
     this.prepareHistory();
     const {edge}=this.position;
     this.touring=true;
-    // Remove directed sinks, including one-way chains leading only into them.
-    if(!this.viableNodes){
-      // Remove sinks twice: on all roads, and on the tour area alone, so the tour never gets trapped at its border.
-      const sinks=keep=>{
-        const outgoing=this.roads.outgoing.map(options=>options.filter(keep).length);
-        const incoming=outgoing.map(()=>[]),queue=[];
-        this.roads.outgoing.forEach((options,id)=>{
-          if(!outgoing[id])queue.push(id);
-          for(const option of options)if(keep(option))incoming[option.next].push(id);
-        });
-        for(let i=0;i<queue.length;i++)for(const id of incoming[queue[i]])if(--outgoing[id]===0)queue.push(id);
-        return outgoing;
-      };
-      this.viableNodes=sinks(()=>true);
-      this.viableInside=this.roads.tourArea?sinks(option=>this.inTourArea(option.edge)):this.viableNodes;
-    }
+    if(!this.inTourArea(edge)||this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))return this.newTourStart();
     this.markTourEdge(edge);
     return true;
   }
@@ -133,20 +119,36 @@ export class DongtanCar extends MapDriver {
     this.visitedNodes.add(this.tourNodes[edge.a]);
     this.visitedNodes.add(this.tourNodes[edge.b]);
   }
-  tourExit(exits,heading){
-    const viable=exits.filter(option=>this.viableNodes[option.next]>0);
-    // The tour area (Hwaseong roads) is a hard limit: stay on inside roads that never lead into a dead end at the border.
-    const inside=exits.filter(option=>this.inTourArea(option.edge)&&this.viableInside[option.next]>0);
-    const choices=inside.length?inside:viable;
-    let best=Infinity,candidates=[];
-    for(const option of choices){
-      const repeat=this.visits.get(option.edge)||0;
-      const known=this.visitedNodes.has(this.tourNodes[option.next])||this.usedPavement(option.edge);
-      const score=repeat*8+Number(Boolean(known))*2+Number(!this.inTourArea(option.edge));
-      if(score<best){best=score;candidates=[];}
-      if(score===best)candidates.push(option);
+  newTourStart(){
+    // Start a separate leg instead of driving back through an explored junction.
+    const explored=new Set();
+    for(const id of this.visitedNodes)explored.add(this.tourBlocks[id]);
+    let best=null,nearest=Infinity,bestRank=2;
+    const [lng,lat]=this.point,cos=Math.cos(lat*Math.PI/180);
+    for(const edge of this.roads.edges){
+      if(!this.inTourArea(edge)||this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))continue;
+      const p=this.roads.points[edge.forward?edge.a:edge.b];
+      const d=((p[0]-lng)*cos)**2+(p[1]-lat)**2;
+      const rank=Number(explored.has(this.tourBlocks[edge.forward?edge.a:edge.b]));
+      if(rank<bestRank||(rank===bestRank&&d<nearest)){bestRank=rank;nearest=d;best=edge;}
     }
-    return super.choose(candidates,heading);
+    this.halt();
+    if(!best){this.blocked=true;return false;}
+    this.sign=best.forward?1:-1;
+    this.position={edge:best,t:this.sign>0?0:1};
+    this.heading=best.heading+(this.sign<0?Math.PI:0);
+    this.point=this.roads.point(best,this.position.t);
+    this.lastCorner=null;this.offset=0;this.steer=0;this.reverse=false;
+    this.requestTurn(0);this.signalGap=Infinity;this.blocked=false;
+    this.markTourEdge(best);this.tourRelocated=true;
+    return true;
+  }
+  tourExit(exits,heading){
+    const fresh=exits.filter(option=>this.inTourArea(option.edge)&&!this.visitedNodes.has(this.tourNodes[option.next])&&!this.usedPavement(option.edge));
+    if(fresh.length<2)return fresh[0]||null;
+    const onward=fresh.filter(option=>this.roads.outgoing[option.next].some(
+      next=>next.edge!==option.edge&&this.inTourArea(next.edge)&&!this.usedPavement(next.edge)&&!this.visitedNodes.has(this.tourNodes[next.next])));
+    return super.choose(onward.length?onward:fresh,heading);
   }
   tourLimit(){
     let {edge,t}=this.position,sign=this.sign,ahead=0;
@@ -228,7 +230,7 @@ export class DongtanCar extends MapDriver {
     // independent so the vehicle and camera never spin around when backing up.
     this.heading=edge.heading+(this.sign<0?Math.PI:0);
     const before=this.distance;
-    const selected=this.speedLimitKmh??30;
+    const selected=this.destinationDrive?(this.tripLimitKmh??120):(this.speedLimitKmh??30);
     let limitKmh=this.reverse?Math.min(8,selected):assisting&&!forward&&!cruise?Math.min(10,selected):selected;
     if(this.pendingTurn){
       const approach=Math.max(0,this.turnAt-this.distance-6);
@@ -242,9 +244,10 @@ export class DongtanCar extends MapDriver {
       if(this.lastRecordedEdge===edge)return;
       this.prepareHistory();this.markTourEdge(edge);this.lastRecordedEdge=edge;
     };
-    super.drive(dt,[stop?0:steer,throttle?1:0],boost,0,stop,
-      {returnAtDeadEnd:!this.reverse,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
-       onTravel:this.touring?null:this.recordManualTravel,acceleration:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
+    super.drive(dt,[stop?0:steer,throttle?1:0],boost||(this.destinationDrive&&selected>320),0,stop,
+      {returnAtDeadEnd:!this.reverse&&!this.touring,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
+       onTravel:this.touring?null:this.recordManualTravel,acceleration:this.destinationDrive?14:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
+    if(this.touring&&this.blocked){this.newTourStart();return;}
     const current=this.position.edge;
 
     if(current!==edge)this.lastCorner=this.corner(edge,oldSign,current,this.sign);
