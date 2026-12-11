@@ -174,3 +174,14 @@ body.dollhouse #context-action{display:none}
 /* Real geography is a separate coordinate-based view, connected to existing interiors. */
 .real-map-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:14px;background:#fffdf4;color:#28564c;text-decoration:none;font-size:12px;font-weight:750;pointer-events:auto;border:1px solid #cadbce}.welcome-twin{display:block!important;padding:15px!important;border-radius:15px;background:#285c50!important;color:white!important;text-decoration:none;font-weight:750;margin:18px 0 10px!important}.welcome #start{margin-top:0!important}body:not(.welcome) #scene-tools{display:flex}body.indoors .real-map-link{display:none}
 @media(min-width:701px){body:not(.welcome) #scene-tools{position:fixed;right:20px;bottom:184px;top:auto;z-index:9}#scene-tools>button{display:none}body.indoors #scene-tools{display:none}}
+/* 2026-12-11 review fixes */
+/* Desktop: keyboard guide no longer runs into the department directory. */
+@media(min-width:701px) and (min-height:541px){body.indoors #zone-tools{bottom:46px}body.indoors #key-guide{bottom:10px}}
+/* Directory reads as two rows: left offices, then right offices (same as the floor). */
+#zone-tools.six-rooms .room-directory button small,#zone-tools .vacant-room small{color:#5d7a6d;letter-spacing:.2px}
+@media(min-width:701px) and (min-height:541px){#zone-tools .room-directory>:nth-child(-n+3){border-left:3px solid #7aa392}#zone-tools .room-directory>:nth-child(n+4){border-right:3px solid #c3a46a}}
+#zone-tools .vacant-room small{display:block;font-size:11px;margin-bottom:2px}
+/* Phone first person: camera buttons stay on one row under the zone bar. */
+@media(max-width:700px) and (min-height:541px){body.first-person #camera-tools{flex-wrap:nowrap}body.first-person #camera-tools button{white-space:nowrap}}
+/* First person: the discovery card would cover department signs; the location bar keeps the progress. */
+body.first-person #task-card{display:none}
