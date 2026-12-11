@@ -13,6 +13,8 @@ import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import * as T from './game/three.module.js';
+import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
+import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=destination-drive';
 import {drawFrontage} from './dongtan-frontages.js';
@@ -83,6 +85,54 @@ function engineSound(button){
  };
 }
 function batch(){return {pos:[],uv:[],color:[],index:[]};}
+// Roof parapet, rooftop stair/elevator cores and a stone plinth for every mid/high-rise.
+// Proportions are typical of Korean apartment and office blocks (estimates, not survey data).
+function roofKit(b,ring,h,tint,front,winding,factory){
+ const wallTone=tint.clone().multiplyScalar(.9),cap=new T.Color('#d8d5cc'),stone=new T.Color('#8e8b84'),ph=factory?.6:h>=20?1.2:.9;
+ for(let j=0;j<ring.length;j++){
+  const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],len=Math.hypot(u-x,v-z);if(len<.3)continue;
+  const nx=(v-z)*winding/len,nz=-(u-x)*winding/len,P=(px,pz,o,y)=>[px+nx*o,y,pz+nz*o];
+  quad(b,wallTone,P(x,z,.02,h),P(u,v,.02,h),P(u,v,.02,h+ph),P(x,z,.02,h+ph));
+  quad(b,wallTone,P(x,z,-.22,h),P(u,v,-.22,h),P(u,v,-.22,h+ph),P(x,z,-.22,h+ph));
+  quad(b,cap,P(x,z,.06,h+ph),P(u,v,.06,h+ph),P(u,v,-.24,h+ph),P(x,z,-.24,h+ph));
+  if(!factory)quad(b,stone,P(x,z,.05,0),P(u,v,.05,0),P(u,v,.05,.9),P(x,z,.05,.9));
+ }
+ if(!front)return;
+ const fl=Math.hypot(front[2]-front[0],front[3]-front[1]);if(fl<1)return;
+ const ax=[(front[2]-front[0])/fl,(front[3]-front[1])/fl],ay=[-ax[1],ax[0]];
+ let s0=Infinity,s1=-Infinity,t0=Infinity,t1=-Infinity;
+ for(const [x,z] of ring){const s=x*ax[0]+z*ax[1],t=x*ay[0]+z*ay[1];s0=Math.min(s0,s);s1=Math.max(s1,s);t0=Math.min(t0,t);t1=Math.max(t1,t);}
+ const W=s1-s0,D=t1-t0,sc=(s0+s1)/2,tc=(t0+t1)/2;if(W<8||D<6)return;
+ if(h<12||factory){
+  // Low-rise flat roofs (schools, public and commercial buildings): south-facing solar rows.
+  if(W<14||D<10)return;const panel=new T.Color('#2c3c55'),frame=new T.Color('#9aa3a6'),y0=h+.25;
+  for(let r=-D*.3;r<=D*.3;r+=2.6)for(let a=-W*.32;a<W*.32-2;a+=4.4){
+   const p=(s,t,y)=>[ax[0]*(sc+s)+ay[0]*(tc+t),y,ax[1]*(sc+s)+ay[1]*(tc+t)];
+   if(!insideRing(p(a+2,r+.8,0).filter((_,i)=>i!==1),ring))continue;
+   quad(b,panel,p(a,r,y0),p(a+4,r,y0),p(a+4,r+1.5,y0+.55),p(a,r+1.5,y0+.55));
+   quad(b,frame,p(a,r+1.5,y0+.55),p(a+4,r+1.5,y0+.55),p(a+4,r+1.5,h),p(a,r+1.5,h));
+  }
+  return;
+ }
+ const cw=Math.min(9,Math.max(3.2,W*.17)),cd=Math.min(6,Math.max(2.6,D*.45)),ch=h>=40?5:3.8;
+ const core=tint.clone().multiplyScalar(.95),roof=new T.Color('#b4b4ad'),louver=new T.Color('#5d6466');
+ for(const k of W>44?[-.27,.27]:[0]){
+  const cs=sc+k*W,cx=ax[0]*cs+ay[0]*tc,cz=ax[1]*cs+ay[1]*tc;
+  if(!insideRing([cx,cz],ring))continue;
+  const c=(a,bb,y)=>[cx+ax[0]*a+ay[0]*bb,y,cz+ax[1]*a+ay[1]*bb],hw=cw/2,hd=cd/2,y0=h,y1=h+ch;
+  for(const [p,q] of [[[-hw,-hd],[hw,-hd]],[[hw,-hd],[hw,hd]],[[hw,hd],[-hw,hd]],[[-hw,hd],[-hw,-hd]]]){
+   quad(b,core,c(...p,y0),c(...q,y0),c(...q,y1),c(...p,y1));
+   const m=[(p[0]+q[0])/2,(p[1]+q[1])/2],e=[(q[0]-p[0])*.18,(q[1]-p[1])*.18],o=[m[0]*1.02,m[1]*1.02];
+   quad(b,louver,c(o[0]-e[0],o[1]-e[1],y1-1.6),c(o[0]+e[0],o[1]+e[1],y1-1.6),c(o[0]+e[0],o[1]+e[1],y1-.7),c(o[0]-e[0],o[1]-e[1],y1-.7));
+  }
+  quad(b,roof,c(-hw-.15,-hd-.15,y1),c(hw+.15,-hd-.15,y1),c(hw+.15,hd+.15,y1),c(-hw-.15,hd+.15,y1));
+  if(h>=20&&k<=0){ // rooftop water tank (octagonal) on the core
+   const tank=new T.Color('#c9cdc8'),r=Math.min(1.3,hw*.45),ty=y1+2.1,ox=-hw*.4;
+   for(let n=0;n<8;n++){const a0=n*Math.PI/4,a1=a0+Math.PI/4,P=(a,y)=>c(ox+Math.cos(a)*r,Math.sin(a)*r,y);quad(b,tank,P(a0,y1),P(a1,y1),P(a1,ty),P(a0,ty));quad(b,roof,P(a0,ty),P(a1,ty),c(ox,0,ty+.25),c(ox,0,ty+.25));}
+  }
+ }
+}
+function insideRing([x,z],ring){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,zi]=ring[i],[xj,zj]=ring[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;}
 function vertex(b,x,h,z,u,v,c){b.pos.push(x,h,z);b.uv.push(u,v);b.color.push(c.r,c.g,c.b);}
 function quad(b,c,a,d,e,f,uv=[[0,0],[1,0],[1,1],[0,1]]){
  const i=b.pos.length/3;
@@ -94,21 +144,54 @@ function surface(b,ring,h,c,project,holes=[]){
  for(const loop of [ring,...holes])for(const [x,z] of loop){const uv=project?project(x,z):[x/4,z/4];vertex(b,x,h,z,uv[0],uv[1],c);}
  for(const [a,d,e] of T.ShapeUtils.triangulateShape(pts,holes.map(loop=>loop.map(p=>new T.Vector2(...p)))))b.index.push(start+a,start+e,start+d);
 }
-function mesh(scene,b,options={},casts=false){
+// Night: about a third of the windows light up (warm homes, a few cool offices). One shared uniform for every block.
+const NIGHT={value:0};
+function windowGlow(material){material.onBeforeCompile=s=>{s.uniforms.dtNight=NIGHT;s.fragmentShader='uniform float dtNight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+ #ifdef USE_MAP
+ {vec2 q=vMapUv*4.,f=fract(q),cell=floor(q);float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
+  float w=step(.14,f.x)*step(f.x,.86)*step(.2,f.y)*step(f.y,.86);
+  totalEmissiveRadiance+=dtNight*w*step(h,.34)*mix(vec3(1.,.72,.4),vec3(.8,.9,1.),step(h,.07))*(1.1+h*1.4);}
+ #endif`);};}
+// Signboards are lit at night (internally lit boxes / LED letters).
+function signGlow(material){material.onBeforeCompile=s=>{s.uniforms.dtNight=NIGHT;s.fragmentShader='uniform float dtNight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n #ifdef USE_MAP\n totalEmissiveRadiance+=dtNight*sampledDiffuseColor.rgb*.95;\n #endif');};}
+let SIGNS=null;
+// Red neon church crosses: one of the most recognisable sights of a Korean night skyline.
+function crossGlow(material){material.onBeforeCompile=s=>{s.uniforms.dtNight=NIGHT;s.fragmentShader='uniform float dtNight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=dtNight*vec3(1.,.16,.12)*2.2;');};}
+function prism(b,c,x,y0,z,w,hgt,d){const X=[x-w/2,x+w/2],Z=[z-d/2,z+d/2],y1=y0+hgt;
+ quad(b,c,[X[0],y0,Z[0]],[X[1],y0,Z[0]],[X[1],y1,Z[0]],[X[0],y1,Z[0]]);quad(b,c,[X[1],y0,Z[1]],[X[0],y0,Z[1]],[X[0],y1,Z[1]],[X[1],y1,Z[1]]);
+ quad(b,c,[X[0],y0,Z[1]],[X[0],y0,Z[0]],[X[0],y1,Z[0]],[X[0],y1,Z[1]]);quad(b,c,[X[1],y0,Z[0]],[X[1],y0,Z[1]],[X[1],y1,Z[1]],[X[1],y1,Z[0]]);
+ quad(b,c,[X[0],y1,Z[0]],[X[1],y1,Z[0]],[X[1],y1,Z[1]],[X[0],y1,Z[1]]);}
+// Generic trade signs share one atlas; geometry is a wall board, or a blade sign standing out from the corner.
+function placeGeneric(b,{front:[x,z,u,v],ring,name,boardY,boardH,outset=.2,blade}){
+ const cell=SIGNS.uv(name,!!blade);if(!cell)return;const [u0,v0,u1,v1]=cell,white=new T.Color('white');
+ const area=ring.reduce((s,p,j)=>{const q=ring[(j+1)%ring.length];return s+p[0]*q[1]-p[1]*q[0];},0),side=area>0?1:-1;
+ if(blade){
+  const [dx,dz]=blade.dir,nx=side*dz,nz=-side*dx,y0=blade.y,y1=blade.y+blade.height,o0=.15,o1=.15+blade.depth;
+  for(const t of [-.03,.03]){const P=(o,y)=>[x+nx*o+dx*t,y,z+nz*o+dz*t],mir=t>0;
+   quad(b,white,P(o0,y1),P(o1,y1),P(o1,y0),P(o0,y0),mir?[[u0,v0],[u0,v1],[u1,v1],[u1,v0]]:[[u0,v1],[u0,v0],[u1,v0],[u1,v1]]);}
+  // bracket
+  return;
+ }
+ const len=Math.hypot(u-x,v-z);if(len<.5)return;const dx=(u-x)/len,dz=(v-z)/len;
+ const cx=(x+u)/2+side*dz*outset,cz=(z+v)/2-side*dx*outset,r=Math.min(len*.5,boardH*2.6);
+ const at=(k,dy)=>[cx-side*dx*k,boardY+dy,cz-side*dz*k];
+ quad(b,white,at(-r,0),at(r,0),at(r,boardH),at(-r,boardH),[[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
+}
+function mesh(scene,b,options={},casts=false,glow=false){
  if(!b.index.length)return;
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setAttribute('color',new T.Float32BufferAttribute(b.color,3));g.setIndex(b.index);g.computeVertexNormals();
- const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));
+ const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));if(glow==='sign')signGlow(obj.material);else if(glow==='cross')crossGlow(obj.material);else if(glow)windowGlow(obj.material);
  obj.castShadow=casts;obj.receiveShadow=true;scene.add(obj);
 }
 async function photoMaterials(renderer){
  const loader=new T.TextureLoader(), maps={};
- await Promise.all(['road','grain','concrete','facade','window-roughness','tree','sky','station-pavers','station-lobby'].map(async name=>{
+ await Promise.all(['road','grain','concrete','facade','window-roughness','tree','tree-ginkgo','sky','station-pavers','station-lobby'].map(async name=>{
   const texture=await loader.loadAsync('./assets/dongtan/'+name+'.webp');
   if(!['grain','window-roughness'].includes(name))texture.colorSpace=T.SRGBColorSpace;
   texture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
   if(name==='sky')texture.mapping=T.EquirectangularReflectionMapping;
-  else if(name!=='tree')texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  else if(!name.startsWith('tree'))texture.wrapS=texture.wrapT=T.RepeatWrapping;
   maps[name]=texture;
  }));
  for(const type of ['residence','office','paver'])maps[type]=makeSurfaceAtlas(T,renderer,type);
@@ -199,7 +282,7 @@ function city(scene,data,texture){
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
- const lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch();
+ const lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch(),trims=batch(),generic=batch(),crosses=batch();let signBudget=3000,realBudget=320;SIGNS??=signAtlas(T);
  boardingSigns(scene,data.boarding);
  renderPaths(data.paths,flat,tiled,pavers);
  for(const ring of data.parks)if(!texture.imagery||!covered(ring,texture.imagery.bounds))surface(flat,ring,.015,new T.Color('#86a875'));
@@ -302,12 +385,14 @@ function city(scene,data,texture){
    }
    quad(factory?industrial:glazed?offices:wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[n/2,0],[n/2,levels/4],[0,levels/4]]);
   }
+  if(h>=6)roofKit(trims,ring,h,tint,front,winding,factory);
   for(const hole of holes)for(let j=0;j<hole.length;j++){
    const [x,z]=hole[j],[u,v]=hole[(j+1)%hole.length];
    quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[Math.hypot(u-x,v-z)/9,0],[Math.hypot(u-x,v-z)/9,h/12],[0,h/12]]);
   }
   streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
   businessPanels(data.buildings[i],signs);
+  realBudget-=realNameBoards(data.buildings[i],i,e=>signs.push(e),realBudget);
   const apartment=data.buildings[i].apartmentSign;
   if(apartment&&front){
    const label={front,h,outset:bansongTower(data.buildings[i]) ? .76 : .16,name:apartment.filter(Boolean).join(' '),ring,apartment};
@@ -339,7 +424,10 @@ function city(scene,data,texture){
    const entry=at(2,0,.26),end=at(8,0,.26);
    signs.push({front:[entry[0],entry[2],end[0],end[2]],h,name:'2층  역전당구장',ring,directory:true});
   }
-  if(!apartment&&!data.buildings[i].streetShops?.length&&name&&front&&longest>9&&(glazed||kind==='school'||name.includes('동탄역')))signs.push({front,h,name,ring});
+  const named=!!name&&kind!=='apartments';
+  if(!apartment&&!data.buildings[i].streetShops?.length&&named&&front&&longest>6)signs.push({front,h,name,ring});
+  {const res=buildingSigns(data.buildings[i],i,e=>placeGeneric(generic,e),signBudget,{hasApartmentSign:!!apartment,named});signBudget-=res.count;
+   if(res.cross){const [cx,cz]=res.cross,red=new T.Color('#d7372f');prism(crosses,red,cx,h,cz,.32,6.2,.32);prism(crosses,red,cx,h+3.9,cz,2.3,.32,.32);}}
  }
  // Each streamed block owns a single atlas for the recorded building names.
  for(let start=0;start<signs.length;start+=128){
@@ -381,8 +469,10 @@ function city(scene,data,texture){
    quad(faces,new T.Color('white'),at(-radius,0),at(radius,0),at(radius,signHeight),at(-radius,signHeight),[[col/cols,1-(row+1)/rows],[(col+1)/cols,1-(row+1)/rows],[(col+1)/cols,1-row/rows],[col/cols,1-row/rows]]);
   });
   const atlas=new T.CanvasTexture(cvs);atlas.colorSpace=T.SRGBColorSpace;atlas.userData.owned=true;
-  mesh(scene,faces,{map:atlas});
+  mesh(scene,faces,{map:atlas},false,'sign');
  }
+ mesh(scene,generic,{map:SIGNS.texture,roughness:.55,alphaTest:.5},false,'sign');
+ mesh(scene,crosses,{roughness:.5,emissive:new T.Color('#ff2a1f'),emissiveIntensity:0},true,'cross');
  for(const [direction,nodes,width,lanes,style,phase,newStreet,bridge] of data.roads){
   const surfaceColor=style?new T.Color(streetFinishes[style]):asphalt;
   for(let j=1;j<nodes.length;j++){
@@ -480,15 +570,16 @@ function city(scene,data,texture){
  }
  mesh(scene,lowRoofs,{map:texture.roofSheet},true);
  if(texture.imagery)mesh(scene,roofPhotos,{map:texture.imagery.texture,roughness:.92},true);
- mesh(scene,apartments,{map:texture.residence,roughness:.60,metalness:.12});
- mesh(scene,storeys,{map:texture.office,roughness:.43,metalness:.25});
+ mesh(scene,apartments,{map:texture.residence,roughness:.60,metalness:.12},false,true);
+ mesh(scene,storeys,{map:texture.office,roughness:.43,metalness:.25},false,true);
  mesh(scene,pavers,{map:texture.paver,roughness:.95});
  mesh(scene,lobbies,{map:texture['station-lobby'],roughness:.38,metalness:.18},true);
  mesh(scene,tiled,{map:texture['station-pavers']});
- mesh(scene,offices,{map:texture.facade,roughnessMap:texture['window-roughness'],metalness:.48,roughness:.6},true);
+ mesh(scene,offices,{map:texture.facade,roughnessMap:texture['window-roughness'],metalness:.48,roughness:.6},true,true);
  mesh(scene,industrial,{map:texture.concrete},true);
  mesh(scene,bands,{polygonOffset:true,polygonOffsetFactor:-2});
- mesh(scene,flat);mesh(scene,wall,{map:texture.facade,roughnessMap:texture['window-roughness'],roughness:1,metalness:.18},true);
+ mesh(scene,trims,{roughness:.88},true);
+ mesh(scene,flat);mesh(scene,wall,{map:texture.facade,roughnessMap:texture['window-roughness'],roughness:1,metalness:.18},true,true);
  mesh(scene,sidewalk,{map:texture.concrete});
  mesh(scene,pavement,{map:texture.road,normalMap:texture.grain,normalScale:new T.Vector2(.64,.64)});mesh(scene,road);
  const obj=new T.Object3D();
@@ -502,11 +593,17 @@ function city(scene,data,texture){
  }
  drawGreen(T,data,texture,instances);
  for(const angle of [0,Math.PI/3,Math.PI*2/3]){
-  instances(trees,new T.PlaneGeometry(1,1),0xffffff,([x,z],i,o)=>{
-   const h=7+Math.abs(x%4)*.42;o.position.set(x,h/2,z);o.scale.set(h*.75,h,1);o.rotation.y=angle+Math.sin(z);
-  },{map:texture.tree,alphaTest:.44,side:T.DoubleSide});
+  // Korean streets are usually planted with one species per street: ginkgo or zelkova.
+  for(const ginkgo of [false,true]){
+   const list=trees.filter(([x,z])=>((Math.floor(x/260)*7+Math.floor(z/260)*3)&1)===Number(ginkgo));
+   instances(list,new T.PlaneGeometry(1,1),0xffffff,([x,z],i,o)=>{
+    const h=(ginkgo?8.6:7.2)+Math.abs((x*13.7+z*7.1)%3)*.55;o.position.set(x,h/2,z);o.scale.set(h*(ginkgo?.56:.86),h,1);o.rotation.y=angle+Math.sin(z);
+   },{map:ginkgo?texture['tree-ginkgo']:texture.tree,alphaTest:.44,side:T.DoubleSide});
+  }
  }
  instances(lamps,new T.CylinderGeometry(.08,.14,7,6),0x66747a,([x,z],i,o)=>o.position.set(x,3.5,z));
+ instances(lamps,new T.CylinderGeometry(.24,.3,.6,8),0x55605f,([x,z],i,o)=>o.position.set(x,.3,z));
+ instances(lamps,new T.BoxGeometry(.07,.09,1),0x66747a,([x,z,nx,nz],i,o)=>{o.position.set(x+nx*.45,6.96,z+nz*.45);o.rotation.y=Math.atan2(nx,nz);});
  instances(lamps,new T.BoxGeometry(.48,.19,2.1),0xc4c8bc,([x,z,nx,nz],i,o)=>{o.position.set(x+nx*.85,7,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);});
  const lens=instances(lamps,new T.BoxGeometry(.39,.06,1.7),0xffe6a2,([x,z,nx,nz],i,o)=>{
   o.position.set(x+nx*.85,6.88,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);
@@ -592,14 +689,14 @@ async function start(){
  }
  const region=byeongjeom?await (await fetch('./data/byeongjeom-map.json')).json():null;
  const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
- renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;
+ const phone=matchMedia('(max-width:900px)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,phone?1.5:2));renderer.outputColorSpace=T.SRGBColorSpace;
  const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer,region).catch(()=>null)]);
  texture.imagery=imagery;texture.roofSheet=makeRoofSheet(T);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.27;
  const scene=new T.Scene();scene.background=texture.sky;scene.environment=texture.sky;scene.fog=new T.FogExp2('#c2cfda',imagery ? .00049 : .00083);
  const skyLight=new T.HemisphereLight(0xfffcf5,0xc2d1b8,1.5);scene.add(skyLight);
- const sun=new T.DirectionalLight(0xffe4bb,2.0);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ const sun=new T.DirectionalLight(0xffe4bb,2.0);sun.castShadow=true;sun.shadow.mapSize.setScalar(phone?1024:2048);
  Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:480});sun.shadow.camera.updateProjectionMatrix();
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.09;scene.add(sun,sun.target);
  const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.position.y=imagery?-450:0;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
@@ -716,12 +813,17 @@ async function start(){
  const network=makeDriveNetwork(data,navigation.names,geo);
  network.tourArea=new Uint8Array(network.points.length);
  for(const [first,n] of data.green.nodes)network.tourArea.fill(1,first,first+n);
+ // Auto tour stays on Hwaseong roads only; neighbouring Osan/Suwon/Yongin roads remain for manual driving.
+ let hwaseongRing=null;
+ try{const boundary=await (await fetch('./data/hwaseong-boundary.geojson')).json();hwaseongRing=boundary.geometry.coordinates[0];network.tourArea=hwaseongTourArea(network.points,network.edges,hwaseongRing);}catch(e){console.warn('화성시 경계를 불러오지 못해 기존 탐방 구역을 사용합니다.',e);}
  const compareJunction=!byeongjeom&&new URLSearchParams(location.search).get('view')==='junction';
  const approach=new URLSearchParams(location.search).get('approach');
  const approaches=byeongjeom?{shops:[-5595,-785,-.45]}:{industry:[-2141,-2398,-.416],homes:[-2360,1440,-.949],bansong:[-2543,231,-.35],left:[-42,-167,-Math.PI/2],right:[-87,-152,Math.PI/2]};
  const sourceBridge=data.bridges?.find(b=>String(b.osm)===new URLSearchParams(location.search).get('bridge'));
  const line=sourceBridge?.lines[0];
- const start=line?[(line[0][0]+line[1][0])/2,(line[0][1]+line[1][1])/2,Math.atan2(line[1][0]-line[0][0],line[0][1]-line[1][1])]:Object.hasOwn(approaches,approach)?approaches[approach]:null;
+ // ?at=x,z,heading opens the drive at a local map point (shareable spots, screenshots).
+ const at=(new URLSearchParams(location.search).get('at')||'').split(',').map(Number),atStart=at.length>=2&&at.every(Number.isFinite)&&network.nearest(geo([at[0],at[1]]),400)?[at[0],at[1],at[2]||0]:null;
+ const start=line?[(line[0][0]+line[1][0])/2,(line[0][1]+line[1][1])/2,Math.atan2(line[1][0]-line[0][0],line[0][1]-line[1][1])]:Object.hasOwn(approaches,approach)?approaches[approach]:atStart;
  const requestedEstate=new URLSearchParams(location.search).get('estate');
  const estate=requestedEstate&&data.buildings.find(b=>b.apartmentSign?.[0]===requestedEstate);
  const businessId=new URLSearchParams(location.search).get('businessBuilding');
@@ -729,7 +831,10 @@ async function start(){
  const target=business&&(business.businessNames?.size||business.streetShops?.length)?business:estate;
  const nearbyRoad=target&&network.nearest(geo(target[0][0]),500);
  const spawn=nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):[127.09618600454571,37.19678043448666];
- const driver=new DongtanCar(spawn,null,network,start?.[2]??0);if(!driver.position)throw Error('출발 차도');
+ let driver=new DongtanCar(spawn,null,network,start?.[2]??0);
+ // A shared ?at= link may point off the drivable network: start at the station instead of failing.
+ if(!driver.position&&atStart)driver=new DongtanCar([127.09618600454571,37.19678043448666],null,network,0);
+ if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const updateTraffic=stationTraffic(scene,network,data.points,records,approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
  let clock=0;
@@ -742,6 +847,7 @@ async function start(){
   if(night)camera.layers.enable(1);else camera.layers.disable(1);
   scene.background=night?new T.Color('#192b46'):texture.sky;
   scene.environmentIntensity=night?.25:1;
+  NIGHT.value=night?1:0;scene.fog.density=night?.00078:(imagery?.00049:.00083);
   scene.fog.color.set(night?'#253448':'#c2cfda');sun.intensity=night?.23:2;
   $('night').setAttribute('aria-pressed',String(night));$('night').textContent=night?'낮 보기':'야간 보기';
  };
@@ -804,9 +910,9 @@ async function start(){
  let snapCamera=true;
  const cameraGoal=new T.Vector3(),lookGoal=new T.Vector3(),lookPoint=new T.Vector3();
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
- onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}};
+ onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{driver.requestTurn(0);keys.clear();touches.clear();driver.halt();};
- let notice=0;
+ let notice=0,areaCheckAt=0;
  $('reset').onclick=()=>{faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
  if(compareJunction||start||nearbyRoad){cockpit=true;$('instruments').hidden=false;$('view').textContent='위에서 보기';}
@@ -873,7 +979,7 @@ async function start(){
    if(!driver.beginTour()){
     driver.touring=false;notice=performance.now()+4500;$('msg').hidden=false;$('msg').textContent='이 위치에서 연결되는 주행 경로가 없어요.';return;
    }
-   limit.value='200';
+   limit.value='200';notice=performance.now()+3500;$('msg').hidden=false;$('msg').textContent='코리요가 화성시 안의 도로만 골라 탐방해요.';
    const dest=$('destination');dest.value='';dest.dispatchEvent(new Event('change'));
   }else{
    driver.touring=false;driver.requestTurn(0);limit.value=savedLimit;saveTour();
@@ -995,6 +1101,9 @@ async function start(){
   camera.lookAt(lookPoint);snapCamera=false;
   $('street-photo').href='https://map.kakao.com/link/roadview/'+driver.point[1].toFixed(6)+','+driver.point[0].toFixed(6);
   $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
+  if(hwaseongRing&&t>areaCheckAt){areaCheckAt=t+500;const inside=insideHwaseong(driver.point,hwaseongRing),chip=$('area-chip');if(chip.dataset.inside!==String(inside)){chip.dataset.inside=String(inside);chip.textContent=inside?'화성시':'화성시 밖';chip.hidden=false;}}
+  // A little wider view at speed, like real peripheral blur, only behind the car.
+  const fov=cockpit?57:57+speedFraction*7;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   drawNav(t);syncRoadview(t);
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(scene,camera);requestAnimationFrame(frame);

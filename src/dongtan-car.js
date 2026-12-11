@@ -102,14 +102,19 @@ export class DongtanCar extends MapDriver {
     this.touring=true;
     // Remove directed sinks, including one-way chains leading only into them.
     if(!this.viableNodes){
-      const outgoing=this.roads.outgoing.map(options=>options.length);
-      const incoming=outgoing.map(()=>[]),queue=[];
-      this.roads.outgoing.forEach((options,id)=>{
-        if(!options.length)queue.push(id);
-        for(const option of options)incoming[option.next].push(id);
-      });
-      for(let i=0;i<queue.length;i++)for(const id of incoming[queue[i]])if(--outgoing[id]===0)queue.push(id);
-      this.viableNodes=outgoing;
+      // Remove sinks twice: on all roads, and on the tour area alone, so the tour never gets trapped at its border.
+      const sinks=keep=>{
+        const outgoing=this.roads.outgoing.map(options=>options.filter(keep).length);
+        const incoming=outgoing.map(()=>[]),queue=[];
+        this.roads.outgoing.forEach((options,id)=>{
+          if(!outgoing[id])queue.push(id);
+          for(const option of options)if(keep(option))incoming[option.next].push(id);
+        });
+        for(let i=0;i<queue.length;i++)for(const id of incoming[queue[i]])if(--outgoing[id]===0)queue.push(id);
+        return outgoing;
+      };
+      this.viableNodes=sinks(()=>true);
+      this.viableInside=this.roads.tourArea?sinks(option=>this.inTourArea(option.edge)):this.viableNodes;
     }
     this.markTourEdge(edge);
     return true;
@@ -130,7 +135,9 @@ export class DongtanCar extends MapDriver {
   }
   tourExit(exits,heading){
     const viable=exits.filter(option=>this.viableNodes[option.next]>0);
-    const choices=viable;
+    // The tour area (Hwaseong roads) is a hard limit: stay on inside roads that never lead into a dead end at the border.
+    const inside=exits.filter(option=>this.inTourArea(option.edge)&&this.viableInside[option.next]>0);
+    const choices=inside.length?inside:viable;
     let best=Infinity,candidates=[];
     for(const option of choices){
       const repeat=this.visits.get(option.edge)||0;
