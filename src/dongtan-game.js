@@ -14,11 +14,11 @@ import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=continuous';
+import {DongtanCar} from './dongtan-car.js?v=destination-drive';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=district-survey';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=destination-drive';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -782,6 +782,7 @@ async function start(){
  windshield.addEventListener('lostpointercapture',()=>{drag=null;});
  windshield.addEventListener('dblclick',()=>overview?recenter():faceForward());
  function signal(key){
+  if(driver.destinationDrive&&key!=='shift')$('trip-stop').click();
   if(blockTrip&&key!=='shift')stopBlock();
   if(driver.touring && key!=='shift')setTour(false);
   if(key==='a'||key==='d'){
@@ -885,7 +886,7 @@ async function start(){
  $('tour').onclick=()=>setTour(!driver.touring);
  $('cruise').onclick=()=>{setTour(false);setCruise(!cruise);};
  $('reset').addEventListener('click',()=>setTour(false));
- $('destination').addEventListener('change',e=>{if(e.target.value)setTour(false);});
+ $('destination').addEventListener('tripstart',()=>{stopBlock();setTour(false);setCruise(false);keys.clear();touches.clear();});
  addEventListener('blur',()=>setTour(false));
  addEventListener('blur',()=>setCruise(false));$('reset').addEventListener('click',()=>setCruise(false));
  let blockTrip=null;
@@ -905,6 +906,8 @@ async function start(){
  };
  for(const id of ['tour','cruise','reset','turn'])$(id).addEventListener('click',()=>stopBlock(),true);
  addEventListener('blur',()=>stopBlock());
+ for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.destinationDrive)$('trip-stop').click();},true);
+ addEventListener('blur',()=>{if(driver.destinationDrive)$('trip-stop').click();});
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
@@ -921,7 +924,7 @@ async function start(){
    traffic=updateTraffic(clock,driver);
    waiting=traffic && traffic.color!=='green' && !driver.reverse;
    const blockGap=blockTrip?Math.max(0,blockTrip.end-driver.distance):Infinity;
-   driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap);
+   driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap,driver.destinationDrive?Math.max(0,driver.destinationEnd-driver.distance)+.001:Infinity);
    driver.pedals(dt,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise);
    if(blockTrip&&(blockTrip.end-driver.distance<.12||driver.blocked)){const name=blockTrip.name;stopBlock();notice=t+5500;$('msg').hidden=false;$('msg').textContent=name+' 앞 정차 · 같은 위치에서 실사 주행으로 전환할 수 있어요.';}
    if(driver.blocked)break;

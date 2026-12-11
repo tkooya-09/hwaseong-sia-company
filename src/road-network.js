@@ -28,7 +28,7 @@ export class RoadNetwork {
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   }
 
-  nearest(point, limit) {
+  nearest(point, limit, eligible) {
     const cosine = Math.cos(point[1] * radians);
     let best = null;
     for (const edge of this.edges) {
@@ -36,6 +36,7 @@ export class RoadNetwork {
       const margin = limit / 85000;
       if (point[0] < Math.min(a[0], b[0]) - margin || point[0] > Math.max(a[0], b[0]) + margin ||
           point[1] < Math.min(a[1], b[1]) - margin || point[1] > Math.max(a[1], b[1]) + margin) continue;
+      if (eligible && !eligible(edge)) continue;
       const dx = (b[0] - a[0]) * cosine, dy = b[1] - a[1];
       const t = Math.max(0, Math.min(1, ((point[0] - a[0]) * cosine * dx + (point[1] - a[1]) * dy) / (dx * dx + dy * dy)));
       const distance = distanceMetres(point, this.point(edge, t));

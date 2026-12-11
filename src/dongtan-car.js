@@ -189,7 +189,7 @@ export class DongtanCar extends MapDriver {
       if(remaining>9)return null;
       const h=edge.heading+(sign<0?Math.PI:0);
       const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
-      const next=this.touring?this.tourExit(exits,h):(this.pendingTurn&&this.findBranch(exits,h,this.pendingTurn))||
+      const next=this.destinationDrive?this.target?.find(leg=>leg.edge!==edge):this.touring?this.tourExit(exits,h):(this.pendingTurn&&this.findBranch(exits,h,this.pendingTurn))||
         super.choose(exits,h+(this.pendingTurn?0:steer)*Math.PI/2);
       if(!next)return null;
       bend=this.corner(edge,sign,next.edge,next.sign);along=-remaining;

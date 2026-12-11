@@ -1,7 +1,7 @@
 import {landColors} from './district-survey.js';
 import {imageryBounds} from './dongtan-imagery.js';
 import {exits,stops} from './station-frontage.js';
-import {RoadNetwork,turnAngle} from './road-network.js';
+import {RoadNetwork,turnAngle} from './road-network.js?v=reachable';
 
 export function makeDriveNetwork(data,names,geo){
  // Adjacent OSM nodes can collapse to the same metre during export.
@@ -99,29 +99,71 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  for(const bridge of data.bridges||[])for(const line of bridge.lines)index(3.5,line,{name:bridge.name});
  let indexedVisits=0;
  let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
+ const status=document.getElementById('trip-status'),stop=document.getElementById('trip-stop');
+ function stopTrip(message=''){
+  if(driver.destinationDrive)driver.halt();
+  driver.destinationDrive=false;goal=null;route=[];selected='';failed=false;select.value='';stop.hidden=true;status.textContent=message;lastFrame='';
+ }
  select.onchange=()=>{
-  selected=select.value;goal=selected===''?null:network.nearest(destinations[Number(selected)][1],400);
-  route=[];lastEdge=null;lastTime=-Infinity;lastFrame='';failed=!goal;
+  const choice=select.value;
+  if(choice===''){stopTrip();return;}
+  select.dispatchEvent(new Event('tripstart'));
+  stopTrip();
+  selected=choice;select.value=choice;
+  const [label,coords]=destinations[Number(choice)];
+  // Some parking aisles are disconnected from the main road graph.
+  const reachable=new Set(),queue=[];
+  function mark(node){if(!reachable.has(node)){reachable.add(node);queue.push(node);}}
+  const {edge,t}=driver.position;
+  if(edge.forward||t===1)mark(edge.b);
+  if(edge.backward||t===0)mark(edge.a);
+  for(let i=0;i<queue.length;i++)for(const exit of network.outgoing[queue[i]])mark(exit.next);
+  goal=network.nearest(coords,400,e=>e===edge||(e.forward&&reachable.has(e.a))||(e.backward&&reachable.has(e.b)));
+  const legs=goal&&network.route(driver.position,goal,Infinity);
+  if(!legs){failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
+  const distance=legs.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign>0?0:1)),0);
+  if(distance<.1){stopTrip(label+' 인근에 도착했습니다.');return;}
+  driver.requestTurn(0);driver.reverse=false;
+  if(legs[0].sign!==driver.sign&&legs[0].edge===driver.position.edge)driver.speed=0;
+  driver.target=legs;driver.destinationDrive=true;driver.destinationEnd=driver.distance+distance;
+  stop.hidden=false;status.textContent=label+' 방면 자율주행 중';
  };
+ stop.onclick=()=>stopTrip('목적지 주행을 중지했습니다.');
  const shopName=new URLSearchParams(location.search).get('store');
  const preset=shopName?destinations.map(d=>d[0]).lastIndexOf(shopName):-1;
  if(preset>=0){select.value=String(preset);select.onchange();}
  function updateRoute(){
-  const e=driver.position.edge;
-  if(goal&&(e!==lastEdge||driver.sign!==lastSign)){
-   const i=route.findIndex(leg=>leg.edge===e);
-   if(i>=0)route=route.slice(i);
-   else{route=network.route(driver.position,goal,16000)||[];failed=!route.length;}
-  }
-  lastEdge=e;lastSign=driver.sign;
+  if(driver.destinationDrive&&!driver.target){stopTrip(destinations[Number(selected)][0]+' 인근에 도착했습니다.');return;}
+  route=driver.target||[];
  }
+ const form=document.getElementById('address-search'),input=document.getElementById('drive-address'),results=document.getElementById('address-results');
+ let addresses,revision=0;
+ const normalize=value=>value.replace(/^경기도\s*/,'').replace(/^화성(?:특례)?시\s*/,'').replace(/^(동탄구|병점구)\s*/,'').replace(/\s+/g,'');
+ form.onsubmit=async event=>{
+  event.preventDefault();const ticket=++revision,term=normalize(input.value.trim());
+  results.replaceChildren();results.hidden=false;if(!term){results.textContent='도로명과 건물번호를 입력하세요.';return;}
+  try{
+   addresses??=fetch('./data/retail/'+(places?'byeongjeom':'dongtan')+'-addresses.json.gz').then(r=>{if(!r.ok)throw Error();return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();});
+   const rows=await addresses;if(ticket!==revision)return;
+   const hits=rows.filter(([name])=>normalize(name).includes(term)).sort((a,b)=>a[0].length-b[0].length);
+   if(!hits.length){results.textContent='이 지역의 등록 주소에서 찾을 수 없습니다.';return;}
+   function use([name,coords]){
+    let i=destinations.findIndex(d=>d[0]===name);
+    if(i<0){i=destinations.length;destinations.push([name,coords]);select.add(new Option(name,i));}
+    select.value=String(i);select.dispatchEvent(new Event('change'));input.value=name;results.hidden=true;
+   }
+   if(hits.length===1||normalize(hits[0][0])===term){use(hits[0]);return;}
+   for(const row of hits.slice(0,12)){const button=document.createElement('button');button.type='button';button.textContent=row[0];button.onclick=()=>use(row);results.append(button);}
+  }catch{addresses=null;results.textContent='주소 자료를 불러오지 못했습니다. 다시 검색하세요.';}
+ };
+ input.oninput=()=>{revision++;results.hidden=true;};
  function draw(t){
   if(t-lastTime<120)return;lastTime=t;
   const [carX,carZ]=local(driver.point);
   const [x,z,yaw]=center||[carX,carZ,driver.heading];
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
   const frame=[Math.round(x*2),Math.round(z*2),yaw,carX,carZ,driver.heading,w,h,dpr,driver.visits?.size,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
-  if(lastFrame===frame)return;
+  if(lastFrame===frame&&!(driver.destinationDrive&&!driver.target))return;
   lastFrame=frame;updateRoute();
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#ecebe6';ctx.fillRect(0,0,w,h);
