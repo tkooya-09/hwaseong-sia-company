@@ -137,10 +137,10 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   route=driver.target||[];
  }
  const form=document.getElementById('address-search'),input=document.getElementById('drive-address'),results=document.getElementById('address-results');
- let addresses,revision=0;
+ let addresses,revision=0,timer,composing=false;
  const normalize=value=>value.replace(/^경기도\s*/,'').replace(/^화성(?:특례)?시\s*/,'').replace(/^(동탄구|병점구)\s*/,'').replace(/\s+/g,'');
- form.onsubmit=async event=>{
-  event.preventDefault();const ticket=++revision,term=normalize(input.value.trim());
+ async function searchAddress(submitted){
+  const ticket=++revision,term=normalize(input.value.trim());
   results.replaceChildren();results.hidden=false;if(!term){results.textContent='도로명과 건물번호를 입력하세요.';return;}
   try{
    addresses??=fetch('./data/retail/'+(places?'byeongjeom':'dongtan')+'-addresses.json.gz').then(r=>{if(!r.ok)throw Error();return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();});
@@ -152,11 +152,18 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
     if(i<0){i=destinations.length;destinations.push([name,coords]);select.add(new Option(name,i));}
     select.value=String(i);select.dispatchEvent(new Event('change'));input.value=name;results.hidden=true;
    }
-   if(hits.length===1||normalize(hits[0][0])===term){use(hits[0]);return;}
+   if((submitted&&hits.length===1)||normalize(hits[0][0])===term){use(hits[0]);return;}
    for(const row of hits.slice(0,12)){const button=document.createElement('button');button.type='button';button.textContent=row[0];button.onclick=()=>use(row);results.append(button);}
   }catch{addresses=null;results.textContent='주소 자료를 불러오지 못했습니다. 다시 검색하세요.';}
  };
- input.oninput=()=>{revision++;results.hidden=true;};
+ function queueSearch(){
+  clearTimeout(timer);revision++;results.hidden=true;
+  if(!composing&&input.value.trim())timer=setTimeout(()=>searchAddress(false),900);
+ }
+ input.oncompositionstart=()=>{composing=true;queueSearch();};
+ input.oncompositionend=()=>{composing=false;queueSearch();};
+ input.oninput=queueSearch;
+ form.onsubmit=event=>{event.preventDefault();clearTimeout(timer);if(!composing)searchAddress(true);};
  function draw(t){
   if(t-lastTime<120)return;lastTime=t;
   const [carX,carZ]=local(driver.point);

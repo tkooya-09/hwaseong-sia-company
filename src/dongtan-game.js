@@ -18,7 +18,7 @@ import {DongtanCar} from './dongtan-car.js?v=destination-drive';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=destination-drive';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=address-autostart';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
