@@ -20,7 +20,7 @@ import {DongtanCar} from './dongtan-car.js?v=destination-drive';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=address-autostart';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=place-search';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -934,6 +934,7 @@ async function start(){
  const syncRoadview=initKakaoDrive(driver,()=>({yaw:cockpit?gazeYaw:0,pitch:cockpit?gazePitch:0}),()=>{
   changeView('cockpit');
  });
+ data.hwaseongRing=hwaseongRing;
  const drawNav=initNavigation(data,navigation.names,network,driver,local,imagery?.canvas,imagery?.bounds,data.destinations);
  const limit=$('speed-limit');
  try{

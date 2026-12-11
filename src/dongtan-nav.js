@@ -1,4 +1,6 @@
 import {landColors} from './district-survey.js';
+import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
+import {insideHwaseong as insideRing} from './hwaseong-limit.js';
 import {imageryBounds} from './dongtan-imagery.js';
 import {exits,stops} from './station-frontage.js';
 import {RoadNetwork,turnAngle} from './road-network.js?v=reachable';
@@ -137,24 +139,45 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   route=driver.target||[];
  }
  const form=document.getElementById('address-search'),input=document.getElementById('drive-address'),results=document.getElementById('address-results');
- let addresses,revision=0,timer,composing=false;
- const normalize=value=>value.replace(/^경기도\s*/,'').replace(/^화성(?:특례)?시\s*/,'').replace(/^(동탄구|병점구)\s*/,'').replace(/\s+/g,'');
+ let placeIndex,revision=0,timer,composing=false;
+ // Addresses, business names, building/apartment names and mapped places in one index, inside Hwaseong only.
+ const region=places?'byeongjeom':'dongtan';
+ const gz=url=>fetch(url).then(r=>{if(!r.ok)throw Error(url);return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();});
+ function loadIndex(){
+  return placeIndex??=Promise.all([gz('./data/retail/'+region+'-addresses.json.gz'),gz('./data/retail/'+region+'-names.json.gz').catch(()=>null)])
+   .then(([addresses,catalog])=>buildPlaceIndex(data,addresses,catalog,data.hwaseongRing));
+ }
+ function use({label,detail,coords}){
+  const name=detail&&!label.includes(detail)?label+' · '+detail:label;
+  let i=destinations.findIndex(d=>d[0]===name);
+  if(i<0){i=destinations.length;destinations.push([name,coords]);select.add(new Option(name,i));}
+  select.value=String(i);select.dispatchEvent(new Event('change'));input.value=label;results.hidden=true;
+ }
+ function show(hits){
+  for(const row of hits){const button=document.createElement('button');button.type='button';
+   button.innerHTML='<small></small> <b></b> <span></span>';button.children[0].textContent=row.kind;button.children[1].textContent=row.label;button.children[2].textContent=[row.detail&&!row.label.includes(row.detail)?row.detail:'',row.meters!=null?(row.meters>=1000?(row.meters/1000).toFixed(1)+' km':row.meters+' m'):''].filter(Boolean).join(' · ');
+   button.onclick=()=>use(row);results.append(button);}
+ }
  async function searchAddress(submitted){
-  const ticket=++revision,term=normalize(input.value.trim());
-  results.replaceChildren();results.hidden=false;if(!term){results.textContent='도로명과 건물번호를 입력하세요.';return;}
+  const ticket=++revision,term=input.value.trim();
+  results.replaceChildren();results.hidden=false;if(!term){results.textContent='주소·상호·건물·아파트 이름을 입력하세요.';return;}
   try{
-   addresses??=fetch('./data/retail/'+(places?'byeongjeom':'dongtan')+'-addresses.json.gz').then(r=>{if(!r.ok)throw Error();return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();});
-   const rows=await addresses;if(ticket!==revision)return;
-   const hits=rows.filter(([name])=>normalize(name).includes(term)).sort((a,b)=>a[0].length-b[0].length);
-   if(!hits.length){results.textContent='이 지역의 등록 주소에서 찾을 수 없습니다.';return;}
-   function use([name,coords]){
-    let i=destinations.findIndex(d=>d[0]===name);
-    if(i<0){i=destinations.length;destinations.push([name,coords]);select.add(new Option(name,i));}
-    select.value=String(i);select.dispatchEvent(new Event('change'));input.value=name;results.hidden=true;
+   const rows=await loadIndex();if(ticket!==revision)return;
+   let hits=searchPlaces(rows,term,12,driver.point);
+   if(!hits.length){
+    results.textContent='등록 자료에 없어 온라인 주소 검색 중…';
+    const cfg=window.SIA_VWORLD_CONFIG,key=cfg&&location.hostname===cfg.hostname?cfg.apiKey:null;
+    const online=(await vworldSearch(term,{key,bbox:bounds&&[127.02,37.11,127.17,37.27]})).filter(r=>!data.hwaseongRing||insideRing(r.coords,data.hwaseongRing));
+    if(ticket!==revision)return;results.replaceChildren();
+    if(!online.length){results.textContent='화성시 안에서 찾을 수 없습니다. 도로명과 건물번호(예: 동탄대로 181) 또는 상호를 입력해 보세요.';return;}
+    hits=online;
    }
-   if((submitted&&hits.length===1)||normalize(hits[0][0])===term){use(hits[0]);return;}
-   for(const row of hits.slice(0,12)){const button=document.createElement('button');button.type='button';button.textContent=row[0];button.onclick=()=>use(row);results.append(button);}
-  }catch{addresses=null;results.textContent='주소 자료를 불러오지 못했습니다. 다시 검색하세요.';}
+   // Start at once only on an exact name, or a single result that begins with what was typed; otherwise let the person pick.
+   const want=normalize(term),first=normalize(hits[0].label);
+   const sameName=hits.filter(h=>normalize(h.label)===first).length;
+   if((first===want&&sameName===1)||(submitted&&hits.length===1&&first.startsWith(want))){use(hits[0]);return;}
+   show(hits);
+  }catch{placeIndex=null;results.textContent='검색 자료를 불러오지 못했습니다. 다시 검색하세요.';}
  };
  function queueSearch(){
   clearTimeout(timer);revision++;results.hidden=true;
