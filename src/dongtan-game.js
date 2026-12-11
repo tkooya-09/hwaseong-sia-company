@@ -1,3 +1,4 @@
+import {applyMappedNames,businessPanels} from './mapped-names.js';
 import {applyDistrictSurvey} from './district-survey.js';
 import {lowRoof,makeRoofSheet} from './dongtan-lowrise.js?v=survey';
 import {bansongStreet} from './bansong-street.js';
@@ -306,6 +307,7 @@ function city(scene,data,texture){
    quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[Math.hypot(u-x,v-z)/9,0],[Math.hypot(u-x,v-z)/9,h/12],[0,h/12]]);
   }
   streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
+  businessPanels(data.buildings[i],signs);
   const apartment=data.buildings[i].apartmentSign;
   if(apartment&&front){
    const label={front,h,outset:bansongTower(data.buildings[i]) ? .76 : .16,name:apartment.filter(Boolean).join(' '),ring,apartment};
@@ -340,15 +342,19 @@ function city(scene,data,texture){
   if(!apartment&&!data.buildings[i].streetShops?.length&&name&&front&&longest>9&&(glazed||kind==='school'||name.includes('동탄역')))signs.push({front,h,name,ring});
  }
  // Each streamed block owns a single atlas for the recorded building names.
- if(signs.length){
-  const cvs=document.createElement('canvas'),cols=signs.length>128?8:4,rows=Math.ceil(signs.length/cols);
+ for(let start=0;start<signs.length;start+=128){
+  const page=signs.slice(start,start+128);
+  const cvs=document.createElement('canvas'),cols=page.length>64?8:4,rows=Math.ceil(page.length/cols);
   cvs.width=cols*256;cvs.height=rows*64;
   const g=cvs.getContext('2d'),faces=batch();
-  signs.forEach(({front:[x,z,u,v],h,name,ring,apartment,shop,directory,retail,boardY,boardH,outset=.16},i)=>{
+  page.forEach(({front:[x,z,u,v],h,name,ring,apartment,shop,directory,retail,lines,boardY,boardH,outset=.16},i)=>{
    const col=i%cols,row=Math.floor(i/cols),a=col*256,b=row*64;
    g.fillStyle=retail?retail.background:shop?'#f6c32e':apartment?'#edf1eb':'#25363c';g.fillRect(a,b,256,64);
    g.fillStyle=retail?retail.ink:shop?'#15477a':apartment?'#234c51':'#faf4db';g.textAlign='center';
-   if(retail?.emblem){
+   if(lines){
+    const step=60/lines.length;g.font='bold '+Math.min(40,Math.floor(step*.85))+'px system-ui';
+    lines.forEach((text,n)=>g.fillText(text,a+128,b+2+step*(n+.77),246));
+   }else if(retail?.emblem){
     g.fillStyle='#237452';g.beginPath();g.ellipse(a+128,b+32,27,27,0,0,Math.PI*2);g.fill();
     g.strokeStyle='#f4eee1';g.lineWidth=2;g.beginPath();g.ellipse(a+128,b+32,22,22,0,0,Math.PI*2);g.stroke();
     g.font='bold 24px system-ui';g.fillStyle='#fff';g.fillText('S',a+128,b+41);
@@ -369,8 +375,8 @@ function city(scene,data,texture){
    const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len;
    const area=ring.reduce((s,p,j)=>{const q=ring[(j+1)%ring.length];return s+p[0]*q[1]-p[1]*q[0];},0);
    const side=area>0?1:-1,cx=(x+u)/2+side*dz*outset,cz=(z+v)/2-side*dx*outset;
-   const radius=retail?.emblem?1.9:retail?Math.min(len*.5,boardH*Math.max(2,Math.min(5,name.length*.29))):shop?len*.5:Math.min(len*.43,apartment?8:5),y=retail?boardY:shop?3.12:directory?1.7:apartment?Math.min(11,h*.54):Math.min(h*.65,5);
-   const signHeight=retail?.emblem ? .95 :retail?boardH:apartment?Math.min(3.1,h*.32):1.25;
+   const radius=lines?len*.5:retail?.emblem?1.9:retail?Math.min(len*.5,boardH*Math.max(2,Math.min(5,name.length*.29))):shop?len*.5:Math.min(len*.43,apartment?8:5),y=lines||retail?boardY:shop?3.12:directory?1.7:apartment?Math.min(h*.73,h-4):Math.min(h*.65,5);
+   const signHeight=retail?.emblem ? .95 :lines||retail?boardH:apartment?Math.min(5,h*.32):1.25;
    const at=(k,dy)=>[cx-side*dx*k,y+dy,cz-side*dz*k];
    quad(faces,new T.Color('white'),at(-radius,0),at(radius,0),at(radius,signHeight),at(-radius,signHeight),[[col/cols,1-(row+1)/rows],[(col+1)/cols,1-(row+1)/rows],[(col+1)/cols,1-row/rows],[col/cols,1-row/rows]]);
   });
@@ -697,7 +703,8 @@ async function start(){
   // The supplied northbound street image shows a signal above this approach.
   records.approaches=[{point:[-2568,179],from:[-2552,200]}];
  }
- await applyDistrictSurvey(data,byeongjeom?'byeongjeom':'dongtan');
+ await applyDistrictSurvey(data,district);
+ await applyMappedNames(data.buildings,district);
  data.lamps=records.lamps;
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
  const gc=glowCanvas.getContext('2d'),gradient=gc.createRadialGradient(32,32,0,32,32,32);
@@ -717,7 +724,10 @@ async function start(){
  const start=line?[(line[0][0]+line[1][0])/2,(line[0][1]+line[1][1])/2,Math.atan2(line[1][0]-line[0][0],line[0][1]-line[1][1])]:Object.hasOwn(approaches,approach)?approaches[approach]:null;
  const requestedEstate=new URLSearchParams(location.search).get('estate');
  const estate=requestedEstate&&data.buildings.find(b=>b.apartmentSign?.[0]===requestedEstate);
- const nearbyRoad=estate&&network.nearest(geo(estate[0][0]),500);
+ const businessId=new URLSearchParams(location.search).get('businessBuilding');
+ const business=businessId!==null&&/^\d+$/.test(businessId)&&data.buildings[Number(businessId)];
+ const target=business&&(business.businessNames?.size||business.streetShops?.length)?business:estate;
+ const nearbyRoad=target&&network.nearest(geo(target[0][0]),500);
  const spawn=nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):[127.09618600454571,37.19678043448666];
  const driver=new DongtanCar(spawn,null,network,start?.[2]??0);if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
