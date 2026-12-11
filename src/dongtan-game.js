@@ -14,13 +14,14 @@ import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
+import {boundaryScene,boundaryCrossings} from './boundary-view.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=destination-drive';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=place-search';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=boundary';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -816,6 +817,9 @@ async function start(){
  // Auto tour stays on Hwaseong roads only; neighbouring Osan/Suwon/Yongin roads remain for manual driving.
  let hwaseongRing=null;
  try{const boundary=await (await fetch('./data/hwaseong-boundary.geojson')).json();hwaseongRing=boundary.geometry.coordinates[0];network.tourArea=hwaseongTourArea(network.points,network.edges,hwaseongRing);}catch(e){console.warn('화성시 경계를 불러오지 못해 기존 탐방 구역을 사용합니다.',e);}
+ // Make the city limit visible: curtain + bright band, ground dash and city-limit signs where roads cross.
+ if(hwaseongRing){try{const b=imagery?.bounds,area=b?{minX:b.west,maxX:b.west+b.width,minZ:b.north,maxZ:b.north+b.depth}:{minX:-9000,maxX:9000,minZ:-9000,maxZ:9000};
+  boundaryScene(T,scene,hwaseongRing,local,(x,z)=>Math.max(0,texture.groundHeight(x,z)),area,boundaryCrossings(network,p=>insideHwaseong(p,hwaseongRing),local));}catch(e){console.warn('경계 표시 생략',e);}}
  const compareJunction=!byeongjeom&&new URLSearchParams(location.search).get('view')==='junction';
  const approach=new URLSearchParams(location.search).get('approach');
  const approaches=byeongjeom?{shops:[-5595,-785,-.45]}:{industry:[-2141,-2398,-.416],homes:[-2360,1440,-.949],bansong:[-2543,231,-.35],left:[-42,-167,-Math.PI/2],right:[-87,-152,Math.PI/2]};

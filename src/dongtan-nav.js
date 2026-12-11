@@ -1,6 +1,7 @@
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
 import {insideHwaseong as insideRing} from './hwaseong-limit.js';
+import {drawBoundary} from './boundary-view.js';
 import {imageryBounds} from './dongtan-imagery.js';
 import {exits,stops} from './station-frontage.js';
 import {RoadNetwork,turnAngle} from './road-network.js?v=reachable';
@@ -139,7 +140,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   route=driver.target||[];
  }
  const form=document.getElementById('address-search'),input=document.getElementById('drive-address'),results=document.getElementById('address-results');
- let placeIndex,revision=0,timer,composing=false;
+ let placeIndex,boundaryLocal,revision=0,timer,composing=false;
  // Addresses, business names, building/apartment names and mapped places in one index, inside Hwaseong only.
  const region=places?'byeongjeom':'dongtan';
  const gz=url=>fetch(url).then(r=>{if(!r.ok)throw Error(url);return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();});
@@ -231,6 +232,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
     ctx.fillStyle=it.fill||(it.lawn?'#b5d991':['#bddeb2','#99d8ec','#d5d2ca'][it.type]);ctx.fill('evenodd');}
   }
   ctx.globalAlpha=1;
+  {const R=Math.hypot(w,h)/scale;boundaryLocal??=data.hwaseongRing?.map(local);drawBoundary(ctx,boundaryLocal,scale,[x-R,z-R,x+R,z+R]);}
   let remaining=0,instruction='',turnDistance=0;
   if(route.length){
    const line=[[carX,carZ]];
