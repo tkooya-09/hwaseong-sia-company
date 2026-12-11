@@ -17,11 +17,11 @@ import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=trip-speed2';
+import {DongtanCar} from './dongtan-car.js?v=trip-eta1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=place-search';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=trip-eta1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];

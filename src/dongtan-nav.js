@@ -1,3 +1,4 @@
+import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
 import {insideHwaseong as insideRing} from './hwaseong-limit.js';
@@ -102,7 +103,9 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  let indexedVisits=0;
  let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
  const status=document.getElementById('trip-status'),stop=document.getElementById('trip-stop');
+ const progress=addTripProgress(document.getElementById('trip-controls'));
  function stopTrip(message=''){
+  progress(null);
   if(driver.destinationDrive)driver.halt();
   driver.destinationDrive=false;goal=null;route=[];selected='';failed=false;select.value='';stop.hidden=true;status.textContent=message;lastFrame='';
  }
@@ -183,6 +186,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  form.onsubmit=event=>{event.preventDefault();clearTimeout(timer);if(!composing)searchAddress(true);};
  function draw(t){
   if(t-lastTime<120)return;lastTime=t;
+  progress(driver.destinationDrive?driver.destinationEnd:null,driver.distance,driver.tripLimitKmh);
   const [carX,carZ]=local(driver.point);
   const [x,z,yaw]=center||[carX,carZ,driver.heading];
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
