@@ -1,3 +1,4 @@
+import {landColors} from './district-survey.js';
 import * as T from './game/three.module.js';
 
 const west=(127.032-127.097)*88600,north=(37.2-37.252)*111195;
@@ -49,6 +50,14 @@ function landCoverTexture(imagery,data){
    ctx.beginPath();ctx.moveTo(...ring[0]);
    for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);
    ctx.closePath();ctx.fill();
+  }
+ }
+ for(const [kind,ring] of data.surveyLand||[]){
+  polygons([ring],landColors[kind]);
+  // Keep the satellite variation clipped to the recorded parcel.
+  if(kind==='farmland'||kind==='orchard'||kind==='allotments'){
+   ctx.save();ctx.clip();ctx.globalAlpha=.23;
+   ctx.drawImage(imagery.canvas,west,north,width,depth);ctx.restore();
   }
  }
  polygons(data.parks,'#9fb58c');

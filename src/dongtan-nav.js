@@ -1,3 +1,4 @@
+import {landColors} from './district-survey.js';
 import {imageryBounds} from './dongtan-imagery.js';
 import {exits,stops} from './station-frontage.js';
 import {RoadNetwork,turnAngle} from './road-network.js';
@@ -88,6 +89,8 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   const name=detail?.[1];
   index(2,ring,{holes:building.holes,estate:building.apartmentSign?.[0],name:building.streetShops?.length?building.streetShops.map(s=>s.text).join(' · '):building.apartmentSign?building.apartmentSign.filter(Boolean).join(' '):building.stationShop?'미라클 프라자':name&&/롯데백화점|동탄역/.test(name)?name:''});
  }
+ for(const [kind,ring] of data.surveyLand||[])index(-1,ring,{fill:landColors[kind]});
+ for(const [point,name] of data.surveyPlaces||[])index(5,[point],{name});
  for(const ring of data.parks)index(0,ring);
  for(const ring of data.water)index(1,ring);
  for(const [a,b,kind] of data.paths||[])index(2.5,[a,b],{cycle:kind==='cycleway'});
@@ -138,6 +141,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   const path=pts=>{ctx.beginPath();pts.forEach(([u,v],i)=>i?ctx.lineTo(u,v):ctx.moveTo(u,v));};
   ctx.lineJoin=ctx.lineCap='round';
   for(const it of sorted){
+   if(it.type===5)continue;
    if(it.type===4){
     if(driver.visits?.has(it.edge)){
      path(it.points);ctx.save();ctx.globalAlpha=.93;ctx.strokeStyle='#844d88';ctx.lineWidth=2.4/scale;
@@ -152,7 +156,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    else if(it.type===3){ctx.strokeStyle='#c0bab0';ctx.lineWidth=it.w+2;ctx.stroke();ctx.strokeStyle=it.w>=12?'#ffdb98':'#fff';ctx.lineWidth=it.w;ctx.stroke();}
    else if(it.type===2.5){ctx.strokeStyle=it.cycle?'#a77365':'#b8a885';ctx.lineWidth=it.cycle?2.6:1.7;ctx.stroke();}
    else{for(const hole of it.holes||[]){ctx.moveTo(...hole[0]);for(let i=1;i<hole.length;i++)ctx.lineTo(...hole[i]);ctx.closePath();}
-    ctx.fillStyle=it.lawn?'#b5d991':['#bddeb2','#99d8ec','#d5d2ca'][it.type];ctx.fill('evenodd');}
+    ctx.fillStyle=it.fill||(it.lawn?'#b5d991':['#bddeb2','#99d8ec','#d5d2ca'][it.type]);ctx.fill('evenodd');}
   }
   ctx.globalAlpha=1;
   let remaining=0,instruction='',turnDistance=0;

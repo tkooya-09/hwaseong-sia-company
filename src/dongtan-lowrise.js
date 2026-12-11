@@ -11,7 +11,7 @@ export function makeRoofSheet(T){
  tex.wrapS=tex.wrapT=T.RepeatWrapping;return tex;
 }
 
-export function lowRoof(T,roof,ends,ring,holes,h,factory,quad,surface){
+export function lowRoof(T,roof,ends,ring,holes,h,factory,quad,surface,roofColor){
  const len=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1]);
  let j=0;for(let k=1;k<ring.length;k++)if(len(ring[k],ring[(k+1)%ring.length])>len(ring[j],ring[(j+1)%ring.length]))j=k;
  const a=ring[j],b=ring[(j+1)%ring.length],l=len(a,b)||1;
@@ -19,7 +19,7 @@ export function lowRoof(T,roof,ends,ring,holes,h,factory,quad,surface){
  const uv=(x,z)=>[((x-a[0])*u+(z-a[1])*v)/8,((z-a[1])*u-(x-a[0])*v)/8];
  const seed=Math.abs(Math.round(a[0]*7+a[1]*11));
  const palette=factory?['#869da8','#95a8ab','#a6aea6']:['#a57059','#757f87','#927967','#767e73'];
- const color=new T.Color(palette[seed%palette.length]);
+ const color=new T.Color(roofColor??palette[seed%palette.length]);
  // Pitched geometry fits only near-rectangular outlines without courtyards.
  const c=ring[(j+2)%ring.length],d=ring[(j+3)%ring.length];
  if(ring.length!==4||holes.length||Math.abs((d[0]-a[0])*u+(d[1]-a[1])*v)>.23*len(a,d)||Math.abs((c[0]-b[0])*u+(c[1]-b[1])*v)>.23*len(b,c)){

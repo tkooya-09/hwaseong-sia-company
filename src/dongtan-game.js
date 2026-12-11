@@ -1,4 +1,5 @@
-import {lowRoof,makeRoofSheet} from './dongtan-lowrise.js';
+import {applyDistrictSurvey} from './district-survey.js';
+import {lowRoof,makeRoofSheet} from './dongtan-lowrise.js?v=survey';
 import {bansongStreet} from './bansong-street.js';
 import {nextBlock,bansongTower,towerFace} from './bansong-block.js';
 import {initKakaoDrive} from './kakao-drive.js?v=block-view';
@@ -6,7 +7,7 @@ import {attachBridges} from './dongtan-bridges.js';
 import {streetShop} from './retail-frontage.js?v=station-shops';
 import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {boardingSigns} from './dongtan-boarding.js';
-import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=light-map';
+import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=district-survey';
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
@@ -16,7 +17,7 @@ import {DongtanCar} from './dongtan-car.js?v=continuous';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=light-map';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=district-survey';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -224,10 +225,10 @@ function city(scene,data,texture){
   const winding=Math.sign(ring.reduce((area,[x,z],j)=>{const q=ring[(j+1)%ring.length];return area+x*q[1]-q[0]*z;},0));
   const area=Math.abs(ring.reduce((sum,[x,z],j)=>{const q=ring[(j+1)%ring.length];return sum+x*q[1]-q[0]*z;},0))/2;
   const lowResidence=kind==='residential'&&h<=13&&area<=400;
-  if(factory||smallHome||lowResidence)lowRoof(T,lowRoofs,bands,ring,holes,h,factory,quad,surface);
+  if(factory||smallHome||lowResidence)lowRoof(T,lowRoofs,bands,ring,holes,h,factory,quad,surface,data.buildings[i].roofColor);
   else if(texture.imagery&&area>=600&&covered(ring,texture.imagery.bounds)){
    surface(roofPhotos,ring,h,new T.Color('white'),(x,z)=>imageryUV(x,z,texture.imagery.bounds),holes);
-  }else surface(flat,ring,h,new T.Color(finish?.roof??(smallHome?'#8c8580':'#b0b8b6')),null,holes);
+  }else surface(flat,ring,h,new T.Color(data.buildings[i].roofColor??finish?.roof??(smallHome?'#8c8580':'#b0b8b6')),null,holes);
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
@@ -696,6 +697,7 @@ async function start(){
   // The supplied northbound street image shows a signal above this approach.
   records.approaches=[{point:[-2568,179],from:[-2552,200]}];
  }
+ await applyDistrictSurvey(data,byeongjeom?'byeongjeom':'dongtan');
  data.lamps=records.lamps;
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
  const gc=glowCanvas.getContext('2d'),gradient=gc.createRadialGradient(32,32,0,32,32,32);
