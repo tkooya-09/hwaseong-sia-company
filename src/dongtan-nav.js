@@ -46,10 +46,31 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  }
  const canvas=document.getElementById('mini'),ctx=canvas.getContext('2d'),select=document.getElementById('destination');
  const info=document.getElementById('nav-info'),road=document.getElementById('road-name');
- const layer=document.getElementById('nav-layer');let satellite=Boolean(image);
+ const layer=document.getElementById('nav-layer');let satellite=false;
  layer.disabled=!image;layer.setAttribute('aria-pressed',String(satellite));
  layer.onclick=()=>{satellite=!satellite;layer.setAttribute('aria-pressed',String(satellite));};
  const panel=canvas.closest('aside'),size=document.getElementById('map-size');
+ const follow=document.getElementById('mini-follow');
+ let center=null,drag=null;
+ const mapScale=()=>panel.classList.contains('big')?.69:.56;
+ function followCar(){center=null;drag=null;follow.hidden=true;}
+ follow.onclick=followCar;
+ canvas.ondblclick=followCar;
+ canvas.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  const [x,z]=center||local(driver.point);
+  drag={id:e.pointerId,px:e.clientX,py:e.clientY,x,z,yaw:center?.[2]??driver.heading};
+  canvas.setPointerCapture(e.pointerId);
+ };
+ canvas.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const u=(drag.px-e.clientX)/mapScale(),v=(drag.py-e.clientY)/mapScale();
+  const c=Math.cos(drag.yaw),s=Math.sin(drag.yaw);
+  center=[Math.max(bounds.west,Math.min(bounds.west+bounds.width,drag.x+c*u-s*v)),
+   Math.max(bounds.north,Math.min(bounds.north+bounds.depth,drag.z+s*u+c*v)),drag.yaw];
+  follow.hidden=false;
+ };
+ canvas.onlostpointercapture=()=>{drag=null;};
  size.onclick=()=>{const big=panel.classList.toggle('big');size.textContent=big?'축소':'확대';size.setAttribute('aria-expanded',String(big));};
  destinations.forEach(([label],i)=>select.add(new Option(label,i)));
  const tile=240, grid=new Map();
@@ -63,6 +84,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  }
  for(const building of data.buildings){
   const [ring,,synthetic,detail]=building;if(synthetic)continue;
+  if(detail?.[0]==='construction'){index(0,ring,{lawn:true});continue;}
   const name=detail?.[1];
   index(2,ring,{holes:building.holes,estate:building.apartmentSign?.[0],name:building.streetShops?.length?building.streetShops.map(s=>s.text).join(' · '):building.apartmentSign?building.apartmentSign.filter(Boolean).join(' '):building.stationShop?'미라클 프라자':name&&/롯데백화점|동탄역/.test(name)?name:''});
  }
@@ -92,14 +114,15 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  }
  function draw(t){
   if(t-lastTime<120)return;lastTime=t;
-  const [x,z]=local(driver.point),yaw=driver.heading;
+  const [carX,carZ]=local(driver.point);
+  const [x,z,yaw]=center||[carX,carZ,driver.heading];
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
-  const frame=[Math.round(x*2),Math.round(z*2),yaw,w,h,dpr,driver.visits?.size,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
+  const frame=[Math.round(x*2),Math.round(z*2),yaw,carX,carZ,driver.heading,w,h,dpr,driver.visits?.size,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
   if(lastFrame===frame)return;
   lastFrame=frame;updateRoute();
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#ecebe6';ctx.fillRect(0,0,w,h);
-  const scale=panel.classList.contains('big')?.69:.56, ax=w*.5,ay=h*.67,rad=Math.ceil(Math.hypot(w,h)/scale/tile);
+  const scale=mapScale(), ax=w*.5,ay=h*.67,rad=Math.ceil(Math.hypot(w,h)/scale/tile);
   while(indexedVisits<(driver.trace?.length||0)){
    const edge=driver.trace[indexedVisits++];
    index(4,[local(network.points[edge.a]),local(network.points[edge.b])],{edge});
@@ -129,12 +152,12 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    else if(it.type===3){ctx.strokeStyle='#c0bab0';ctx.lineWidth=it.w+2;ctx.stroke();ctx.strokeStyle=it.w>=12?'#ffdb98':'#fff';ctx.lineWidth=it.w;ctx.stroke();}
    else if(it.type===2.5){ctx.strokeStyle=it.cycle?'#a77365':'#b8a885';ctx.lineWidth=it.cycle?2.6:1.7;ctx.stroke();}
    else{for(const hole of it.holes||[]){ctx.moveTo(...hole[0]);for(let i=1;i<hole.length;i++)ctx.lineTo(...hole[i]);ctx.closePath();}
-    ctx.fillStyle=['#bddeb2','#99d8ec','#d5d2ca'][it.type];ctx.fill('evenodd');}
+    ctx.fillStyle=it.lawn?'#b5d991':['#bddeb2','#99d8ec','#d5d2ca'][it.type];ctx.fill('evenodd');}
   }
   ctx.globalAlpha=1;
   let remaining=0,instruction='',turnDistance=0;
   if(route.length){
-   const line=[[x,z]];
+   const line=[[carX,carZ]];
    for(const [i,leg] of route.entries()){
     const start=i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign===1?0:1;
     const delta=Math.abs(leg.end-start)*leg.edge.length;
@@ -166,7 +189,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   }
   const nearby=document.getElementById('near-estate');
   nearby.hidden=!nearEstate;
-  if(nearEstate)nearby.textContent='인근 · '+nearEstate;
+  if(nearEstate)nearby.textContent=(center?'지도 중심 · ':'인근 · ')+nearEstate;
 
   for(const it of sorted.reverse()){
    const label=it.estate&&!panel.classList.contains('big')?it.estate:it.name;
@@ -190,7 +213,11 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    ctx.beginPath();ctx.arc(u,v,exit?8:4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#3e4947';ctx.lineWidth=1;ctx.stroke();
    if(exit){ctx.fillStyle='#172d37';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(label,u,v+4);}
   }
+  ctx.save();
+  ctx.translate(scale*(Math.cos(yaw)*(carX-x)+Math.sin(yaw)*(carZ-z)),scale*(-Math.sin(yaw)*(carX-x)+Math.cos(yaw)*(carZ-z)));
+  ctx.translate(ax,ay);ctx.rotate(driver.heading-yaw);ctx.translate(-ax,-ay);
   ctx.beginPath();ctx.moveTo(ax,ay-14);ctx.lineTo(ax+10,ay+9);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-10,ay+9);ctx.closePath();ctx.fillStyle='#1265cf';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke();
+  ctx.restore();
   const bridge=driver.position.edge.bridge;
   source.href=bridge?'https://www.openstreetmap.org/way/'+bridge.osm:'https://www.openstreetmap.org/?mlat='+driver.point[1].toFixed(6)+'&mlon='+driver.point[0].toFixed(6)+'#map=18/'+driver.point[1].toFixed(6)+'/'+driver.point[0].toFixed(6);
   source.textContent=bridge?'교량 원본 지도 ↗':'현재 위치 지도 ↗';
