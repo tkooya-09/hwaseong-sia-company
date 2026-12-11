@@ -1,5 +1,4 @@
 import {MapWalker} from './map-motion.js';
-import {distanceMetres} from './twin-data.js';
 import {turnAngle} from './road-network.js';
 
 export const SPORT_LIMIT = 320 / 3.6, BOOST_LIMIT = 480 / 3.6;
@@ -41,12 +40,19 @@ export class MapDriver extends MapWalker {
     return true;
   }
 
-  targetAt(point) {
-    if (!this.position || distanceMetres(this.point, point) > 1500) return false;
-    const goal = this.roads.nearest(point, 35);
-    if (!goal) return false;
-    const route = this.roads.route(this.position, goal, 2500);
+  targetAt(point, nearbyRoadMetres=35) {
+    if (!this.position) return false;
+    let goal = this.roads.nearest(point, 35);
+    let route = goal && this.roads.route(this.position, goal, Infinity);
+    if(!route && nearbyRoadMetres>35){
+      goal=this.roads.nearest(point,nearbyRoadMetres,this.roads.reachableFrom(this.position));
+      route=goal && this.roads.route(this.position,goal,Infinity);
+    }
     if (!route) return false;
+    this.targetEnd=this.distance+route.reduce((length,leg,i)=>{
+      const from=i===0&&leg.edge===this.position.edge?this.position.t:(leg.sign===1?0:1);
+      return length+Math.abs(leg.end-from)*leg.edge.length;
+    },0);
     this.target = route;
     return true;
   }

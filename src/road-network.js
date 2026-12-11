@@ -45,37 +45,71 @@ export class RoadNetwork {
     return best;
   }
 
+  reachableFrom(position){
+    const {edge,t}=position,seen=new Uint8Array(this.points.length),queue=[];
+    function add(node){if(!seen[node]){seen[node]=1;queue.push(node);}}
+    if(edge.forward||t===1)add(edge.b);
+    if(edge.backward||t===0)add(edge.a);
+    for(let i=0;i<queue.length;i++)for(const option of this.outgoing[queue[i]])add(option.next);
+    return candidate=>candidate===edge||(candidate.forward&&seen[candidate.a])||(candidate.backward&&seen[candidate.b]);
+  }
+
   route(start, goal, limit) {
-    const queue = [], distances = new Map();
-    let best = limit, result = null;
-    const finish = (cost, path) => {
-      if (cost <= best) { best = cost; result = path; }
-    };
-    const visit = (node, cost, path) => {
-      if (cost >= best || cost >= (distances.get(node) ?? Infinity)) return;
-      distances.set(node, cost);
-      queue.push({node, cost, path});
-    };
-    if (start.edge === goal.edge) {
-      const sign = goal.t >= start.t ? 1 : -1;
-      if (goal.t === start.t || (sign === 1 ? start.edge.forward : start.edge.backward)) {
-        finish(Math.abs(goal.t - start.t) * start.edge.length, [{edge: start.edge, sign, end: goal.t}]);
-      }
+    // A* stores one predecessor per node instead of copying a path at each fork.
+    const queue=[], bestAt=new Map();
+    const destination=this.point(goal.edge,goal.t);
+    let best=limit, final=null;
+    function finish(cost,entry,leg){
+      if(cost<=best){best=cost;final={entry,leg};}
     }
-    if (start.edge.forward || start.t === 1) visit(start.edge.b, (1 - start.t) * start.edge.length, start.t === 1 ? [] : [{edge: start.edge, sign: 1, end: 1}]);
-    if (start.edge.backward || start.t === 0) visit(start.edge.a, start.t * start.edge.length, start.t === 0 ? [] : [{edge: start.edge, sign: -1, end: 0}]);
-    while (queue.length) {
-      queue.sort((a, b) => b.cost - a.cost);
-      const {node, cost, path} = queue.pop();
-      if (cost >= best || cost !== distances.get(node)) continue;
-      if (node === goal.edge.a && (goal.edge.forward || goal.t === 0)) {
-        finish(cost + goal.t * goal.edge.length, goal.t === 0 ? path : [...path, {edge: goal.edge, sign: 1, end: goal.t}]);
+    const visit=(node,cost,parent,leg)=>{
+      const rank=cost+distanceMetres(this.points[node],destination);
+      if(rank>best+1e-5 || cost>=(bestAt.get(node)?.cost??Infinity))return;
+      const entry={node,cost,rank,parent,leg};
+      bestAt.set(node,entry);
+      let i=queue.length;
+      queue.push(entry);
+      while(i>0){
+        const p=(i-1)>>1;
+        if(queue[p].rank<=rank)break;
+        queue[i]=queue[p];i=p;
       }
-      if (node === goal.edge.b && (goal.edge.backward || goal.t === 1)) {
-        finish(cost + (1 - goal.t) * goal.edge.length, goal.t === 1 ? path : [...path, {edge: goal.edge, sign: -1, end: goal.t}]);
+      queue[i]=entry;
+    };
+    function pop(){
+      const first=queue[0],last=queue.pop();
+      if(!queue.length)return first;
+      let i=0;
+      while(2*i+1<queue.length){
+        let child=2*i+1;
+        if(child+1<queue.length&&queue[child+1].rank<queue[child].rank)child++;
+        if(queue[child].rank>=last.rank)break;
+        queue[i]=queue[child];i=child;
       }
-      for (const {edge, sign, next} of this.outgoing[node]) visit(next, cost + edge.length, [...path, {edge, sign, end: sign === 1 ? 1 : 0}]);
+      queue[i]=last;
+      return first;
     }
-    return result;
+    if(start.edge===goal.edge){
+      const sign=goal.t>=start.t?1:-1;
+      if(goal.t===start.t||(sign===1?start.edge.forward:start.edge.backward))
+        finish(Math.abs(goal.t-start.t)*start.edge.length,null,{edge:start.edge,sign,end:goal.t});
+    }
+    if(start.edge.forward||start.t===1)visit(start.edge.b,(1-start.t)*start.edge.length,null,start.t===1?null:{edge:start.edge,sign:1,end:1});
+    if(start.edge.backward||start.t===0)visit(start.edge.a,start.t*start.edge.length,null,start.t===0?null:{edge:start.edge,sign:-1,end:0});
+    while(queue.length){
+      const entry=pop(),{node,cost}=entry;
+      if(entry.rank>best+1e-5)break;
+      if(bestAt.get(node)!==entry)continue;
+      if(node===goal.edge.a&&(goal.edge.forward||goal.t===0))
+        finish(cost+goal.t*goal.edge.length,entry,goal.t===0?null:{edge:goal.edge,sign:1,end:goal.t});
+      if(node===goal.edge.b&&(goal.edge.backward||goal.t===1))
+        finish(cost+(1-goal.t)*goal.edge.length,entry,goal.t===1?null:{edge:goal.edge,sign:-1,end:goal.t});
+      for(const {edge,sign,next} of this.outgoing[node])
+        visit(next,cost+edge.length,entry,{edge,sign,end:sign===1?1:0});
+    }
+    if(!final)return null;
+    const legs=final.leg?[final.leg]:[];
+    for(let entry=final.entry;entry;entry=entry.parent)if(entry.leg)legs.push(entry.leg);
+    return legs.reverse();
   }
 }

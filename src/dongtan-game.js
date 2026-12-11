@@ -1,3 +1,4 @@
+import {addTripSpeed} from './trip-speed.js';
 import {applyMappedNames,businessPanels} from './mapped-names.js';
 import {applyDistrictSurvey} from './district-survey.js';
 import {lowRoof,makeRoofSheet} from './dongtan-lowrise.js?v=survey';
@@ -16,11 +17,11 @@ import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=destination-drive';
+import {DongtanCar} from './dongtan-car.js?v=trip-eta1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=place-search';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=trip-eta1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -936,6 +937,7 @@ async function start(){
  });
  data.hwaseongRing=hwaseongRing;
  const drawNav=initNavigation(data,navigation.names,network,driver,local,imagery?.canvas,imagery?.bounds,data.destinations);
+ const tripSpeed=addTripSpeed($('trip-controls'),120);
  const limit=$('speed-limit');
  try{
   const saved=localStorage.getItem('dongtan-speed-limit');
@@ -1032,9 +1034,14 @@ async function start(){
    waiting=traffic && traffic.color!=='green' && !driver.reverse;
    const blockGap=blockTrip?Math.max(0,blockTrip.end-driver.distance):Infinity;
    driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap,driver.destinationDrive?Math.max(0,driver.destinationEnd-driver.distance)+.001:Infinity);
+   driver.tripLimitKmh=Number(tripSpeed.value);
    driver.pedals(dt,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise);
    if(blockTrip&&(blockTrip.end-driver.distance<.12||driver.blocked)){const name=blockTrip.name;stopBlock();notice=t+5500;$('msg').hidden=false;$('msg').textContent=name+' 앞 정차 · 같은 위치에서 실사 주행으로 전환할 수 있어요.';}
    if(driver.blocked)break;
+  }
+  if(driver.tourRelocated){
+   driver.tourRelocated=false;snapCamera=true;
+   notice=t+3000;$('msg').hidden=false;$('msg').textContent='다음 미탐방 도로에서 새 구간을 시작합니다.';
   }
   if(t>nextSave){nextSave=t+5000;saveTour();}
   prev=t;

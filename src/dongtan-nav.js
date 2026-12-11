@@ -1,3 +1,4 @@
+import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
 import {insideHwaseong as insideRing} from './hwaseong-limit.js';
@@ -102,7 +103,9 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  let indexedVisits=0;
  let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
  const status=document.getElementById('trip-status'),stop=document.getElementById('trip-stop');
+ const progress=addTripProgress(document.getElementById('trip-controls'));
  function stopTrip(message=''){
+  progress(null);
   if(driver.destinationDrive)driver.halt();
   driver.destinationDrive=false;goal=null;route=[];selected='';failed=false;select.value='';stop.hidden=true;status.textContent=message;lastFrame='';
  }
@@ -114,13 +117,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   selected=choice;select.value=choice;
   const [label,coords]=destinations[Number(choice)];
   // Some parking aisles are disconnected from the main road graph.
-  const reachable=new Set(),queue=[];
-  function mark(node){if(!reachable.has(node)){reachable.add(node);queue.push(node);}}
-  const {edge,t}=driver.position;
-  if(edge.forward||t===1)mark(edge.b);
-  if(edge.backward||t===0)mark(edge.a);
-  for(let i=0;i<queue.length;i++)for(const exit of network.outgoing[queue[i]])mark(exit.next);
-  goal=network.nearest(coords,400,e=>e===edge||(e.forward&&reachable.has(e.a))||(e.backward&&reachable.has(e.b)));
+  goal=network.nearest(coords,400,network.reachableFrom(driver.position));
   const legs=goal&&network.route(driver.position,goal,Infinity);
   if(!legs){failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
   const distance=legs.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign>0?0:1)),0);
@@ -189,6 +186,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  form.onsubmit=event=>{event.preventDefault();clearTimeout(timer);if(!composing)searchAddress(true);};
  function draw(t){
   if(t-lastTime<120)return;lastTime=t;
+  progress(driver.destinationDrive?driver.destinationEnd:null,driver.distance,driver.tripLimitKmh);
   const [carX,carZ]=local(driver.point);
   const [x,z,yaw]=center||[carX,carZ,driver.heading];
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
