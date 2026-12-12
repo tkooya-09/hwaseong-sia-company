@@ -1,3 +1,5 @@
+import {streetElevation} from './public-architecture.js';
+import {civicBuilding} from './civic-places.js';
 import {gradeScene,levelIndex,elevation,slope} from './road-levels.js';
 import {tiltControl} from './tilt.js';
 import {lakeFrontage} from './lake-shops.js';
@@ -32,7 +34,7 @@ import {DongtanCar} from './dongtan-car.js?v=ride2';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=ride2';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=arrival1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=photo2';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -303,6 +305,7 @@ function city(scene,data,texture){
  for(const ring of data.water)if(ring!==shore)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
+  const civicSite=civicBuilding(ring);
   if(kind==='construction'){surface(flat,ring,.035,new T.Color('#a8c980'));continue;}
   const frontage=data.buildings[i][4],holes=data.buildings[i].holes||[];
   if(data.buildings[i][2])continue;
@@ -329,6 +332,15 @@ function city(scene,data,texture){
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
+   if(civicSite&&length>6){
+    if(length>longest){longest=length;front=[x,z,u,v];}
+    const dx=(u-x)/length,dz=(v-z)/length;
+    streetElevation(civicSite.id,length,h,(c,corners,out)=>{
+     const pts=corners.map(([t,y])=>[x+dx*t+dz*winding*out,y,z+dz*t-dx*winding*out]);
+     quad(bands,new T.Color(c),...pts);
+    });
+    continue;
+   }
    if(finish && length>0){
     const at=(t,y,out)=>[x+(u-x)*t/length+(v-z)*out*winding/length,y,z+(v-z)*t/length-(u-x)*out*winding/length];
     facadeEdge(style,length,h,j===mainEdge,(color,a,b,lo,hi,out)=>{
@@ -847,7 +859,13 @@ async function start(){
  gradient.addColorStop(0,'#fff');gradient.addColorStop(1,'rgba(255,255,255,0)');gc.fillStyle=gradient;gc.fillRect(0,0,64,64);
  texture.lampGlow=new T.CanvasTexture(glowCanvas);
  if(!byeongjeom){stationFrontage(scene);sibeomJunction(scene);}
- if(!byeongjeom)lakeFrontage(data.buildings);
+ if(!byeongjeom){
+  lakeFrontage(data.buildings);
+  const office=data.buildings[8287];
+  if(office&&civicBuilding(office[0])?.id==='dongtan-office'){
+   office[1]=21;office[3]=['public','동탄구청 · 그린파킹파크'];
+  }
+ }
  const drawLake=lakePark();
  const levels=levelIndex(await (await fetch('./data/road-levels.json')).json());
  texture.levels=levels;
