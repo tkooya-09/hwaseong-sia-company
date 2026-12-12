@@ -33,3 +33,18 @@
 #raceUI #countRace{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);color:#c7fc56;font:italic 1000 90px Arial;text-shadow:0 4px 18px #0009}
 @media(max-width:430px){#raceUI .dash{gap:7px;padding:8px 10px}#raceUI .toolbar button{padding:9px}#raceUI .toolbar{gap:3px}#raceUI .toolbar .row{gap:3px}#raceUI #place{font-size:21px}}
 @media(max-height:470px){#raceUI .sheet{padding:13px}#raceUI .pedals button{height:53px}#raceUI #raceNote{bottom:60px}#raceUI .status{top:54px}#raceUI #routeRace{top:54px}}
+#raceUI .powers{position:absolute;bottom:calc(clamp(56px,10dvh,88px) + 9px);width:100%;display:flex;justify-content:space-between}
+#raceUI .powers button{min-width:98px;background:#14283bed;flex-direction:column;font-size:14px;padding:7px 13px}
+#raceUI #nitroRace{background:#0e4770ef}
+#raceUI #charge{width:100%;margin:4px 0 0;height:5px}
+#raceUI #charge::-webkit-progress-value{background:#70eaff}
+#raceUI.boosting #nitroRace,#raceUI.drifting #driftRace{background:#55f4ef;color:#062043;box-shadow:0 0 24px #0eeeff9c}
+#raceUI.boosting #speedRace{color:#7ef7ff}
+#raceUI #raceNote{bottom:calc(clamp(56px,10dvh,88px) + 61px)}
+#raceUI:before{content:'';position:absolute;inset:-55px;opacity:0;pointer-events:none;z-index:-1;background:repeating-conic-gradient(from 10deg at 50% 46%,transparent 0deg 5deg,#cdfaffab 5.1deg 5.28deg,transparent 5.35deg 12deg,#ffffff88 12.05deg 12.45deg,transparent 12.6deg 19deg);mask-image:radial-gradient(ellipse,transparent 51%,black 90%);transition:opacity .18s}
+#raceUI.fast:before{opacity:.24}
+#raceUI.boosting:before{opacity:.94;animation:tunnel .45s linear infinite}
+@keyframes tunnel{from{transform:scale(.93)}to{transform:scale(1.13);opacity:.1}}
+@media(prefers-reduced-motion:reduce){#raceUI.boosting:before{animation:none;opacity:.28}}
+@media(max-width:380px){#raceUI .dash{gap:4px;padding:8px}#raceUI #place{font-size:17px}#raceUI .toolbar button{font-size:13px;padding:6px}#raceUI .toolbar{font-size:12px}}
+@media(max-height:470px){#raceUI .powers{bottom:60px}#raceUI #raceNote{bottom:63px}#raceUI .sheet{padding:12px}#raceUI p{margin:5px 0 10px}}

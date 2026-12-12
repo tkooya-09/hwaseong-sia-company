@@ -1,5 +1,7 @@
+import {cars,read,cup,trophies,settle} from './race-career.js';
+import {customize,opponents} from './race-fleet.js';
 import * as T from './game/three.module.js';
-import {makeRace,clamp} from './race-drive.js';
+import {makeRace,clamp} from './race-drive.js?v=cup1';
 import {roll,axis} from './tilt.js';
 import {elevation,slope} from './road-levels.js';
 
@@ -49,19 +51,23 @@ function gate(){
  line.rotation.x=-Math.PI/2;line.position.y=.08;root.add(line);return root;
 }
 const time=t=>Math.floor(Math.round(t*100)/6000)+':'+((Math.round(t*100)%6000)/100).toFixed(2).padStart(5,'0');
-export function raceUI(id,driver,car,local,geo,animate,changeView){
+export function raceUI(id,driver,car,local,geo,playerCar,changeView){
  const $=s=>document.getElementById(s),k=Math.floor(id/10),list='./race.html?gu='+k;
- let race=makeRace(id,driver.roads,local),mode='ready',count=0,view=false,steer=0;
+ const career=read(),spec=cars[career.car];
+ const final=id===29&&new URLSearchParams(location.search).has('final')&&trophies(career)===4;
+ const jets=customize(playerCar,career.car,spec.color);
+ let race=makeRace(id,driver.roads,local,career.car,final),mode='ready',count=0,view=false,steer=0;
  const ui=document.createElement('div');ui.id='raceUI';document.body.append(ui);
- ui.innerHTML=`<div class="toolbar"><div class="dash"><span id="place">4/4</span><span id="timerRace">0:00.00</span></div><div class="row" id="raceTools"><button id="viewRace">운전석</button><button id="calRace">조향</button><button id="pauseRace" aria-label="일시정지">Ⅱ</button></div></div>
+ ui.innerHTML=`<div class="toolbar"><div class="dash"><span id="place">11/11</span><span id="timerRace">0:00.00</span></div><div class="row" id="raceTools"><button id="viewRace">운전석</button><button id="calRace">조향</button><button id="pauseRace" aria-label="일시정지">Ⅱ</button></div></div>
  <div class="status"><span id="speedRace">0</span> km/h<progress id="progressRace" max="1" value="0"></progress><span id="remainRace"></span></div>
  <canvas id="routeRace" width="260" height="260" aria-label="코스와 차량 위치"></canvas>
+ <div class="powers"><button id="driftRace">드리프트</button><button id="nitroRace">부스터<progress id="charge" max="100" value="100"></progress></button></div>
  <div class="pedals"><div class="row"><button id="leftRace" aria-label="왼쪽">←</button><button id="rightRace" aria-label="오른쪽">→</button></div><span id="wheel"></span><div class="row"><button id="stopRace">제동</button><button id="gas">가속</button></div></div>
  <span id="raceNote"></span><div id="countRace"></div>
  <div id="racePanel"><div class="sheet"><div class="tag"></div><h2></h2><p></p><div class="row" id="choices"></div></div></div>`;
  const radio=$('sia-radio');if(radio)$('raceTools').prepend(radio);
  const sensorControl=sensor($('raceNote')),held=new Set(),touch=new Map();
- for(const [button,action] of [['leftRace','a'],['rightRace','d'],['stopRace','s'],['gas','w']]){
+ for(const [button,action] of [['leftRace','a'],['rightRace','d'],['stopRace','s'],['gas','w'],['driftRace','x'],['nitroRace','shift']]){
   const b=$(button);
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch.set(e.pointerId,action);b.classList.add('pressed')};
   b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{touch.delete(e.pointerId);b.classList.remove('pressed')};
@@ -72,7 +78,7 @@ export function raceUI(id,driver,car,local,geo,animate,changeView){
  window.onkeydown=e=>{
   if(e.key==='Escape'){pause();return;}
   const key=aliases[e.key]||e.key.toLowerCase();
-  if(mode==='go'&&['a','d','s','w'].includes(key)){e.preventDefault();held.add(key)}
+  if(mode==='go'&&['a','d','s','w','x','shift'].includes(key)){e.preventDefault();held.add(key)}
  };
  window.onkeyup=e=>held.delete(aliases[e.key]||e.key.toLowerCase());
  const choice=(name,fn,primary=false)=>{
@@ -100,30 +106,23 @@ export function raceUI(id,driver,car,local,geo,animate,changeView){
  $('calRace').onclick=()=>sensorControl.active?sensorControl.zero():pause();
  $('viewRace').onclick=()=>{view=!view;changeView(view?'cockpit':'chase');$('viewRace').textContent=view?'차량 뒤':'운전석'};
  const {district,course,length}=race;
- menu(district.name+'  /  '+String(id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　4대 출전　·　단판 경주<br>자동으로 출발합니다. 가속을 길게 눌러 추월하세요.<br>코너에서 안쪽으로 기울이면 속도를 유지합니다.<br>방향 버튼 또는 키보드 방향키도 사용할 수 있어요.');
+ menu(final?'화성시 결승전  /  상금 2배':district.name+'  /  '+String(id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　11대 출전　·　'+spec.name+'<br>가속을 눌러 추월하고 직선에서 부스터를 쓰세요.<br>커브에서 드리프트를 누르면 부스터가 충전됩니다.<br>PC 조작　방향키 · Shift 부스터 · X 드리프트');
  choice('기울기로 출발',()=>start(true),true);choice('버튼으로 출발',()=>start(false));choice('코스 선택',leave);
  function finish(){
   mode='finish';sensorControl.stop();
-  const key='sia.race.'+id,score=race.player.done;
+  const key=final?'sia.race.cityBest':'sia.race.'+id,score=race.player.done;
   let best=Infinity;
   try{best=Number(localStorage.getItem(key))||Infinity;if(score<best)localStorage.setItem(key,String(score))}catch{}
-  menu(course.goal+'  /  FINISH',race.rank+'위  ·  '+time(score),score<best?'개인 최고 기록 달성!':'개인 최고 기록 '+time(best));
-  choice('다시 도전',()=>location.reload(),true);choice('코스 선택',leave);
+  const {s,prize,bonus,saved}=settle(id,race.rank,score,final),c=cup(s,k);
+  const stamp=final?(race.rank===1?'🏆 화성시 챔피언':'화성시 결승전'):district.name+' · '+c.count+'/10 완주 · '+c.score+'점'+(c.won?' 🏆':'');
+  const summary=saved?'상금 +'+prize+' CR'+(bonus?' · 우승 보너스 +'+bonus+' CR':'')+'<br>잔액 '+s.cash.toLocaleString('ko-KR')+' CR':'저장 공간을 확인하세요. 상금과 순위가 저장되지 않았습니다.';
+  menu(stamp,race.rank+'위  ·  '+time(score),summary+'<br>'+(score<best?'개인 최고 기록 달성!':'개인 최고 기록 '+time(best)));
+  if(saved&&!final&&trophies(s)===4)choice('화성시 결승전',()=>location.assign('./dongtan.html?race=29&office=manse&final=1'),true);
+  choice('다시 도전',()=>location.reload(),true);choice('코스 선택',leave);choice('차고',()=>location.assign(list+'#garage'));
   if(id%10<9)choice('다음 코스',()=>location.assign('./dongtan.html?race='+(id+1)+(district.query?'&'+district.query:'')));
  }
- const colors=['#ff4557','#378eff','#ffbf21','#13e9b4'],group=new T.Group(),arch=gate();group.add(arch);
- const bots=race.racers.slice(1).map(r=>{
-  const mesh=car.clone(true);
-  mesh.traverse(o=>{
-   if(!o.isMesh)return;
-   if(/light/i.test(o.name))o.material=o.material.clone();
-   const c=o.material.color;
-   if(c&&c.r>c.g*2&&c.r>c.b*1.6&&!/light/i.test(o.name)&&!(o.material.emissiveIntensity>1)){
-    o.material=o.material.clone();o.material.color.set(colors[r.i]);
-   }
-  });
-  const wheels=animate(mesh);group.add(mesh);return {mesh,wheels};
- });
+ const colors=[spec.color,'#378eff','#ffbf21','#13e9b4','#ee3478','#aff539','#33baf7','#404776','#a16ffe','#f2f5fd','#ff723c'],group=new T.Group(),arch=gate();group.add(arch);
+ const renderFleet=opponents(car,group,colors);
  const ctx=$('routeRace').getContext('2d'),route=new Path2D();
  const points=Array.from({length:251},(_,i)=>race.at(i*length/250));
  const xs=points.map(p=>p.x),zs=points.map(p=>p.z),minX=Math.min(...xs),minZ=Math.min(...zs);
@@ -145,12 +144,16 @@ export function raceUI(id,driver,car,local,geo,animate,changeView){
    if(count<=0){mode='go';$('countRace').textContent='GO';count=.6;}
   }else if(mode==='go'){
    if((count-=dt)<0)$('countRace').textContent='';
-   for(let j=0,n=Math.ceil(dt/.025);j<n;j++)race.step(dt/n,steer,down('w'),down('s'));
+   for(let j=0,n=Math.ceil(dt/.025);j<n;j++)race.step(dt/n,steer,down('w'),down('s'),down('shift'),down('x'));
    if(race.player.done)finish();
   }
   const r=race.player,p=race.pose(r.s,r.lane*race.at(r.s).span);
   driver.position={edge:p.edge,t:p.t};driver.sign=p.sign;driver.heading=p.h+(mode==='go'?r.roll*.115:0);driver.point=geo([p.x,p.z]);driver.speed=mode==='go'?r.v:0;driver.distance=r.s;
-  $('place').textContent=race.rank+'/4';$('timerRace').textContent=time(r.done||race.time);
+  $('place').textContent=race.rank+'/11';$('timerRace').textContent=time(r.done||race.time);
+  const boosting=mode==='go'&&r.boosting,drifting=mode==='go'&&Math.abs(r.drift)>.15;
+  ui.classList.toggle('boosting',boosting);ui.classList.toggle('drifting',drifting);
+  ui.classList.toggle('fast',mode==='go'&&r.v>53);
+  $('charge').value=r.boost;jets(r,race.time);
   $('speedRace').textContent=Math.round(driver.speed*3.6);$('progressRace').value=r.s/length;
   if(mode==='go'&&sensorControl.active&&race.time>3&&$('raceNote').textContent.includes('완료'))$('raceNote').textContent='';
   const turn=Math.abs(race.bend)>.29?(race.bend>0?'↱ 우회전':'↰ 좌회전'):'🏁';
@@ -164,14 +167,7 @@ export function raceUI(id,driver,car,local,geo,animate,changeView){
   const p=race.pose(length,0);
   arch.position.set(p.x,.23+elevation(p.edge,p.t),p.z);arch.rotation.y=-p.h;
   arch.visible=length-race.player.s<240;
-  bots.forEach(({mesh,wheels},i)=>{
-   const r=race.racers[i+1],p=race.pose(r.s,r.lane*race.at(r.s).span);
-   mesh.visible=!r.done&&Math.abs(r.s-race.player.s)<280;
-   if(!mesh.visible)return;
-   mesh.position.set(p.x,.23+elevation(p.edge,p.t),p.z);
-   mesh.rotation.set(-slope(p.edge,p.t,p.sign),Math.PI-p.h,0,'YXZ');
-   wheels(mode==='go'?dt*r.v:0,0,false,dt);
-  });
+  renderFleet(race);
  }
- return {update,draw,get steering(){return steer}};
+ return {update,draw,get steering(){return steer},get slide(){return race.player.drift*.39},get boost(){return mode==='go'&&race.player.boosting}};
 }

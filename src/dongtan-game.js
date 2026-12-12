@@ -1254,7 +1254,7 @@ async function start(){
  addEventListener('blur',()=>stopBlock());
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
- const race=racing?(await import('./race-ui.js?v=1')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,animateSportsCar,changeView):null;
+ const race=racing?(await import('./race-ui.js?v=cup1')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView):null;
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
@@ -1348,7 +1348,7 @@ async function start(){
   if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,dt,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
-  car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading,0,'YXZ');
+  car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
   lightCar(activeScene,night,held('brake')||waiting||(held('s')&&!driver.reverse));
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
@@ -1407,7 +1407,7 @@ async function start(){
   $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
   if(hwaseongRing&&t>areaCheckAt){areaCheckAt=t+500;const inside=insideHwaseong(driver.point,hwaseongRing),chip=$('area-chip');if(chip.dataset.inside!==String(inside)){chip.dataset.inside=String(inside);chip.textContent=inside?'화성시':'화성시 밖';chip.hidden=false;}}
   // A little wider view at speed, like real peripheral blur, only behind the car.
-  const fov=cockpit?57:57+speedFraction*7;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
+  const fov=(cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   if(!race){nearHall(x,z);drawNav(t);syncRoadview(t);}
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(activeScene,camera);requestAnimationFrame(frame);
