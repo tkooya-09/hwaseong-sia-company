@@ -1,14 +1,15 @@
+import {pathAt} from './scenic-trails.js';
 // Tourist scenes use their own local metres. Keep the car on its road graph.
 const areas={
  // left, right, near z, far z, start x, start z, ground, pitch
- lake:[-29,29,12.9,21.4,-3,16,.5,.14],
- jebu:[-28,28,12.4,22.6,0,18,.24,.18],
- gung:[-1.46,1.46,-4,26,0,14,1.2,.16],
+ lake:[-30.5,30.5,12.9,21.4,-3,16,.5,.14],
+ jebu:[-35,35,12.4,26.4,0,18,.24,.18],
+ gung:[-1.46,1.46,-5,27,0,14,1.2,.16],
  marina:[-23,23,10.95,13.05,-2.2,12,.86,.22],
  yeoul:[-1.7,1.7,-24,24,0,17,.08,.04],
  central:[-10,10,-10,10,0,9,.14,.08],
- fossil:[-1.12,1.12,-21,-6.6,0,-11,.75,-.09],
- wetland:[-1.28,1.28,-13,26,0,12,1,.02],
+ fossil:[-1.12,1.12,-22,-6.6,0,-11,.75,-.09],
+ wetland:[-1.28,1.28,-13,27,0,12,1,.02],
  garden:[-4,4,5,19,0,17,.1,.23],
  royal:[-2.64,2.64,6.8,19,0,17,.39,.18],
  temple:[-6.8,6.8,6.9,16,0,14,.13,.21],
@@ -19,18 +20,32 @@ const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
 export function walker(id){
  const [left,right,near,far,startX,startZ,base,pitch]=areas[id]||[-6.7,6.7,5,21,0,17,.08,.21];
  const pos={x:startX+terrainX(id,startZ),z:startZ,y:base+1.59,pitch,yaw:id==='fossil'?Math.PI:id==='lake'?.18:0};
+ function floor(x,z){
+  const path=pathAt(id,x,z);
+  if(path)return path[4]+.03;
+  if(id==='marina'&&z>=-10.7&&z<=12&&Math.abs(x)<=18.47&&Math.abs(x-9*Math.round(x/9))<.48)return .63+.23*clamp((z-10)/.95,0,1);
+  const rel=x-terrainX(id,z);
+  if(rel<left||rel>right||z<near||z>far)return null;
+  if(id==='jebu'&&z<14.45&&z>13.55&&x< -5.5&&x> -10.5)return null;
+  if(id==='central'&&Math.hypot(x,z)>11)return null;
+  if(id==='jebu'&&z>18.7&&z<22.6&&[-23,-17,-11,11,17,23].some(v=>Math.abs(x-v)<1.54))return null;
+  if(id==='lake'&&z>20&&Math.abs(((x+30)%6)-3)<1.25)return null;
+  if(id==='royal')return .17+.22*clamp((1.9-Math.abs(x))/.45,0,1);
+  return base;
+ }
  function step(side,forward,seconds){
   const d=seconds*3.8/Math.max(1,Math.hypot(side,forward)),s=Math.sin(pos.yaw),c=Math.cos(pos.yaw);
-  let z=clamp(pos.z+(side*s-forward*c)*d,near,far);
-  const mid=terrainX(id,z);
-  let x=clamp(pos.x+(side*c+forward*s)*d,mid+left,mid+right);
-  if(id==='jebu'&&z<14.45&&z>13.55&&x< -5.5&&x> -10.5)return;
-  if(id==='central'&&Math.hypot(x,z)>11)return;
-  if(id==='jebu'&&z>18.7&&[ -23,-17,-11,11,17,23 ].some(v=>Math.abs(x-v)<1.54))return;
-  if(id==='lake'&&z>20&&Math.abs(((x+30)%6)-3)<1.25)return;
-  pos.x=x;pos.z=z;
+  const n=Math.max(1,Math.ceil(d/.15)),dx=(side*c+forward*s)*d/n,dz=(side*s-forward*c)*d/n;
+  for(let i=0;i<n;i++){
+   const x=pos.x+dx,z=pos.z+dz;
+   if(floor(x,z)!=null){pos.x=x;pos.z=z;}
+   else if(floor(x,pos.z)!=null&&dx)pos.x=x;
+   else if(floor(pos.x,z)!=null)pos.z=z;
+   else break;
+  }
+  pos.y+=((floor(pos.x,pos.z)??base)+1.59-pos.y)*(1-Math.exp(-seconds*10));
  }
- return {pos,step};
+ return {pos,step,floor};
 }
 export function walkingUI(canvas,selector,notify){
  const $=id=>document.getElementById(id),pad=$('stick'),knob=pad.firstElementChild;

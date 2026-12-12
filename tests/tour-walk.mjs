@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+import {pathAt} from '../src/scenic-trails.js';
 import {walker} from '../src/tour-walk.js';
 import {sights} from '../src/sights.js';
 import {coast} from '../src/jebu-outline.js';
 import {lakeFrontage} from '../src/lake-shops.js';
 
 for(const {id} of sights){
- const {pos,step}=walker(id),start=pos.z;
+ const {pos,step,floor}=walker(id),start=pos.z;
  step(0,1,.1);
  assert.notEqual(pos.z,start,id);
  for(let i=0;i<800;i++){
   if(i%100===0)pos.yaw+=Math.PI/4;
   step(0,1,.05);
-  assert.ok(Math.hypot(pos.x,pos.z)<40,id);
-  if(id==='lake')assert.ok(pos.z>=12.9);
+  assert.ok(Math.abs(pos.x)<=35&&Math.abs(pos.z)<=28&&floor(pos.x,pos.z)!==null,id);
+  if(id==='lake')assert.ok(pos.z>=12.9||pathAt(id,pos.x,pos.z));
   if(id==='jebu')assert.ok(pos.z>=12.4);
  }
 }

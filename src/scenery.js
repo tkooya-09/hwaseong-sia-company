@@ -1,7 +1,10 @@
-import {closeDetails} from './walk-details.js';
+import {buildTrails,pathAt} from './scenic-trails.js';
+import {skies,reflectSky,grove,meadow} from './park-nature.js';
+let activeId='',trees=[];
+import {closeDetails} from './walk-details.js?v=nature3';
 import {architecture} from './public-architecture.js';
 import {publicPlaces} from './arrival-places.js';
-import {walkingUI} from './tour-walk.js?v=photo2';
+import {walkingUI} from './tour-walk.js?v=nature3';
 import {lakeStores} from './lake-shops.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 import * as T from './game/three.module.js';
@@ -53,6 +56,8 @@ function textSign(str,x,y,z,w,h,bg='#162e2e',fg='#ffde89',vertical=false){
  const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));o.position.set(x,y,z);scene.add(o);return o;
 }
 function tree(x,z,h=5,y=0,autumn=false){
+ if(pathAt(activeId,x,z,-.75))return;
+ trees.push([x,y,z,h,autumn]);
  const c=autumn?colors(['#ad5533','#e39926','#d6b132','#bb4929']):colors(['#3a6841','#597e3b','#2d5c48','#678d48','#416c3f']);
  cyl('#61442e',x,y+h*.31,z,h*.055,h*.63,h*.055);
  if(Math.abs(x)<19&&Math.abs(z)<23){
@@ -62,16 +67,16 @@ function tree(x,z,h=5,y=0,autumn=false){
    rock(autumn?(j%2?'#cb7039':'#d59c39'):(j%2?'#597c37':'#76934d'),u,y+h*(.64+.15*Math.sin(a*2)),w,h*.25,h*.29,h*.24,a);
   }
  }
- for(let i=0;i<4;i++){const a=i*2.095;rock(c,x+Math.sin(a)*h*.135,y+h*(i===3?.87:.66),z+Math.cos(a)*h*.13,h*.48,h*(.47+rand()*.16),h*.46,a);}
+ for(let i=0;i<4;i++){const a=i*2.095;rock(c,x+Math.sin(a)*h*.135,y+h*(i===3?.87:.66),z+Math.cos(a)*h*.13,h*.32,h*(.31+rand()*.1),h*.32,a);}
 }
 function forest(r=22,autumn=false){
  for(let i=0;i<135;i++){const a=rand()*6.28,d=r+rand()*17;if(Math.cos(a)>.58)continue;tree(Math.sin(a)*d,Math.cos(a)*d,3+rand()*6,0,autumn&&rand()<.53);}
 }
 function ground(c='#94af60'){box(c,0,-.55,0,290,1,290);}
 function water(c){
- sea=rippleSurface(new T.PlaneGeometry(360,360),night,2.35);scene.add(sea);
+ sea=rippleSurface(new T.PlaneGeometry(360,360),night,2.35);scene.add(sea);reflectSky(sea,activeId==='gung'||activeId==='jebu');
  anim.push(t=>{sea.material.uniforms.clock.value=t;});
- for(let i=0;i<220;i++)box(night?'!#315686':colors(['#81c5c5','#c0e0d3','#6fb9c0']),rand()*90-45,.018,rand()*75-36,.15+rand()*1.9,.013,.024+rand()*.06,rand()*.17);
+
 }
 function skyline(){
  for(let i=0;i<32;i++){
@@ -88,7 +93,8 @@ function rail(x,z,len,y=.9){
 function boardwalk(x,z,len,w,y=.85){
  for(let j=0;j<len;j+=.5)box(colors(['#ac7654','#98674b','#9e6f52']),x,y-.09,z+j+.25,w,.18,.49);
  for(const s of [-1,1]){
-  rail(x+s*w*.48,z,len,y);
+  const [from,to]=activeId==='gung'?[-3,z+len]:activeId==='wetland'?[z,24.5]:[-19,z+len];
+  rail(x+s*w*.48,from,to-from,y);
   for(let j=0;j<=len;j+=3)cyl('#463b33',x+s*w*.42,y*.5,z+j,.28,y,.28);
  }
 }
@@ -110,10 +116,10 @@ function base(id){
   scene.traverse(o=>{if(o.isMesh){o.material.map?.dispose();o.material.dispose();if(!o.isInstancedMesh)o.geometry.dispose();else o.dispose();}});
   sun.shadow.dispose();
  }
- seed=731;scene=new T.Scene();groups=new Map();anim=[];night=id==='lake';const sunset=id==='gung'||id==='jebu';
- const sky=night?'#111e45':sunset?'#efb892':'#9fd5f1',haze=night?'#35476c':sunset?'#ffdbac':'#e4efe9';
- scene.background=new T.Color(sky);scene.fog=new T.FogExp2(haze,night?.007:.006);
- const dome=new T.Mesh(new T.SphereGeometry(310,32,18),new T.ShaderMaterial({side:T.BackSide,uniforms:{c1:{value:new T.Color(sky)},c2:{value:new T.Color(haze)}},vertexShader:'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float h; uniform vec3 c1,c2; void main(){gl_FragColor=vec4(mix(c2,c1,smoothstep(-.05,.55,h)),1.);\n#include <colorspace_fragment>\n}'}));scene.add(dome);
+ activeId=id;trees=[];seed=731;scene=new T.Scene();groups=new Map();anim=[];night=id==='lake';const sunset=id==='gung'||id==='jebu';
+ const haze=night?'#35476c':sunset?'#ffdbac':'#e4efe9';
+ scene.background=new T.Color(haze);scene.fog=new T.FogExp2(haze,night?.007:.006);
+ skies(scene,night,sunset,anim);
  scene.add(new T.HemisphereLight(night?'#b7ceff':'#fff8ec',night?'#493e57':'#b9b4a2',night?1.2:1.46));
  sun=new T.DirectionalLight(sunset?'#ffd4a3':'#ffefd7',night?.65:1.98);sun.position.set(-22,sunset?16:34,18);sun.castShadow=true;
  Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:116});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0005;sun.shadow.normalBias=.035;scene.add(sun);
@@ -260,7 +266,7 @@ function parks(id){
   for(let i=0;i<16;i++){
    const a=i*Math.PI/8;
    box('#aaa39a',Math.sin(a)*6,.09,Math.cos(a)*6,.09,.023,11.7,a);
-   for(let j=0;j<3;j++)box('#ddd8cd',Math.sin(a)*(12.7+j*.45),.1+j*.16,Math.cos(a)*(12.7+j*.45),5,.22,.45,a);
+   if(i!==0&&i!==2&&i!==14)for(let j=0;j<3;j++)box('#ddd8cd',Math.sin(a)*(12.7+j*.45),.1+j*.16,Math.cos(a)*(12.7+j*.45),5,.22,.45,a);
   }
   for(let i=-4;i<=4;i++){const x=i*2.7,z=-14+Math.abs(i)*.65;
    cyl('#50565b',x,2.35,z,.115,4.7,.115);ball('#fffbe3',x,4.72,z,.5,.5,.5);
@@ -307,7 +313,7 @@ function coast(id){
  }else if(id==='gung'){
   boardwalk(0,-7,36,4,1.2);box('#807c70',0,.45,-8,12,1.38,6);lighthouse(-2.2,-8);
   for(let i=0;i<7;i++){
-   const z=i*4-5;cyl('#818a8d',2.1,3.1,z,.11,4,.11);
+   const z=i*4-5;if(pathAt(id,2.1,z))continue;cyl('#818a8d',2.1,3.1,z,.11,4,.11);
    line('#818a8d',[2.1,5.08,z],[1.4,5.28,z],.11);
    ball('!#fff2b3',1.38,5.19,z,.39,.21,.38);
   }
@@ -335,7 +341,7 @@ function nature(id){
   water('#527c6b');forest(28);boardwalk(0,-14,42,3.2,1);
   for(let i=0;i<1050;i++){
    const x=rand()*47-23.5,z=rand()*38-20;
-   if(Math.abs(x)<1.88||Math.abs(x-8*Math.sin(z*.12)-9)<2.4)continue;
+   if(pathAt(id,x,z,-.59)||Math.abs(x)<1.88||Math.abs(x-8*Math.sin(z*.12)-9)<2.4)continue;
    const h=.9+rand()*1.55;
    for(let k=-1;k<=1;k++)line(colors(['#80913e','#958d38','#b4ad50','#acc45c']),[x,0,z],[x+k*.38,h*(k?.71:1),z+.2*k],.075,.11);
    ball('#f1d49c',x,h,z,.14,.48,.14,0,0,-.13);
@@ -349,7 +355,7 @@ function nature(id){
  }else if(id==='fossil'){
   ground('#bc9e72');boardwalk(0,-23,17,3,.75);
   for(let i=0;i<340;i++){
-   const x=rand()*65-32,z=rand()*50-25;if(Math.abs(x)<10&&Math.abs(z)<8)continue;
+   const x=rand()*65-32,z=rand()*50-25;if(pathAt(id,x,z,-1.6)||Math.abs(x)<10&&Math.abs(z)<8)continue;
    rock(colors(['#b88b5c','#a07452','#906042','#cbad7b']),x,.04,z,.5+rand()*3,.4+rand(),1+rand()*2,i);
   }
   for(let i=0;i<15;i++){
@@ -553,10 +559,11 @@ function show(id){
  $('#depart').textContent=arrival&&id===new URLSearchParams(location.search).get('id')?'차에 타기':'이곳으로 출발 ›';
  config=views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];reset();base(id);
  if(publicPlaces.includes(s))plaza(s);else if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
+ if(views[id]){buildTrails(id,{box,cyl,ball});grove(scene,trees,night);meadow(scene,id,anim);}
  if(views[id])closeDetails(id,{box,ball,rock,cyl,disk,line,scene,rand,anim});
  // Give every site a foreground and a human-scale point of reference.
  if(['royal','temple','jeam','garden','central','yeoul','fossil'].includes(id)){
-  const x=id==='central'?13:id==='yeoul'?-9:id==='fossil'?6:9;
+  const x=id==='central'?14:id==='yeoul'?-12:id==='fossil'?11:id==='royal'?7:8;
   const z=id==='central'?6:id==='fossil'?3:9;
   for(const offset of [-1.1,1.1])box('#473d31',x+offset,.81,z,.105,1.72,.105);
   box('#755237',x,1.36,z,2.85,.75,.13);
@@ -607,7 +614,7 @@ $('#near').onclick=()=>{
 $('#out').onclick=()=>adjust(.8);$('#in').onclick=()=>adjust(1.25);$('#spin').onclick=()=>setSpin(!spin);$('#reset').onclick=()=>{reset();dirty=true;};
 selector.onchange=()=>{show(selector.value);if(parent===window)history.replaceState(null,'','?id='+selector.value);};
 if(parent!==window){$('#back').textContent='‹ 돌아가기';$('#back').onclick=e=>{e.preventDefault();parent.postMessage('sia-close-view',location.origin);};}
-const walk=walkingUI(canvas,selector,()=>{reset();dirty=true;cam.fov=walk.active?71:47;cam.updateProjectionMatrix();});
+const walk=walkingUI(canvas,selector,()=>{reset();dirty=true;cam.fov=walk.active?(innerWidth<innerHeight?80:70):47;cam.updateProjectionMatrix();});
 resize();addEventListener('resize',resize);show(new URLSearchParams(location.search).get('id'));
 if(new URLSearchParams(location.search).get('walk')==='1')walk.start(selector.value);
 let last=0;

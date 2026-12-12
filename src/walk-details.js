@@ -167,12 +167,13 @@ export function closeDetails(id,{box,ball,rock,cyl,disk,line,scene,rand,anim}){
   finish('wood',0,h+.012,z+len/2,w-.02,len,'#ae7959');
   for(const side of [-1,1]){
    const x=side*w*.48;
-   for(let j=0;j<len;j+=2){
+   const a=id==='gung'?-3:id==='fossil'?-19:z,b=id==='wetland'?24.5:z+len;
+   for(let j=a-z;j<b-z;j+=2){
     box('#6e7374',x,h+.1,z+j,.18,.23,.17);
     for(const offset of [.4,1.07])ball('#c8beb0',x-side*.065,h+offset,z+j,.035,.06,.06);
     box('#b29b7e',x,h+1.17,z+j,.143,.056,.14);
    }
-   for(let j=0;j<3;j++)box('#a29d90',x,h+.23+.27*j,z+len/2,.021,.02,len);
+   for(let j=0;j<3;j++)box('#a29d90',x,h+.23+.27*j,(a+b)/2,.021,.02,b-a);
   }
   if(id==='gung')for(const p of [1,11,21])ring(-1.74,1.98,p);
  }
