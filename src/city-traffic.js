@@ -1,0 +1,159 @@
+import * as T from './game/three.module.js';
+import {phase} from './station-traffic.js?v=flow1';
+const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const heading=(e,s)=>e.heading+(s<0?Math.PI:0);
+const length=v=>v.bus?10.4:4.45;
+const wide=(e,bus)=>e.width>=(bus?7:5.7)&&e.length>.25;
+const key=(x,z)=>x*10000+z;
+const colors=[0xe9ebee,0x314a66,0x91999f,0xe1b34a,0x633842,0x22262e];
+export function streetFlow(net,local){
+ const pts=net.streetIndex?.points||net.points.map(local);
+ const cells=new Map(),fleet=[];
+ for(const e of net.edges){
+  if(!wide(e,false))continue;
+  const [x,z]=pts[e.a],[u,v]=pts[e.b];
+  for(let i=Math.floor(Math.min(x,u)/120);i<=Math.floor(Math.max(x,u)/120);i++)
+   for(let j=Math.floor(Math.min(z,v)/120);j<=Math.floor(Math.max(z,v)/120);j++){
+    const id=key(i,j);if(!cells.has(id))cells.set(id,[]);cells.get(id).push(e);
+   }
+ }
+ function pose(v,dt){
+  const {e,s}=v,[x,z]=pts[e.a],[u,w]=pts[e.b],t=s>0?v.d/e.length:1-v.d/e.length;
+  const h=heading(e,s),lane=e.driveLines?.[s>0?0:1]||0;
+  const shift=Math.max(0,Math.min(e.width/2-(v.bus?1.4:1.08),lane));
+  const ease=dt?1-Math.exp(-dt*9):1;
+  v.h+=angle(h-v.h)*ease;v.side+=(shift-v.side)*ease;
+  v.x=x+(u-x)*t+v.side*Math.cos(v.h);v.z=z+(w-z)*t+v.side*Math.sin(v.h);
+ }
+ let serial=0,refresh=0;
+ function populate(x,z,h){
+  const seen=new Set(),options=[],cx=Math.floor(x/120),cz=Math.floor(z/120);
+  for(let i=cx-2;i<=cx+2;i++)for(let j=cz-2;j<=cz+2;j++)for(const e of cells.get(key(i,j))||[]){
+   if(seen.has(e)||e.length<17)continue;
+   seen.add(e);
+   const [a,b]=pts[e.a],[u,w]=pts[e.b];
+   for(const s of [1,-1]){
+    if(!(s>0?e.forward:e.backward))continue;
+    for(let d=10;d<e.length-6;d+=59){
+     const t=s>0?d/e.length:1-d/e.length,dx=a+t*(u-a)-x,dz=b+t*(w-b)-z;
+     const dist=Math.hypot(dx,dz),ahead=dx*Math.sin(h)-dz*Math.cos(h);
+     if(dist<(serial?48:23)||dist>248||ahead< -90)continue;
+     const side=Math.abs(dx*Math.cos(h)+dz*Math.sin(h));
+     const facing=Math.cos(heading(e,s)-h);
+     options.push({e,s,d,score:dist+side*2+(ahead<0?110:0)+(facing>.65?48:0),busOK:wide(e,true)&&e.length>30});
+    }
+   }
+  }
+  options.sort((a,b)=>a.score-b.score);
+  let buses=fleet.filter(v=>v.bus).length;
+  for(const o of options){
+   if(fleet.length>=23)break;
+   const bus=o.busOK&&buses<3&&(buses===0||serial%7===0);
+   const v={...o,bus,h:heading(o.e,o.s),side:0,speed:bus?8:10,limit:bus?10:11+serial%5,color:colors[serial%colors.length]};
+   pose(v,0);
+   if(fleet.some(p=>Math.hypot(v.x-p.x,v.z-p.z)<(bus||p.bus?20:14)))continue;
+   if(bus)buses++;
+   fleet.push(v);serial++;
+  }
+ }
+ function next(v){
+  const at=v.s>0?v.e.b:v.e.a;
+  let best=null,min=v.bus?1.32:1.84;
+  for(const o of net.outgoing[at]){
+   if(o.edge===v.e||!wide(o.edge,v.bus))continue;
+   const a=Math.abs(angle(heading(o.edge,o.sign)-heading(v.e,v.s)));
+   if(a<min){min=a;best=o;}
+  }
+  return best;
+ }
+ return (x,z,h,dt,time)=>{
+  refresh-=dt;
+  if(refresh<=0||!fleet.length){populate(x,z,h);refresh=.42;}
+  for(let i=fleet.length-1;i>=0;i--){
+   const v=fleet[i],dx=Math.sin(v.h),dz=-Math.cos(v.h);
+   const rule=v.e.signalRules?.get(v.s);
+   let cap=v.limit;
+   if(rule&&phase(time+rule.offset,rule.axis)!=='green'){
+    const gap=v.e.length-v.d-rule.setback-(length(v)/2-2.3);
+    if(gap>=-.2)cap=Math.min(cap,Math.sqrt(6*Math.max(0,gap)),Math.max(0,gap)/Math.max(.001,dt));
+   }
+   for(const p of fleet){
+    if(p===v)continue;
+    const a=p.x-v.x,b=p.z-v.z,f=a*dx+b*dz;
+    if(f>0&&f<32&&Math.abs(a*dz-b*dx)<2.25)cap=Math.min(cap,Math.max(0,(f-(length(p)+length(v))/2-2)*.85));
+   }
+   v.speed=Math.min(cap,v.speed+2.4*dt);v.d+=v.speed*dt;
+   let gone=false;
+   while(v.d>=v.e.length){
+    const o=next(v);if(!o){gone=true;break;}
+    v.d-=v.e.length;v.e=o.edge;v.s=o.sign;
+   }
+   if(!gone)pose(v,dt);
+   if(gone||Math.hypot(v.x-x,v.z-z)>298)fleet.splice(i,1);
+  }
+  return fleet;
+ };
+}
+
+// All road users share one body batch and one wheel batch.
+export function cityTraffic(local){
+ const bodies=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.47,metalness:.22}),1200);
+ const tires=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,12),new T.MeshLambertMaterial(),220);
+ const group=new T.Group();group.name='화성 시내 교통';
+ const root=new T.Object3D(),piece=new T.Object3D(),matrix=new T.Matrix4(),color=new T.Color();
+ for(const m of [bodies,tires]){m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;group.add(m);}
+ function part(c,x,y,z,w,h,l,tilt=0,wheel=false){
+  const m=wheel?tires:bodies;
+  piece.position.set(x,y,z);piece.scale.set(w,h,l);piece.rotation.set(tilt,0,wheel?Math.PI/2:0);piece.updateMatrix();
+  m.setMatrixAt(m.count,matrix.multiplyMatrices(root.matrix,piece.matrix));m.setColorAt(m.count++,color.setHex(c));
+ }
+ let network,step;
+ return (scene,driver,x,z,h,dt,clock)=>{
+  if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local);}
+  if(group.parent!==scene)scene.add(group);
+  bodies.count=tires.count=0;
+  for(const v of step(x,z,h,dt,clock)){
+   const a=v.x-x,b=v.z-z;
+   // Non-blocking ambient traffic never obscures the cockpit or chase camera.
+   if(Math.abs(a*Math.cos(h)+b*Math.sin(h))<(v.bus?2.45:2.12)&&Math.abs(a*Math.sin(h)-b*Math.cos(h))<(v.bus?16:12))continue;
+   root.position.set(v.x,.17,v.z);root.rotation.y=-v.h;root.updateMatrix();
+   const glass=0x203944,paint=v.bus?0x167caa:v.color,half=length(v)/2,w=v.bus?1.19:.9;
+   if(v.bus){
+    part(0xf3f6ef,0,1.67,0,2.38,2.81,10.4);
+    part(paint,0,.85,0,2.41,1.17,10.43);
+    part(glass,0,2.16,0,2.42,1.31,10.45);
+    part(0xdde4e4,0,3.21,.8,1.8,.28,4.3);
+    part(0x15232a,0,2.83,-5.24,2.32,.36,.06);
+    part(0xf2bc49,0,2.84,-5.28,1.45,.12,.04);
+    for(let k=-4;k<=4;k+=1.35)part(0x101f25,0,2.18,k,2.45,1.32,.09);
+    for(const k of [-3.97,.5]){
+     part(0x162e3b,1.22,1.57,k,.05,2.55,1.29);
+     part(0x879da0,1.25,1.57,k,.03,2.5,.05);
+    }
+    for(let k=0;k<4;k++)part(0x1c424d,0,.99+k*.11,5.23,1.36,.045,.03);
+   }else{
+    part(paint,0,.69,0,1.8,.77,4.45);
+    part(glass,0,1.24,.13,1.64,.62,2.31);
+    part(paint,0,1.565,.13,1.66,.09,2.31);
+    part(glass,0,1.27,-1.2,1.64,.76,.09,.67);
+    part(glass,0,1.28,1.44,1.64,.75,.09,-.62);
+    part(0x1b2227,0,.59,-2.24,1,.27,.04);
+    part(0x182128,0,.36,0,1.81,.15,4.47);
+    part(0x141e23,0,1.28,.06,1.69,.55,.11);
+   }
+   for(const s of [-1,1]){
+    part(0xfff2cc,s*w*.73,.83,-half-.03,.39,.15,.06);
+    part(0xed3128,s*w*.73,.87,half+.03,.41,.17,.06);
+    part(paint,s*(w+.075),v.bus?2.3:1.13,-half+(v.bus?.37:1.14),.19,.14,.24);
+    const r=v.bus?.5:.34;
+    for(const t of [-1,1]){
+     const p=t*(v.bus?3.28:1.45);
+     part(0x151a1d,s*(w-.07),r,p,r,.23,r,0,true);
+     part(0x98a1a8,s*(w+.055),r,p,r*.57,.035,r*.57,0,true);
+    }
+   }
+   part(0xf6f5ed,0,.61,half+.055,.48,.14,.03);
+  }
+  for(const m of [bodies,tires]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+ };
+}

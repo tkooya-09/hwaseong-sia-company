@@ -1,3 +1,4 @@
+import {extraSigns,attachSign} from './extra-signs.js';
 import {streetJoins,verges} from './streetscape.js';
 import {civicBuilding} from './civic-places.js';
 // OSM road and storefront records and projected residential geometry.
@@ -85,7 +86,9 @@ export function districtDetail(scene,roads,city,texture){
    const [l,r]=ranges[i];
    if(x<l-1700||x>r+1700||pending.has(i))continue;
    pending.add(i);
-   dataset('block'+i).then(rows=>{for(const row of rows)add([row[0]/4,row[1]/4],'buildings',row);})
+   Promise.all([dataset('block'+i),extraSigns()]).then(([rows,labels])=>{
+    rows.forEach((row,k)=>{row.labelIndex=i*7000+k;row.labels=labels.west;add([row[0]/4,row[1]/4],'buildings',row);});
+   })
     .catch(e=>console.warn('건물 자료',i,e));
   }
  }
@@ -114,7 +117,7 @@ export function districtDetail(scene,roads,city,texture){
   }
   for(const [node,n] of counts)if(n<3)junctions.delete(node);
   const clear=roadClearance({points,roads:near});
-  const data={points,clear,join:streetJoins(points,near),junctions,crossings,roads:ways,buildings:block.buildings.map(building),
+  const data={points,clear,join:streetJoins(points,near),junctions,crossings,roads:ways,buildings:block.buildings.map(r=>{const row=building(r);attachSign(row,r.labelIndex,r.labels);return row;}),
    boarding:[],paths:[],lamps:[],parks:[],water:[],streamQuads:[],canopy:[],shrubs:[],grass:[],district:true};
   for(const [type,ring] of block.land){
    if(type==='water')data.water.push(ring);

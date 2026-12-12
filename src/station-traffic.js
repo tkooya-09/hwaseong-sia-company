@@ -60,6 +60,7 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    const rule={axis,setback:Math.min(edge.length-.01,setback+2.3),offset:node===startNode?0:node%13};
    if(!signals.has(edge))signals.set(edge,new Map());
    signals.get(edge).set(sign,rule);
+   edge.signalRules=signals.get(edge);
    for(const [i,color] of ['red','amber','green'].entries()){
     lights.push({x:hx-dx*.19-dz*(i-1)*.52,z:hz-dz*.19+dx*(i-1)*.52,color,rule});
    }

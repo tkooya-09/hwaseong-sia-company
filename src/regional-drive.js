@@ -1,5 +1,5 @@
 import {skyline,seaTexture} from './streetscape.js';
-import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=street2';
+import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=traffic2';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 

@@ -1,3 +1,5 @@
+import {cityTraffic} from './city-traffic.js';
+import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
@@ -15,9 +17,9 @@ import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {boardingSigns} from './dongtan-boarding.js';
 import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=district-survey';
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
-import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
+import {indexGreen,drawGreen} from './dongtan-green.js?v=traffic2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=street2';
+import {regionalScene} from './regional-drive.js?v=traffic2';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -25,8 +27,8 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=place1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=street2';
+import {stationTraffic} from './station-traffic.js?v=flow1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=traffic2';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -833,6 +835,8 @@ async function start(){
  }
  await applyDistrictSurvey(data,district);
  await applyMappedNames(data.buildings,district);
+ const extra=await extraSigns();
+ data.buildings.forEach((row,i)=>attachSign(row,i,extra[district]));
  data.lamps=records.lamps;
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
  const gc=glowCanvas.getContext('2d'),gradient=gc.createRadialGradient(32,32,0,32,32,32);
@@ -852,6 +856,8 @@ async function start(){
    const west=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
    const {loadDistrictBuildings}=await import('./byeongjeom-buildings.js?v=signs');
    await loadDistrictBuildings(west.buildings);
+   await applyDistrictSurvey(west,'byeongjeom').then(()=>applyMappedNames(west.buildings,'byeongjeom')).catch(e=>console.warn('병점 상가',e));
+   west.buildings.forEach((row,i)=>attachSign(row,i,extra.byeongjeom));
    west.crossings=new Set(west.crossings.map(p=>p.join(',')));
    const group=new T.Group();
    const westernGround=new T.Mesh(new T.PlaneGeometry(7400,7200,32,32),new T.MeshLambertMaterial({color:0x9eaf8d,depthWrite:false}));
@@ -890,6 +896,7 @@ async function start(){
  if(!driver.position&&atStart)driver=new DongtanCar(officeStart,null,network,0);
  if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
+ const moveTraffic=cityTraffic(local);
  const updateTraffic=stationTraffic(scene,network,data.points,records,approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
  let clock=0;
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
@@ -1170,6 +1177,7 @@ async function start(){
 
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
+  moveTraffic(activeScene,driver,x,z,visualHeading,dt,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-visualHeading;
