@@ -22,8 +22,8 @@ export function drawGreen(T,data,texture,instances){
    ([x,z,seed,kind],i,o)=>canopy(x,z,seed,kind,o,turn),{map:texture.tree,alphaTest:.5,side:T.DoubleSide});
   if(mesh){mesh.castShadow=false;mesh.layers.set(2);}
  }
- const shrub=instances(data.shrubs,new T.IcosahedronGeometry(1,0),0x64814f,([x,z,seed],i,o)=>{
-  const s=.7+(seed%13)/13;o.position.set(x,texture.groundHeight(x,z)+s*.48,z);o.scale.set(s,s*.7,s*.83);o.rotation.y=seed%31;
+ const shrub=instances(data.shrubs,new T.IcosahedronGeometry(1,data.district?1:0),0x64814f,([x,z,seed],i,o)=>{
+  const s=data.district?.46+(seed%13)/21:.7+(seed%13)/13;o.position.set(x,texture.groundHeight(x,z)+s*.48,z);o.scale.set(s,s*.7,s*.83);o.rotation.y=seed%31;
  });
  if(shrub)shrub.castShadow=false;
  const grass=new T.BufferGeometry();

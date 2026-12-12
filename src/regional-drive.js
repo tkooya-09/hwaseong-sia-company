@@ -1,4 +1,5 @@
-import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=civic1';
+import {skyline,seaTexture} from './streetscape.js';
+import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=street2';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 
@@ -52,8 +53,8 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
  ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
  // Approximate water strip along the Jebu causeway. Routing stays on the source graph.
  const west=-41400,east=-39300;
- const overWater=(x,z)=>x>west&&x<east&&z>1750&&z<3550;
- const sea=new T.Mesh(new T.PlaneGeometry(east-west,1800,32,32),new T.MeshPhongMaterial({color:0x3194ab,shininess:55}));
+
+ const sea=new T.Mesh(new T.PlaneGeometry(east-west,1800,32,32),new T.MeshPhongMaterial({map:seaTexture(T),shininess:55}));
  sea.rotation.x=-Math.PI/2;sea.position.set((east+west)/2,.025,2650);scene.add(sea);
  const obj=new T.Object3D(),box=new T.BoxGeometry(),batches=[];
  function batch(color,geometry=box,n=16000){
@@ -67,11 +68,11 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
   };
  }
  const pave=batch(0x525961);
- const hill=batch(0x75966d,new T.SphereGeometry(1,14,8,0,Math.PI*2,0,Math.PI/2),180);
- const drawDetail=districtDetail(scene,roads,city,texture);
+ const horizon=skyline(T,scene);
+ const drawDetail=districtDetail(scene,roads,city,{...texture,groundHeight:()=>0});
  let last=null;
  return (x,z)=>{
-  drawDetail(x,z);
+  drawDetail(x,z);horizon(x,z);
   scene.background=source.background;scene.environment=source.environment;scene.fog=source.fog;
   const a=Math.floor(x/tile),b=Math.floor(z/tile);
   if(key(a,b)===last)return scene;
@@ -87,12 +88,6 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
     const m=(x+u)/2,p=(z+v)/2,yaw=Math.atan2(dx,dz);
     pave(m,.05,p,e.width,.1,L+1.2,yaw);
    }
-  }
-  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
-   if(Math.max(Math.abs(i),Math.abs(j))<4)continue;
-   const h=Math.abs(Math.sin((a+i)*33+(b+j)*9));
-   if(overWater((a+i)*tile,(b+j)*tile))continue;
-   hill((a+i)*tile,0,(b+j)*tile,260,25+65*h,240);
   }
   for(const mesh of batches)mesh.instanceMatrix.needsUpdate=true;
   return scene;

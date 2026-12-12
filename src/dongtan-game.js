@@ -1,3 +1,4 @@
+import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
 import {startDetail} from './dongtan-start.js?v=station12';
@@ -14,9 +15,9 @@ import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {boardingSigns} from './dongtan-boarding.js';
 import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=district-survey';
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
-import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
+import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=civic1';
+import {regionalScene} from './regional-drive.js?v=street2';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -25,7 +26,7 @@ import {DongtanCar} from './dongtan-car.js?v=place1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=civic1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=street2';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -287,7 +288,7 @@ function city(scene,data,texture){
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
- const lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch(),trims=batch(),generic=batch(),crosses=batch();let signBudget=3000,realBudget=320;SIGNS??=signAtlas(T);
+ const homes=batch(),lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch(),trims=batch(),generic=batch(),crosses=batch();let signBudget=3000,realBudget=320;SIGNS??=signAtlas(T);
  boardingSigns(scene,data.boarding);
  renderPaths(data.paths,flat,tiled,pavers);
  for(const ring of data.fields||[])surface(flat,ring,.012,new T.Color('#b5b477'));
@@ -305,7 +306,7 @@ function city(scene,data,texture){
   const factory=kind==='industrial'||kind==='warehouse';
   const style=data.buildings[i][5], finish=finishes[style];
   let mainEdge=0;
-  if(finish||factory){
+  if(finish||factory||smallHome||kind==='residential'){
    let best=0;
    ring.forEach(([x,z],j)=>{const q=ring[(j+1)%ring.length],sq=(q[0]-x)**2+(q[1]-z)**2;if(sq>best){best=sq;mainEdge=j;}});
   }
@@ -347,7 +348,7 @@ function city(scene,data,texture){
    }
    if(bansongTower(data.buildings[i]))towerFace(ring[j],ring[(j+1)%ring.length],winding,h,(c,...points)=>quad(bands,new T.Color(c),...points));
    if(length>longest){longest=length;front=[x,z,u,v];}
-   if(stationBlock&&!smallHome&&!factory&&length>7&&h>=6){
+   if((stationBlock||glazed&&!data.buildings[i].streetShops?.length)&&!smallHome&&!factory&&length>7&&h>=6&&!frontage){
     const dx=(u-x)/length,dz=(v-z)/length;
     const at=(t,y,out)=>[x+t*dx+out*dz*winding,y,z+t*dz-out*dx*winding];
     const top=Math.min(4.1,h*.55),bays=Math.max(1,Math.round(length/6.4));
@@ -379,13 +380,27 @@ function city(scene,data,texture){
     }
    }
    if((smallHome||lowResidence)&&!frontage&&!layout){
-    quad(flat,new T.Color('#d4c9b7'),[x,0,z],[u,0,v],[u,h,v],[x,h,z]);
+    const seed=Math.abs(Math.round(ring[0][0]*31+ring[0][1]*17));
+    const plaster=['#cfb7a3','#ded9c9','#b7c2bd','#b6947f','#d6cdbb','#a4b0b8'][seed%6];
+    quad(flat,new T.Color(plaster),[x,0,z],[u,0,v],[u,h,v],[x,h,z]);
     const count=Math.min(8,Math.floor(length/4)),floors=Math.max(1,Math.round(h/3.2));
+    if(!count)continue;
+    const at=(t,y,out=.045)=>[x+(u-x)*t+(v-z)*winding*out/length,y,z+(v-z)*t-(u-x)*winding*out/length];
+    const accent=new T.Color('#535c5c');
+    quad(bands,accent,at(0,.12),at(1,.12),at(1,.52),at(0,.52));
+    quad(bands,accent,at(0,h-.21),at(1,h-.21),at(1,h),at(0,h));
     for(let level=0;level<floors;level++)for(let k=0;k<count;k++){
-     const lo=(level+.38)*h/floors,hi=(level+.74)*h/floors;
-     const at=(t,y)=>[x+(u-x)*t+(v-z)*winding*.035/length,y,z+(v-z)*t-(u-x)*winding*.035/length];
-     const a=(k+.31)/count,b=(k+.69)/count;
-     quad(bands,new T.Color('#728588'),at(a,lo),at(b,lo),at(b,hi),at(a,hi));
+     const door=j===mainEdge&&level===0&&k===Math.floor(count/2);
+     const lo=door ? .28 : (level+.30)*h/floors,hi=door?Math.min(2.64,h-.3):(level+.79)*h/floors;
+     const mid=(k+.5)/count,half=Math.min(door ? .72 : 1.15,length/count*.31)/length;
+     const a=mid-half,b=mid+half,slot=door?3:(seed+k+level)%3;
+     const l=(slot+.008)/4,r=(slot+.992)/4;
+     quad(homes,white,at(a,lo,.075),at(b,lo,.075),at(b,hi,.075),at(a,hi,.075),[[l,0],[r,0],[r,1],[l,1]]);
+     if(door){
+      const d=half*1.32;
+      quad(bands,accent,at(mid-d,hi),at(mid+d,hi),at(mid+d,hi,.5),at(mid-d,hi,.5));
+      quad(bands,accent,at(mid-d,hi,.5),at(mid+d,hi,.5),at(mid+d,hi+.15,.5),at(mid-d,hi+.15,.5));
+     }
     }
     continue;
    }
@@ -485,6 +500,7 @@ function city(scene,data,texture){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
    const nx=-dz/len,nz=dx/len;
    const trimA=data.junctions.get(nodes[j-1])||0,trimB=data.junctions.get(nodes[j])||0;
+   const frame=roadFrame(a,b,data.join(nodes[j-1],nodes[j]),data.join(nodes[j],nodes[j-1]),width);
    const pathStart=Math.min(len,trimA),pathEnd=Math.max(0,len-trimB);
    const stationBlock=Math.hypot(a[0],a[1])<780;
    function strip(r,h,color,start=0,end=len,offset=0){
@@ -492,15 +508,15 @@ function city(scene,data,texture){
      start=Math.max(start,pathStart);end=Math.min(end,pathEnd);
      if(end<=start)return;
     }
-    const pt=(t,w)=>[a[0]+dx*t/len+nx*(w+offset),h,a[1]+dz*t/len+nz*(w+offset)];
+    const pt=(t,w)=>frame(t,w+offset,h);
     const corners=[pt(start,-r),pt(start,r),pt(end,r),pt(end,-r)];
     quad(color===surfaceColor?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
    }
    if(!bridge && width>=(data.district?8:9) && len>=20){
     for(let t=12;t<len-5;t+=33){
      const x=a[0]+dx*t/len,z=a[1]+dz*t/len,r=width/2+1;
-     if(data.clear(x+nx*r,z+nz*r,.55))trees.push([x+nx*r,z+nz*r]);
-     if(data.clear(x-nx*r,z-nz*r,.3))lamps.push([x-nx*r,z-nz*r,nx,nz]);
+     if(data.open?.(x+nx*r,z+nz*r)!==false&&data.clear(x+nx*r,z+nz*r,.55))trees.push([x+nx*r,z+nz*r]);
+     if(data.open?.(x-nx*r,z-nz*r)!==false&&data.clear(x-nx*r,z-nz*r,.3))lamps.push([x-nx*r,z-nz*r,nx,nz]);
     }
    }
    // A raised curb and narrow gutter separate each sidewalk from the driving surface.
@@ -509,14 +525,14 @@ function city(scene,data,texture){
     const depth=stationBlock&&width>=9?2.4:1.6;
     const runs=bridge?[[pathStart,pathEnd]]:curbRuns(data.clear,a,nx,nz,side,width,depth,pathStart,pathEnd);
     for(const [pathStart,pathEnd] of runs){
-     if(stationBlock || style==='local'){
-      const corner=(t,w)=>[a[0]+dx*t/len+nx*w,.28,a[1]+dz*t/len+nz*w];
+     if(stationBlock || style==='local'||width>=7){
+      const corner=(t,w)=>frame(t,w,.28);
       const near=side*width/2,far=near+side*depth;
       quad(tiled,new T.Color('#f4f0e8'),corner(pathStart,near),corner(pathStart,far),corner(pathEnd,far),corner(pathEnd,near),[[0,0],[0,depth/3],[ (pathEnd-pathStart)/3,depth/3],[(pathEnd-pathStart)/3,0]]);
      }else strip(depth/2,.28,pave,pathStart,pathEnd,side*(width/2+depth/2));
      strip(.14,.285,new T.Color('#c6c7bf'),pathStart,pathEnd,side*(width/2-.14));
      const w=side*width/2;
-     const curb=(t,y)=>[a[0]+dx*t/len+nx*w,y,a[1]+dz*t/len+nz*w];
+     const curb=(t,y)=>frame(t,w,y);
      quad(sidewalk,pave,curb(pathStart,.13),curb(pathEnd,.13),curb(pathEnd,.28),curb(pathStart,.28));
     }
    }
@@ -525,16 +541,17 @@ function city(scene,data,texture){
     for(const side of direction?[direction]:[-1,1]){
      const edge=side*(width/2+(stationBlock&&width>=9?2.4:1.6)-.16);
      const panel=(l,r,low,high,color)=>{
-      const pt=(t,y)=>[a[0]+dx*t/len+nx*edge,y,a[1]+dz*t/len+nz*edge];
+      const pt=(t,y)=>frame(t,edge,y);
       quad(bands,new T.Color(color),pt(l,low),pt(r,low),pt(r,high),pt(l,high));
      };
      panel(pathStart,pathEnd,.15,.46,'#a8a8a1');
      panel(pathStart,pathEnd,.83,.90,'#697676');
      panel(pathStart,pathEnd,1.31,1.41,'#879493');
+     for(let t=1;t<pathEnd-.2;t+=12)panel(t,t+.2,.89,1.31,'#f8b537');
      for(let t=pathStart+.15;t<pathEnd;t+=3)panel(t,Math.min(t+.14,pathEnd),.44,1.40,'#596767');
     }
    }
-   if(stationBlock&&width>=9){
+   if(!bridge&&width>=9){
     for(let t=14;t<len-7;t+=30){
      if(t<pathStart+1||t>pathEnd-1)continue;
      for(const side of [-1,1]){
@@ -545,18 +562,24 @@ function city(scene,data,texture){
     }
    }
    strip(width/2,.13,surfaceColor);
-   if(newStreet && pathEnd>pathStart){
+   if((newStreet||width>=6) && pathEnd>pathStart){
     // Flush asphalt seams along both margins follow the mapped segment.
-    for(const side of [-1,1])strip(.10,.162,new T.Color('#777c79'),pathStart,pathEnd,side*(width/2-.32));
+    for(const side of [-1,1])strip(.10,.162,new T.Color('#777c79'),pathStart,pathEnd,side*(width/2-.19));
    }
    for(const id of [nodes[j-1],nodes[j]])roadNodes.set(id,Math.max(width,roadNodes.get(id)||0));
    if(len>6 && (data.crossings.has(a.join(','))||data.crossings.has(b.join(',')))){
-    const start=data.crossings.has(a.join(','))?0:len-1.8;
+    const near=data.crossings.has(a.join(','));
+    const start=near?pathStart:Math.max(pathStart,pathEnd-2.7),end=Math.min(start+2.7,pathEnd);
+    if(end-start>=1.5){
     const bansong=[a,b].some(([x,z])=>(x===-2552&&z===200)||(x===-2565&&z===204));
     const paint=bansong?new T.Color('#f2bf3d'):crossingPaint;
-    for(let offset=-width/2+1;offset<width/2-.5;offset+=1.1)strip(.30,.205,paint,start,start+1.8,offset);
+    for(let offset=-width/2+1;offset<width/2-.5;offset+=1.1)strip(.30,.205,paint,start,end,offset);
+    const t=near?end+.85:start-1.25;
+    if(t>pathStart&&t+.4<pathEnd&&(!direction||direction===(near?-1:1)))
+     strip(width/(direction?2:4)-.35,.206,paint,t,t+.4,direction?0:(near?-1:1)*width/4);
+    }
    }
-   if(width>=9){
+   if(width>=5.5||bridge){
     for(const side of [-1,1])strip(.075,.183,white,0,len,side*(width/2-.38));
    }
    const nLanes=lanesFor(direction,width,lanes);
@@ -573,6 +596,7 @@ function city(scene,data,texture){
   const [x,z]=data.points[id];const ring=Array.from({length:10},(_,i)=>[x+Math.cos(i*Math.PI/5)*width/2,z+Math.sin(i*Math.PI/5)*width/2]);
   surface(pavement,ring,.15,asphalt);
  }
+ mesh(scene,homes,{map:texture.home,roughness:.47,metalness:.14});
  mesh(scene,lowRoofs,{map:texture.roofSheet},true);
  if(texture.imagery)mesh(scene,roofPhotos,{map:texture.imagery.texture,roughness:.92},true);
  mesh(scene,apartments,{map:texture.residence,roughness:.60,metalness:.12},false,true);
@@ -622,7 +646,7 @@ function city(scene,data,texture){
 }
 // Keep only nearby blocks on the GPU, sharing one facade atlas across the district.
 function streamCity(scene,data,texture){
- const clear=roadClearance(data);
+ const clear=roadClearance(data),join=streetJoins(data.points,data.roads);
  const blocks=new Map(),loaded=new Map(),size=440;
  const degree=new Map(),widthAt=new Map(),junctions=new Map();
  for(const [,nodes,w] of data.roads){
@@ -633,7 +657,7 @@ function streamCity(scene,data,texture){
  for(const [id,count] of degree)if(count>=3)junctions.set(id,widthAt.get(id)*.52);
  function block([x,z]){
   const key=Math.floor(x/size)+','+Math.floor(z/size);
-  if(!blocks.has(key))blocks.set(key,{clear,junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],boarding:[],streamQuads:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
+  if(!blocks.has(key))blocks.set(key,{clear,join,junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],boarding:[],streamQuads:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
   return blocks.get(key);
  }
  for(const stream of data.streams||[])for(const line of stream.missing){
@@ -698,7 +722,7 @@ async function start(){
  const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
  const phone=matchMedia('(max-width:900px)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,phone?1.5:2));renderer.outputColorSpace=T.SRGBColorSpace;
  const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer,region).catch(()=>null)]);
- texture.imagery=imagery;texture.roofSheet=makeRoofSheet(T);
+ texture.imagery=imagery;texture.roofSheet=makeRoofSheet(T);texture.home=homeSheet(T);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.27;
  const scene=new T.Scene();scene.background=texture.sky;scene.environment=texture.sky;scene.fog=new T.FogExp2('#c2cfda',imagery ? .00049 : .00083);

@@ -1,3 +1,4 @@
+import {streetJoins,verges} from './streetscape.js';
 import {civicBuilding} from './civic-places.js';
 // OSM road and storefront records and projected residential geometry.
 // See data/region/README.md for sources and reconstruction limits.
@@ -113,12 +114,22 @@ export function districtDetail(scene,roads,city,texture){
   }
   for(const [node,n] of counts)if(n<3)junctions.delete(node);
   const clear=roadClearance({points,roads:near});
-  const data={points,clear,junctions,crossings,roads:ways,buildings:block.buildings.map(building),
+  const data={points,clear,join:streetJoins(points,near),junctions,crossings,roads:ways,buildings:block.buildings.map(building),
    boarding:[],paths:[],lamps:[],parks:[],water:[],streamQuads:[],canopy:[],shrubs:[],grass:[],district:true};
   for(const [type,ring] of block.land){
    if(type==='water')data.water.push(ring);
    else if(type!=='farmland')data.parks.push(ring);
    else (data.fields??=[]).push(ring);
+  }
+  if(ways.length){
+   const neighbors=[...data.buildings];
+   for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
+    if(u===i&&v===j)continue;
+    for(const row of blocks.get(key(u,v))?.buildings||[]){
+     if(Math.abs(row[0]/4-(i+.5)*tile)<tile/2+80&&Math.abs(row[1]/4-(j+.5)*tile)<tile/2+80)neighbors.push(building(row));
+    }
+   }
+   verges(data,neighbors);
   }
   const group=new T.Group();
   if(ways.length||data.buildings.length||block.land.length)city(group,data,texture);
