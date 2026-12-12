@@ -1,7 +1,9 @@
+import {coast} from './jebu-outline.js';
+import {shore,islands} from './dongtan-lake.js?v=walk3';
 import {civic,civicLabel} from './civic-places.js';
 import {officeRoute,nearStart} from './office-start.js';
-import {driveInset} from './drive-inset.js?v=civic1';
-import {sightPicker} from './sight-picker.js?v=civic1';
+import {driveInset} from './drive-inset.js?v=walk3';
+import {sightPicker} from './sight-picker.js?v=walk3';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -100,8 +102,10 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  }
  for(const [kind,ring] of data.surveyLand||[])index(-1,ring,{fill:landColors[kind]});
  for(const [point,name] of data.surveyPlaces||[])index(5,[point],{name});
+ index(1,coast.sea);
+ for(const ring of coast.beaches)index(1,ring,{fill:'#efd4a3'});
  for(const ring of data.parks)index(0,ring);
- for(const ring of data.water)index(1,ring);
+ for(const ring of data.water)index(1,ring,ring===shore?{holes:islands}:{});
  for(const [a,b,kind] of data.paths||[])index(2.5,[a,b],{cycle:kind==='cycleway'});
  data.roads.forEach(([,ids,w],i)=>index(3,ids.map(id=>data.points[id]),{w,name:names[i]}));
  for(const stream of data.streams||[])for(const line of stream.lines)index(1.5,line,{name:stream.name,w:stream.width});
@@ -130,7 +134,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();
    try{
-    regionPromise??=import('./regional-drive.js?v=traffic2').then(m=>m.loadRegion(local));
+    regionPromise??=import('./regional-drive.js?v=walk3').then(m=>m.loadRegion(local));
     const roads=await regionPromise;
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);

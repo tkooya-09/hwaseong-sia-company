@@ -4,8 +4,28 @@ footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#08
 @media(max-height:520px){footer{padding:30px 12px 8px;gap:2px;flex-direction:row;justify-content:space-between}p,small{display:none}h1{font-size:18px}header{padding:8px}}
 #depart{background:#08604e;color:white;min-height:44px;border:1px solid #ffffff70;padding:10px 25px}
 @media(max-height:520px){footer{flex-wrap:wrap}footer h1{display:none}#depart{padding:8px 13px}}
+@media(max-width:400px){nav{gap:4px}nav button{font-size:13px;min-width:37px;padding:11px 9px}}#walkUI,.walking header,.walking footer{display:none}
+.walking #walkUI{display:block;position:fixed;inset:0;pointer-events:none;user-select:none}
+#walkUI button{pointer-events:auto;font-weight:bold;padding:12px 15px;background:#0e3039ed;border:1px solid #ffffff40}
+#walkTop{position:absolute;display:flex;align-items:center;justify-content:space-between;left:14px;right:14px;top:calc(14px + env(safe-area-inset-top))}
+#walkTitle{background:#0f2e3bcc;border-radius:22px;padding:11px 13px;max-width:56%;text-wrap:balance}
+#walkUI #returnWalk{background:#09624f}
+#stick{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:22px;border-radius:50%;width:112px;height:112px;pointer-events:auto;touch-action:none;background:#112f40ab;border:2px solid #ffffff9c;box-shadow:0 4px 18px #00142940;display:grid;place-items:center}
+#stick span{width:46px;height:46px;border-radius:50%;background:#f5fffbe8;color:#16584e;display:grid;place-items:center;box-shadow:0 2px 8px #0004}
+#walkActions{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));right:18px;display:grid;gap:9px}
+#walkHint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(155px + env(safe-area-inset-bottom));white-space:nowrap;background:#12292ed6;border-radius:20px;padding:8px 14px;font-size:12px;animation:vanish 6s forwards}
+@keyframes vanish{0%,67%{opacity:1}100%{opacity:0}}
+#walk{background:#f4eed6;color:#133e38;font-weight:700;min-height:44px}
+#tourActions{display:flex;gap:8px}
+@media(max-height:520px){#walkHint{display:none}footer{flex-wrap:wrap}#tourActions button{padding:9px 12px}}
 </style></head><body><canvas aria-label="화성시 관광지 3D 모형"></canvas>
 <header><a href="./dongtan.html?travel=1" id="back">‹ 관광지</a><select aria-label="관광지 선택"></select></header>
-<footer><h1></h1><p></p><button id="depart">이곳으로 출발 ›</button><nav><button id="out" aria-label="축소">−</button><button id="in" aria-label="확대">＋</button><button id="spin" aria-pressed="false">자동 회전</button><button id="reset">처음 시점</button></nav><small>드래그로 회전 · 두 손가락으로 확대 · 사진 참고 재구성</small></footer>
+<section id="walkUI" aria-label="도보 탐방">
+ <div id="walkTop"><span id="walkTitle"></span><button id="returnWalk">차에 타기</button></div>
+ <div id="walkHint">왼쪽 원으로 이동 · 풍경을 밀어 둘러보기</div>
+ <div id="stick" aria-label="이동 조이스틱"><span>이동</span></div>
+ <div id="walkActions"><button id="turnWalk">뒤돌기</button><button id="autoWalk">자동 걷기</button></div>
+</section>
+<footer><h1></h1><p></p><div id="tourActions"><button id="walk">직접 걷기</button><button id="depart">이곳으로 출발 ›</button></div><nav><button id="near">가까이</button><button id="out" aria-label="축소">−</button><button id="in" aria-label="확대">＋</button><button id="spin" aria-pressed="false">자동 회전</button><button id="reset">처음 시점</button></nav><small>드래그로 회전 · 두 손가락으로 확대 · 사진 참고 재구성</small></footer>
 <div hidden id="error">3D 화면을 열 수 없습니다. 다른 브라우저에서 다시 열어 주세요.</div>
-<script type="module" src="./src/scenery.js?v=go1"></script></body></html>
+<script type="module" src="./src/scenery.js?v=walk3"></script></body></html>

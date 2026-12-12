@@ -1,3 +1,5 @@
+import {lakeFrontage} from './lake-shops.js';
+import {shore,lakePark} from './dongtan-lake.js?v=walk3';
 import {cityTraffic} from './city-traffic.js';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
@@ -17,9 +19,9 @@ import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {boardingSigns} from './dongtan-boarding.js';
 import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=district-survey';
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
-import {indexGreen,drawGreen} from './dongtan-green.js?v=traffic2';
+import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=traffic2';
+import {regionalScene} from './regional-drive.js?v=walk3';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -28,7 +30,7 @@ import {DongtanCar} from './dongtan-car.js?v=place1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=flow1';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=traffic2';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=walk3';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -296,7 +298,7 @@ function city(scene,data,texture){
  for(const ring of data.fields||[])surface(flat,ring,.012,new T.Color('#b5b477'));
  for(const ring of data.parks)if(!texture.imagery||!covered(ring,texture.imagery.bounds))surface(flat,ring,.015,new T.Color('#86a875'));
  for(const corners of data.streamQuads)quad(flat,new T.Color('#6fa7b9'),...corners);
- for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
+ for(const ring of data.water)if(ring!==shore)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
   if(kind==='construction'){surface(flat,ring,.035,new T.Color('#a8c980'));continue;}
@@ -843,6 +845,9 @@ async function start(){
  gradient.addColorStop(0,'#fff');gradient.addColorStop(1,'rgba(255,255,255,0)');gc.fillStyle=gradient;gc.fillRect(0,0,64,64);
  texture.lampGlow=new T.CanvasTexture(glowCanvas);
  if(!byeongjeom){stationFrontage(scene);sibeomJunction(scene);}
+ if(!byeongjeom)lakeFrontage(data.buildings);
+ const drawLake=lakePark();
+ data.water.push(shore);
  texture.groundHeight=imagery?terrain(scene,imagery,data):()=>0;
  const stream=streamCity(scene,data,texture);
  // The two district exports share the same metre coordinates. Only render
@@ -982,6 +987,7 @@ async function start(){
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
  if(compareJunction||start||nearbyRoad){cockpit=true;$('instruments').hidden=false;$('view').textContent='위에서 보기';}
  function changeView(next){
+  driver.lakeLook=driver.beachLook=false;
   faceForward();overview=next==='map';cockpit=next==='cockpit';snapCamera=true;
   centerButton.hidden=!overview;windshield.classList.toggle('map-pan',overview);
   $('pan-label').hidden=!overview;$('overhead').setAttribute('aria-pressed',String(overview));
@@ -1177,6 +1183,7 @@ async function start(){
 
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
+  drawLake(activeScene,focusX,focusZ,clock,night);
   moveTraffic(activeScene,driver,x,z,visualHeading,dt,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
@@ -1213,13 +1220,20 @@ async function start(){
    const hill=texture.groundHeight(focusX,focusZ);
    cameraGoal.set(focusX-270,380+hill,focusZ+360);lookGoal.set(focusX,hill,focusZ);
   }
+  if(driver.speed>.05||driver.destinationDrive||driver.loadingTrip||overview)driver.lakeLook=driver.beachLook=false;
+  if(driver.lakeLook&&Math.hypot(x-840,z-3405)<200){
+   cameraGoal.set(793,48,3413);lookGoal.set(471,3,3451);
+  }
+  if(driver.beachLook&&Math.hypot(x+42428,z-3962)<230){
+   cameraGoal.set(-42464,23,3884);lookGoal.set(-42499,1,4005);
+  }
   const panoLocation=syncRoadview.comparePosition?.();
   if(cockpit&&panoLocation){
    const [photoX,photoZ]=local(panoLocation);
    lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;
    cameraGoal.x=photoX;cameraGoal.z=photoZ;
   }
-  if(snapCamera||cockpit||regional){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
+  if(snapCamera||cockpit||regional||driver.lakeLook||driver.beachLook){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
   else{
    camera.position.lerp(cameraGoal,1-Math.exp(-6*dt));
    lookPoint.lerp(lookGoal,1-Math.exp(-10*dt));

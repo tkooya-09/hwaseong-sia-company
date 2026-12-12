@@ -1,5 +1,6 @@
-import {skyline,seaTexture} from './streetscape.js';
-import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=traffic2';
+import {islandView} from './jebu-shore.js';
+import {skyline} from './streetscape.js';
+import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=walk3';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 
@@ -51,11 +52,7 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
  scene.add(new T.HemisphereLight(0xfffcf5,0xc2d1b8,1.5));
  const ground=new T.Mesh(new T.PlaneGeometry(6000,6000,64,64),new T.MeshLambertMaterial({color:0x93af74}));
  ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
- // Approximate water strip along the Jebu causeway. Routing stays on the source graph.
- const west=-41400,east=-39300;
-
- const sea=new T.Mesh(new T.PlaneGeometry(east-west,1800,32,32),new T.MeshPhongMaterial({map:seaTexture(T),shininess:55}));
- sea.rotation.x=-Math.PI/2;sea.position.set((east+west)/2,.025,2650);scene.add(sea);
+ const drawIsland=islandView(scene);
  const obj=new T.Object3D(),box=new T.BoxGeometry(),batches=[];
  function batch(color,geometry=box,n=16000){
   const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({color}),n);
@@ -72,7 +69,7 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
  const drawDetail=districtDetail(scene,roads,city,{...texture,groundHeight:()=>0});
  let last=null;
  return (x,z)=>{
-  drawDetail(x,z);horizon(x,z);
+  drawDetail(x,z);horizon(x,z);drawIsland(x,z);
   scene.background=source.background;scene.environment=source.environment;scene.fog=source.fog;
   const a=Math.floor(x/tile),b=Math.floor(z/tile);
   if(key(a,b)===last)return scene;

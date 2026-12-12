@@ -2,8 +2,8 @@ import {civic} from './civic-places.js';
 import {westernDistricts} from './western-drive.js';
 import {PLACES} from './twin-data.js';
 import {nearStart} from './office-start.js';
-import {openView} from './sight-view.js?v=go1';
-import {sights,visit,visited} from './sights.js';
+import {openView} from './sight-view.js?v=walk3';
+import {sights,visit,visited} from './sights.js?v=walk3';
 
 export function sightPicker({driver,select,destinations,district}){
  const dialog=document.createElement('dialog');
@@ -95,7 +95,7 @@ export function sightPicker({driver,select,destinations,district}){
  if(preset)queueMicrotask(()=>launch(preset));
  const hud=document.createElement('button');hud.id='sight-hud';hud.hidden=true;document.body.append(hud);
  let arrived=null;
- hud.onclick=()=>{if(driver.loadingTrip||driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived)openView(arrived,launch);else open.click();};
+ hud.onclick=()=>{if(driver.loadingTrip||driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived)openView(arrived,launch,true);else open.click();};
  function show(text){hud.textContent=text;hud.hidden=false;}
  return {local,wide,loading(){show('광역 도로 준비 중 · 취소');},failed(){show("연결된 길이 없습니다 · 다시 선택");},progress(i,m){
   const s=local.get(i)||areas.get(i);
@@ -103,6 +103,6 @@ export function sightPicker({driver,select,destinations,district}){
  },clear(){arrived=null;hud.hidden=true;},arrive(i){
   if(areas.has(i))return show(areas.get(i).name+" 인근 도착 · 다시 선택");
   const s=local.get(i);if(!s)return;
-  arrived=s;show(s.name+' 도착'+(visit(s)?' ✓':'')+' · 3D 보기 ›');
+  driver.lakeLook=s.id==='lake';driver.beachLook=s.id==='jebu';arrived=s;show(s.name+' 도착'+(visit(s)?' ✓':'')+' · 내려서 걷기 ›');
  }};
 }

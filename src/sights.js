@@ -1,7 +1,7 @@
 // Approximate destination anchors. Travel ends on the nearest reachable road.
 // Visitor guide: https://www.hscity.go.kr/www/intro/trstMap.jsp
 export const sights=[
- ['lake','동탄호수공원','공원','호숫가 산책로와 루나쇼',127.105,37.171,'dongtan'],
+ ['lake','동탄호수공원','공원','호숫가 산책로와 루나쇼',127.10658,37.16938,'dongtan'],
  ['yeoul','동탄여울공원','공원','동탄역 서쪽의 넓은 잔디밭',127.088,37.205,'dongtan'],
  ['central','동탄센트럴파크','공원','반송동 도심 속 산책 코스',127.06,37.205,'dongtan'],
  ['jebu','제부도','바다','바닷길을 건너 만나는 섬과 해변',126.61813,37.16437],

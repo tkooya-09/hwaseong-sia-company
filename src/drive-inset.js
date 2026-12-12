@@ -1,6 +1,6 @@
 import {civic,civicLabel} from './civic-places.js';
 import {towns} from './drive-places.js';
-import {sights} from './sights.js';
+import {sights} from './sights.js?v=walk3';
 // Heading-up mobile map. The larger pannable map keeps its own position and zoom.
 export function driveInset(follow,local){
  const button=document.createElement('button');
@@ -34,7 +34,7 @@ export function driveInset(follow,local){
    if(it.type!==0&&it.type!==1&&it.type!==1.5)continue;
    ctx.beginPath();trace(it.points);
    if(it.type===1.5)stroke(Math.max(3,it.w*scale),'#89cde9');
-   else{ctx.fillStyle=it.type?'#89cde9':'#b6d9b0';ctx.fill();}
+   else{for(const hole of it.holes||[])trace(hole);ctx.fillStyle=it.fill||(it.type?'#6bc1d8':'#b6d9b0');ctx.fill('evenodd');}
   }
   ctx.beginPath();
   for(const it of items)if(it.type===3)trace(it.points);

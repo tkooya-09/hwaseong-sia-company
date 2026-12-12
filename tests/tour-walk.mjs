@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {walker} from '../src/tour-walk.js';
+import {sights} from '../src/sights.js';
+import {coast} from '../src/jebu-outline.js';
+import {lakeFrontage} from '../src/lake-shops.js';
+
+for(const {id} of sights){
+ const {pos,step}=walker(id),start=pos.z;
+ step(0,1,.1);
+ assert.notEqual(pos.z,start,id);
+ for(let i=0;i<800;i++){
+  if(i%100===0)pos.yaw+=Math.PI/4;
+  step(0,1,.05);
+  assert.ok(Math.hypot(pos.x,pos.z)<40,id);
+  if(id==='lake')assert.ok(pos.z>=12.9);
+  if(id==='jebu')assert.ok(pos.z>=12.4);
+ }
+}
+function inside(poly,x,z){
+ let hit=false;
+ for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+  const [a,b]=poly[i],[c,d]=poly[j];
+  if((b>z)!==(d>z)&&x<a+(z-b)*(c-a)/(d-b))hit=!hit;
+ }
+ return hit;
+}
+assert.ok(inside(coast.sea,-42560,3962));
+assert.ok(!inside(coast.sea,-42428,3962));
+assert.ok(coast.beaches.some(poly=>inside(poly,-42478,3962)));
+const {buildings}=JSON.parse(gunzipSync(readFileSync('data/dongtan-game.gz')));
+buildings[8072][3]=['commercial','레이크꼬모'];
+lakeFrontage(buildings);
+assert.equal(new Set(buildings[8072].streetShops.map(s=>s.text)).size,10);
