@@ -1,7 +1,7 @@
 import {readFileSync as read} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {RoadNetwork} from '../src/road-network.js';
-import {levelIndex,attachLevels,elevation,slope} from '../src/road-levels.js';
+import {levelIndex,attachLevels,elevation,slope,headlights,nightFactor,structure} from '../src/road-levels.js';
 const data=JSON.parse(gunzipSync(read('data/hwaseong-roads.json.gz'))),roads=new RoadNetwork(data);
 const tags=levelIndex(JSON.parse(read('data/road-levels.json'))),local=([x,y])=>[(x-127.097)*88600,(37.2-y)*111195];
 
@@ -29,6 +29,24 @@ for(const e of segments){
 console.log(metrics);
 assert.ok(metrics.bridges>0&&metrics.tunnels>0);
 for(const key of ["jumps","highLane","hardCrest","offsetOver40cm"])assert.equal(metrics[key],0,key);
+// Exercise the same night palette and headlight switch used by the live renderer.
+const night=process.argv.includes('--night');
+if(night){
+ const totals={fixtures:0,screens:0,signs:0,panels:0};
+ assert.ok(!headlights(false,0)&&headlights(false,-2));
+ for(const edge of segments){
+  structure(points,edge,(c,...args)=>{
+   assert.ok(args.every(Number.isFinite)&&args[3]>0&&args[4]>0&&args[5]>0);
+   const f=nightFactor(c);
+   assert.ok(f>0&&f<=1);
+   if(c===0xfff7d5||c===0xf2fcff){totals.fixtures++;assert.equal(f,1);}
+   if(c===0x8ebecd){totals.screens++;assert.ok(edge.level>0);}
+   totals.panels++;
+  },[],(label,...args)=>{assert.ok(label&&args.every(Number.isFinite));totals.signs++;});
+ }
+ assert.ok(totals.fixtures&&totals.screens&&totals.signs);
+ console.log('Night geometry',totals);
+}
 const km=arcs.reduce((sum,a)=>sum+a.edge.length,0)/1000;
 // Cover every permitted direction even on disconnected islands. Each chain is a separate trip.
 for(let pass=1;pass<=10;pass++){
@@ -60,6 +78,7 @@ for(let pass=1;pass<=10;pass++){
    car.drive(.1,[0,0],false,0,false,{acceleration:0});
    frames++;
    const {edge:e,t}=car.position;
+   if(night&&!headlights(night,elevation(e,t)))throw Error("unlit vehicle");
    if(car.blocked||car.distance<=d||!(t>=0&&t<=1)||!Number.isFinite(car.point[0]+car.point[1]+elevation(e,t)))throw Error('invalid traversal');
   }
  }

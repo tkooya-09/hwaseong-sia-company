@@ -95,9 +95,11 @@ function openings(){
  const seen=new WeakSet();
  function patch(mesh){
   const m=mesh.material;
-  if(!mesh.isMesh||(mesh.isInstancedMesh&&!mesh.userData.roadBase)||mesh.isSkinnedMesh||!m||m.transparent||m.isShaderMaterial||Array.isArray(m)||seen.has(m))return;
+  if(mesh.userData.gradeSign||!mesh.isMesh||(mesh.isInstancedMesh&&!mesh.userData.roadBase)||mesh.isSkinnedMesh||!m||m.transparent||m.isShaderMaterial||Array.isArray(m)||seen.has(m))return;
   if(!mesh.geometry.attributes.position||mesh.geometry.attributes.position.count<4)return;
   seen.add(m);
+  const key=m.customProgramCacheKey();
+  m.customProgramCacheKey=()=>key+'-open-cut';
   const original=m.onBeforeCompile;
   m.onBeforeCompile=function(shader,r){
    original.call(this,shader,r);
@@ -124,12 +126,33 @@ function openings(){
   }
  }};
 }
-function structure(points,e,add,cuts){
+// Retain luminous markers at dusk while the concrete and asphalt darken.
+const reflective=new Set([0xfff7d5,0xffca57,0xffda67,0x79e5c5,0xf2ead7,0xf8bb4b,0xf6f4e9,0xffbf43,0xf2fcff]);
+export function nightFactor(c){
+ if(reflective.has(c))return 1;
+ return c===0x434c57?.66:c===0x515b66?.34:.28;
+}
+export function headlights(night,height,weather){
+ return night||height< -1||weather==='tunnel'||weather==='rain';
+}
+export function structure(points,e,add,cuts,sign=()=>{}){
+
  const [x,z]=points[e.a],[u,v]=points[e.b],len=Math.hypot(u-x,v-z);
  if(!len)return;
  const dx=(u-x)/len,dz=(v-z)/len,w=Math.max(5.6,e.deckWidth||e.width||8),r=w/2;
  const count=Math.max(2,Math.ceil(len/4.5)),step=len/count;
- const lanes=Math.max(1,Math.min(6,e.deckWidth?Math.floor(w/3.15):e.lanes||Math.floor(w/3.15)));
+ const yeoul=e.level<0&&Math.abs(x+783)<11&&Math.abs(u+783)<11&&z>=-220&&z<=685;
+ // Surface links at Dongtan Cheonggye-ro cross both southern ramps.
+ // Preserve a deck under their traffic when the surface shader cuts the ramp.
+ if(yeoul&&Math.min(z,v)<620&&Math.max(z,v)>636){
+  for(const cross of [621,635.5]){
+   const cx=x+(u-x)*(cross-z)/(v-z);
+   add(0x525b60,cx,-.075,cross,w+.85,.36,10,0,1,0);
+   add(0xbeb7a5,cx,-.17,cross+4.95,w+.9,.48,.24,0,1,0);
+   if(dz<0&&cross>630)sign('여울지하차도',cx,-.47,cross+5.1,0,5.1);
+  }
+ }
+ const lanes=yeoul?2:Math.max(1,Math.min(6,e.deckWidth?Math.floor(w/3.15):e.lanes||Math.floor(w/3.15)));
  const tunnel=e.level<0;
  let entry=null;
  for(let i=0;i<count;i++){
@@ -153,29 +176,73 @@ function structure(points,e,add,cuts){
   box(covered?0x434c57:0x515b66,0,-.25,w+.08,.5);
   for(let j=1;j<lanes;j++){
    const center=e.forward&&e.backward&&j===lanes/2;
-   box(center?0xf8bb4b:0xf6f4e9,-r+j*w/lanes,.018,.115,.02,center?step+.04:step*.54);
+   box(center?0xf8bb4b:0xf6f4e9,-r+j*w/lanes,.018,.115,.02,center||yeoul?step+.04:step*.54);
   }
   for(const side of [-1,1]){
-   box(0xf2ead7,side*(r-.4),.02,.135,.02);
+   box(yeoul&&side===-1?0xf8bb4b:0xf2ead7,side*(r-.4),.02,.135,.02);
    const wall=tunnel?Math.max(1.05,covered?5.9:-h+.85):.86;
    box(tunnel?0x929ca1:0xbac0bf,side*r,wall/2,.38,wall,step+.05,tunnel&&!covered&&h<-.3?(b-a)/step/2:(b-a)/step);
    box(0x465963,side*(r-.21),.48,.08,.34);
    box(0xffbf43,side*(r-.25),.69,.055,.08);
    if(!tunnel){
+    // Longitudinal concrete girders and outward-facing acoustic screens.
+    if(h>1.9)box(0x888986,side*r*.64,-.76,.57,.66);
+    const outer=e.forward&&e.backward||side===(e.forward?1:-1);
+    if(outer&&w>=7.8&&h>2.5&&len>36){
+     const span=side*(r+.04);
+     box(0x607f88,span,1.46,.15,1.18);
+     box(0x99b3b6,span,1.54,.17,.11);
+     box(0x8ebecd,span,2.69,.07,1.32);
+     box(0xcbdcdd,span,3.4,.21,.14);
+     box(0x536c7c,span,2.1,.24,2.68,.15,0);
+     if(i%7===3){
+      box(0x546a78,span,4.91,.14,3.14,.14,0);
+      box(0x546a78,span-side*.85,6.47,1.83,.12,.2,0);
+      box(0xfff7d5,span-side*1.45,6.36,.72,.13,.38,0);
+     }
+    }
     box(0xe1e9ea,side*r,1.17,.14,.14);
     box(0x487889,side*r,-.29,.24,.51);
     box(0xd4e4e9,side*r,-.07,.29,.09);
     box(0x647989,side*r,.96,.095,.45,.12,0);
+   }else if(!covered){
+    box(0xd4d8d6,side*r,wall+.14,.15,.14);
+    if(i%6===2&&h> -3){
+     box(0x697887,side*r,wall+2.7,.13,5.4,.13,0);
+     box(0x697887,side*r,wall+5.4,2.64,.1,.18,0);
+     box(0xf2fcff,side*(r-.95),wall+5.29,.76,.13,.28,0);
+    }
    }else if(covered){
+    if(yeoul){
+     box(0x545960,side*(r-.2),3.32,.08,4.44);
+     box(0xb4b3aa,side*(r-.24),.58,.14,1.1);
+    }else{
     box(0x298583,side*(r-.21),2.3,.05,.33);
     box(0xe0e8e7,side*(r-.21),2.57,.06,.09);
+    }
     box(0x364551,side*r*.68,5.44,.55,.18);
-    box(0xfff7d5,side*r*.68,5.31,.32,.14,step*.82);
-    box(0xc4d9de,side*(r-.22),1.54,.06,.86);
+    box(0xfff7d5,side*r*.68,5.31,.32,.14,step*(yeoul?.25:.68));
+    if(!yeoul)box(0xc4d9de,side*(r-.22),1.54,.06,.86);
     box(0x45606e,side*(r-.23),3.8,.07,2.23,.09,0);
     if(portal)box(0xffca57,side*(r-.27),2.84,.16,4.95,.42,0);
    }
    box(0xffda67,side*(r-.26),.78,.06,.17,.23,0);
+  }
+  if(!tunnel&&len>=70&&w>=7&&h<.5){
+   for(const dir of [1,-1]){
+    if(!(dir>0?e.forward:e.backward)||(dir>0?i!==1:i!==count-2))continue;
+    const d=dir*(r+.15);
+    box(0x758998,d,3.02,.14,6.04,.14,0);
+    box(0x758998,d-dir*1.55,5.96,3.3,.12,.13,0);
+    sign('교량 구간',px-dz*(d-dir*1.62)-dir*dx*.12,y+5.83,pz+dx*(d-dir*1.62)-dir*dz*.12,Math.atan2(-dir*dx,-dir*dz),3.8);
+   }
+  }
+  if(portal){
+   const dir=a>b?1:-1;
+   box(0xd4c7a7,0,5.62,w+.56,1.62,.5,0);
+   for(const k of [-1,1])box(0xd4c7a7,k*r,2.58,.55,5.2,.55,0);
+   if(!(yeoul&&pz>600)&&(dir===1?e.forward:e.backward))
+    sign(yeoul?'여울지하차도':'지하차도',px-dir*dx*.32,y+5.57,pz-dir*dz*.32,Math.atan2(-dir*dx,-dir*dz),Math.min(w*.84,6.5));
   }
   if(covered){
    box(0x535e68,0,5.69,w+.36,.46);
@@ -188,24 +255,47 @@ function structure(points,e,add,cuts){
   }
  }
 }
+function board(label){
+ const c=document.createElement('canvas');c.width=768;c.height=160;
+ const g=c.getContext('2d');
+ g.fillStyle='#105189';g.fillRect(0,0,768,160);
+ g.strokeStyle=g.fillStyle='#fff';g.lineWidth=5;g.strokeRect(6,6,756,148);
+ g.font='bold 88px system-ui';g.textBaseline='middle';g.textAlign='center';
+ g.fillText('↑  '+label,384,80,716);
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ return new T.MeshBasicMaterial({map,toneMapped:false});
+}
 export function gradeScene(local,tags){
+ const panels=new Map(),face=new T.PlaneGeometry(1,1);
+ const screen=new T.MeshBasicMaterial({transparent:true,opacity:.43,depthWrite:false});
+ let lastNight;
  let last,graph,area,mesh,stamp=-1,portals=[],anchorX=Infinity,anchorZ=Infinity;
  const cuts=openings(),material=new T.MeshBasicMaterial();
  const unit=new T.BoxGeometry(),matrix=new T.Matrix4(),color=new T.Color();
- return (scene,roads,x,z,time)=>{
+ function draw(scene,roads,x,z,time,night=false){
   const col=Math.floor(x/200),row=Math.floor(z/200),cell=col*10000+row;
   if(roads!==graph){graph=roads;area=attachLevels(roads,local,tags);last=null;}
-  if(last!==cell||mesh?.parent!==scene){
+  if(last!==cell||mesh?.parent!==scene||night!==lastNight){
+   lastNight=night;mesh?.children.forEach(child=>{if(child.isInstancedMesh)child.dispose();});
    last=cell;mesh?.removeFromParent();mesh?.dispose();
-   const entries=[],list=new Set();portals=[];anchorX=Infinity;
+   const entries=[],glass=[],signs=[],list=new Set();portals=[];anchorX=Infinity;
    for(let a=col-2;a<=col+2;a++)for(let b=row-2;b<=row+2;b++)
     for(const e of area.cells.get(a*10000+b)||[])list.add(e);
-   for(const e of list)structure(area.exact,e,(...args)=>entries.push(args),portals);
-
-   mesh=new T.InstancedMesh(unit,material,entries.length);
-   for(const [i,[c,a,h,b,w,height,l,dx,dz,g]] of entries.entries()){
-    matrix.set(-dz*w,0,-dx*l,a,0,height,-g*l,h,dx*w,0,-dz*l,b,0,0,0,1);
-    mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.setHex(c));
+   for(const e of list)structure(area.exact,e,(...args)=>(args[0]===0x8ebecd?glass:entries).push(args),portals,(...args)=>signs.push(args));
+   function batch(parts,mat){
+    const group=new T.InstancedMesh(unit,mat,parts.length);
+    for(const [i,[c,a,h,b,w,height,l,dx,dz,g]] of parts.entries()){
+     matrix.set(-dz*w,0,-dx*l,a,0,height,-g*l,h,dx*w,0,-dz*l,b,0,0,0,1);
+     group.setMatrixAt(i,matrix);group.setColorAt(i,color.setHex(c).multiplyScalar(night?nightFactor(c):1));
+    }
+    return group;
+   }
+   mesh=batch(entries,material);
+   if(glass.length)mesh.add(batch(glass,screen));
+   for(const [label,x,y,z,yaw,w] of signs){
+    if(!panels.has(label))panels.set(label,board(label));
+    const plate=new T.Mesh(face,panels.get(label));
+    plate.userData.gradeSign=true;plate.position.set(x,y,z);plate.rotation.y=yaw;plate.scale.set(w,Math.min(1.19,w*.21),1);mesh.add(plate);
    }
    mesh.name='교량 및 지하차도';scene.add(mesh);stamp=-1;
   }
@@ -217,4 +307,7 @@ export function gradeScene(local,tags){
   }
   if(time-stamp>.4||stamp<0){scene.traverse(cuts.patch);stamp=time;}
  };
+
+ draw.patch=cuts.patch;
+ return draw;
 }

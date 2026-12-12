@@ -3,7 +3,7 @@ import {openView as showOffice} from './sight-view.js?v=campus2';
 import {finish,carLight} from './surface-light.js';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
-import {gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=grade4';
+import {gradeScene,levelIndex,elevation,slope,headlights} from './road-levels.js?v=dusk5';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
@@ -36,7 +36,7 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=grade4';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=ride2';
+import {stationTraffic} from './station-traffic.js?v=dusk5';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=grade4';
 
 const $=id=>document.getElementById(id);
@@ -668,6 +668,8 @@ function city(scene,data,texture){
   o.rotation.x=-Math.PI/2;o.rotation.z=-Math.atan2(nx,nz);o.position.set(x+nx*2,.23,z+nz*2);
  },{map:texture.lampGlow,transparent:true,opacity:.42,depthWrite:false,emissive:0xffcc76});
  if(glow){glow.layers.set(1);glow.castShadow=false;glow.receiveShadow=false;}
+ // Cut the newly streamed surface before its first visible frame.
+ if(texture.gradePatch)scene.traverse(texture.gradePatch);
 
 }
 // Keep only nearby blocks on the GPU, sharing one facade atlas across the district.
@@ -906,6 +908,7 @@ async function start(){
  const levels=levelIndex(await (await fetch('./data/road-levels.json')).json());
  texture.levels=levels;
  const drawGrades=gradeScene(local,levels);
+ texture.gradePatch=drawGrades.patch;
  data.water.push(shore);
  texture.groundHeight=imagery?terrain(scene,imagery,data):()=>0;
  const stream=streamCity(scene,data,texture);
@@ -1261,7 +1264,7 @@ async function start(){
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
  const race=racing?(await import('./race-ui.js?v=wheel2')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
- if(race?.weather==='night')$('night').click();
+ if(race?.weather==='night'||(!race&&new URLSearchParams(location.search).get('night')==='1'))$('night').click();
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
@@ -1349,14 +1352,14 @@ async function start(){
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
   drawHalls(activeScene,focusX,focusZ);
   drawLake(activeScene,focusX,focusZ,clock,night);
-  drawGrades(activeScene,driver.roads,focusX,focusZ,clock);
+  drawGrades(activeScene,driver.roads,focusX,focusZ,clock,night);
   const surface=elevation(driver.position.edge,driver.position.t);
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
   if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,dt,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
-  lightCar(activeScene,night||surface< -2||race?.weather==='tunnel'||race?.weather==='rain',held('brake')||waiting||(held('s')&&!driver.reverse));
+  lightCar(activeScene,headlights(night,surface,race?.weather),held('brake')||waiting||(held('s')&&!driver.reverse));
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;

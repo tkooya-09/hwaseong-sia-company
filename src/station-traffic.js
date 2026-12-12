@@ -52,10 +52,21 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    shape('arm',bar,0x69787d,px+dz*arm*.5,5.48,pz-dx*arm*.5,-h,arm);
    const hx=px+dz*arm,hz=pz-dx*arm;
    shape('case',housing,0x222c30,hx,5.25,hz,-h);
+   shape('rim',()=>new T.BoxGeometry(1.78,.78,.1),0xe1e5d8,hx+dx*.11,5.25,hz+dz*.11,-h);
+   shape('visor',()=>new T.BoxGeometry(1.69,.06,.49),0x18242c,hx-dx*.17,5.57,hz-dz*.17,-h);
+   for(let j=0;j<4;j++)shape('band'+j%2,()=>new T.CylinderGeometry(.148,.148,.23,10),j%2?0x283238:0xffc536,px,.46+j*.23,pz);
    const twoWay=edge.forward&&edge.backward;
    const span=twoWay?width*.46:width*.9;
    const offset=twoWay?width*.25:0;
    shape('line',line,0xfaf5e2,x-dx*setback-dz*offset,.214,z-dz*setback+dx*offset,-h,span);
+   if(width>=7&&edge.length>18){
+    // White crossing bars on the junction side of the stop line.
+    const n=Math.floor(span/.85);
+    for(let j=0;j<n;j++){
+     const side=offset+(j-(n-1)/2)*.85;
+     shape('crosswalk',()=>new T.BoxGeometry(.43,.018,2.45),0xf2eee2,x-dx*(setback-2.3)-dz*side,.214,z-dz*(setback-2.3)+dx*side,-h);
+    }
+   }
    const axis=Math.abs(dx)>Math.abs(dz)?1:0;
    const rule={axis,setback:Math.min(edge.length-.01,setback+2.3),offset:node===startNode?0:node%13};
    if(!signals.has(edge))signals.set(edge,new Map());
@@ -70,7 +81,7 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
   const group=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({color}),matrices.length);
   matrices.forEach((m,i)=>group.setMatrixAt(i,m));scene.add(group);
  }
- const bulbs=new T.InstancedMesh(new T.SphereGeometry(.205,10,8),new T.MeshBasicMaterial(),lights.length);
+ const bulbs=new T.InstancedMesh(new T.SphereGeometry(.205,10,8),new T.MeshBasicMaterial({toneMapped:false}),lights.length);
  const colors={green:new T.Color('#26fb8b'),amber:new T.Color('#ffbb24'),red:new T.Color('#ff342d'),off:new T.Color('#293331')};
  lights.forEach((l,i)=>bulbs.setMatrixAt(i,new T.Matrix4().makeTranslation(l.x,5.25,l.z)));
  scene.add(bulbs);
