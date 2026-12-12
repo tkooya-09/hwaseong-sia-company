@@ -1,4 +1,5 @@
-import {walkingUI} from './tour-walk.js';
+import {publicPlaces} from './arrival-places.js';
+import {walkingUI} from './tour-walk.js?v=arrival1';
 import {lakeStores} from './lake-shops.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 import * as T from './game/three.module.js';
@@ -452,17 +453,88 @@ function heritage(id){
 }
 // Horizontal framing at the subject, eye elevation, azimuth, focus height.
 const views={lake:[32,.29,-.12,3],yeoul:[22,.44,.16,1],central:[35,.49,.22,1],jebu:[24,.26,-.25,5],gung:[24,.24,.38,2],marina:[41,.56,-.46,2],fossil:[17,.73,.19,1],wetland:[19,.25,.17,1.2],garden:[32,.28,.41,3.6],royal:[24,.44,.58,3],temple:[23,.22,.39,4],jeam:[22,.23,-.31,3.9]};
+// Illustrative public plazas. Dimensions other than recorded floor counts are approximate.
+function plaza(s){
+ const i=publicPlaces.indexOf(s),town=s.id==='cityhall',tech=s.id==='ai-center',district=s.id==='dongtan-office';
+ const accent=['#155378','#007f82','#2b557f','#8a4c39','#297963','#315984'][i%6];
+ const stone=['#e6e0cf','#dee8ea','#e6dbc9'][i%3],glass=tech?'#19668b':'#315568';
+ ground('#849c69');
+ for(let j=-6;j<=6;j++)for(let k=0;k<9;k++)
+  box((j+k)%2?'#c7c7bf':'#d1cfc5',j*3,.014,k*3,2.98,.12,2.98);
+ for(const side of [-1,1]){
+  for(let k=0;k<6;k++){
+   tree(side*(16+k%2),k*5-3,4.8+rand()*2);
+   box('#607073',side*12,.36,k*4,2,.68,3.8);
+   ball('#67924d',side*12,.88,k*4,2.16,1.1,3.94);
+  }
+  for(const z of [8,16]){
+   const x=side*9;
+   box('#a26c43',x,.56,z,3,.16,.7);
+   for(const d of [-1,1])box('#344749',x+d,.3,z,.14,.51,.58);
+   cyl('#32485a',x+side*1.7,2.2,z,.09,4.4,.09);
+   ball('!#fff6c9',x+side*1.7,4.48,z,.51,.53,.51);
+  }
+ }
+ if(s.id==='stadium'){
+  disk('#d7e1e1',0,3,-13,39,6,31);
+  disk('#436477',0,5.4,-13,40,2,32);
+  for(let j=0;j<48;j++){
+   const a=j*Math.PI/24;
+   box('#f6f7ec',19.9*Math.sin(a),4,-13+16*Math.cos(a),.36,8,.48,a);
+   box('#fdfcf3',19*Math.sin(a),8,-13+15*Math.cos(a),3.1,.4,6,a,.22);
+  }
+ }else{
+  const floors=s.floors||(district?8:s.area?2:3+i%2),w=town?33:tech?21:22+(i%3)*2;
+  const wing=(x,z,width,n)=>{
+   const h=n*3.1;
+   box(stone,x,h/2,z,width,h,10);
+   for(let f=0;f<n;f++){
+    const y=1.55+f*3.1;
+    for(const side of [-1,1]){
+     box(glass,x,y,z+side*5.04,width-.6,2.16,.12);
+     box(stone,x,y+1.28,z+side*5.2,width+.2,.19,.6);
+     for(let a=-width/2+.53;a<width/2;a+=1.65)box('#aec7ca',x+a,y,z+side*5.15,.094,2.24,.19);
+     for(let d=-4;d<5;d+=2)box(glass,x+side*(width/2+.04),y,z+d, .12,2.1,1.62);
+    }
+   }
+   box(accent,x,h+.12,z,width+.44,.42,10.46);
+   box('#acb9b9',x-1,h+.72,z-1,width*.35,1,3);
+  };
+  wing(0,-6,w,floors);
+  if(town||district||i%3===0)for(const side of [-1,1])wing(side*(w/2+2.65),-4,5.2,Math.max(2,floors-2));
+  const h=floors*3.1;
+  box(tech?'#274b60':accent,0,h/2,-.46,7,h,1.18);
+  for(let a=-3;a<=3;a++)box('#80adbc',a,h/2,.18,.82,h-.12,.1);
+  for(let j=0;j<5;j++)box(stone,-w/2+1+j*.56,h/2,-.71,.23,h+.3,.85);
+  if(tech)textSign('AI',0,h-2.6,.33,4,3,accent,'#c3ffef');
+ }
+ for(const side of [-1,1]){
+  box('#163847',side*1.14,1.62,3,2.25,3.14,.23);
+  box('#6392a5',side*1.14,1.64,3.14,2.08,2.88,.09);
+  box('#e6eeec',side*.23,1.27,3.25,.05,.64,.08);
+  box(stone,side*4.85,1.9,3.5,.5,3.8,.55);
+ }
+ box(accent,0,3.98,2.1,12,1.38,4.8);
+ textSign(s.name,0,3.98,4.52,11.65,1.27,accent,'#ffffff');
+ for(let i=-4;i<=4;i+=2)box('!#ffecc7',i,3.26,3.52,.63,.08,.34);
+ textSign(s.area?'화성특례시  ·  광장':'화성특례시',-8,1.24,5,4.2,.89,accent,'#fff');
+ box('#78878a',-8,.8,4.8,4.35,1.61,.38);
+}
+
+const places=[...sights,...publicPlaces];
+const arrival=new URLSearchParams(location.search).has('arrival');
 const selector=$('select');
-for(const s of sights)selector.add(new Option(s.name,s.id));
+for(const s of places)selector.add(new Option(s.name,s.id));
 let near=false;
 function reset(){near=false;$('#near').textContent='가까이';angle=config[2];pitch=config[1];zoom=1;setSpin(false);}
 function setSpin(b){spin=b;$('#spin').setAttribute('aria-pressed',String(b));$('#spin').textContent=b?'회전 정지':'자동 회전';}
 function show(id){
- const s=sights.find(p=>p.id===id)||sights[0];id=s.id;
+ const s=places.find(p=>p.id===id)||sights[0];id=s.id;
  selector.value=id;document.title=s.name+' · 화성 여행';$('h1').textContent=s.name;
- $('p').textContent=id==='fossil'?'공룡알 둥지 확대 모형 · 산책 데크':s.description;
- config=views[id];reset();base(id);
- if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
+ $('p').textContent=id==='fossil'?'공룡알 둥지 확대 모형 · 산책 데크':s.description||'게임용 3D 모형 · 광장과 출입구';
+ $('#depart').textContent=arrival&&id===new URLSearchParams(location.search).get('id')?'차에 타기':'이곳으로 출발 ›';
+ config=views[id]||[s.id==="dongtan-office"?46:34,.29,.19,s.id==="dongtan-office"?11:5];reset();base(id);
+ if(publicPlaces.includes(s))plaza(s);else if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
  // Give every site a foreground and a human-scale point of reference.
  if(['royal','temple','jeam','garden','central','yeoul','fossil'].includes(id)){
   const x=id==='central'?13:id==='yeoul'?-9:id==='fossil'?6:9;
@@ -514,7 +586,7 @@ $('#near').onclick=()=>{
  $('#near').textContent='전경';dirty=true;
 };
 $('#out').onclick=()=>adjust(.8);$('#in').onclick=()=>adjust(1.25);$('#spin').onclick=()=>setSpin(!spin);$('#reset').onclick=()=>{reset();dirty=true;};
-selector.onchange=()=>{show(selector.value);history.replaceState(null,'','?id='+selector.value);};
+selector.onchange=()=>{show(selector.value);if(parent===window)history.replaceState(null,'','?id='+selector.value);};
 if(parent!==window){$('#back').textContent='‹ 돌아가기';$('#back').onclick=e=>{e.preventDefault();parent.postMessage('sia-close-view',location.origin);};}
 const walk=walkingUI(canvas,selector,()=>{reset();dirty=true;cam.fov=walk.active?71:47;cam.updateProjectionMatrix();});
 resize();addEventListener('resize',resize);show(new URLSearchParams(location.search).get('id'));
@@ -533,6 +605,7 @@ requestAnimationFrame(tick);
 
 $('#depart').onclick=()=>{
  const id=selector.value;
- if(parent!==window)parent.postMessage({action:'drive',id},location.origin);
+ if(arrival&&id===new URLSearchParams(location.search).get('id')&&parent!==window)parent.postMessage('sia-close-view',location.origin);
+ else if(parent!==window)parent.postMessage({action:'drive',id},location.origin);
  else location.assign('./dongtan.html?go='+encodeURIComponent(id));
 };

@@ -17,7 +17,7 @@ const areas={
 export const terrainX=(id,z)=>id==='yeoul'?Math.sin(z*.18)*4.5:0;
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
 export function walker(id){
- const [left,right,near,far,startX,startZ,base,pitch]=areas[id];
+ const [left,right,near,far,startX,startZ,base,pitch]=areas[id]||[-6.7,6.7,5,21,0,17,.08,.21];
  const pos={x:startX+terrainX(id,startZ),z:startZ,y:base+1.59,pitch,yaw:id==='fossil'?Math.PI:id==='lake'?.18:0};
  function step(side,forward,seconds){
   const d=seconds*3.8/Math.max(1,Math.hypot(side,forward)),s=Math.sin(pos.yaw),c=Math.cos(pos.yaw);
@@ -34,7 +34,7 @@ export function walker(id){
 }
 export function walkingUI(canvas,selector,notify){
  const $=id=>document.getElementById(id),pad=$('stick'),knob=pad.firstElementChild;
- const arrival=new URLSearchParams(location.search).get('walk')==='1'&&parent!==window;
+ const arrival=(new URLSearchParams(location.search).get('walk')==='1'||new URLSearchParams(location.search).has('arrival'))&&parent!==window;
  let current=null,side=0,forward=0,finger=null,look=null,auto=false;
  const keys=new Set();
  function stop(){

@@ -1,3 +1,4 @@
+import {elevation,slope} from './road-levels.js';
 import * as T from './game/three.module.js';
 import {phase} from './station-traffic.js?v=ride2';
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -204,7 +205,8 @@ export function cityTraffic(local){
    const a=v.x-x,b=v.z-z;
    // Non-blocking ambient traffic never obscures the cockpit or chase camera.
    if(Math.abs(a*Math.cos(h)+b*Math.sin(h))<(v.bus?2.45:2.12)&&Math.abs(a*Math.sin(h)-b*Math.cos(h))<(v.bus?16:12))continue;
-   root.position.set(v.x,.17,v.z);root.rotation.y=-v.h;root.updateMatrix();
+   const t=v.s>0?v.d/v.e.length:1-v.d/v.e.length;
+   root.position.set(v.x,.21+elevation(v.e,t),v.z);root.rotation.set(slope(v.e,t,v.s),-v.h,0,'YXZ');root.updateMatrix();
    const glass=0x203944,paint=v.bus?0x167caa:v.color,half=length(v)/2,w=v.bus?1.19:.9;
    if(v.bus){
     part(0xf3f6ef,0,1.67,0,2.38,2.81,10.4);

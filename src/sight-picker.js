@@ -2,7 +2,7 @@ import {civic} from './civic-places.js';
 import {westernDistricts} from './western-drive.js';
 import {PLACES} from './twin-data.js';
 import {nearStart} from './office-start.js';
-import {openView} from './sight-view.js?v=walk3';
+import {openView} from './sight-view.js?v=arrival1';
 import {sights,visit,visited} from './sights.js?v=walk3';
 
 export function sightPicker({driver,select,destinations,district}){
@@ -42,6 +42,7 @@ export function sightPicker({driver,select,destinations,district}){
  area.onchange=()=>{const place=areas.get(+area.value);area.value='';launch(place);};
  function launch(s){
   if(!s)return;
+  s=[...local.values(),...areas.values()].find(place=>place.id===s.id);if(!s)return;
   if(dialog.open)dialog.close();
   select.value=String([...local,...areas].find(([,place])=>place===s)[0]);
   select.dispatchEvent(new Event('change'));
@@ -101,8 +102,9 @@ export function sightPicker({driver,select,destinations,district}){
   const s=local.get(i)||areas.get(i);
   if(s)show((s.id==='jebu'&&fromOffice?'동탄구청 → 제부도':s.name)+'  ·  '+(m>=1000?(m/1000).toFixed(1)+' km':Math.ceil(m)+' m')+'   ■ 중지');
  },clear(){arrived=null;hud.hidden=true;},arrive(i){
-  if(areas.has(i))return show(areas.get(i).name+" 인근 도착 · 다시 선택");
-  const s=local.get(i);if(!s)return;
-  driver.lakeLook=s.id==='lake';driver.beachLook=s.id==='jebu';arrived=s;show(s.name+' 도착'+(visit(s)?' ✓':'')+' · 내려서 걷기 ›');
+
+  const s=local.get(i)||areas.get(i);if(!s)return;
+  driver.lakeLook=s.id==='lake';driver.beachLook=s.id==='jebu';arrived=s;show(s.name+' 도착'+(local.has(i)&&visit(s)?' ✓':'')+' · 내려서 걷기 ›');
+  openView(s,launch,false,true);
  }};
 }

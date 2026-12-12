@@ -1,7 +1,8 @@
+import {gradeScene,levelIndex,elevation,slope} from './road-levels.js';
 import {tiltControl} from './tilt.js';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=ride2';
+import {cityTraffic} from './city-traffic.js?v=levels1';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -31,7 +32,7 @@ import {DongtanCar} from './dongtan-car.js?v=ride2';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=ride2';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=walk3';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=arrival1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -517,7 +518,7 @@ function city(scene,data,texture){
     const corners=[pt(start,-r),pt(start,r),pt(end,r),pt(end,-r)];
     quad(color===surfaceColor?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
    }
-   if(!bridge && width>=(data.district?8:9) && len>=20){
+   if(!bridge && width>=(data.district?8:9) && len>=20&&!texture.levels?.hasSpan(a,b)){
     for(let t=12;t<len-5;t+=33){
      const x=a[0]+dx*t/len,z=a[1]+dz*t/len,r=width/2+1;
      if(data.open?.(x+nx*r,z+nz*r)!==false&&data.clear(x+nx*r,z+nz*r,.55))trees.push([x+nx*r,z+nz*r]);
@@ -791,12 +792,12 @@ async function start(){
  const stopResponse=await fetch('./data/dongtan-boarding.json');
  data.boarding=stopResponse.ok?await stopResponse.json():[];
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
- const {lanes:laneTotals,tunnels,busways}=await (await fetch('./data/station-lanes.json')).json();
+ const {lanes:laneTotals,busways}=await (await fetch('./data/station-lanes.json')).json();
  for(const [i,lanes] of Object.entries(laneTotals)){
   data.roads[i][4]=lanes;
   data.roads[i][2]=Math.max(3.5,lanes*3.25);
  }
- // This scene follows surface streets. Keep tunnel decks out of both the view and snap targets.
+
  const [bridgeResponse,streamResponse]=await Promise.all([fetch('./data/dongtan-bridges.json'),fetch('./data/dongtan-streams.json')]);
  data.streams=streamResponse.ok?await streamResponse.json():[];
  data.bridges=bridgeResponse.ok?attachBridges(data,await bridgeResponse.json()):[];
@@ -806,14 +807,14 @@ async function start(){
   const layout=schoolApproach[5]??=new Map();
   for(let j=schoolApproach[1].length-4;j<schoolApproach[1].length-1;j++)layout.set(j,{...layout.get(j),lanes:3});
  }
- const belowGround=new Set(tunnels);
+
  for(const ring of busways){
   const ids=ring.map(point=>data.points.push(point)-1);
   data.roads.push([1,ids,3.5,0,1]);
   navigation.names.push('동탄역로 버스전용');
  }
- data.roads=data.roads.filter((_,i)=>!belowGround.has(i));
- navigation.names=navigation.names.filter((_,i)=>!belowGround.has(i));
+
+
  records=await (await fetch('./data/station-traffic.json')).json();
  }
  const district=byeongjeom?'byeongjeom':'dongtan';
@@ -848,6 +849,9 @@ async function start(){
  if(!byeongjeom){stationFrontage(scene);sibeomJunction(scene);}
  if(!byeongjeom)lakeFrontage(data.buildings);
  const drawLake=lakePark();
+ const levels=levelIndex(await (await fetch('./data/road-levels.json')).json());
+ texture.levels=levels;
+ const drawGrades=gradeScene(local,levels);
  data.water.push(shore);
  texture.groundHeight=imagery?terrain(scene,imagery,data):()=>0;
  const stream=streamCity(scene,data,texture);
@@ -1203,10 +1207,13 @@ async function start(){
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
   drawLake(activeScene,focusX,focusZ,clock,night);
+  drawGrades(activeScene,driver.roads,x,z,clock);
+  const surface=elevation(driver.position.edge,driver.position.t);
+  const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
   moveTraffic(activeScene,driver,x,z,visualHeading,dt,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
-  car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-visualHeading;
+  car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading,0,'YXZ');
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
@@ -1230,6 +1237,8 @@ async function start(){
   cameraGoal.set(x-dx*distance,cockpit?1.6:(camera.aspect<.8?3.16:3.35)+speedFraction*.55,z-dz*distance);
   const ahead=cockpit?18:4+speedFraction*3;
   lookGoal.set(x+dx*ahead,cockpit?1.5:.95,z+dz*ahead);
+  cameraGoal.y+=surface-distance*Math.tan(pitch);
+  lookGoal.y+=surface+ahead*Math.tan(pitch);
   if(cockpit&&(gazeYaw||gazePitch)){
    const yaw=visualHeading+gazeYaw;
    lookGoal.set(cameraGoal.x+Math.sin(yaw)*ahead,cameraGoal.y+Math.tan(gazePitch)*ahead,cameraGoal.z-Math.cos(yaw)*ahead);
@@ -1252,7 +1261,7 @@ async function start(){
    lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;
    cameraGoal.x=photoX;cameraGoal.z=photoZ;
   }
-  if(snapCamera||cockpit||regional||driver.lakeLook||driver.beachLook){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
+  if(snapCamera||cockpit||regional||surface||driver.lakeLook||driver.beachLook){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
   else{
    camera.position.lerp(cameraGoal,1-Math.exp(-6*dt));
    lookPoint.lerp(lookGoal,1-Math.exp(-10*dt));
