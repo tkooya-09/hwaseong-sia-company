@@ -1,4 +1,4 @@
-import {halls,buildHall} from './hall-models.js?v=campus2';
+import {halls,buildHall} from './hall-models.js?v=civic3';
 import {openView as showOffice} from './sight-view.js?v=campus2';
 import {finish,carLight} from './surface-light.js';
 import {streetElevation} from './public-architecture.js?v=school196';
@@ -739,6 +739,7 @@ const racing=document.documentElement.classList.contains('racing');
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
 // Midpoints on the connected road graph, facing down the departure street.
 const westStart=!byeongjeom&&new Map([
+ ['ai-center',['AI혁신센터',126.8299881,37.200207,.84]],
  ['cityhall',['화성시청',126.8298665,37.2005537,.84]],
  ['manse',['만세구청',126.9246158,37.135046,1.60]],
  ['hyohaeng',['효행구청',126.9588832,37.2089634,2.21]]
@@ -992,7 +993,7 @@ async function start(){
   ctx.strokeStyle='#e7fff6';ctx.lineWidth=10;ctx.strokeRect(10,10,940,396);
   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='bold 166px system-ui';ctx.fillText(regionName,480,147,870);
-  ctx.font='bold 76px system-ui';ctx.fillText(westStart[0]==='화성시청'?'남양읍':westStart[0]==='만세구청'?'향남읍':'봉담읍',480,319);
+  ctx.font='bold 76px system-ui';ctx.fillText(['화성시청','AI혁신센터'].includes(westStart[0])?'남양읍':westStart[0]==='만세구청'?'향남읍':'봉담읍',480,319);
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   part(new T.BoxGeometry(4.2,1.82,.12),steel,0,6.14,.15);
   part(new T.PlaneGeometry(4.2,1.82),new T.MeshBasicMaterial({map,toneMapped:false}),0,6.14,.22);
@@ -1136,6 +1137,7 @@ async function start(){
   let best=335,id=null;
   if(driver.speed<.25&&!driver.destinationDrive&&!driver.touring&&!overview&&!cruise&&!blockTrip){
    for(const [key,[a,b]] of halls){
+    if(westStart?.[0]===halls.get(key)[5]&&Math.hypot(x-data.officeOrigin.point[0],z-data.officeOrigin.point[1])<12){id=key;break;}
     const d=Math.hypot(x-a,z-b);if(d<best){id=key;best=d;}
    }
   }

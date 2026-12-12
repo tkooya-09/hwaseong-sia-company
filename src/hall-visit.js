@@ -2,6 +2,7 @@ import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 // Representative departments from the city's public floor guides. Local paths are game coordinates.
 const offices={
+ 'ai-center':[37.200207,126.8299881,8.5*.85,'#193574',['서버실','관제센터','AI스마트전략실 AI허브','대중교통과 첨단산업과 교통정책과 AI랩']],
  cityhall:[37.200554,126.829867,0,'#146359',['징수과 세정과 장애인복지과 위생정책과','중앙회의실 정책기획관 행정지원과','정보통신과 홍보담당관 균형발전과 통합돌봄과','건축과 기후환경정책과 자치분권과','대회의실 안전정책과 복지정책과 도시정책과']],
  'dongtan-office':[37.19678,127.096186,0,'#973a3f',['그린파킹파크 로비','트램건설추진단','차량등록2팀 NH농협은행','돌봄복지과 가정보육과 도시환경과','민원여권과 세무과','안전건설과 도시건축과','자치행정과 경제교통과 중회의실 구청장실','대회의실 직원식당']],
  'manse-office':[37.135046,126.924616,0,'#185382',['민원토지과 자치행정과 경제교통과 안전건설과 돌봄복지과 환경관리과 세무1과 도시건축과 허가민원1과']],

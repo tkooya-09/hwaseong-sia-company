@@ -6,8 +6,8 @@
    start.href=list.value;
    const hall=document.getElementById('hall-link');
    if(hall){
-    const id=['dongtan-office','byeongjeom-office','cityhall','manse-office','hyohaeng-office'][list.selectedIndex];
-    hall.href='./scenery.html?v=hall1&id='+id;
+    const id=['dongtan-office','byeongjeom-office','cityhall','manse-office','hyohaeng-office','ai-center'][list.selectedIndex];
+    hall.href='./scenery.html?v=civic3&id='+id;
     hall.textContent=list.selectedOptions[0].text+' 3D 보기';
    }
    start.textContent=list.selectedOptions[0].text+' 출발　→';
@@ -16,7 +16,7 @@
   list.onchange=update;window.addEventListener('pageshow',update);update();
  }else{
   const q=new URLSearchParams(location.search);
-  const here=q.get('district')==='byeongjeom'?(q.has('office')?1:-1):new Map([['cityhall',2],['manse',3],['hyohaeng',4]]).get(q.get('office'))??0;
+  const here=q.get('district')==='byeongjeom'?(q.has('office')?1:-1):new Map([['cityhall',2],['manse',3],['hyohaeng',4],['ai-center',5]]).get(q.get('office'))??0;
   const custom=['estate','at','approach','businessBuilding','bridge','view'].some(k=>q.has(k));
   list.selectedIndex=custom||here<0?0:here+1;
   list.onchange=()=>{if(list.value)location.assign(list.value)};

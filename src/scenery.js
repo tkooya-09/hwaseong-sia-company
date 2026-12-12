@@ -1,6 +1,6 @@
-import {visitHall} from './hall-visit.js?v=campus2';
+import {visitHall} from './hall-visit.js?v=civic3';
 let visit;
-import {buildHall,halls} from './hall-models.js?v=campus2';
+import {buildHall,halls} from './hall-models.js?v=civic3';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=light1';
@@ -579,9 +579,16 @@ function plaza(s){
  }
  if(halls.has(s.id)){
   const [,,,w,d,,detail]=halls.get(s.id),stadium=s.id==='manse-office';
-  const model=buildHall(s.id),scale=(stadium?54:38)/w;
+  const model=buildHall(s.id),scale=tech ? .85 : (stadium?54:38)/w;
   model.scale.setScalar(scale);model.position.z=-d*scale/2;
   scene.add(model);
+  // A low stone wayfinder beside the path, clear of the entrance and parked cars.
+  const tint=tech?'#193574':town?'#165e59':district?'#942d3d':'#234e69';
+  box('#929996',-5,.21,10,5.5,.33,1.14);
+  box('#eeeae0',-5,1.04,10,5.24,1.5,.69);
+  box(tint,-7.48,1.05,10,.32,1.55,.79);
+  textSign(s.name,-4.85,1.31,10.36,4.82,.84,'#f3efe5',tint);
+  textSign(tech?'정문   ↗':stadium?'동측 출입구   ↗':'정문   ↑',-4.85,.65,10.36,4.82,.46,tint,'white');
   visit=visitHall(s.id,s.name,scene,walk,{box,textSign,tree});
   $('p').textContent=detail+' · 주차 동선과 내부는 게임용 재구성';
   if(parent===window)$('#depart').textContent='여기서 출발';
@@ -666,7 +673,7 @@ function show(id){
  config=s.school?[49,.34,.15,5]:s.kind==='대학'?[43,.22,.12,8]:views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];
  if(halls.has(id)){
   const stadium=id==='manse-office';
-  config=stadium?[59,.39,.16,3.2]:[43,.19,.15,id==='dongtan-office'?6.6:id==='cityhall'?4.5:3.8];
+  config=id==='ai-center'?[42,.23,.12,5.3]:stadium?[59,.39,.16,3.2]:[43,.19,.15,id==='dongtan-office'?6.6:id==='cityhall'?3.25:3.8];
  }
  reset();base(id);
  if(publicPlaces.includes(s)){scene.fog.density=.004;plaza(s);}else if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
@@ -765,7 +772,7 @@ $('#depart').onclick=()=>{
  if(arrival&&id===new URLSearchParams(location.search).get('id')&&parent!==window)parent.postMessage('sia-close-view',location.origin);
  else if(parent!==window)parent.postMessage({action:'drive',id},location.origin);
  else if(halls.has(id)){
-  const route=id==='dongtan-office'?'':id==='byeongjeom-office'?'?district=byeongjeom&office=1':'?office='+id.replace('-office','');
+  const route=id==='dongtan-office'?'?travel=1':id==='byeongjeom-office'?'?district=byeongjeom&office=1':'?office='+id.replace('-office','');
   location.assign('./dongtan.html'+route);
  }
  else location.assign('./dongtan.html?go='+encodeURIComponent(id));
