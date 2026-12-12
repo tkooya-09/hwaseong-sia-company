@@ -1,3 +1,4 @@
+import {finish} from './surface-light.js';
 import * as T from './game/three.module.js';
 import {shore,islands} from './dongtan-lake.js?v=walk3';
 
@@ -93,7 +94,7 @@ export function cityLayer(parent,points,rows,roads){
  group.position.y=400;group.scale.setScalar(scale);
  const styles=Array.from({length:7},(_,i)=>new T.MeshLambertMaterial({side:T.DoubleSide,color:i===6?0x8c9598:i===5?0x97b9bd:0xffffff,map:i===6?null:facade(i===5?2:i)}));
  const ground=new T.Mesh(new T.PlaneGeometry(620,620),new T.MeshBasicMaterial({color:0xacc394}));
- ground.rotation.x=-Math.PI/2;group.add(ground);
+ finish(ground.material,'grass');ground.rotation.x=-Math.PI/2;group.add(ground);
  const bounds=new T.Box2().setFromPoints(points.map(p=>new T.Vector2(...p))).expandByScalar(160);
  const nearby=rows.filter(r=>bounds.containsPoint(new T.Vector2(r[0],r[1])));
  const lake=ring=>ring.map(([x,z])=>new T.Vector2(x+8594.2,-z));
@@ -107,7 +108,9 @@ export function cityLayer(parent,points,rows,roads){
    const u=(b-z)*w/l,v=(x-a)*w/l;
    vertices.push(x-u,y,z-v,x+u,y,z+v,a+u,y,b+v,x-u,y,z-v,a+u,y,b+v,a-u,y,b-v);
   }
-  group.add(new T.Mesh(geom(vertices),new T.MeshBasicMaterial({color,side:T.DoubleSide})));
+  const surface=new T.MeshBasicMaterial({color,side:T.DoubleSide});
+  if(y===.04||y===.03||y===.08)finish(surface,y===.04?'road':'stone');
+  group.add(new T.Mesh(geom(vertices),surface));
  }
  const streets=Array.isArray(roads)?roads.map(([x,y,u,v,w])=>[[x,y],[u,v],w||8]):[];
  if(roads?.points){

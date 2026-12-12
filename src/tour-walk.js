@@ -1,6 +1,6 @@
 import {footMap} from './foot-map.js?v=loop12';
 import {plan,advance,tours} from './tour-routes.js';
-import {companion} from './tour-actor.js';
+import {companion} from './tour-actor.js?v=light1';
 import {pathAt} from './scenic-trails.js';
 // Tourist scenes use their own local metres. Keep the car on its road graph.
 const areas={
@@ -65,7 +65,7 @@ export function walkingUI(canvas,selector,notify){
  let chase=true;
  view.onclick=()=>{
   chase=!chase;
-  if(chase){hero.load();hero.reset();}
+  if(chase){hero.load();hero.reset(selector.value);}
   view.textContent=chase?'1인칭':'코리요';
  };
  const keys=new Set();
@@ -74,7 +74,7 @@ export function walkingUI(canvas,selector,notify){
   $('autoWalk').textContent='자동 걷기';
  }
  function start(id){
-  stop();current=walker(id);current.route=tours[id];hero.reset();hero.load();document.body.classList.add('walking');
+  stop();current=walker(id);current.route=tours[id];hero.reset(selector.value);hero.load();document.body.classList.add('walking');
   $('turnWalk').textContent=id==='lake'?'카페 보기':'뒤돌기';
   $('returnWalk').textContent=new URLSearchParams(location.search).has('garage')?'주차장 복귀':arrival?'차에 타기':'3D 전경';
   $('walkTitle').textContent=selector.selectedOptions[0].textContent;

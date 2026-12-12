@@ -6,17 +6,22 @@ const sky=loader.load('./assets/dongtan/sky.webp');
 sky.colorSpace=T.SRGBColorSpace;
 sky.wrapS=T.RepeatWrapping;
 export function skies(scene,night,sunset,anim){
- const uniforms={sky:{value:sky},clock:{value:0},tint:{value:new T.Vector3(...(night?[.05,.08,.21]:sunset?[1.22,.66,.42]:[1,1.06,1.09]))}};
+ const uniforms={dusk:{value:sunset?1:0},dark:{value:night?1:0},sky:{value:sky},clock:{value:0},tint:{value:new T.Vector3(...(night?[.05,.08,.21]:sunset?[1.22,.66,.42]:[1,1.06,1.09]))}};
  const mat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms,
  vertexShader:`varying vec3 dir;
  void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
- fragmentShader:`varying vec3 dir; uniform sampler2D sky;uniform vec3 tint;uniform float clock;
+ fragmentShader:`varying vec3 dir; uniform sampler2D sky;uniform vec3 tint;uniform float clock,dusk,dark;
  void main(){
  vec3 d=normalize(dir);
  vec2 uv=vec2(.26+atan(d.z,d.x)*.159155+clock*.00038,.515+asin(clamp(d.y,-1.,1.))*.31831);
  vec3 c=texture2D(sky,uv).rgb*tint;
  float mist=1.-smoothstep(-.05,.14,d.y);
  c=mix(c,vec3(.86,.91,.93)*tint,.58*mist);
+ float disk=length(d-normalize(vec3(-25.,12.,-88.)));
+ c+=dusk*vec3(1.,.42,.12)*(.52*exp(-disk*5.)+.66*exp(-disk*18.));
+ c=mix(c,vec3(1.,.92,.62),dusk*(1.-smoothstep(.044,.046,disk)));
+ c+=vec3(.025,.042,.075)*smoothstep(.03,.42,d.y)*(1.-dark)*(1.-dusk);
+ c+=dark*vec3(.022,.027,.078)*(1.-smoothstep(.05,.55,d.y));
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`});

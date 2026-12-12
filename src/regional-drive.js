@@ -1,3 +1,4 @@
+import {finish} from './surface-light.js';
 import {islandView} from './jebu-shore.js';
 import {skyline} from './streetscape.js';
 import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=school196';
@@ -49,9 +50,10 @@ export async function loadRegion(local){
 // Keep only nearby road surfaces and illustrative scenery in the GPU buffers.
 export function regionalScene(roads,local,source,car,sun,city,texture){
  const scene=new T.Scene(),{cells,points,tile,key}=roads.streetIndex;
- scene.add(new T.HemisphereLight(0xfffcf5,0xc2d1b8,1.5));
+ const skyFill=new T.HemisphereLight(0xe2f0ff,0xe4d1b9,1.22);
+ scene.add(skyFill);
  const ground=new T.Mesh(new T.PlaneGeometry(6000,6000,64,64),new T.MeshLambertMaterial({color:0x93af74}));
- ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
+ finish(ground.material,'grass');ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
  const drawIsland=islandView(scene);
  const obj=new T.Object3D(),box=new T.BoxGeometry(),batches=[];
  function batch(color,geometry=box,n=16000){
@@ -65,11 +67,14 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
   };
  }
  const pave=batch(0x525961);
+ finish(batches[0].material,'road');
  const horizon=skyline(T,scene);
  const drawDetail=districtDetail(scene,roads,city,{...texture,groundHeight:()=>0});
  let last=null;
  return (x,z)=>{
   drawDetail(x,z);horizon(x,z);drawIsland(x,z);
+  scene.backgroundIntensity=source.backgroundIntensity;scene.environmentIntensity=source.environmentIntensity;
+  skyFill.intensity=source.backgroundIntensity<.5?.46:1.22;
   scene.background=source.background;scene.environment=source.environment;scene.fog=source.fog;
   const a=Math.floor(x/tile),b=Math.floor(z/tile);
   if(key(a,b)===last)return scene;

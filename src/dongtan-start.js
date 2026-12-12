@@ -1,3 +1,4 @@
+import {finish} from './surface-light.js';
 export function startDetail(T,scene,car,buildings){
  const box=new T.BoxGeometry(),Attr=box.attributes.position.constructor
  function solid(parent,geo,material,x=0,y=0,z=0){
@@ -60,16 +61,17 @@ export function startDetail(T,scene,car,buildings){
   obj.position.set(-82+side*.65,4.65-Math.abs(side)*.9,330-9*Math.floor(i/3)+Math.sin(i)*.52)
   obj.scale.set(1.15,1.58+.3*Math.cos(i),1.42);obj.updateMatrix();crowns.setMatrixAt(i,obj.matrix)
  }
- crowns.castShadow=true;scene.add(crowns)
+ finish(crowns.material,'leaf');
+ crowns.receiveShadow=true;crowns.castShadow=true;scene.add(crowns)
  for(const [color,matrices] of blocks){
   const m=new T.InstancedMesh(box,new T.MeshStandardMaterial({color,roughness:.55}),matrices.length)
-  matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.receiveShadow=true;scene.add(m)
+  matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.receiveShadow=true;m.castShadow=true;scene.add(m)
  }
  // Keep animated wheels, mirrors and lighting. Build curved body sections in vehicle metres.
  for(const o of car.children)o.visible=/wheel|mirror|headlight|rear.?light|rear.?diffuser/i.test(o.name)
- const paint=new T.MeshStandardMaterial({color:'#af1428',metalness:.59,roughness:.24})
+ const paint=new T.MeshPhysicalMaterial({color:'#cb1128',metalness:.48,roughness:.28,clearcoat:1,clearcoatRoughness:.12})
  const dark=new T.MeshStandardMaterial({color:'#161f27',metalness:.55,roughness:.29})
- const glass=new T.MeshStandardMaterial({color:'#19374a',metalness:.72,roughness:.14})
+ const glass=new T.MeshStandardMaterial({color:'#233845',metalness:.69,roughness:.23,envMapIntensity:1.2})
  function shell(rows,mat){
   const points=[],idx=[],n=24
   for(const [z,y,w,h] of rows){
@@ -107,6 +109,14 @@ export function startDetail(T,scene,car,buildings){
   part(dark,side*.79,1.08,-.25,.043,.43,.068)
   part(dark,side*.99,.25,0,.11,.085,1.9)
   for(const x of [.59,.76])solid(car,new T.CylinderGeometry(.07,.07,.16,16),dark,side*x,.31,-2.147).rotation.x=Math.PI/2
+ }
+ // Rear glass heater, dark window surround and a high-mounted stop light.
+ for(let i=0;i<6;i++)part(dark,0,1.205-i*.037,-1.044-i*.093,1.12-i*.035,.004,.009)
+ part(dark,0,1.234,-.983,.66,.041,.074)
+ part(led,0,1.236,-1.025,.55,.019,.012)
+ for(const side of [-1,1]){
+  part(dark,side*.795,.34,-2.102,.201,.042,.05)
+  part(led,side*.795,.34,-2.132,.152,.019,.014)
  }
  car.scale.x=.89
 }

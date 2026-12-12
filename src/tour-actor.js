@@ -1,11 +1,14 @@
+import {softSpot} from './surface-light.js';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 
 export function companion(){
  const layer=new T.Scene(),sun=new T.DirectionalLight(0xfff1db,2);
  sun.position.set(-3,7,4);
- layer.add(new T.HemisphereLight(0xfff8ec,0xb6c6cf,1.9),sun);
- const shade=new T.Mesh(new T.CircleGeometry(.38,24),new T.MeshBasicMaterial({color:0x213431,transparent:true,opacity:.26}));
+ const fill=new T.HemisphereLight(0xe6f2ff,0xf6d7aa,1.52);
+ const rim=new T.DirectionalLight(0xffe3ad,1.14);
+ rim.position.set(2,3,-5);layer.add(fill,sun,rim);
+ const shade=new T.Mesh(new T.PlaneGeometry(1.22,1.06),new T.MeshBasicMaterial({map:softSpot(),color:0x142320,transparent:true,opacity:.57,depthWrite:false}));
  shade.rotation.x=-Math.PI/2;layer.add(shade);
  let actor,limbs,phase=0,weight=0,direction,loading;
  function load(){
@@ -20,7 +23,11 @@ export function companion(){
    layer.add(actor);
   }).catch(()=>{actor=null;loading=null;});
  }
- return {load,get ready(){return !!actor;},reset(){direction=null;phase=weight=0;},
+ return {load,get ready(){return !!actor;},reset(id){
+  sun.color.set(id==='lake'?0xb2dcff:id==='jebu'||id==='gung'?0xffc893:0xfff1db);
+  sun.intensity=id==='lake'?1.05:2.1;
+  fill.intensity=id==='lake'?1.02:1.52;
+  direction=null;phase=weight=0;},
  update(cam,p,dx,dz,dt){
   const distance=Math.hypot(dx,dz),floor=p.y-1.59;
   const target=distance>.00001?Math.atan2(dx,dz):Math.PI-p.yaw;

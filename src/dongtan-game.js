@@ -1,3 +1,4 @@
+import {finish,carLight} from './surface-light.js';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
 import {gradeScene,levelIndex,elevation,slope} from './road-levels.js';
@@ -9,7 +10,7 @@ import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
-import {startDetail} from './dongtan-start.js?v=station12';
+import {startDetail} from './dongtan-start.js?v=light1';
 import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
 import {applyMappedNames,businessPanels} from './mapped-names.js';
 import {applyDistrictSurvey} from './district-survey.js';
@@ -25,7 +26,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=school196';
+import {regionalScene} from './regional-drive.js?v=light1';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -196,6 +197,8 @@ function mesh(scene,b,options={},casts=false,glow=false){
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setAttribute('color',new T.Float32BufferAttribute(b.color,3));g.setIndex(b.index);g.computeVertexNormals();
  const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));if(glow==='sign')signGlow(obj.material);else if(glow==='cross')crossGlow(obj.material);else if(glow)windowGlow(obj.material);
+ if(glow===true)finish(obj.material,'glass');
+ else if(options.normalMap)finish(obj.material,'road');
  obj.castShadow=casts;obj.receiveShadow=true;scene.add(obj);
 }
 async function photoMaterials(renderer){
@@ -628,7 +631,7 @@ function city(scene,data,texture){
  mesh(scene,trims,{roughness:.88},true);
  mesh(scene,flat);mesh(scene,wall,{map:texture.facade,roughnessMap:texture['window-roughness'],roughness:1,metalness:.18},true,true);
  mesh(scene,sidewalk,{map:texture.concrete});
- mesh(scene,pavement,{map:texture.road,normalMap:texture.grain,normalScale:new T.Vector2(.64,.64)});mesh(scene,road);
+ mesh(scene,pavement,{map:texture.road,roughness:.79,normalMap:texture.grain,normalScale:new T.Vector2(.64,.64)});mesh(scene,road);
  const obj=new T.Object3D();
  function instances(items,geometry,color,transform,options={}){
   if(!items.length){geometry.dispose();return;}
@@ -744,10 +747,10 @@ async function start(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.27;
  const scene=new T.Scene();scene.background=texture.sky;scene.environment=texture.sky;scene.fog=new T.FogExp2('#c2cfda',imagery ? .00049 : .00083);
- const skyLight=new T.HemisphereLight(0xfffcf5,0xc2d1b8,1.5);scene.add(skyLight);
- const sun=new T.DirectionalLight(0xffe4bb,2.0);sun.castShadow=true;sun.shadow.mapSize.setScalar(phone?1024:2048);
- Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:480});sun.shadow.camera.updateProjectionMatrix();
- sun.shadow.bias=-.00025;sun.shadow.normalBias=.09;scene.add(sun,sun.target);
+ const skyLight=new T.HemisphereLight(0xe2f0ff,0xe4d1b9,1.22);scene.add(skyLight);
+ const sun=new T.DirectionalLight(0xffeccf,2.42);sun.castShadow=true;sun.shadow.mapSize.setScalar(phone?1024:2048);
+ Object.assign(sun.shadow.camera,{left:-72,right:72,top:72,bottom:-72,near:1,far:480});sun.shadow.camera.updateProjectionMatrix();
+ sun.shadow.bias=-.00025;sun.shadow.normalBias=.045;scene.add(sun,sun.target);
  const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.position.y=imagery?-450:0;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
 
  const response=await fetch(byeongjeom?'./data/byeongjeom-city.gz':'./data/dongtan-game.gz');if(!response.ok)throw Error('지도 데이터');
@@ -929,16 +932,16 @@ async function start(){
  let clock=0;
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  if(!byeongjeom)startDetail(T,scene,car,data.buildings);
- const animateCar=animateSportsCar(car);
+ const animateCar=animateSportsCar(car),lightCar=carLight(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;
  $('night').onclick=()=>{
-  night=!night;document.body.classList.toggle("night-mode",night);skyLight.intensity=night?.65:1.5;renderer.toneMappingExposure=night?1.08:1.27;
+  night=!night;document.body.classList.toggle("night-mode",night);skyLight.intensity=night?.46:1.22;renderer.toneMappingExposure=night?1.08:1.27;
   if(night)camera.layers.enable(1);else camera.layers.disable(1);
-  scene.background=night?new T.Color('#192b46'):texture.sky;
+  scene.backgroundIntensity=night?.047:1;
   scene.environmentIntensity=night?.25:1;
   NIGHT.value=night?1:0;scene.fog.density=night?.00078:(imagery?.00049:.00083);
-  scene.fog.color.set(night?'#253448':'#c2cfda');sun.intensity=night?.23:2;
+  scene.fog.color.set(night?'#253448':'#c2cfda');sun.color.set(night?0xa6caff:0xffeccf);sun.intensity=night?.29:2.42;
   $('night').setAttribute('aria-pressed',String(night));$('night').textContent=night?'낮 보기':'야간 보기';
  };
  function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
@@ -1232,6 +1235,7 @@ async function start(){
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading,0,'YXZ');
+  lightCar(activeScene,night,held('brake')||waiting||(held('s')&&!driver.reverse));
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;

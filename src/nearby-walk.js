@@ -1,6 +1,6 @@
 import {footMap} from './foot-map.js';
 import * as T from './game/three.module.js';
-import {cityData,cityLayer} from './walk-city.js?v=school196';
+import {cityData,cityLayer} from './walk-city.js?v=light1';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 
 export function nearbyWalk(canvas,walk,selector){
@@ -9,7 +9,7 @@ export function nearbyWalk(canvas,walk,selector){
  const camera=new T.PerspectiveCamera(55,1,.05,175);
  const scene=new T.Scene();scene.background=new T.Color(0xbddff1);scene.fog=new T.Fog(0xd5e6e9,28,98);
  const sun=new T.DirectionalLight(0xffebd2,1.85);sun.position.set(-7,15,4);
- scene.add(sun,new T.HemisphereLight(0xf3faff,0xd4c0af,1.72));
+ scene.add(sun,new T.HemisphereLight(0xe2f1ff,0xe4caa6,1.36));
  let active=false,hero,layer,lastId,loading,distance,orbit,paused,back,drag;
  function leave(){active=false;drag=null;document.body.classList.remove('street-on');}
  ui.querySelector('#streetExit').onclick=leave;
