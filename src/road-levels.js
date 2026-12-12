@@ -268,14 +268,15 @@ function board(label){
 export function gradeScene(local,tags){
  const panels=new Map(),face=new T.PlaneGeometry(1,1);
  const screen=new T.MeshBasicMaterial({transparent:true,opacity:.43,depthWrite:false});
- let lastNight;
+ let lastNight,lastWeather;
  let last,graph,area,mesh,stamp=-1,portals=[],anchorX=Infinity,anchorZ=Infinity;
  const cuts=openings(),material=new T.MeshBasicMaterial();
  const unit=new T.BoxGeometry(),matrix=new T.Matrix4(),color=new T.Color();
- function draw(scene,roads,x,z,time,night=false){
+ function draw(scene,roads,x,z,time,night=false,weather="clear"){
   const col=Math.floor(x/200),row=Math.floor(z/200),cell=col*10000+row;
   if(roads!==graph){graph=roads;area=attachLevels(roads,local,tags);last=null;}
-  if(last!==cell||mesh?.parent!==scene||night!==lastNight){
+  if(last!==cell||mesh?.parent!==scene||night!==lastNight||weather!==lastWeather){
+   lastWeather=weather;
    lastNight=night;mesh?.children.forEach(child=>{if(child.isInstancedMesh)child.dispose();});
    last=cell;mesh?.removeFromParent();mesh?.dispose();
    const entries=[],glass=[],signs=[],list=new Set();portals=[];anchorX=Infinity;
@@ -286,7 +287,9 @@ export function gradeScene(local,tags){
     const group=new T.InstancedMesh(unit,mat,parts.length);
     for(const [i,[c,a,h,b,w,height,l,dx,dz,g]] of parts.entries()){
      matrix.set(-dz*w,0,-dx*l,a,0,height,-g*l,h,dx*w,0,-dz*l,b,0,0,0,1);
-     group.setMatrixAt(i,matrix);group.setColorAt(i,color.setHex(c).multiplyScalar(night?nightFactor(c):1));
+     // Exposed decks share the travel weather. Covered pavement stays dry.
+     const tint=c===0x515b66?(weather==='snow'?0xb6c6d2:weather==='rain'?0x34475a:c):c;
+     group.setMatrixAt(i,matrix);group.setColorAt(i,color.setHex(tint).multiplyScalar(night?nightFactor(c):1));
     }
     return group;
    }

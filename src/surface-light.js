@@ -21,9 +21,17 @@ function grain(){
  sample.generateMipmaps=true;sample.minFilter=T.LinearMipmapLinearFilter;sample.magFilter=T.LinearFilter;sample.needsUpdate=true;
  return sample;
 }
+export const roadWeather={value:0};
 const finishes={
  road:`vec3 fleck=texture2D(surfaceNoise,site.xz*.31).rgb-.5;
- diffuseColor.rgb*=vec3(.88,.935,1.)*(.91+.43*fleck.r+.13*fleck.g+.09*fleck.b);`,
+ diffuseColor.rgb*=vec3(.88,.935,1.)*(.91+.43*fleck.r+.13*fleck.g+.09*fleck.b);
+ if(roadWeather>1.5){
+  float frost = smoothstep(-.46,.29,fleck.g+.17*sin(site.x*.53+site.z*.36));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.87,.94),.3+.53*frost);
+ }else if(roadWeather>.5){
+  float puddle=smoothstep(-.22,.34,fleck.b);
+  diffuseColor.rgb=diffuseColor.rgb*.61+vec3(.037,.057,.082)*puddle;
+ }`,
  grass:`vec3 leaf=texture2D(surfaceNoise,site.xz*.123).rgb-.5;
  diffuseColor.rgb*=vec3(.83,.97,.92)*(1.+.54*leaf.r+.28*leaf.g+.22*leaf.b);`,
  bark:`vec3 knots=texture2D(surfaceNoise,vec2(site.x+site.z,site.y)*vec2(.91,.085)).rgb-.5;
@@ -47,6 +55,10 @@ export function finish(material,kind){
  material.onBeforeCompile=(s,r)=>{
   original.call(material,s,r);
   s.uniforms.surfaceNoise={value:grain()};
+  if(kind==='road'){
+   s.uniforms.roadWeather=roadWeather;
+   s.fragmentShader='uniform float roadWeather;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n if(roadWeather>.5 && roadWeather<1.5)roughnessFactor=.29;');
+  }
   s.vertexShader='varying vec3 site;\n'+s.vertexShader.replace('#include <project_vertex>',`
    vec4 localSite=vec4(transformed,1.);
    #ifdef USE_INSTANCING

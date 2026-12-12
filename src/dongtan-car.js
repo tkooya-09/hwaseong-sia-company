@@ -303,6 +303,7 @@ export class DongtanCar extends MapDriver {
       }
       if(departure<450)limitKmh=Math.min(limitKmh,46+Math.max(0,departure-160)*.23);
     }
+    limitKmh=Math.min(limitKmh,this.followLimit??Infinity);
     if(this.touring)limitKmh=Math.min(limitKmh,this.tourLimit());
     if(cruise&&!this.pendingTurn&&!this.reverse){
       // Anticipate bends, including forced turns at T junctions.
@@ -327,7 +328,7 @@ export class DongtanCar extends MapDriver {
     };
     super.drive(dt,[stop?0:steer,throttle?1:0],boost||selected>320,0,stop,
       {returnAtDeadEnd:!this.reverse&&(!this.touring||this.continuousTour),speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:this.destinationDrive&&departure>=450?12:3)*dt)),
-       onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:!steerAccelerates&&!throttle?-2.8:this.destinationDrive?Math.min(14,2.6+Math.max(0,departure-160)*.032):boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
+       onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:(this.conditions?.grip??1)*(!steerAccelerates&&!throttle?-2.8:this.destinationDrive?Math.min(14,2.6+Math.max(0,departure-160)*.032):boost&&forward&&!this.reverse?3:2),braking:7*(this.conditions?.grip??1),coasting:2.8});
     if(this.touring&&this.blocked){if(!this.continuousTour)this.newTourStart();return;}
     const current=this.position.edge;
 

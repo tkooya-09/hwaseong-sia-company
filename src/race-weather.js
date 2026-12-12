@@ -66,7 +66,7 @@ function road(group,race,tunnel,snow,texture){
   for(const m of [wall,surface]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
  };
 }
-function precipitation(group,snow){
+export function precipitation(group,snow){
  const n=snow?1100:850,size=snow?3:6,positions=new Float32Array(n*size);
  const seed=Float32Array.from({length:n*3},()=>Math.random());
  const g=new T.BufferGeometry(),attr=new T.BufferAttribute(positions,3);g.setAttribute('position',attr);

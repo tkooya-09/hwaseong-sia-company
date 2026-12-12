@@ -1,13 +1,14 @@
 import {halls,buildHall} from './hall-models.js?v=civic3';
 import {openView as showOffice} from './sight-view.js?v=campus2';
-import {finish,carLight} from './surface-light.js';
+import {travelConditions} from './travel-conditions.js?v=sky6';
+import {finish,carLight} from './surface-light.js?v=sky6';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
-import {gradeScene,levelIndex,elevation,slope,headlights} from './road-levels.js?v=dusk5';
+import {gradeScene,levelIndex,elevation,slope,headlights} from './road-levels.js?v=sky6';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=grade4';
+import {cityTraffic} from './city-traffic.js?v=sky6';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -28,12 +29,12 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=grade4';
+import {loadRegion,regionalScene} from './regional-drive.js?v=sky6';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=grade4';
+import {DongtanCar} from './dongtan-car.js?v=sky6';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=dusk5';
@@ -537,8 +538,8 @@ function city(scene,data,texture){
     const corners=[pt(start,-r),pt(start,r),pt(end,r),pt(end,-r)];
     quad(color===surfaceColor?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
    }
-   if(!bridge && width>=(data.district?8:9) && len>=20&&!texture.levels?.hasSpan(a,b)){
-    for(let t=12;t<len-5;t+=33){
+   if(!bridge && width>=(data.district?6.5:7) && len>=18&&!texture.levels?.hasSpan(a,b)){
+    for(let t=12;t<len-5;t+=29){
      const x=a[0]+dx*t/len,z=a[1]+dz*t/len,r=width/2+1;
      if(data.open?.(x+nx*r,z+nz*r)!==false&&data.clear(x+nx*r,z+nz*r,.55))trees.push([x+nx*r,z+nz*r]);
      if(data.open?.(x-nx*r,z-nz*r)!==false&&data.clear(x-nx*r,z-nz*r,.3))lamps.push([x-nx*r,z-nz*r,nx,nz]);
@@ -663,8 +664,12 @@ function city(scene,data,texture){
  const lens=instances(lamps,new T.BoxGeometry(.39,.06,1.7),0xffe6a2,([x,z,nx,nz],i,o)=>{
   o.position.set(x+nx*.85,6.88,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);
  },{emissive:0xffdf99,emissiveIntensity:1.6});
+ const halo=instances(lamps,new T.PlaneGeometry(2.8,2.8),0xffe5a9,([x,z,nx,nz],i,o)=>{
+  o.position.set(x+nx*.85,6.81,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);
+ },{map:texture.lampGlow,transparent:true,side:T.DoubleSide,depthWrite:false,opacity:.37,emissive:0xffcc8c,blending:T.AdditiveBlending});
+ if(halo){halo.layers.set(1);halo.castShadow=false;halo.receiveShadow=false;}
  if(lens){lens.layers.set(1);lens.castShadow=false;}
- const glow=instances(lamps,new T.PlaneGeometry(7,11),0xffdf91,([x,z,nx,nz],i,o)=>{
+ const glow=instances(lamps,new T.PlaneGeometry(9,15),0xffdf91,([x,z,nx,nz],i,o)=>{
   o.rotation.x=-Math.PI/2;o.rotation.z=-Math.atan2(nx,nz);o.position.set(x+nx*2,.23,z+nz*2);
  },{map:texture.lampGlow,transparent:true,opacity:.42,depthWrite:false,emissive:0xffcc76});
  if(glow){glow.layers.set(1);glow.castShadow=false;glow.receiveShadow=false;}
@@ -1264,11 +1269,13 @@ async function start(){
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
  const race=racing?(await import('./race-ui.js?v=wheel2')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
+ const climate=race?null:travelConditions(scene,sun,skyLight,renderer,driver);
+ $('conditions-open').hidden=!!race;
  if(race?.weather==='night'||(!race&&new URLSearchParams(location.search).get('night')==='1'))$('night').click();
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
-  if(document.querySelector('#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(document.querySelector('#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));
@@ -1284,6 +1291,7 @@ async function start(){
   if(tripQuick.hidden===onTrip||quick.hidden!==onTrip){
    quick.hidden=quickLimit.hidden=onTrip;tripQuick.hidden=!onTrip;
   }
+  const frameClock=clock;
   const steps=race?0:driver.touring?Number($('tour-rate').value):1;
   let traffic,waiting;
   for(let step=0;step<steps;step++){
@@ -1294,6 +1302,7 @@ async function start(){
    driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap,driver.destinationDrive?Math.max(0,driver.destinationEnd-driver.distance)+.001:Infinity);
    driver.tripLimitKmh=Number(tripSpeed.value);
    const avoid=(cruise||driver.destinationDrive||driver.touring||blockTrip)&&!steering&&!held('brake')&&!held('s');
+   driver.followLimit=avoid?moveTraffic.followLimit(driver,driver.heading):Infinity;
    driver.pedals(dt,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise,!lean,avoid?moveTraffic.avoid:null);
    if(blockTrip&&(blockTrip.end-driver.distance<.12||driver.blocked)){const name=blockTrip.name;stopBlock();notice=t+5500;$('msg').hidden=false;$('msg').textContent=name+' 앞 정차 · 같은 위치에서 실사 주행으로 전환할 수 있어요.';}
    if(driver.blocked)break;
@@ -1352,14 +1361,15 @@ async function start(){
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
   drawHalls(activeScene,focusX,focusZ);
   drawLake(activeScene,focusX,focusZ,clock,night);
-  drawGrades(activeScene,driver.roads,focusX,focusZ,clock,night);
+  drawGrades(activeScene,driver.roads,focusX,focusZ,clock,night,driver.conditions?.weather);
   const surface=elevation(driver.position.edge,driver.position.t);
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
-  if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,dt,clock);
+  if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,clock-frameClock,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
-  lightCar(activeScene,headlights(night,surface,race?.weather),held('brake')||waiting||(held('s')&&!driver.reverse));
+  const wet=climate?.(activeScene,night,overview,x,z,surface,t*.001);
+  lightCar(activeScene,wet||headlights(night,surface,race?.weather),held('brake')||waiting||(held('s')&&!driver.reverse));
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;

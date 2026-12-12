@@ -69,6 +69,9 @@ export function passingOffset(driver,fleet,local,base,h){
  return base;
 }
 
+function vehicleHeight(v){
+ return elevation(v.e,v.s>0?v.d/v.e.length:1-v.d/v.e.length);
+}
 export function streetFlow(net,local){
  const pts=net.streetIndex?.points||net.points.map(local);
  const cells=new Map(),fleet=[];
@@ -101,7 +104,7 @@ export function streetFlow(net,local){
   v.h+=angle(h-v.h)*ease;v.side=shift;
   v.x=x+(u-x)*t+v.side*Math.cos(v.h);v.z=z+(w-z)*t+v.side*Math.sin(v.h);
  }
- let serial=0,refresh=0;
+ let serial=0,refresh=0,conditions;
  function populate(x,z,h){
   const seen=new Set(),options=[],cx=Math.floor(x/120),cz=Math.floor(z/120);
   for(let i=cx-2;i<=cx+2;i++)for(let j=cz-2;j<=cz+2;j++)for(const e of cells.get(key(i,j))||[]){
@@ -110,7 +113,7 @@ export function streetFlow(net,local){
    const [a,b]=pts[e.a],[u,w]=pts[e.b];
    for(const s of [1,-1]){
     if(!(s>0?e.forward:e.backward))continue;
-    for(let d=10;d<e.length-6;d+=59){
+    for(let d=10;d<e.length-6;d+=conditions?.spacing??59){
      const t=s>0?d/e.length:1-d/e.length,dx=a+t*(u-a)-x,dz=b+t*(w-b)-z;
      const dist=Math.hypot(dx,dz),ahead=dx*Math.sin(h)-dz*Math.cos(h);
      if(dist<(serial?48:23)||dist>248||ahead< -90)continue;
@@ -123,7 +126,7 @@ export function streetFlow(net,local){
   options.sort((a,b)=>a.score-b.score);
   let buses=fleet.filter(v=>v.bus).length;
   for(const o of options){
-   if(fleet.length>=23)break;
+   if(fleet.length>=(conditions?.capacity??23))break;
    const bus=o.busOK&&buses<3&&(buses===0||serial%7===0);
    const v={...o,bus,h:heading(o.e,o.s),side:0,speed:bus?8:10,limit:bus?10:11+serial%5,color:colors[serial%colors.length]};
    if(nearJunction(v)||fleet.some(p=>p.e===v.e&&p.s===v.s&&p.speed<2))continue;
@@ -171,7 +174,7 @@ export function streetFlow(net,local){
   }
   for(let i=fleet.length-1;i>=0;i--){
    const v=fleet[i],dx=Math.sin(v.h),dz=-Math.cos(v.h);
-   let cap=v.limit;
+   let cap=v.limit*(conditions?.pace??1);
    const j=v.junction;
    if(j&&v.pass?.node!==j.node){
     const {rule,gap,node}=j;
@@ -186,6 +189,7 @@ export function streetFlow(net,local){
     if(p===v)continue;
     const a=p.x-v.x,b=p.z-v.z,f=a*dx+b*dz;
     if(f<=0||f>42)continue;
+    if((p.e.level||v.e.level)&&Math.abs(vehicleHeight(p)-vehicleHeight(v))>2.5)continue;
     const along=Math.cos(p.h-v.h);
     if(along>.6&&Math.abs(a*dz-b*dx)<2.55){
      const room=f-(length(p)+length(v))/2-2;
@@ -208,7 +212,7 @@ export function streetFlow(net,local){
    }
    if(!gone){
     pose(v,dt);
-    if(fleet.some(p=>p!==v&&bodiesOverlap(v,p))){
+    if(fleet.some(p=>p!==v&&bodiesOverlap(v,p)&&Math.abs(vehicleHeight(p)-vehicleHeight(v))<=2.5)){
      Object.assign(v,before);v.speed=0;
      if(v.pass)v.pass.left+=travel;
     }
@@ -217,7 +221,14 @@ export function streetFlow(net,local){
   }
   return fleet;
  }
- return (x,z,h,dt,time)=>{
+ return (x,z,h,dt,time,profile)=>{
+  if(profile!==conditions){conditions=profile;refresh=0;}
+  if(conditions&&fleet.length>conditions.capacity){
+   for(let i=fleet.length-1;i>=0&&fleet.length>conditions.capacity;i--){
+    const a=fleet[i].x-x,b=fleet[i].z-z;
+    if(a*Math.sin(h)-b*Math.cos(h)<-28||a*a+b*b>160*160)fleet.splice(i,1);
+   }
+  }
   const count=Math.max(1,Math.ceil(dt/.05));
   for(let k=1;k<=count;k++)step(x,z,h,Math.max(.00001,dt/count),time-(count-k)*dt/count);
   return fleet;
@@ -226,8 +237,8 @@ export function streetFlow(net,local){
 
 // All road users share one body batch and one wheel batch.
 export function cityTraffic(local){
- const bodies=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.47,metalness:.22}),1200);
- const tires=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,12),new T.MeshLambertMaterial(),220);
+ const bodies=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.47,metalness:.22}),1800);
+ const tires=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,12),new T.MeshLambertMaterial(),320);
  // Round the body corners without allocating a mesh per vehicle.
  const shell=new T.BoxGeometry(1,1,1,6,5,8);
  const pos=shell.attributes.position;
@@ -237,8 +248,8 @@ export function cityTraffic(local){
   pos.setXYZ(i,x*(1-.13*end),y*(1-.13*end-.12*Math.pow(2*x,6)),z*(1-.034*Math.pow(2*x,6)));
  }
  shell.computeVertexNormals();
- const hull=new T.InstancedMesh(shell,bodies.material,23);
- const lamps=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),120);
+ const hull=new T.InstancedMesh(shell,bodies.material,36);
+ const lamps=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),200);
  const group=new T.Group();group.name='화성 시내 교통';
  const root=new T.Object3D(),piece=new T.Object3D(),matrix=new T.Matrix4(),color=new T.Color();
  for(const m of [bodies,tires,hull,lamps]){m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;group.add(m);}
@@ -252,7 +263,7 @@ export function cityTraffic(local){
   if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local);}
   if(group.parent!==scene)scene.add(group);
   bodies.count=tires.count=hull.count=lamps.count=0;
-  fleet=step(x,z,h,dt,clock);
+  fleet=step(x,z,h,dt,clock,driver.conditions);
   for(const v of fleet){
    const a=v.x-x,b=v.z-z;
    // Non-blocking ambient traffic never obscures the cockpit or chase camera.
@@ -309,6 +320,19 @@ export function cityTraffic(local){
   }
   for(const m of [bodies,tires,hull,lamps]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
  }
+ draw.followLimit=(driver,h)=>{
+  if(network!==driver.roads||!driver.conditions)return Infinity;
+  const [x,z]=local(driver.point),level=elevation(driver.position.edge,driver.position.t);
+  const dx=Math.sin(h),dz=-Math.cos(h);
+  let kmh=driver.conditions.autoLimit;
+  for(const v of fleet){
+   const a=v.x-x,b=v.z-z,d=a*dx+b*dz;
+   if(d<0||d>95||Math.abs(a*dz-b*dx)>1.85||Math.cos(v.h-h)<.82||Math.abs(vehicleHeight(v)-level)>2.5)continue;
+   const gap=d-length(v)/2-5;
+   kmh=Math.min(kmh,3.6*Math.max(0,v.speed+(gap-driver.speed*.95)*.64));
+  }
+  return kmh;
+ };
  draw.avoid=(driver,base,h)=>network===driver.roads?passingOffset(driver,fleet,local,base,h):base;
  return draw;
 }

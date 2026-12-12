@@ -1,4 +1,4 @@
-import {finish} from './surface-light.js';
+import {finish} from './surface-light.js?v=sky6';
 import {islandView} from './jebu-shore.js';
 import {skyline} from './streetscape.js';
 import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=school196';
@@ -75,7 +75,7 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
  return (x,z)=>{
   drawDetail(x,z);horizon(x,z);drawIsland(x,z);
   scene.backgroundIntensity=source.backgroundIntensity;scene.environmentIntensity=source.environmentIntensity;
-  skyFill.intensity=source.backgroundIntensity<.5?.46:1.22;
+  skyFill.intensity=source.backgroundIntensity<.5?.55:1.22;
   scene.background=source.background;scene.environment=source.environment;scene.fog=source.fog;
   const a=Math.floor(x/tile),b=Math.floor(z/tile);
   if(key(a,b)===last)return scene;
