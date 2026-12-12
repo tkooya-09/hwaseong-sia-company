@@ -214,7 +214,7 @@ export class DongtanCar extends MapDriver {
     const heading=Math.atan2(v*Math.sin(a)+u*Math.sin(b),v*Math.cos(a)+u*Math.cos(b));
     return {point:offsetMetres(node,east,north),heading};
   }
-  pedals(dt,steer,forward,back,brake,boost,cruise){
+  pedals(dt,steer,forward,back,brake,boost,cruise,steerAccelerates=true){
     dt=Math.min(.1,Math.max(0,dt));
     const changing=back&&!this.reverse || forward&&this.reverse;
     const {edge}=this.position;
@@ -229,7 +229,7 @@ export class DongtanCar extends MapDriver {
     if(stop||back){this.requestTurn(0);}
     if(!this.pendingTurn&&(forward||cruise))this.assistUntil=0;
     const assisting=this.distance<this.assistUntil;
-    const throttle=!stop&&(forward||back||cruise||steer!==0||assisting);
+    const throttle=!stop&&(forward||back||cruise||(steerAccelerates&&steer!==0)||assisting);
     // The base driver selects exits in the direction of travel. Keep body yaw
     // independent so the vehicle and camera never spin around when backing up.
     this.heading=edge.heading+(this.sign<0?Math.PI:0);
@@ -283,7 +283,7 @@ export class DongtanCar extends MapDriver {
     };
     super.drive(dt,[stop?0:steer,throttle?1:0],boost||selected>320,0,stop,
       {returnAtDeadEnd:!this.reverse&&!this.touring,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
-       onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:this.destinationDrive?Math.min(14,2.6+Math.max(0,departure-160)*.032):boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
+       onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:!steerAccelerates&&!throttle?-2.8:this.destinationDrive?Math.min(14,2.6+Math.max(0,departure-160)*.032):boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
     if(this.touring&&this.blocked){this.newTourStart();return;}
     const current=this.position.edge;
 

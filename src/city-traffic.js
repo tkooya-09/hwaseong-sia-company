@@ -6,6 +6,18 @@ const length=v=>v.bus?10.4:4.45;
 const wide=(e,bus)=>e.width>=(bus?7:5.7)&&e.length>.25;
 const key=(x,z)=>x*10000+z;
 const colors=[0xe9ebee,0x314a66,0x91999f,0xe1b34a,0x633842,0x22262e];
+// Separating axes of the two rotated vehicle footprints, including mirrors.
+export function bodiesOverlap(a,b){
+ const x=a.x-b.x,z=a.z-b.z;
+ if(x*x+z*z>144)return false;
+ const c=Math.abs(Math.cos(a.h-b.h)),s=Math.abs(Math.sin(a.h-b.h));
+ const l=length(a)/2+.14,m=length(b)/2+.14,w=a.bus?1.45:1.12,u=b.bus?1.45:1.12;
+ function separated(h,f,r){
+  const dx=Math.sin(h),dz=-Math.cos(h);
+  return Math.abs(x*dx+z*dz)>=f||Math.abs(x*dz-z*dx)>=r;
+ }
+ return !separated(a.h,l+m*c+u*s,w+u*c+m*s)&&!separated(b.h,m+l*c+w*s,u+w*c+l*s);
+}
 export function streetFlow(net,local){
  const pts=net.streetIndex?.points||net.points.map(local);
  const cells=new Map(),fleet=[];
@@ -17,12 +29,24 @@ export function streetFlow(net,local){
     const id=key(i,j);if(!cells.has(id))cells.set(id,[]);cells.get(id).push(e);
    }
  }
+ // Match the lane centre at the shared end of split and two-way roads.
+ function join(node,h){
+  for(const {edge,sign} of net.outgoing[node]){
+   if(edge.forward&&edge.backward&&Math.abs(Math.cos(heading(edge,sign)-h))>.8)
+    return Math.min(3,edge.width*.25);
+  }
+  return 0;
+ }
  function pose(v,dt){
   const {e,s}=v,[x,z]=pts[e.a],[u,w]=pts[e.b],t=s>0?v.d/e.length:1-v.d/e.length;
   const h=heading(e,s),lane=e.driveLines?.[s>0?0:1]||0;
-  const shift=Math.max(0,Math.min(e.width/2-(v.bus?1.4:1.08),lane));
+  let shift=Math.max(0,Math.min(e.width/2-(v.bus?1.4:1.08),lane));
+  if(!lane&&!(e.forward&&e.backward)){
+   const a=join(e.a,h),b=join(e.b,h);
+   shift=a*Math.max(0,1-t*e.length/Math.min(18,e.length))+b*Math.max(0,1-(1-t)*e.length/Math.min(18,e.length));
+  }
   const ease=dt?1-Math.exp(-dt*9):1;
-  v.h+=angle(h-v.h)*ease;v.side+=(shift-v.side)*ease;
+  v.h+=angle(h-v.h)*ease;v.side=shift;
   v.x=x+(u-x)*t+v.side*Math.cos(v.h);v.z=z+(w-z)*t+v.side*Math.sin(v.h);
  }
  let serial=0,refresh=0;
@@ -50,11 +74,17 @@ export function streetFlow(net,local){
    if(fleet.length>=23)break;
    const bus=o.busOK&&buses<3&&(buses===0||serial%7===0);
    const v={...o,bus,h:heading(o.e,o.s),side:0,speed:bus?8:10,limit:bus?10:11+serial%5,color:colors[serial%colors.length]};
+   if(nearJunction(v)||fleet.some(p=>p.e===v.e&&p.s===v.s&&p.speed<2))continue;
    pose(v,0);
    if(fleet.some(p=>Math.hypot(v.x-p.x,v.z-p.z)<(bus||p.bus?20:14)))continue;
    if(bus)buses++;
    fleet.push(v);serial++;
   }
+ }
+ function nearJunction(v){
+  const probe=approach(v);
+  if(probe&&probe.distance<14+length(v)/2)return true;
+  return v.d<length(v)/2+7&&net.outgoing[v.s>0?v.e.a:v.e.b].length>2;
  }
  function next(v){
   const at=v.s>0?v.e.b:v.e.a;
@@ -66,31 +96,77 @@ export function streetFlow(net,local){
   }
   return best;
  }
- return (x,z,h,dt,time)=>{
+ // Look beyond short approach segments so even a bus can stop before the line.
+ function approach(v){
+  let e=v.e,s=v.s,distance=e.length-v.d;
+  for(let i=0;i<14&&distance<56;i++){
+   const node=s>0?e.b:e.a,rule=e.signalRules?.get(s);
+   const out=next({e,s,bus:v.bus});
+   if(rule||(net.outgoing[node].length>=3&&out)){
+    const line=rule?Math.max(7.5,rule.setback-2.3):7.5;
+    return {node,rule,distance,gap:distance-line-length(v)/2-.25};
+   }
+   if(!out)break;
+   e=out.edge;s=out.sign;distance+=e.length;
+  }
+ }
+ function step(x,z,h,dt,time){
   refresh-=dt;
   if(refresh<=0||!fleet.length){populate(x,z,h);refresh=.42;}
+  for(const v of fleet){
+   v.junction=approach(v);
+   if(v.pass&&v.pass.left<=0)v.pass=null;
+  }
   for(let i=fleet.length-1;i>=0;i--){
    const v=fleet[i],dx=Math.sin(v.h),dz=-Math.cos(v.h);
-   const rule=v.e.signalRules?.get(v.s);
    let cap=v.limit;
-   if(rule&&phase(time+rule.offset,rule.axis)!=='green'){
-    const gap=v.e.length-v.d-rule.setback-(length(v)/2-2.3);
-    if(gap>=-.2)cap=Math.min(cap,Math.sqrt(6*Math.max(0,gap)),Math.max(0,gap)/Math.max(.001,dt));
+   const j=v.junction;
+   if(j&&v.pass?.node!==j.node){
+    const {rule,gap,node}=j;
+    const red=rule&&phase(time+rule.offset,rule.axis)!=='green';
+    const busy=fleet.some(p=>p!==v&&p.pass?.node===node&&Math.cos(p.pass.h-v.h)<.75);
+    if(red||busy){
+     const room=Math.max(0,gap);
+     cap=Math.min(cap,Math.sqrt(6*room),room/dt);
+    }
    }
    for(const p of fleet){
     if(p===v)continue;
     const a=p.x-v.x,b=p.z-v.z,f=a*dx+b*dz;
-    if(f>0&&f<32&&Math.abs(a*dz-b*dx)<2.25)cap=Math.min(cap,Math.max(0,(f-(length(p)+length(v))/2-2)*.85));
+    if(f<=0||f>42)continue;
+    const along=Math.cos(p.h-v.h);
+    if(along>.6&&Math.abs(a*dz-b*dx)<2.55){
+     const room=f-(length(p)+length(v))/2-2;
+     cap=Math.min(cap,Math.max(0,room*.89));
+    }
    }
-   v.speed=Math.min(cap,v.speed+2.4*dt);v.d+=v.speed*dt;
+   v.speed=Math.min(cap,v.speed+2.4*dt);
+   const travel=v.speed*dt;
+   if(j&&j.gap<travel&&travel>0&&v.pass?.node!==j.node){
+    v.pass={node:j.node,h:v.h,left:j.distance+length(v)/2+5};
+   }
+   if(v.pass)v.pass.left-=travel;
+   const before={e:v.e,s:v.s,d:v.d,x:v.x,z:v.z,h:v.h,side:v.side};
+   v.d+=travel;
    let gone=false;
    while(v.d>=v.e.length){
     const o=next(v);if(!o){gone=true;break;}
     v.d-=v.e.length;v.e=o.edge;v.s=o.sign;
    }
-   if(!gone)pose(v,dt);
+   if(!gone){
+    pose(v,dt);
+    if(fleet.some(p=>p!==v&&bodiesOverlap(v,p))){
+     Object.assign(v,before);v.speed=0;
+     if(v.pass)v.pass.left+=travel;
+    }
+   }
    if(gone||Math.hypot(v.x-x,v.z-z)>298)fleet.splice(i,1);
   }
+  return fleet;
+ }
+ return (x,z,h,dt,time)=>{
+  const count=Math.max(1,Math.ceil(dt/.05));
+  for(let k=1;k<=count;k++)step(x,z,h,Math.max(.00001,dt/count),time-(count-k)*dt/count);
   return fleet;
  };
 }

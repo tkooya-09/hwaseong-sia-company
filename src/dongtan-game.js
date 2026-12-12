@@ -1,6 +1,7 @@
+import {tiltControl} from './tilt.js';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js';
+import {cityTraffic} from './city-traffic.js?v=queue1';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -26,7 +27,7 @@ import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=place1';
+import {DongtanCar} from './dongtan-car.js?v=tilt1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=flow1';
@@ -1036,6 +1037,7 @@ async function start(){
   try{localStorage.setItem('dongtan-speed-limit',limit.value);}catch{}
   limit.blur();
  };
+ const tilt=tiltControl();
  const sound=engineSound($('engine-sound'));
  let gear=1,rpm=850;
  let cruise=false,brakeToStop=false;
@@ -1124,7 +1126,9 @@ async function start(){
   if((held('s')||held('brake'))&&cruise)setCruise(false);
   const dt=Math.max(.001,Math.min(.1,(t-prev)/1000));
   const startDistance=driver.distance,startYaw=driver.heading;
-  const steering=Number(held('d'))-Number(held('a'));
+  const manual=held('d')||held('a');
+  const lean=tilt(overview||driver.loadingTrip||driver.destinationDrive||driver.touring||blockTrip||!$('kakao-panel').hidden||held('brake')||manual||driver.pendingTurn);
+  const steering=manual?Number(held('d'))-Number(held('a')):lean;
   $('auto-bar').hidden=!!(driver.touring||blockTrip||overview);
   const onTrip=Boolean(driver.destinationDrive);
   if(tripQuick.hidden===onTrip||quick.hidden!==onTrip){
@@ -1139,7 +1143,7 @@ async function start(){
    const blockGap=blockTrip?Math.max(0,blockTrip.end-driver.distance):Infinity;
    driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap,driver.destinationDrive?Math.max(0,driver.destinationEnd-driver.distance)+.001:Infinity);
    driver.tripLimitKmh=Number(tripSpeed.value);
-   driver.pedals(dt,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise);
+   driver.pedals(dt,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise,!lean);
    if(blockTrip&&(blockTrip.end-driver.distance<.12||driver.blocked)){const name=blockTrip.name;stopBlock();notice=t+5500;$('msg').hidden=false;$('msg').textContent=name+' 앞 정차 · 같은 위치에서 실사 주행으로 전환할 수 있어요.';}
    if(driver.blocked)break;
   }
