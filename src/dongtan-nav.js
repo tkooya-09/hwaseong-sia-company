@@ -1,4 +1,4 @@
-import {driveInset} from './drive-inset.js';
+import {driveInset} from './drive-inset.js?v=tall1';
 import {sightPicker} from './sight-picker.js?v=west5';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
@@ -219,7 +219,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   const [carX,carZ]=local(driver.point);
   const [x,z,yaw]=center||[carX,carZ,driver.heading];
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
-  const frame=[document.body.classList.contains('mapOn'),Math.round(x*2),Math.round(z*2),yaw,carX,carZ,driver.heading,w,h,dpr,driver.visits?.size,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
+  const frame=[innerWidth,innerHeight,document.body.classList.contains('mapOn'),Math.round(x*2),Math.round(z*2),yaw,carX,carZ,driver.heading,w,h,dpr,driver.visits?.size,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
   if(lastFrame===frame&&!(driver.destinationDrive&&!driver.target))return;
   lastFrame=frame;updateRoute();
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}

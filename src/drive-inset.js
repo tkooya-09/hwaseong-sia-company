@@ -4,32 +4,20 @@ export function driveInset(follow){
  button.id='drive-inset';button.type='button';
  button.setAttribute('aria-label','현재 위치와 주행 경로 지도 크게 보기');
  const canvas=document.createElement('canvas');
- canvas.width=224;canvas.height=192;
+
  const ctx=canvas.getContext('2d');
  button.append(canvas);document.body.append(button);
  button.onclick=()=>{follow();document.getElementById('pocketMap').click();};
- const hud=document.getElementById('sight-hud');
- const header=document.querySelector('header');
- const quick=document.getElementById('sight-quick');
- function place(){
-  const box=button.getBoundingClientRect();
-  if(!box.width)return;
-  let top=header.getBoundingClientRect().bottom+8;
-  for(const el of [quick,hud]){
-   const r=el.getBoundingClientRect();
-   if(r.width&&r.left<box.right+5&&r.top<top+box.height&&r.bottom>top)top=r.bottom+6;
-  }
-  button.style.top=top+'px';
- }
- const observer=new ResizeObserver(place);
- for(const el of [button,header,hud,quick])observer.observe(el);
- window.addEventListener('resize',place);
  return (items,line,x,z,heading,speed)=>{
-  if(!button.offsetWidth)return;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  if(canvas.width!==2*w||canvas.height!==2*h){canvas.width=2*w;canvas.height=2*h;}
+  // Reserve most of the map for the next stretch of road.
+  const ax=w/2,ay=h*.73;
   const scale=112/Math.min(580,300+speed*2.1);
   ctx.setTransform(2,0,0,2,0,0);
-  ctx.fillStyle='#e1e8e5';ctx.fillRect(0,0,112,96);
-  ctx.save();ctx.translate(56,61);ctx.scale(scale,scale);ctx.rotate(-heading);ctx.translate(-x,-z);
+  ctx.fillStyle='#e1e8e5';ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.translate(ax,ay);ctx.scale(scale,scale);ctx.rotate(-heading);ctx.translate(-x,-z);
   ctx.lineCap=ctx.lineJoin='round';
   function trace(pts){
    ctx.moveTo(...pts[0]);
@@ -52,7 +40,7 @@ export function driveInset(follow){
    ctx.beginPath();ctx.arc(...goal,5/scale,0,2*Math.PI);ctx.fillStyle='#d74336';ctx.fill();stroke(1.8,'white');
   }
   ctx.restore();
-  ctx.beginPath();ctx.moveTo(56,50);ctx.lineTo(64,69);ctx.lineTo(56,66);ctx.lineTo(48,69);ctx.closePath();
+  ctx.beginPath();ctx.moveTo(ax,ay-11);ctx.lineTo(ax+8,ay+8);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-8,ay+8);ctx.closePath();
   ctx.lineJoin='round';ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#155ad2';ctx.fill();
  };
 }
