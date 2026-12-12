@@ -1,4 +1,4 @@
-import {elevation,slope} from './road-levels.js';
+import {elevation,slope} from './road-levels.js?v=grade4';
 import * as T from './game/three.module.js';
 import {phase} from './station-traffic.js?v=ride2';
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -23,7 +23,7 @@ export function bodiesOverlap(a,b){
 export function passingOffset(driver,fleet,local,base,h){
  const {edge,t}=driver.position,speed=driver.speed;
  if(!fleet.length||speed<.5||driver.reverse||driver.pendingTurn||driver.nextTurn?.gap<Math.max(18,speed*.85))return base;
- const limit=edge.width/2-1.25,twoWay=edge.forward&&edge.backward;
+ const limit=(edge.deckWidth||edge.width)/2-1.25,twoWay=edge.forward&&edge.backward;
  const min=twoWay?1.25:-limit;
  if(!(limit-min>=2.6)||twoWay&&base<1.2)return base;
  const [x,z]=local(driver.roads.point(edge,t)),sin=Math.sin(h),cos=Math.cos(h);
@@ -96,6 +96,7 @@ export function streetFlow(net,local){
    const a=join(e.a,h),b=join(e.b,h);
    shift=a*Math.max(0,1-t*e.length/Math.min(18,e.length))+b*Math.max(0,1-(1-t)*e.length/Math.min(18,e.length));
   }
+  if(e.level)shift=Math.min(shift,Math.max(0,(e.deckWidth||e.width)/2-(v.bus?1.72:1.52)));
   const ease=dt?1-Math.exp(-dt*9):1;
   v.h+=angle(h-v.h)*ease;v.side=shift;
   v.x=x+(u-x)*t+v.side*Math.cos(v.h);v.z=z+(w-z)*t+v.side*Math.sin(v.h);

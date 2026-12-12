@@ -136,7 +136,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();
    try{
-    regionPromise??=import('./regional-drive.js?v=school196').then(m=>m.loadRegion(local));
+    regionPromise??=import('./regional-drive.js?v=grade4').then(m=>m.loadRegion(local));
     const roads=await regionPromise;
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);
@@ -145,7 +145,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
     if(!end||!roads.route(start,end,Infinity))throw Error('연결 도로 없음');
     driver.roads=roads;
     driver.place(roads.point(start.edge,start.t));
-    document.getElementById('tour').disabled=true;
+    document.getElementById('tour').disabled=false;
     document.getElementById('next-block').disabled=true;
    }catch(e){regionPromise=null;if(token===revisionTrip)trips.failed();return;}finally{if(token===revisionTrip)driver.loadingTrip=false;}
   }

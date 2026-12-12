@@ -9,7 +9,8 @@ export function levelIndex(rows){
  return tags;
 }
 export function attachLevels(net,local,tags){
- const points=net.points.map(p=>local(p).map(Math.round)),ids=points.map(String);
+ // Match metre-grid tags, but build the actual deck on the unrounded driving line.
+ const exact=net.points.map(local),points=exact.map(p=>p.map(Math.round)),ids=points.map(String);
  const incident=new Map(),segments=[];
  for(const e of net.edges){
   const kind=tags.get(key(ids[e.a],ids[e.b]));
@@ -21,22 +22,29 @@ export function attachLevels(net,local,tags){
   }
  }
  // Distance along the whole structure, not the length of individual map fragments.
- const ends=new Map(),queue=[];
- for(const [id,list] of incident){
-  if(list.length!==2||list[0].level!==list[1].level||net.outgoing[id].some(o=>!o.edge.level)){
-   ends.set(id,0);queue.push(id);
-  }
+ // Incoming one-way approaches are absent from outgoing[]. They must also meet grade.
+ const groundNodes=new Set();
+ for(const edge of net.edges)if(!edge.level){
+  if(incident.has(edge.a))groundNodes.add(edge.a);
+  if(incident.has(edge.b))groundNodes.add(edge.b);
  }
- for(let i=0;i<queue.length;i++){
-  const id=queue[i];
-  for(const e of incident.get(id)){
-   const other=e.a===id?e.b:e.a,d=ends.get(id)+e.length;
-   if(d<(ends.get(other)??80)){ends.set(other,d);queue.push(other);}
+ // Walk outwards on each side. At a split, join or surface connection
+ // the ramp must meet the ground. Beyond 130 m the profile is already flat.
+ function approach(node,previous){
+  let d=0;
+  while(d<130&&!groundNodes.has(node)){
+   const list=incident.get(node);
+   if(list.length!==2||list[0].level!==list[1].level)break;
+   const next=list[0]===previous?list[1]:list[0];
+   if(next===previous)break;
+   d+=next.length;
+   node=next.a===node?next.b:next.a;previous=next;
   }
+  return Math.min(130,d);
  }
  const cells=new Map();
  for(const e of segments){
-  e.rise=[ends.get(e.a)??80,ends.get(e.b)??80];
+  e.rise=[approach(e.a,e),approach(e.b,e)];
   const [x,z]=points[e.a],[u,v]=points[e.b];
   for(let i=Math.floor(Math.min(x,u)/200);i<=Math.floor(Math.max(x,u)/200);i++)
    for(let j=Math.floor(Math.min(z,v)/200);j<=Math.floor(Math.max(z,v)/200);j++){
@@ -59,11 +67,19 @@ export function attachLevels(net,local,tags){
    if(gap>4&&gap<e.width)e.deckWidth=Math.min(e.deckWidth??e.width,Math.max(5.6,gap-.2));
   }
  }
- return {points,cells,segments};
+ for(const e of segments){
+  const width=Math.max(5.6,e.deckWidth||e.width||8);
+  if(e.driveLines)e.driveLines=e.driveLines.map(v=>Math.sign(v)*Math.min(Math.abs(v),width/2-1.52));
+ }
+ return {points,exact,cells,segments};
 }
 export function elevation(e,t){
  if(!e?.rise)return 0;
- const d=Math.min(e.rise[0]+t*e.length,e.rise[1]+(1-t)*e.length);
+ const left=e.rise[0]+t*e.length,right=e.rise[1]+(1-t)*e.length;
+ // Round off the meeting point of the two ramps without altering either endpoint.
+ const radius=Math.min(24,(left+right)/2);
+ const blend=radius-Math.abs(left-right)/2;
+ const d=Math.min(left,right)-(blend>0?blend*blend/(2*radius):0);
  const f=clamp(d/72);
  return e.level*6.6*f*f*(3-2*f);
 }
@@ -79,7 +95,7 @@ function openings(){
  const seen=new WeakSet();
  function patch(mesh){
   const m=mesh.material;
-  if(!mesh.isMesh||mesh.isInstancedMesh||mesh.isSkinnedMesh||!m||m.transparent||m.isShaderMaterial||Array.isArray(m)||seen.has(m))return;
+  if(!mesh.isMesh||(mesh.isInstancedMesh&&!mesh.userData.roadBase)||mesh.isSkinnedMesh||!m||m.transparent||m.isShaderMaterial||Array.isArray(m)||seen.has(m))return;
   if(!mesh.geometry.attributes.position||mesh.geometry.attributes.position.count<4)return;
   seen.add(m);
   const original=m.onBeforeCompile;
@@ -87,7 +103,7 @@ function openings(){
    original.call(this,shader,r);
    if(!shader.vertexShader.includes('#include <project_vertex>'))return;
    shader.uniforms.cutPlanes={value:holes};shader.uniforms.cutAxes={value:axes};
-   shader.vertexShader='varying vec3 levelPos;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nlevelPos=(modelMatrix*vec4(transformed,1.)).xyz;');
+   shader.vertexShader='varying vec3 levelPos;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvec4 gradeSite=vec4(transformed,1.);\n#ifdef USE_INSTANCING\ngradeSite=instanceMatrix*gradeSite;\n#endif\nlevelPos=(modelMatrix*gradeSite).xyz;');
    shader.fragmentShader='varying vec3 levelPos;uniform vec4 cutPlanes[12];uniform vec2 cutAxes[12];\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
     #include <clipping_planes_fragment>
     if(levelPos.y<.36&&levelPos.y> -1.){
@@ -112,7 +128,7 @@ function structure(points,e,add,cuts){
  const [x,z]=points[e.a],[u,v]=points[e.b],len=Math.hypot(u-x,v-z);
  if(!len)return;
  const dx=(u-x)/len,dz=(v-z)/len,w=Math.max(5.6,e.deckWidth||e.width||8),r=w/2;
- const count=Math.ceil(len/6),step=len/count;
+ const count=Math.max(2,Math.ceil(len/4.5)),step=len/count;
  const lanes=Math.max(1,Math.min(6,e.deckWidth?Math.floor(w/3.15):e.lanes||Math.floor(w/3.15)));
  const tunnel=e.level<0;
  let entry=null;
@@ -122,16 +138,19 @@ function structure(points,e,add,cuts){
   function box(c,offset,up,width,height,length=step+.05,gradient=(b-a)/step){
    add(c,px-offset*dz,y+up,pz+offset*dx,width,height,length,dx,dz,gradient);
   }
-  const covered=tunnel&&h< -5.9;
+  const covered=tunnel&&Math.max(a,b)< -6.16;
+  const portal=covered&&(
+   (i>0&&elevation(e,(i-1)/count)>=-6.16)||
+   (i+1<count&&elevation(e,(i+2)/count)>=-6.16));
   if(tunnel&&!covered){
    entry??=i;
-   if(i===count-1||elevation(e,(i+1)/count)< -5.9){
+   if(i===count-1||(b< -6.16&&elevation(e,(i+2)/count)< -6.16)){
     const mid=(entry+i+1)*step/2;
     cuts.push({x:x+dx*mid,z:z+dz*mid,l:(i-entry+1)*step/2+.18,w:r+.18,dx,dz});
     entry=null;
    }
   }
-  box(covered?0x323940:0x50555b,0,-.25,w+.08,.5);
+  box(covered?0x434c57:0x515b66,0,-.25,w+.08,.5);
   for(let j=1;j<lanes;j++){
    const center=e.forward&&e.backward&&j===lanes/2;
    box(center?0xf8bb4b:0xf6f4e9,-r+j*w/lanes,.018,.115,.02,center?step+.04:step*.54);
@@ -143,19 +162,26 @@ function structure(points,e,add,cuts){
    box(0x465963,side*(r-.21),.48,.08,.34);
    box(0xffbf43,side*(r-.25),.69,.055,.08);
    if(!tunnel){
-    box(0x526474,side*r,1.17,.14,.14);
+    box(0xe1e9ea,side*r,1.17,.14,.14);
+    box(0x487889,side*r,-.29,.24,.51);
+    box(0xd4e4e9,side*r,-.07,.29,.09);
     box(0x647989,side*r,.96,.095,.45,.12,0);
    }else if(covered){
     box(0x298583,side*(r-.21),2.3,.05,.33);
     box(0xe0e8e7,side*(r-.21),2.57,.06,.09);
-    box(0xfff7d5,side*r*.68,5.34,.31,.14,step*.8);
+    box(0x364551,side*r*.68,5.44,.55,.18);
+    box(0xfff7d5,side*r*.68,5.31,.32,.14,step*.82);
+    box(0xc4d9de,side*(r-.22),1.54,.06,.86);
+    box(0x45606e,side*(r-.23),3.8,.07,2.23,.09,0);
+    if(portal)box(0xffca57,side*(r-.27),2.84,.16,4.95,.42,0);
    }
    box(0xffda67,side*(r-.26),.78,.06,.17,.23,0);
   }
   if(covered){
    box(0x535e68,0,5.69,w+.36,.46);
    box(0x384451,0,5.41,.64,.15);
-   if(i%5===0)box(0x677887,0,5.24,w,.23,.28);
+   if(i%5===0||portal)box(0x677887,0,5.18,w,.23,.28);
+   if(portal)box(0x79e5c5,0,5.01,w*.62,.12,.3);
   }else if(!tunnel&&h>3&&i%6===3){
    box(0x8d9597,0,-h/2-.24,1.45,h-.4,1.7,0);
    box(0x758389,0,-.82,w*.8,.64,1.85);
@@ -163,7 +189,7 @@ function structure(points,e,add,cuts){
  }
 }
 export function gradeScene(local,tags){
- let last,graph,area,mesh,stamp=-1;
+ let last,graph,area,mesh,stamp=-1,portals=[],anchorX=Infinity,anchorZ=Infinity;
  const cuts=openings(),material=new T.MeshBasicMaterial();
  const unit=new T.BoxGeometry(),matrix=new T.Matrix4(),color=new T.Color();
  return (scene,roads,x,z,time)=>{
@@ -171,17 +197,23 @@ export function gradeScene(local,tags){
   if(roads!==graph){graph=roads;area=attachLevels(roads,local,tags);last=null;}
   if(last!==cell||mesh?.parent!==scene){
    last=cell;mesh?.removeFromParent();mesh?.dispose();
-   const entries=[],portals=[],list=new Set();
+   const entries=[],list=new Set();portals=[];anchorX=Infinity;
    for(let a=col-2;a<=col+2;a++)for(let b=row-2;b<=row+2;b++)
     for(const e of area.cells.get(a*10000+b)||[])list.add(e);
-   for(const e of list)structure(area.points,e,(...args)=>entries.push(args),portals);
-   portals.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));cuts.set(portals);
+   for(const e of list)structure(area.exact,e,(...args)=>entries.push(args),portals);
+
    mesh=new T.InstancedMesh(unit,material,entries.length);
    for(const [i,[c,a,h,b,w,height,l,dx,dz,g]] of entries.entries()){
     matrix.set(-dz*w,0,-dx*l,a,0,height,-g*l,h,dx*w,0,-dz*l,b,0,0,0,1);
     mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.setHex(c));
    }
    mesh.name='교량 및 지하차도';scene.add(mesh);stamp=-1;
+  }
+  // Reselect the nearest cuts as the car moves within a dense interchange.
+  if(Math.hypot(anchorX-x,anchorZ-z)>12){
+   anchorX=x;anchorZ=z;
+   const gap=p=>Math.max(0,Math.hypot(p.x-x,p.z-z)-p.l);
+   portals.sort((a,b)=>gap(a)-gap(b));cuts.set(portals);
   }
   if(time-stamp>.4||stamp<0){scene.traverse(cuts.patch);stamp=time;}
  };

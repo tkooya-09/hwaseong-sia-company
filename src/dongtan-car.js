@@ -86,9 +86,34 @@ export class DongtanCar extends MapDriver {
     this.turnHint=side<0?'전방 250m 내 좌회전 진입로 없음':'전방 250m 내 우회전 진입로 없음';
   }
   prepareHistory(){
+    if(this.historyRoads&&this.historyRoads!==this.roads){
+      this.visits=new Map();this.visitedNodes=new Set();this.tourNodes=null;this.trace=[];
+    }
+    this.historyRoads=this.roads;
     this.visits??=new Map();
     this.visitedNodes??=new Set();
     if(!this.tourNodes){
+      if(this.continuousTour){
+        this.tourNodes=this.roads.points.map((_,i)=>i);
+        this.overlaps=new Map();
+        // Prune one-way chains ending at a clipped boundary, working backwards
+        // to the last junction where a legal alternative is still possible.
+        const exits=new Uint32Array(this.roads.points.length),incoming=new Map(),queue=[];
+        for(const e of this.roads.edges){
+          if(!this.inTourArea(e))continue;
+          if(e.forward)exits[e.a]++;
+          if(e.backward)exits[e.b]++;
+          if(e.forward===e.backward)continue;
+          const from=e.forward?e.a:e.b,to=e.forward?e.b:e.a;
+          if(!incoming.has(to))incoming.set(to,[]);
+          incoming.get(to).push(from);
+        }
+        for(const node of incoming.keys())if(!exits[node])queue.push(node);
+        for(let i=0;i<queue.length;i++)
+          for(const from of incoming.get(queue[i])||[])if(!--exits[from])queue.push(from);
+        this.returnable=exits;
+        return;
+      }
       this.overlaps=overlappingEdges(this.roads);
       this.tourBlocks=this.roads.points.map(([lng,lat])=>Math.floor((lng-127.097)*88600/440)+','+Math.floor((37.2-lat)*111195/440));
       const coordinates=new Map();
@@ -105,6 +130,10 @@ export class DongtanCar extends MapDriver {
     this.prepareHistory();
     const {edge}=this.position;
     this.touring=true;
+    if(this.continuousTour){
+      if(!this.inTourArea(edge)){this.touring=false;return false;}
+      this.blocked=false;this.markTourEdge(edge);return true;
+    }
     if(!this.inTourArea(edge)||this.visitedNodes.has(this.tourNodes[edge.a])||this.visitedNodes.has(this.tourNodes[edge.b])||this.usedPavement(edge))return this.newTourStart();
     this.markTourEdge(edge);
     return true;
@@ -148,6 +177,18 @@ export class DongtanCar extends MapDriver {
     return true;
   }
   tourExit(exits,heading){
+    if(this.continuousTour){
+      // Follow legal connections. Prefer roads we have not used, then the least
+      // visited through road. Avoid one-way sinks if another exit is available.
+      const legal=exits.filter(o=>this.inTourArea(o.edge));
+      const safe=legal.filter(o=>this.returnable[o.next]);
+      const valid=safe.length?safe:legal;
+      const through=valid.filter(o=>this.roads.outgoing[o.next].some(n=>n.edge!==o.edge&&this.inTourArea(n.edge)));
+      const choices=through.length?through:valid;
+      const cost=o=>(this.visits.get(o.edge)||0)*2+Number(this.visitedNodes.has(o.next));
+      const min=Math.min(...choices.map(cost));
+      return super.choose(choices.filter(o=>cost(o)===min),heading);
+    }
     const fresh=exits.filter(option=>this.inTourArea(option.edge)&&!this.visitedNodes.has(this.tourNodes[option.next])&&!this.usedPavement(option.edge));
     if(fresh.length<2)return fresh[0]||null;
     const onward=fresh.filter(option=>this.roads.outgoing[option.next].some(
@@ -285,9 +326,9 @@ export class DongtanCar extends MapDriver {
       this.prepareHistory();this.markTourEdge(edge);this.lastRecordedEdge=edge;
     };
     super.drive(dt,[stop?0:steer,throttle?1:0],boost||selected>320,0,stop,
-      {returnAtDeadEnd:!this.reverse&&!this.touring,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:this.destinationDrive&&departure>=450?12:3)*dt)),
+      {returnAtDeadEnd:!this.reverse&&(!this.touring||this.continuousTour),speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:this.destinationDrive&&departure>=450?12:3)*dt)),
        onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:!steerAccelerates&&!throttle?-2.8:this.destinationDrive?Math.min(14,2.6+Math.max(0,departure-160)*.032):boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
-    if(this.touring&&this.blocked){this.newTourStart();return;}
+    if(this.touring&&this.blocked){if(!this.continuousTour)this.newTourStart();return;}
     const current=this.position.edge;
 
     if(current!==edge)this.lastCorner=this.corner(edge,oldSign,current,this.sign);
@@ -295,7 +336,7 @@ export class DongtanCar extends MapDriver {
     const pose=!this.reverse&&this.bendPose(current,steer);
     const body=pose?pose.heading:current.heading+(this.sign<0?Math.PI:0)+(this.reverse?Math.PI:0);
     const travel=this.distance-before;
-    const maxOffset=Math.max(0,(current.width||6)/2-1.25);
+    const maxOffset=Math.max(0,(current.deckWidth||current.width||6)/2-(current.level?1.52:1.25));
     const previous=this.offset;
     this.offset=Math.max(-maxOffset,Math.min(maxOffset,previous+steer*travel*.45*(this.reverse?-1:1)));
     if(!steer&&!this.reverse&&current.driveLines){
@@ -304,6 +345,7 @@ export class DongtanCar extends MapDriver {
       const change=Math.min(travel*.32,dt*(avoid?Math.max(2.6,this.speed*.054):2.6));
       this.offset+=Math.max(-change,Math.min(change,target-this.offset));
     }
+    if(current.level)this.offset=Math.max(-maxOffset,Math.min(maxOffset,this.offset));
     const lateral=this.offset-previous;
     const aim=travel>.00001?Math.atan2(lateral*(this.reverse?-1:1),travel):0;
     this.steer+=(aim-this.steer)*(1-Math.exp(-dt*10));

@@ -3,11 +3,11 @@ import {openView as showOffice} from './sight-view.js?v=campus2';
 import {finish,carLight} from './surface-light.js';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
-import {gradeScene,levelIndex,elevation,slope} from './road-levels.js';
+import {gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=grade4';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=pass1';
+import {cityTraffic} from './city-traffic.js?v=grade4';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -28,16 +28,16 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=light1';
+import {loadRegion,regionalScene} from './regional-drive.js?v=grade4';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=pass1';
+import {DongtanCar} from './dongtan-car.js?v=grade4';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=ride2';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=west3d2';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=grade4';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -1012,7 +1012,7 @@ async function start(){
   }
   const westTraffic=stationTraffic(lightGroup,roads,points,{signals},null,origin);
   updateTraffic=(time,car)=>Math.abs(car.point[0]-spawn[0])<.012&&Math.abs(car.point[1]-spawn[1])<.01?westTraffic(time,car):eastTraffic(time,car);
-  $('tour').disabled=true;
+  $('tour').disabled=false;
   $('next-block').disabled=true;
  }
  let clock=0;
@@ -1193,8 +1193,10 @@ async function start(){
   if(on)brakeToStop=false;
   if(!on&&cruise)driver.requestTurn(0);
   cruise=on;quick.setAttribute('aria-pressed',String(on));quick.textContent=on?'Ⅱ 해제':'▶ 자동';$('cruise').setAttribute('aria-pressed',String(on));$('cruise').textContent=on?'정속 해제':'정속 주행';}
+ driver.continuousTour=true;
  const tourKey=(byeongjeom?'byeongjeom':'dongtan')+'-fresh-nodes-v1-'+network.points.length+'-'+network.edges.length;
  function mergeTourHistory(value){
+  if(driver.roads.regional)return;
   const ids=JSON.parse(value||'[]');
   if(!Array.isArray(ids))return;
   driver.visitedNodes??=new Set();
@@ -1203,6 +1205,7 @@ async function start(){
  try{mergeTourHistory(localStorage.getItem(tourKey));}catch{}
  let savedCount=driver.visitedNodes?.size||0,nextSave=0;
  function saveTour(){
+  if(driver.roads.regional)return;
   if(!driver.visitedNodes||driver.visitedNodes.size===savedCount)return;
   try{mergeTourHistory(localStorage.getItem(tourKey));localStorage.setItem(tourKey,JSON.stringify([...driver.visitedNodes]));savedCount=driver.visitedNodes.size;}catch{}
  }
@@ -1346,14 +1349,14 @@ async function start(){
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
   drawHalls(activeScene,focusX,focusZ);
   drawLake(activeScene,focusX,focusZ,clock,night);
-  drawGrades(activeScene,driver.roads,x,z,clock);
+  drawGrades(activeScene,driver.roads,focusX,focusZ,clock);
   const surface=elevation(driver.position.edge,driver.position.t);
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
   if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,dt,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
-  lightCar(activeScene,night||race?.weather==='tunnel'||race?.weather==='rain',held('brake')||waiting||(held('s')&&!driver.reverse));
+  lightCar(activeScene,night||surface< -2||race?.weather==='tunnel'||race?.weather==='rain',held('brake')||waiting||(held('s')&&!driver.reverse));
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
