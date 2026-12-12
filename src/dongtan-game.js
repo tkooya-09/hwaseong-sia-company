@@ -16,7 +16,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=region1';
+import {regionalScene} from './regional-drive.js?v=civic1';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -25,7 +25,7 @@ import {DongtanCar} from './dongtan-car.js?v=place1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=region1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=civic1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -431,7 +431,7 @@ function city(scene,data,texture){
    signs.push({front:[entry[0],entry[2],end[0],end[2]],h,name:'2층  역전당구장',ring,directory:true});
   }
   const named=!!name&&kind!=='apartments';
-  if(!apartment&&!data.buildings[i].streetShops?.length&&named&&front&&longest>6)signs.push({front,h,name,ring});
+  if(!apartment&&!data.buildings[i].streetShops?.length&&named&&front&&longest>6)signs.push({front,h,name:name==='동탄 중앙 어울림센터'?'동탄4동 행정복지센터':name,ring});
   {const res=buildingSigns(data.buildings[i],i,e=>placeGeneric(generic,e),signBudget,{hasApartmentSign:!!apartment,named});signBudget-=res.count;
    if(res.cross){const [cx,cz]=res.cross,red=new T.Color('#d7372f');prism(crosses,red,cx,h,cz,.32,6.2,.32);prism(crosses,red,cx,h+3.9,cz,2.3,.32,.32);}}
  }

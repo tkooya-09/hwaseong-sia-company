@@ -1,6 +1,7 @@
+import {civic,civicLabel} from './civic-places.js';
 import {officeRoute,nearStart} from './office-start.js';
-import {driveInset} from './drive-inset.js?v=place1';
-import {sightPicker} from './sight-picker.js?v=region1';
+import {driveInset} from './drive-inset.js?v=civic1';
+import {sightPicker} from './sight-picker.js?v=civic1';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -129,7 +130,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();
    try{
-    regionPromise??=import('./regional-drive.js?v=region1').then(m=>m.loadRegion(local));
+    regionPromise??=import('./regional-drive.js?v=civic1').then(m=>m.loadRegion(local));
     const roads=await regionPromise;
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);
@@ -173,11 +174,12 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  const gz=url=>fetch(url).then(r=>{if(!r.ok)throw Error(url);return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();});
  function loadIndex(){
   return placeIndex??=Promise.all([gz('./data/retail/'+region+'-addresses.json.gz'),gz('./data/retail/'+region+'-names.json.gz').catch(()=>null)])
-   .then(([addresses,catalog])=>buildPlaceIndex(data,addresses,catalog,data.hwaseongRing));
+   .then(([addresses,catalog])=>buildPlaceIndex({...data,destinations:[...civic.map(s=>[s.name,s.point]),...(data.destinations||[])]},addresses,catalog,data.hwaseongRing));
  }
  function use({label,detail,coords}){
   const name=detail&&!label.includes(detail)?label+' · '+detail:label;
-  let i=destinations.findIndex(d=>d[0]===name);
+  const office=civic.find(s=>s.name.replaceAll(' ','')===label.replaceAll(' ',''));
+  let i=office?destinations.findIndex(d=>d[1]===office.point):destinations.findIndex(d=>d[0]===name);
   if(i<0){i=destinations.length;destinations.push([name,coords]);select.add(new Option(name,i));}
   select.value=String(i);select.dispatchEvent(new Event('change'));input.value=label;results.hidden=true;
  }
@@ -312,14 +314,14 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    if(boxes.some(([a,b,r])=>Math.abs(lx-a)<r+half+6&&Math.abs(v-b)<17))continue;
    labels.add(label);boxes.push([lx,v,half]);ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(label,lx,v,w-12);ctx.fillStyle='#474943';ctx.fillText(label,lx,v,w-12);
   }
-  for(const sight of trips.local.values()){
+  for(const sight of [...trips.local.values(),...civic]){
    const [px,pz]=local(sight.point),dx=px-x,dz=pz-z;
    const u=ax+scale*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),v=ay+scale*(-Math.sin(yaw)*dx+Math.cos(yaw)*dz);
    if(u<4||u>w-4||v<18||v>h-6)continue;
    ctx.fillStyle='#116655';ctx.beginPath();ctx.arc(u,v,6,0,Math.PI*2);ctx.fill();
    ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke();ctx.font='bold 12px system-ui';ctx.textAlign='center';
    const tx=Math.min(w-55,Math.max(55,u));
-   ctx.strokeText(sight.name,tx,v-10);ctx.fillText(sight.name,tx,v-10);
+   const text=civicLabel(sight);ctx.strokeText(text,tx,v-10);ctx.fillText(text,tx,v-10);
   }
   // Point symbols keep adjacent station exits distinct on the heading-up map.
   for(const [label,px,pz] of (places?[]:[...stops,...exits])){

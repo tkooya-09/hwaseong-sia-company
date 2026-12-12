@@ -32,3 +32,21 @@ for(let i=0;i<16;i++){
 }
 assert.equal(count,109965);
 assert.equal(signs,849);
+import {civic,civicBuilding} from '../src/civic-places.js';
+const city=JSON.parse(gunzipSync(readFileSync('data/dongtan-game.gz')));
+for(const s of civic){
+ const car=new DongtanCar([127.096186,37.19678],null,roads);
+ const goal=roads.nearest(s.point,125,roads.reachableFrom(car.position));
+ assert(goal,s.name);
+ if(s.building)assert.equal(civicBuilding(city.buildings[s.building][0])?.id,s.id);
+ car.target=officeRoute(roads,car,goal);
+ assert(car.target?.length,s.name);
+ car.destinationDrive=true;car.officeDeparture=0;car.tripLimitKmh=400;
+ const distance=car.target.reduce((d,l,i)=>d+l.edge.length*Math.abs(l.end-(i===0&&l.edge===car.position.edge?car.position.t:l.sign>0?0:1)),0);
+ for(let i=0;car.target&&i<10000;i++){
+  car.signalGap=Math.max(0,distance-car.distance)+.001;
+  car.pedals(.1,0,false,false,false,false,false);
+ }
+ assert(!car.target&&car.speed===0&&Math.abs(car.distance-distance)<.2,s.name);
+ console.log(s.name,'PASS');
+}

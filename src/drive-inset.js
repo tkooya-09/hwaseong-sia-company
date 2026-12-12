@@ -1,3 +1,4 @@
+import {civic,civicLabel} from './civic-places.js';
 import {towns} from './drive-places.js';
 import {sights} from './sights.js';
 // Heading-up mobile map. The larger pannable map keeps its own position and zoom.
@@ -10,7 +11,7 @@ export function driveInset(follow,local){
  const ctx=canvas.getContext('2d');
  const bar=document.createElement('span'),area=document.createElement('span'),road=document.createElement('small');
  bar.className='map-place';bar.append(area,road);
- const landmarks=[['동탄구청',-25,308],['동탄역',0,0],...sights.map(s=>[s.name,...local(s.point)])];
+ const landmarks=[...civic.map(s=>[civicLabel(s),...local(s.point)]),['동탄역',0,0],...sights.map(s=>[s.name,...local(s.point)])];
  button.append(canvas,bar);document.body.append(button);
  button.onclick=()=>{follow();document.getElementById('pocketMap').click();};
  return (items,line,x,z,heading,speed,street)=>{

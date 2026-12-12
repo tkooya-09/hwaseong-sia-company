@@ -36,5 +36,13 @@ for(const opt of Array.from(area.options).slice(1)){
  assert(document.getElementById("sight-hud").textContent.includes(opt.textContent));
 }
 assert.equal(count,30);
+const offices=document.getElementById("civic-drive");
+assert.equal(offices.options.length,15);
+for(const opt of Array.from(offices.options).slice(1)){
+ offices.value=opt.value;offices.dispatchEvent(new Event("change"));
+ assert.equal(select.value,opt.value);assert.equal(picker.wide(+select.value),"ride");
+ picker.arrive(+select.value);assert(document.getElementById("sight-hud").textContent.includes(opt.textContent));
+}
+assert.equal(count,44);
 await win.happyDOM.close();
 console.log('PASS: quick picker, 12 destinations, no visit credit for selection');

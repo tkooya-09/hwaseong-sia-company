@@ -1,3 +1,4 @@
+import {civicBuilding} from './civic-places.js';
 // OSM road and storefront records and projected residential geometry.
 // See data/region/README.md for sources and reconstruction limits.
 import * as T from './game/three.module.js';
@@ -40,8 +41,10 @@ function building([x,z,type,floors,front,shops,...delta]){
  for(let i=0;i<delta.length;i+=2){
   x+=delta[i];z+=delta[i+1];ring.push([x/4,z/4]);
  }
+ const office=civicBuilding(ring);
+ if(office){type=4;floors=office.floors||Math.max(3,floors);shops=null;}
  const h=Math.max(shops?4.4:type===2?6:3.6,floors*3.12+.52);
- const row=[ring,h,0,[shops&&type!==3?'retail':kind[type],'']];
+ const row=[ring,h,0,[shops&&type!==3?'retail':office?'office':kind[type],office?.name||'']];
  if(type===3||type===4||shops){
   row[5]=type===3?'tower':'glass';
   const windows=row[6]=new Map();

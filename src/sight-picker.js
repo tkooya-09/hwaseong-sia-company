@@ -1,3 +1,4 @@
+import {civic} from './civic-places.js';
 import {westernDistricts} from './western-drive.js';
 import {PLACES} from './twin-data.js';
 import {nearStart} from './office-start.js';
@@ -9,11 +10,12 @@ export function sightPicker({driver,select,destinations,district}){
  dialog.id='sights';dialog.setAttribute('aria-labelledby','sight-title');
  dialog.innerHTML=`<div class="sight-head"><div><strong id="sight-title">화성 여행</strong><span id="stamp-count"></span></div><button aria-label="관광지 닫기">닫기</button></div>
  <button type="button" id="jebu-drive" style="display:block;width:100%;background:#116655;color:white;text-align:center;padding:13px;border-radius:12px;font-weight:700;margin:8px 0"></button>
- <select id="area-drive" aria-label="효행구·만세구 목적지 선택 후 자동 출발" style="width:100%;min-height:44px;border:1px solid #89aea6;border-radius:12px;padding:8px;color:#16443d;background:#f3faf7;font-size:16px"><option value="">효행구·만세구 선택 후 바로 출발</option></select>
- <div class="sight-tabs"></div><p>출발을 누르면 현재 위치에서 관광지 인근까지 자동으로 달려요. 지역을 선택하면 차량 시점으로 이어서 달려요.</p><p><label><input id="wide-map" type="checkbox"> 광역 코스는 전체 지도로 보기</label></p>
+ <select id="civic-drive" aria-label="공공기관 선택 후 자동 출발" style="margin-bottom:6px;width:100%;min-height:44px;border:1px solid #89aea6;border-radius:12px;padding:8px;color:#16443d;background:#f3faf7;font-size:16px"><option value="">시청 · AI혁신센터 · 동탄1~9동</option></select>
+ <select id="area-drive" aria-label="효행구·만세구 목적지 선택 후 자동 출발" style="margin-bottom:8px;width:100%;min-height:44px;border:1px solid #89aea6;border-radius:12px;padding:8px;color:#16443d;background:#f3faf7;font-size:16px"><option value="">효행구·만세구 선택 후 바로 출발</option></select>
+ <div class="sight-tabs"></div><p>출발을 누르면 현재 위치에서 관광지 인근까지 자동으로 달려요. 공공기관이나 지역을 선택하면 차량 시점으로 이어서 달려요.</p><p><label><input id="wide-map" type="checkbox"> 광역 코스는 전체 지도로 보기</label></p>
  <div class="sight-list"></div><a target="_blank" rel="noopener" href="https://www.hscity.go.kr/www/intro/trstMap.jsp">화성시 공식 여행 안내 ↗</a>`;
  document.body.append(dialog);
- const open=document.createElement('button');open.type='button';open.id='sight-open';open.textContent='화성 관광지  12곳  ›';select.before(open);
+ const open=document.createElement('button');open.type='button';open.id='sight-open';open.textContent='관광지 · 공공기관  ›';select.before(open);
  const list=dialog.querySelector('.sight-list'),tabs=dialog.querySelector('.sight-tabs');
  const local=new Map();
  const group=document.createElement('optgroup');group.label='화성 관광지';
@@ -23,7 +25,15 @@ export function sightPicker({driver,select,destinations,district}){
  }
  select.insertBefore(group,select.options[1]||null);select.value='';
  const areas=new Map(),area=dialog.querySelector('#area-drive');
+ const offices=dialog.querySelector('#civic-drive');
+ for(const place of civic){
+  const i=destinations.length;areas.set(i,place);destinations.push([place.name,place.point]);
+  select.append(new Option(place.name,i));offices.append(new Option(place.name,i));
+ }
+ offices.onchange=()=>{const place=areas.get(+offices.value);offices.value='';launch(place);};
  for(const [id,name] of westernDistricts.flatMap(d=>d.places)){
+  const existing=[...areas].find(([,s])=>s.id===id);
+  if(existing){area.append(new Option(existing[1].name,existing[0]));continue;}
   const point=PLACES.find(p=>p.id===id).center,i=destinations.length;
   areas.set(i,{id,name,point});destinations.push([name,point]);
   const option=new Option(name,i);option.hidden=true;select.append(option);

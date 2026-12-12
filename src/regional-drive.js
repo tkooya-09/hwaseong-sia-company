@@ -1,4 +1,4 @@
-import {districtDetail,streetProfile,applyProfile} from './district-streets.js';
+import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=civic1';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 
