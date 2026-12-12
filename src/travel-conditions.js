@@ -1,3 +1,4 @@
+import {weatherFeed} from './live-weather.js?v=live7';
 import * as T from './game/three.module.js';
 import {precipitation} from './race-weather.js?v=sky6';
 import {roadWeather} from './surface-light.js?v=sky6';
@@ -26,31 +27,43 @@ export function travelConditions(scene,sun,skyLight,renderer,driver){
  const pad=n=>String(n).padStart(2,'0');
  for(let i=0;i<24;i++)hour.add(new Option(pad(i)+'시'+(i===7||i===8?' · 출근':i===17||i===18?' · 퇴근':''),i));
  hour.value=/^(?:[01]?\d|2[0-3])$/.test(query.get('hour'))?String(+query.get('hour')):'auto';
- if(['rain','snow'].includes(query.get('weather')))weather.value=query.get('weather');
- let current,mode,autoHour,lastNight;
+ if(['clear','rain','snow'].includes(query.get('weather')))weather.value=query.get('weather');
+ let current,mode,autoHour,lastNight,reading=null;
+ const info=get('weather-info'),status=get('weather-state');
+ const feed=weatherFeed(driver,(value,detail)=>{
+  reading=value;status.textContent=detail;sync();
+ });
  function sync(){
   autoHour=Math.floor(Date.now()/3600000+9)%24;
   const h=hour.value==='auto'?autoHour:+hour.value;
-  mode=weather.value;current=profile(h,mode);
+  const auto=weather.value==='auto';
+  info.hidden=!auto;
+  mode=auto?(reading?.mode||'clear'):weather.value;
+  driver.rainHeavy=auto&&reading?.amount>=.6;
+  current=profile(h,mode);
   driver.conditions=current;
   roadWeather.value=mode==='rain'?1:mode==='snow'?2:0;
   for(const g of Object.values(groups))g.visible=false;
   get('volume').textContent=pad(h)+'시 · 지점당 평균 '+current.volume.toLocaleString('ko-KR')+'대/시간';
-  button.textContent=weather.selectedOptions[0].text+' · '+pad(h)+'시';
+  button.textContent=(auto?'자동 '+(reading?.text||'날씨'):weather.selectedOptions[0].text)+' · '+pad(h)+'시';
   lastNight=null;
  }
  button.onclick=()=>dialog.showModal();
- weather.onchange=hour.onchange=sync;
- sync();
+ hour.onchange=sync;
+ weather.onchange=()=>{
+  reading=null;status.textContent='게임 위치 날씨 조회 중';
+  sync();feed(weather.value==='auto');
+ };
+ weather.onchange();
  return (active,night,overview,x,z,surface,t)=>{
   if(hour.value==='auto'&&autoHour!==Math.floor(Date.now()/3600000+9)%24)sync();
-  const snow=mode==='snow',wet=mode!=='clear';
+  const snow=mode==='snow',wet=snow||mode==='rain',overcast=mode!=='clear';
   if(lastNight!==night){
    lastNight=night;
-   scene.background=wet?clouds.set(night?(snow?'#27374e':'#152438'):(snow?'#cddbe5':'#829aae')):sky;
-   scene.fog.color.set(night?'#253448':wet?clouds:'#c2cfda');
-   scene.fog.density=wet?(snow?.007:.0048):night?.00078:normalFog;
-   sun.intensity=night?.32:wet?(snow?1.38:.91):2.42;
+   scene.background=overcast?clouds.set(night?(snow?'#27374e':'#152438'):(snow?'#cddbe5':'#829aae')):sky;
+   scene.fog.color.set(night?'#253448':overcast?clouds:'#c2cfda');
+   scene.fog.density=mode==='fog'?.011:wet?(snow?.007:.0048):night?.00078:normalFog;
+   sun.intensity=night?.32:overcast?(snow?1.38:.91):2.42;
    skyLight.intensity=night?.55:wet?1.28:1.22;
    renderer.toneMappingExposure=night?1.14:1.27;
   }

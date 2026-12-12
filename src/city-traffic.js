@@ -3,7 +3,7 @@ import * as T from './game/three.module.js';
 import {phase} from './station-traffic.js?v=ride2';
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const heading=(e,s)=>e.heading+(s<0?Math.PI:0);
-const length=v=>v.bus?10.4:4.45;
+const length=v=>v.bus?10.4:v.bike?2.08:4.45;
 const wide=(e,bus)=>e.width>=(bus?7:5.7)&&e.length>.25;
 const key=(x,z)=>x*10000+z;
 const colors=[0xe9ebee,0x314a66,0x91999f,0xe1b34a,0x633842,0x22262e];
@@ -128,7 +128,8 @@ export function streetFlow(net,local){
   for(const o of options){
    if(fleet.length>=(conditions?.capacity??23))break;
    const bus=o.busOK&&buses<3&&(buses===0||serial%7===0);
-   const v={...o,bus,h:heading(o.e,o.s),side:0,speed:bus?8:10,limit:bus?10:11+serial%5,color:colors[serial%colors.length]};
+   const bike=!bus&&serial%6===2,taxi=!bus&&!bike&&serial%5===1;
+   const v={...o,bus,bike,taxi,h:heading(o.e,o.s),side:0,speed:bus?8:10,limit:bus?10:11+serial%5,color:colors[serial%colors.length]};
    if(nearJunction(v)||fleet.some(p=>p.e===v.e&&p.s===v.s&&p.speed<2))continue;
    pose(v,0);
    if(fleet.some(p=>Math.hypot(v.x-p.x,v.z-p.z)<(bus||p.bus?20:14)))continue;
@@ -249,7 +250,7 @@ export function cityTraffic(local){
  }
  shell.computeVertexNormals();
  const hull=new T.InstancedMesh(shell,bodies.material,36);
- const lamps=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),200);
+ const lamps=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),224);
  const group=new T.Group();group.name='화성 시내 교통';
  const root=new T.Object3D(),piece=new T.Object3D(),matrix=new T.Matrix4(),color=new T.Color();
  for(const m of [bodies,tires,hull,lamps]){m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;group.add(m);}
@@ -270,7 +271,30 @@ export function cityTraffic(local){
    if(Math.abs(a*Math.cos(h)+b*Math.sin(h))<(v.bus?2.45:2.12)&&Math.abs(a*Math.sin(h)-b*Math.cos(h))<(v.bus?16:12))continue;
    const t=v.s>0?v.d/v.e.length:1-v.d/v.e.length;
    root.position.set(v.x,.21+elevation(v.e,t),v.z);root.rotation.set(slope(v.e,t,v.s),-v.h,0,'YXZ');root.updateMatrix();
-   const glass=0x203944,paint=v.bus?0x167caa:v.color,half=length(v)/2,w=v.bus?1.19:.9;
+   const glass=0x203944,paint=v.bus?0x167caa:v.taxi?0xf1a72b:v.color,half=length(v)/2,w=v.bus?1.19:.9;
+   if(v.bike){
+    // Compact scooter, rear carrier, front fairing and seated rider.
+    for(const end of [-1,1]){
+     part(0x192028,0,.32,end*.72,.31,.16,.31,0,true);
+     part(0x9eabb5,0,.32,end*.72,.17,.18,.17,0,true);
+     part(0x5d6771,end*.21,.54,-.63,.055,.65,.06,.27);
+     part(0x27344a,end*.205,.72,-.09,.135,.19,.52,.24);
+     part(0x26324a,end*.205,.51,-.25,.14,.4,.15,-.12);
+     part(0x222933,end*.205,.29,-.29,.16,.12,.29);
+     part(0x227886,end*.255,1.18,-.32,.13,.15,.55,-.32);
+    }
+    part(0xd84434,0,.52,.1,.45,.31,1.25);
+    part(0x202933,0,.81,.17,.47,.19,.87);
+    part(0xd84434,0,.84,-.68,.46,.57,.25,.22);
+    part(0x303c43,0,1.1,-.57,.84,.08,.09);
+    part(0x227886,0,1.13,-.06,.45,.62,.3,-.2);
+    part(0xffcd45,0,1.61,-.16,.395,.42,.43,0,false,hull);
+    part(0x152334,0,1.63,-.36,.35,.17,.08);
+    part(0x374554,0,1,.69,.56,.48,.54);
+    part(0xfffae2,0,.92,-.83,.26,.14,.09,0,false,lamps);
+    part(0xff342a,0,.67,.98,.28,.1,.07,0,false,lamps);
+    continue;
+   }
    if(v.bus){
     part(0xf3f6ef,0,1.67,0,2.38,2.81,10.4);
     part(paint,0,.85,0,2.41,1.17,10.43);
@@ -302,6 +326,14 @@ export function cityTraffic(local){
     part(0x1b2227,0,.59,-2.24,1,.27,.04);
     part(0x182128,0,.36,0,1.81,.15,4.47);
     part(0x141e23,0,1.28,.06,1.69,.55,.11);
+   }
+   if(v.taxi){
+    part(0x253445,0,1.645,0,.76,.09,.33);
+    part(0xf6fbff,0,1.77,0,.66,.21,.25,0,false,lamps);
+    for(const k of [-1,1]){
+     part(0x184665,k*.917,.81,.22,.036,.125,2.64);
+     for(let j=0;j<4;j++)part(0xffffff,k*.94,.81,.2+j*.27,.035,.12,.14);
+    }
    }
    const braking=v.speed<.2||clock<v.brakeUntil;
    if(braking)part(0xff3928,0,v.bus?2.98:1.5,v.bus?5.25:1.36,.66,.065,.05,0,false,lamps);

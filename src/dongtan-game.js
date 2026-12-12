@@ -1,6 +1,7 @@
 import {halls,buildHall} from './hall-models.js?v=civic3';
 import {openView as showOffice} from './sight-view.js?v=campus2';
-import {travelConditions} from './travel-conditions.js?v=sky6';
+import {windshield as createWindshield} from './windshield.js?v=live7';
+import {travelConditions} from './travel-conditions.js?v=live7';
 import {finish,carLight} from './surface-light.js?v=sky6';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
@@ -8,7 +9,7 @@ import {gradeScene,levelIndex,elevation,slope,headlights} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=sky6';
+import {cityTraffic} from './city-traffic.js?v=live7';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -37,7 +38,7 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=sky6';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=dusk5';
+import {stationTraffic} from './station-traffic.js?v=live7';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=grade4';
 
 const $=id=>document.getElementById(id);
@@ -1269,6 +1270,7 @@ async function start(){
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
  const race=racing?(await import('./race-ui.js?v=wheel2')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
+ const wipe=createWindshield();
  const climate=race?null:travelConditions(scene,sun,skyLight,renderer,driver);
  $('conditions-open').hidden=!!race;
  if(race?.weather==='night'||(!race&&new URLSearchParams(location.search).get('night')==='1'))$('night').click();
@@ -1369,7 +1371,8 @@ async function start(){
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
   const wet=climate?.(activeScene,night,overview,x,z,surface,t*.001);
-  lightCar(activeScene,wet||headlights(night,surface,race?.weather),held('brake')||waiting||(held('s')&&!driver.reverse));
+  const rain=(race?.weather??driver.conditions?.weather)==='rain';
+  lightCar(activeScene,wet||driver.conditions?.weather==='fog'||headlights(night,surface,race?.weather),held('brake')||waiting||(held('s')&&!driver.reverse));
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
@@ -1412,6 +1415,7 @@ async function start(){
    cameraGoal.set(-42464,23,3884);lookGoal.set(-42499,1,4005);
   }
   const panoLocation=syncRoadview.comparePosition?.();
+  wipe(rain&&cockpit&&surface> -6.15&&!panoLocation&&!document.body.classList.contains('kakao-drive'),t*.001,driver.speed,driver.rainHeavy);
   if(cockpit&&panoLocation){
    const [photoX,photoZ]=local(panoLocation);
    lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;

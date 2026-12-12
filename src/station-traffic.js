@@ -1,3 +1,4 @@
+import {crossingPeople} from './crossing-people.js?v=live7';
 import * as T from './game/three.module.js';
 
 // Alternating axes with a clearance interval. Timings are for the game.
@@ -32,7 +33,7 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
   }
   if(best!==null)nodes.add(best);
  }
- const lights=[],drawings=new Map();
+ const sites=[],lights=[],drawings=new Map();
  function shape(name,geometry,color,x,y,z,yaw=0,sx=1){
   if(!drawings.has(name))drawings.set(name,{geometry:geometry(),color,matrices:[]});
   const obj=new T.Object3D();obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.x=sx;obj.updateMatrix();
@@ -61,14 +62,17 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    shape('line',line,0xfaf5e2,x-dx*setback-dz*offset,.214,z-dz*setback+dx*offset,-h,span);
    if(width>=7&&edge.length>18){
     // White crossing bars on the junction side of the stop line.
-    const n=Math.floor(span/.85);
+    const n=Math.floor(width*.94/.85);
     for(let j=0;j<n;j++){
-     const side=offset+(j-(n-1)/2)*.85;
+     const side=(j-(n-1)/2)*.85;
      shape('crosswalk',()=>new T.BoxGeometry(.43,.018,2.45),0xf2eee2,x-dx*(setback-2.3)-dz*side,.214,z-dz*(setback-2.3)+dx*side,-h);
     }
    }
    const axis=Math.abs(dx)>Math.abs(dz)?1:0;
    const rule={axis,setback:Math.min(edge.length-.01,setback+2.3),offset:node===startNode?0:node%13};
+   if(width>=7&&width<=16&&edge.length>18){
+    sites.push({x:x-dx*(setback-2.3),z:z-dz*(setback-2.3),dx,dz,width,node,rule,edge});
+   }
    if(!signals.has(edge))signals.set(edge,new Map());
    signals.get(edge).set(sign,rule);
    edge.signalRules=signals.get(edge);
@@ -106,8 +110,10 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    }
   }
  }
+ const people=crossingPeople(scene,sites);
  let tick=-1;
  return (seconds,driver)=>{
+  people(seconds,driver.point);
   if(tick!==Math.floor(seconds)){
    tick=Math.floor(seconds);
    lights.forEach(({color,rule},i)=>bulbs.setColorAt(i,phase(tick+rule.offset,rule.axis)===color?colors[color]:colors.off));
