@@ -1,3 +1,4 @@
+import {buildHall,halls} from './hall-models.js?v=hall1';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=light1';
@@ -149,7 +150,7 @@ function hills(){
 }
 function base(id){
  if(scene){
-  scene.traverse(o=>{if(o.isMesh){o.material.map?.dispose();o.material.dispose();if(!o.isInstancedMesh)o.geometry.dispose();else o.dispose();}});
+  scene.traverse(o=>{if(o.isMesh){o.material.map?.dispose();o.material.dispose();if(!o.isInstancedMesh||o.userData.hall)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}});
   sun.shadow.dispose();
  }
  activeId=id;trees=[];seed=731;scene=new T.Scene();groups=new Map();anim=[];night=id==='lake';const sunset=id==='gung'||id==='jebu';
@@ -574,6 +575,18 @@ function plaza(s){
    ball('!#fff6c9',x+side*1.7,4.48,z,.51,.53,.51);
   }
  }
+ if(halls.has(s.id)){
+  const [,,,w,d,,detail]=halls.get(s.id),stadium=s.id==='manse-office';
+  const model=buildHall(s.id),scale=(stadium?54:38)/w;
+  model.scale.setScalar(scale);model.position.z=-d*scale/2;
+  scene.add(model);
+  $('p').textContent=detail+' · 외관 재현 모형';
+  if(parent===window)$('#depart').textContent='여기서 출발';
+  for(const side of [-1,1]){
+   for(let i=0;i<4;i++)tree(side*(22+i%2),3-i*5,4.8+i*.3);
+  }
+  return;
+ }
  if(!s.area&&s.id!=='stadium'){
   architecture(s,{box,line,ball,disk,roof,textSign});
   return;
@@ -644,7 +657,12 @@ function show(id){
  if(guideEntry)$('p').textContent=guideEntry.town+' · '+guideEntry.spot.name+'  /  화성의 맛 · '+tasting(guideEntry.town);
  $('#cityWalk').hidden=!s.kind&&!guideEntry&&!views[id]&&!s.gu&&!['cityhall','ai-center','stadium'].includes(id);
  $('#depart').textContent=arrival&&id===new URLSearchParams(location.search).get('id')?'차에 타기':'이곳으로 출발 ›';
- config=s.school?[49,.34,.15,5]:s.kind==='대학'?[43,.22,.12,8]:views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];reset();base(id);
+ config=s.school?[49,.34,.15,5]:s.kind==='대학'?[43,.22,.12,8]:views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];
+ if(halls.has(id)){
+  const stadium=id==='manse-office';
+  config=stadium?[59,.39,.16,3.2]:[43,.19,.15,id==='dongtan-office'?6.6:id==='cityhall'?4.5:3.8];
+ }
+ reset();base(id);
  if(publicPlaces.includes(s)){scene.fog.density=.004;plaza(s);}else if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
  if(views[id]){buildTrails(id,{box,cyl,ball});grove(scene,trees,night);meadow(scene,id,anim);}
  if(views[id])closeDetails(id,{box,ball,rock,cyl,disk,line,scene,rand,anim});
@@ -677,7 +695,7 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 function draw(){
  const d=config[0]/(.865*Math.min(cam.aspect,1.25)*zoom);
  const elevation=Math.max(pitch,(.5-.5*Math.cos(angle))*.55);
- const y=config[3],r=d*Math.cos(elevation);
+ const y=near&&activeId==='manse-office'?1.35:config[3],r=d*Math.cos(elevation);
  cam.position.set(r*Math.sin(angle),y+d*Math.sin(elevation),r*Math.cos(angle));
  cam.lookAt(0,y,0);renderer.render(scene,cam);
 }
@@ -695,6 +713,12 @@ canvas.onwheel=e=>{e.preventDefault();adjust(Math.exp(-e.deltaY*.001));};
 $('#near').onclick=()=>{
  if(near){reset();dirty=true;return;}
  near=true;setSpin(false);angle=config[2]+.22;pitch=.12;zoom=1.68;
+ if(halls.has(selector.value)){
+  angle=.06;pitch=.095;
+  const stadium=selector.value==='manse-office';
+  zoom=stadium?2.6:1.92;
+  
+ }
  if(selector.value==='lake')pitch=.16;
  $('#near').textContent='전경';dirty=true;
 };
@@ -728,5 +752,9 @@ $('#depart').onclick=()=>{
  const id=selector.value;
  if(arrival&&id===new URLSearchParams(location.search).get('id')&&parent!==window)parent.postMessage('sia-close-view',location.origin);
  else if(parent!==window)parent.postMessage({action:'drive',id},location.origin);
+ else if(halls.has(id)){
+  const route=id==='dongtan-office'?'':id==='byeongjeom-office'?'?district=byeongjeom&office=1':'?office='+id.replace('-office','');
+  location.assign('./dongtan.html'+route);
+ }
  else location.assign('./dongtan.html?go='+encodeURIComponent(id));
 };

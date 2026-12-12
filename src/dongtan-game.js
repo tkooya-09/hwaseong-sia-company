@@ -1,3 +1,5 @@
+import {halls,buildHall} from './hall-models.js?v=hall1';
+import {openView as showOffice} from './sight-view.js?v=hall1';
 import {finish,carLight} from './surface-light.js';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
@@ -10,7 +12,7 @@ import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
-import {startDetail} from './dongtan-start.js?v=light1';
+import {startDetail} from './dongtan-start.js?v=hall1';
 import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
 import {applyMappedNames,businessPanels} from './mapped-names.js';
 import {applyDistrictSurvey} from './district-survey.js';
@@ -309,6 +311,8 @@ function city(scene,data,texture){
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   const [kind,name]=detail||[];
   const civicSite=civicBuilding(ring);
+  // The old cadastral address is just outside the L-shaped Bongdam building.
+  if(halls.has(civicSite?.id)||ring.some(([x,z])=>Math.abs(x+12201)<.4&&Math.abs(z+998.25)<.4))continue;
   if(kind==='construction'){surface(flat,ring,.035,new T.Color('#a8c980'));continue;}
   const frontage=data.buildings[i][4],holes=data.buildings[i].holes||[];
   if(data.buildings[i][2])continue;
@@ -883,6 +887,18 @@ async function start(){
    office[1]=21;office[3]=['public','동탄구청 · 그린파킹파크'];
   }
  }
+ const officeMeshes=new Map();
+ function drawHalls(parent,x,z){
+  for(const [id,[east,south,yaw]] of halls){
+   let mesh=officeMeshes.get(id);
+   if(Math.hypot(east-x,south-z)>970){if(mesh?.parent)mesh.removeFromParent();continue;}
+   if(!mesh){
+    mesh=buildHall(id);mesh.position.set(east,.17,south);mesh.rotation.y=yaw;
+    officeMeshes.set(id,mesh);
+   }
+   if(mesh.parent!==parent)parent.add(mesh);
+  }
+ }
  const drawLake=lakePark();
  const levels=levelIndex(await (await fetch('./data/road-levels.json')).json());
  texture.levels=levels;
@@ -1101,6 +1117,29 @@ async function start(){
  data.hwaseongRing=hwaseongRing;
  if(westStart)data.officeOrigin={name:regionName,point:local(spawn)};
  const drawNav=initNavigation(data,navigation.names,roads,driver,local,westStart?null:imagery?.canvas,panBounds,data.destinations);
+ const hallButton=document.createElement('button');
+ hallButton.id='hall-preview';hallButton.type='button';hallButton.hidden=true;
+ document.body.append(hallButton);
+ let viewedHall=null;
+ hallButton.onclick=()=>{
+  if(!viewedHall)return;
+  const id=viewedHall;
+  showOffice({id,name:halls.get(id)[5]},place=>{
+   const item=Array.from($('destination').options).find(o=>o.text===place.name);
+   if(item){$('destination').value=item.value;$('destination').dispatchEvent(new Event('change'));}
+  },false,true);
+ };
+ function nearHall(x,z){
+  let best=335,id=null;
+  if(driver.speed<.25&&!driver.destinationDrive&&!driver.touring&&!overview&&!cruise&&!blockTrip){
+   for(const [key,[a,b]] of halls){
+    const d=Math.hypot(x-a,z-b);if(d<best){id=key;best=d;}
+   }
+  }
+  if(id===viewedHall)return;
+  viewedHall=id;hallButton.hidden=!id;
+  if(id)hallButton.textContent=halls.get(id)[5]+' 3D 보기';
+ }
  const tripSpeed=addTripSpeed($('trip-controls'),120);
  const limit=$('speed-limit');
  for(const speed of fastSpeeds){
@@ -1296,6 +1335,7 @@ async function start(){
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
+  drawHalls(activeScene,focusX,focusZ);
   drawLake(activeScene,focusX,focusZ,clock,night);
   drawGrades(activeScene,driver.roads,x,z,clock);
   const surface=elevation(driver.position.edge,driver.position.t);
@@ -1364,7 +1404,7 @@ async function start(){
   // A little wider view at speed, like real peripheral blur, only behind the car.
   const fov=cockpit?57:57+speedFraction*7;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
-  drawNav(t);syncRoadview(t);
+  nearHall(x,z);drawNav(t);syncRoadview(t);
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(activeScene,camera);requestAnimationFrame(frame);
  }
  requestAnimationFrame(frame);

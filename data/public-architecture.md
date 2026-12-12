@@ -16,3 +16,11 @@
 * [동탄7동 행정복지센터 전경](https://www.hscity.go.kr/resources/office/images/town/dt7idc.jpg)
 * [동탄8동 행정복지센터 전경](https://www.hscity.go.kr/resources/office/images/town/dt8idc.jpg)
 * [동탄9동 행정복지센터 전경](https://www.hscity.go.kr/resources/office/images/town/dt9idc.jpg)
+
+## 시청과 구청 주행·근접 모형
+- [만세구청 본관](https://www.hscity.go.kr/manse/intro/msItOfficeGdcc.jsp)은 화성종합경기타운 1층 동측이다. 경기장 지붕과 관람석은 타원형 단면을 반복해 나타냈다.
+- [효행구청](https://www.hscity.go.kr/hyohaeng/intro/hyItOfficeGdcc.jsp)은 회색과 흰색의 외장, 돌출한 수직부, 4층을 반영했다.
+- [병점구청](https://www.hscity.go.kr/byeongjeom/intro/bjItOfficeGdcc.jsp)은 기존 동부출장소의 긴 3층 입면과 녹색 계열 창호를 반영했다.
+- [동탄구청](https://www.hscity.go.kr/dongtan/intro/dtItOfficeGdcc.jsp)은 그린파킹파크의 8개 층과 붉은색·흰색 외장 띠를 표현했다.
+- [효행·동탄 청사 전경 보도](https://www.fntoday.co.kr/news/articleView.html?idxno=376418)
+- 위 자료 및 기존 도로·건물 윤곽을 참조했다. 건축 도면이나 측량 자료가 없어 높이, 폭, 배치, 지붕과 출입구, 조경, 간판은 게임용으로 추정했다. 입구 표지와 교통신호는 실제 길안내 용도로 쓸 수 없다.

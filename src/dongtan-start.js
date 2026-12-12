@@ -16,7 +16,7 @@ export function startDetail(T,scene,car,buildings){
   if(!blocks.has(color))blocks.set(color,[])
   const obj=new T.Group();obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.y=yaw;obj.updateMatrix();blocks.get(color).push(obj.matrix)
  }
- for(const i of [890,891,892,1075,8287,922]){
+ for(const i of [890,891,892,1075,922]){
   const [ring,height]=buildings[i]||[]
   if(!ring||!ring.every(([x,z])=>x>=-65&&x<40&&z>180&&z<410))continue
   const park=i===8287

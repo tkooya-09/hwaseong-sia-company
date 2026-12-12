@@ -4,6 +4,12 @@
  if(start){
   const update=()=>{
    start.href=list.value;
+   const hall=document.getElementById('hall-link');
+   if(hall){
+    const id=['dongtan-office','byeongjeom-office','cityhall','manse-office','hyohaeng-office'][list.selectedIndex];
+    hall.href='./scenery.html?v=hall1&id='+id;
+    hall.textContent=list.selectedOptions[0].text+' 3D 보기';
+   }
    start.textContent=list.selectedOptions[0].text+' 출발　→';
    document.getElementById('start-mode').textContent='3D 드라이브';
   };
