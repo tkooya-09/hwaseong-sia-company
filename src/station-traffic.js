@@ -74,6 +74,27 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
  const colors={green:new T.Color('#26fb8b'),amber:new T.Color('#ffbb24'),red:new T.Color('#ff342d'),off:new T.Color('#293331')};
  lights.forEach((l,i)=>bulbs.setMatrixAt(i,new T.Matrix4().makeTranslation(l.x,5.25,l.z)));
  scene.add(bulbs);
+ // The regional graph stores the same junctions before rounding to local metres.
+ const key=([lng,lat])=>Math.round((lng-127.097)*88600)+','+Math.round((37.2-lat)*111195);
+ const byNode=new Map(),linked=new WeakSet([network]);
+ for(const [edge,rules] of signals)for(const [sign,rule] of rules){
+  const id=key(network.points[sign>0?edge.b:edge.a]);
+  if(!byNode.has(id))byNode.set(id,[]);
+  byNode.get(id).push({rule,yaw:edge.heading+(sign<0?Math.PI:0)});
+ }
+ function link(roads){
+  linked.add(roads);
+  const nodes=roads.points.map(p=>byNode.get(key(p)));
+  for(const edge of roads.edges){
+   for(const sign of [1,-1]){
+    const choices=nodes[sign>0?edge.b:edge.a];
+    if(!choices||!(sign>0?edge.forward:edge.backward))continue;
+    const yaw=edge.heading+(sign<0?Math.PI:0);
+    const match=choices.find(c=>Math.cos(c.yaw-yaw)>.92);
+    if(match)(edge.signalRules??=new Map()).set(sign,match.rule);
+   }
+  }
+ }
  let tick=-1;
  return (seconds,driver)=>{
   if(tick!==Math.floor(seconds)){
@@ -81,17 +102,35 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    lights.forEach(({color,rule},i)=>bulbs.setColorAt(i,phase(tick+rule.offset,rule.axis)===color?colors[color]:colors.off));
    if(bulbs.instanceColor)bulbs.instanceColor.needsUpdate=true;
   }
+  const roads=driver.roads||network;
+  if(!linked.has(roads))link(roads);
   if(driver.reverse)return null;
+  // Follow the selected itinerary through forks. Keep the first visible light.
+  if(driver.destinationDrive&&driver.target){
+   let distance=0;
+   for(const leg of driver.target){
+    const {edge,sign}=leg;
+    const from=leg===driver.target[0]&&edge===driver.position.edge?driver.position.t:sign>0?0:1;
+    const rule=edge.signalRules?.get(sign);
+    if(rule){
+     const gap=distance+edge.length*(sign>0?1-from:from)-rule.setback;
+     if(gap>=-.02&&gap<Math.max(65,driver.speed**2/6+25))return {color:phase(tick+rule.offset,rule.axis),gap:Math.max(0,gap)};
+    }
+    distance+=edge.length*Math.abs(leg.end-from);
+    if(distance>Math.max(85,driver.speed**2/6+45))break;
+   }
+   return null;
+  }
   let {edge,t}=driver.position,sign=driver.sign,distance=0;
   const seen=new Set();
   while(distance<65&&!seen.has(edge)){
    seen.add(edge);distance+=edge.length*(sign>0?1-t:t);
-   const rule=signals.get(edge)?.get(sign);
+   const rule=edge.signalRules?.get(sign);
    if(rule){
     const gap=distance-rule.setback;
     if(gap>=-.02 && gap<65)return {color:phase(tick+rule.offset,rule.axis),gap:Math.max(0,gap)};
    }
-   const exits=network.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
+   const exits=roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
    if(exits.length!==1)break;
    ({edge,sign}=exits[0]);t=sign>0?0:1;
   }

@@ -241,23 +241,26 @@ export class DongtanCar extends MapDriver {
       limitKmh=Math.min(limitKmh,3.6*Math.sqrt(3.3**2+2*2.5*approach));
     }
     const departure=this.destinationDrive&&this.officeDeparture!=null?this.distance-this.officeDeparture:Infinity;
-    if(departure<450&&this.target){
+    this.nextTurn=null;
+    if(this.destinationDrive&&this.target){
       // Build speed gradually and brake before the first turns.
       let gap=0,previous=null;
       for(const leg of this.target){
-        if(gap>180)break;
+        if(gap>Math.max(280,this.speed**2/24+65))break;
         const yaw=leg.edge.heading+(leg.sign<0?Math.PI:0);
         if(previous!==null){
           const angle=Math.abs(turnAngle(yaw,previous));
-          if(angle>.28){
-            const turnSpeed=angle>.85?5:9;
-            limitKmh=Math.min(limitKmh,3.6*Math.sqrt(turnSpeed**2+6*Math.max(0,gap-6)));
+          if(angle>.61&&!this.nextTurn&&gap<280)this.nextTurn={gap,side:Math.sign(turnAngle(yaw,previous))};
+          if(angle>.28&&(departure<450||angle>.43)){
+            const turnSpeed=departure<450?(angle>.85?5:9):(angle>.85?8:16);
+            const braking=departure<450?6:24;
+            limitKmh=Math.min(limitKmh,3.6*Math.sqrt(turnSpeed**2+braking*Math.max(0,gap-7)));
           }
         }
         gap+=leg.edge.length*Math.abs(leg.end-(previous===null&&leg.edge===edge?this.position.t:leg.sign>0?0:1));
         previous=yaw;
       }
-      limitKmh=Math.min(limitKmh,46+Math.max(0,departure-160)*.23);
+      if(departure<450)limitKmh=Math.min(limitKmh,46+Math.max(0,departure-160)*.23);
     }
     if(this.touring)limitKmh=Math.min(limitKmh,this.tourLimit());
     if(cruise&&!this.pendingTurn&&!this.reverse){
@@ -282,7 +285,7 @@ export class DongtanCar extends MapDriver {
       this.prepareHistory();this.markTourEdge(edge);this.lastRecordedEdge=edge;
     };
     super.drive(dt,[stop?0:steer,throttle?1:0],boost||selected>320,0,stop,
-      {returnAtDeadEnd:!this.reverse&&!this.touring,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
+      {returnAtDeadEnd:!this.reverse&&!this.touring,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:this.destinationDrive&&departure>=450?12:3)*dt)),
        onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:!steerAccelerates&&!throttle?-2.8:this.destinationDrive?Math.min(14,2.6+Math.max(0,departure-160)*.032):boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
     if(this.touring&&this.blocked){this.newTourStart();return;}
     const current=this.position.edge;

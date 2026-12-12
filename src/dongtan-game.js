@@ -1,7 +1,7 @@
 import {tiltControl} from './tilt.js';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=queue1';
+import {cityTraffic} from './city-traffic.js?v=ride2';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -27,10 +27,10 @@ import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=tilt1';
+import {DongtanCar} from './dongtan-car.js?v=ride2';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=flow1';
+import {stationTraffic} from './station-traffic.js?v=ride2';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=walk3';
 
 const $=id=>document.getElementById(id);
@@ -1017,7 +1017,11 @@ async function start(){
  const tripQuick=tripSpeed.cloneNode(true);
  tripQuick.id='trip-quick';tripQuick.value=tripSpeed.value;
  tripQuick.setAttribute('aria-label','관광지 주행 최고 속도');
- $('auto-bar').append(tripQuick);
+ const turnGuide=document.createElement('span');
+ turnGuide.id='turn-guide';turnGuide.hidden=true;
+ turnGuide.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"><path d="M5 21v-8q0-6 6-6h9M15 2l5 5-5 5"/></svg><span></span>';
+ const turnLabel=turnGuide.lastElementChild;
+ $('auto-bar').append(turnGuide,tripQuick);
  tripQuick.onchange=()=>{
   tripSpeed.value=tripQuick.value;tripSpeed.onchange();tripQuick.blur();
  };
@@ -1138,7 +1142,7 @@ async function start(){
   let traffic,waiting;
   for(let step=0;step<steps;step++){
    clock+=dt;
-   traffic=driver.roads.regional?null:updateTraffic(clock,driver);
+   traffic=updateTraffic(clock,driver);
    waiting=traffic && traffic.color!=='green' && !driver.reverse;
    const blockGap=blockTrip?Math.max(0,blockTrip.end-driver.distance):Infinity;
    driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap,driver.destinationDrive?Math.max(0,driver.destinationEnd-driver.distance)+.001:Infinity);
@@ -1153,6 +1157,17 @@ async function start(){
   }
   if(t>nextSave){nextSave=t+5000;saveTour();}
   prev=t;
+  const turn=driver.nextTurn;
+  turnGuide.hidden=!driver.destinationDrive||!driver.target||!turn;
+  if(!turnGuide.hidden){
+   const metres=Math.max(0,Math.round(turn.gap/5)*5);
+   const guide=(turn.side>0?'우회전':'좌회전')+(metres?'  '+metres+' m':'');
+   if(turnLabel.textContent!==guide){
+    turnLabel.textContent=guide;
+    turnGuide.firstElementChild.style.transform=turn.side>0?'':'scaleX(-1)';
+   }
+   turnGuide.classList.toggle('near',metres<=50);
+  }
   const badge=$('traffic-state');badge.hidden=!traffic;
   if(traffic){
    badge.dataset.color=traffic.color;
