@@ -19,6 +19,56 @@ export function bodiesOverlap(a,b){
  }
  return !separated(a.h,l+m*c+u*s,w+u*c+m*s)&&!separated(b.h,m+l*c+w*s,u+w*c+l*s);
 }
+// Return a lateral target only. The route, signals and throttle remain authoritative.
+export function passingOffset(driver,fleet,local,base,h){
+ const {edge,t}=driver.position,speed=driver.speed;
+ if(!fleet.length||speed<.5||driver.reverse||driver.pendingTurn||driver.nextTurn?.gap<Math.max(18,speed*.85))return base;
+ const limit=edge.width/2-1.25,twoWay=edge.forward&&edge.backward;
+ const min=twoWay?1.25:-limit;
+ if(!(limit-min>=2.6)||twoWay&&base<1.2)return base;
+ const [x,z]=local(driver.roads.point(edge,t)),sin=Math.sin(h),cos=Math.cos(h);
+ const level=elevation(edge,t),near=[];
+ let need=false;
+ for(const v of fleet){
+  const a=v.x-x,b=v.z-z,f=a*sin-b*cos,r=a*cos+b*sin;
+  if(f< -26||f>Math.max(42,1.65*speed+19)||Math.abs(r)>limit+12)continue;
+  if(Math.abs(elevation(v.e,v.s>0?v.d/v.e.length:1-v.d/v.e.length)-level)>2.5)continue;
+  const c=Math.cos(v.h-h),side=Math.sin(v.h-h);
+  const closing=speed-v.speed*c,margin=v.bus?2.77:2.52;
+  const gap=v.bus?10:7;
+  near.push({f,r,closing,dr:v.speed*side,margin,gap});
+  // Include the rear of long vehicles until clear, even when the camera hides them.
+  if(c>.89&&Math.abs(r-base)<margin&&f>=-gap&&
+     ((closing>.05&&f<=gap+Math.max(14,closing*1.55))||
+      (Math.abs(driver.offset-base)>.5&&f<gap+4)))need=true;
+ }
+ if(!need)return base;
+ // Keep the current passing side. Do not weave across the original lane.
+ const delta=driver.offset-base,first=delta<-.35?-1:1;
+ for(const side of [first,-first]){
+  if(side*delta<-.35)continue;
+  const target=Math.min(limit,Math.max(min,base+side*3.15));
+  if(Math.abs(target-base)<2.6)continue;
+  let clear=true;
+  for(const v of near){
+   // Time interval in which this vehicle could be alongside. Account for
+   // rear traffic and crossing paths, including a bus occupying the next lane.
+   const rate=v.closing||1e-6;
+   const a=(v.f-v.gap)/rate,b=(v.f+v.gap)/rate;
+   const begin=Math.max(0,Math.min(a,b)),end=Math.min(1.65,Math.max(a,b));
+   if(begin>end)continue;
+   const l=v.r+v.dr*begin,r=v.r+v.dr*end;
+   if(Math.min(l,r)>target+v.margin||Math.max(l,r)<target-v.margin){
+    // A wider vehicle between the current and proposed positions blocks the move.
+    if((l-driver.offset)*side<=.65||(l-target)*side>=0)continue;
+   }
+   clear=false;break;
+  }
+  if(clear)return target;
+ }
+ return base;
+}
+
 export function streetFlow(net,local){
  const pts=net.streetIndex?.points||net.points.map(local);
  const cells=new Map(),fleet=[];
@@ -196,12 +246,13 @@ export function cityTraffic(local){
   piece.position.set(x,y,z);piece.scale.set(w,h,l);piece.rotation.set(tilt,0,wheel?Math.PI/2:0);piece.updateMatrix();
   m.setMatrixAt(m.count,matrix.multiplyMatrices(root.matrix,piece.matrix));m.setColorAt(m.count++,color.setHex(c));
  }
- let network,step;
- return (scene,driver,x,z,h,dt,clock)=>{
+ let network,step,fleet=[];
+ function draw(scene,driver,x,z,h,dt,clock){
   if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local);}
   if(group.parent!==scene)scene.add(group);
   bodies.count=tires.count=hull.count=lamps.count=0;
-  for(const v of step(x,z,h,dt,clock)){
+  fleet=step(x,z,h,dt,clock);
+  for(const v of fleet){
    const a=v.x-x,b=v.z-z;
    // Non-blocking ambient traffic never obscures the cockpit or chase camera.
    if(Math.abs(a*Math.cos(h)+b*Math.sin(h))<(v.bus?2.45:2.12)&&Math.abs(a*Math.sin(h)-b*Math.cos(h))<(v.bus?16:12))continue;
@@ -256,5 +307,7 @@ export function cityTraffic(local){
    part(0xf6f5ed,0,.61,half+.055,.48,.14,.03);
   }
   for(const m of [bodies,tires,hull,lamps]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
- };
+ }
+ draw.avoid=(driver,base,h)=>network===driver.roads?passingOffset(driver,fleet,local,base,h):base;
+ return draw;
 }

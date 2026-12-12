@@ -214,7 +214,7 @@ export class DongtanCar extends MapDriver {
     const heading=Math.atan2(v*Math.sin(a)+u*Math.sin(b),v*Math.cos(a)+u*Math.cos(b));
     return {point:offsetMetres(node,east,north),heading};
   }
-  pedals(dt,steer,forward,back,brake,boost,cruise,steerAccelerates=true){
+  pedals(dt,steer,forward,back,brake,boost,cruise,steerAccelerates=true,avoid=null){
     dt=Math.min(.1,Math.max(0,dt));
     const changing=back&&!this.reverse || forward&&this.reverse;
     const {edge}=this.position;
@@ -299,8 +299,9 @@ export class DongtanCar extends MapDriver {
     const previous=this.offset;
     this.offset=Math.max(-maxOffset,Math.min(maxOffset,previous+steer*travel*.45*(this.reverse?-1:1)));
     if(!steer&&!this.reverse&&current.driveLines){
-      const target=current.driveLines[this.sign>0?0:1];
-      const change=Math.min(travel*.32,dt*2.6);
+      const base=current.driveLines[this.sign>0?0:1];
+      const target=avoid&&!pose&&!stop?avoid(this,base,body):base;
+      const change=Math.min(travel*.32,dt*(avoid?Math.max(2.6,this.speed*.054):2.6));
       this.offset+=Math.max(-change,Math.min(change,target-this.offset));
     }
     const lateral=this.offset-previous;
