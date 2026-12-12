@@ -26,11 +26,20 @@ export function basicWalkAdapter({map,leaf,lib}){
    }
   },
   start(state){stop();latest=state;element=document.createElement('div');element.className='koriyo-map-marker';element.setAttribute('aria-label','코리요 위치');element.innerHTML=markerHTML;if(state.vehicle){element.classList.add('is-car');element.querySelector('img').src='./assets/sportscar/top.png';element.querySelector('span').textContent='코리요 스포츠카';}
-   if(map){marker=new lib.Marker({element,anchor:state.vehicle?'top-left':'bottom',offset:state.vehicle?[-40,-40]:[0,0]}).setLngLat(state.point).addTo(map);const token=generation;
+   if(map){marker=new lib.Marker({element,subpixelPositioning:true,anchor:state.vehicle?'top-left':'bottom',offset:state.vehicle?[-40,-40]:[0,0]}).setLngLat(state.point).addTo(map);const token=generation;
     if(!document.body.classList.contains('sight-mode'))import(new URL('./map-koriyo-3d.js?v=20261210-drive-hd',document.baseURI).href).then(m=>{if(token!==generation)return;model=m.addMapKoriyo(map,lib,()=>eyeActive?null:latest);}).catch(()=>{/* The rendered character marker remains available without a 3D model. */});
    }else{marker=window.L.marker([state.point[1],state.point[0]],{icon:window.L.divIcon({html:element,className:'koriyo-leaf-marker',iconSize:state.vehicle?[80,100]:[60,94],iconAnchor:state.vehicle?[40,40]:[30,94]}),interactive:false,zIndexOffset:1000}).addTo(leaf);}
   },
-  update(state){latest=state;if(!marker)return;if(map)marker.setLngLat(state.point);else marker.setLatLng([state.point[1],state.point[0]]);if(state.vehicle)element.querySelector('img').style.transform='rotate('+((state.heading*180/Math.PI)-(map?.getBearing?.()||0))+'deg)';element.classList.toggle('is-moving',state.moving);element.classList.toggle('is-boosting',Boolean(state.boost&&state.moving));element.classList.toggle('model-visible',Boolean(model?.rendered&&map.getZoom()>=17.5));if(model)map.triggerRepaint();},
+  track(state){
+   if(!map)return false;
+   const bearing=map.getBearing(),delta=state.heading-bearing*Math.PI/180;
+   const dt=Math.max(0,state.time-latest.time);
+   const gain=latest.moving?1-Math.exp(-9*dt):1;
+   map.jumpTo({center:state.point,bearing:bearing+Math.atan2(Math.sin(delta),Math.cos(delta))*gain*180/Math.PI,pitch:48,zoom:16});
+   state.tracked=true;
+   return true;
+  },
+  update(state){latest=state;if(!marker)return;if(map)marker.setLngLat(state.point);else marker.setLatLng([state.point[1],state.point[0]]);if(state.vehicle)element.querySelector('img').style.transform=state.tracked?'none':'rotate('+((state.heading*180/Math.PI)-(map?.getBearing?.()||0))+'deg)';element.classList.toggle('is-moving',state.moving);element.classList.toggle('is-boosting',Boolean(state.boost&&state.moving));element.classList.toggle('model-visible',Boolean(model?.rendered&&map.getZoom()>=17.5));if(model)map.triggerRepaint();},
   focus(point,car=false){if(map)map.flyTo({center:point,zoom:car?17.5:19,pitch:55,duration:500});else leaf.flyTo([point[1],point[0]],car?17:18,{duration:.4});},
   follow(point,car=false){
    if(map&&car&&document.body.classList.contains('sight-mode')){

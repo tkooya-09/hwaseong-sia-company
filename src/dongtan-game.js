@@ -15,15 +15,16 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
+import {regionalScene} from './regional-drive.js';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=auto12';
+import {DongtanCar} from './dongtan-car.js?v=ride2';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=go1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=ride2';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -896,7 +897,7 @@ async function start(){
   if(key==='brake'&&cruise)brakeToStop=true;
   if(key==='w'||key==='s')brakeToStop=false;
   if(key==='brake'||key==='s'){setCruise(false);driver.requestTurn(0);}
-  if(driver.destinationDrive&&key!=='shift')$('trip-stop').click();
+  if((driver.loadingTrip||driver.destinationDrive)&&key!=='shift')$('trip-stop').click();
   if(blockTrip&&key!=='shift')stopBlock();
   if(driver.touring && key!=='shift')setTour(false);
   if(key==='a'||key==='d'){
@@ -915,13 +916,13 @@ async function start(){
   button.onpointerdown=e=>{if(overview&&moves[button.dataset.key]){panStep(button.dataset.key);return;}signal(button.dataset.key);button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.key);};
   button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>touches.delete(e.pointerId);
  }
- let snapCamera=true;
+ let snapCamera=true,regionView,visualHeading;
  const cameraGoal=new T.Vector3(),lookGoal=new T.Vector3(),lookPoint=new T.Vector3();
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
  onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();if(document.querySelector('#sight-view[open]'))return;driver.requestTurn(0);driver.halt();};
  let notice=0,areaCheckAt=0;
- $('reset').onclick=()=>{faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
+ $('reset').onclick=()=>{if(driver.roads.regional){const u=new URL(location.href);u.searchParams.delete('go');u.searchParams.delete('travel');location.assign(u);return;}faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
  if(compareJunction||start||nearbyRoad){cockpit=true;$('instruments').hidden=false;$('view').textContent='위에서 보기';}
  function changeView(next){
@@ -1034,8 +1035,8 @@ async function start(){
  };
  for(const id of ['tour','cruise','reset','turn'])$(id).addEventListener('click',()=>stopBlock(),true);
  addEventListener('blur',()=>stopBlock());
- for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.destinationDrive)$('trip-stop').click();},true);
- addEventListener('blur',()=>{if(driver.destinationDrive)$('trip-stop').click();});
+ for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
+ addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
@@ -1052,7 +1053,7 @@ async function start(){
   let traffic,waiting;
   for(let step=0;step<steps;step++){
    clock+=dt;
-   traffic=updateTraffic(clock,driver);
+   traffic=driver.roads.regional?null:updateTraffic(clock,driver);
    waiting=traffic && traffic.color!=='green' && !driver.reverse;
    const blockGap=blockTrip?Math.max(0,blockTrip.end-driver.distance):Infinity;
    driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap,driver.destinationDrive?Math.max(0,driver.destinationEnd-driver.distance)+.001:Infinity);
@@ -1079,12 +1080,19 @@ async function start(){
    if(exhausted)setTour(false);
    notice=t+3500;$('msg').hidden=false;$('msg').textContent=exhausted?'이 위치에서 연결되는 주행 경로가 없어요.':'연결된 진행 차도가 끝났어요. 출발 지점에서 다시 출발할 수 있어요.';
   }
-  const [x,z]=local(driver.point),dx=Math.sin(driver.heading),dz=-Math.cos(driver.heading);
+  const regional=driver.roads.regional;
+  if(regional&&!regionView){regionView=regionalScene(driver.roads,local,scene,car,sun);snapCamera=true;}
+  if(!regional||snapCamera)visualHeading=driver.heading;
+  else{
+   const d=driver.heading-visualHeading;
+   visualHeading+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-12*dt));
+  }
+  const [x,z]=local(driver.point),dx=Math.sin(visualHeading),dz=-Math.cos(visualHeading);
   const [focusX,focusZ]=overview&&mapCenter?mapCenter:[x,z];
 
-  stream(focusX,focusZ);
+  if(!regional)stream(focusX,focusZ);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
-  car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-driver.heading;
+  car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-visualHeading;
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
@@ -1109,7 +1117,7 @@ async function start(){
   const ahead=cockpit?18:4+speedFraction*3;
   lookGoal.set(x+dx*ahead,cockpit?1.5:.95,z+dz*ahead);
   if(cockpit&&(gazeYaw||gazePitch)){
-   const yaw=driver.heading+gazeYaw;
+   const yaw=visualHeading+gazeYaw;
    lookGoal.set(cameraGoal.x+Math.sin(yaw)*ahead,cameraGoal.y+Math.tan(gazePitch)*ahead,cameraGoal.z-Math.cos(yaw)*ahead);
   }
   if(overview)camera.layers.disable(2);else camera.layers.enable(2);
@@ -1123,7 +1131,7 @@ async function start(){
    lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;
    cameraGoal.x=photoX;cameraGoal.z=photoZ;
   }
-  if(snapCamera||cockpit){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
+  if(snapCamera||cockpit||regional){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
   else{
    camera.position.lerp(cameraGoal,1-Math.exp(-6*dt));
    lookPoint.lerp(lookGoal,1-Math.exp(-10*dt));
@@ -1136,7 +1144,7 @@ async function start(){
   const fov=cockpit?57:57+speedFraction*7;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   drawNav(t);syncRoadview(t);
-  if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(scene,camera);requestAnimationFrame(frame);
+  if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(regional?regionView(focusX,focusZ):scene,camera);requestAnimationFrame(frame);
  }
  requestAnimationFrame(frame);
 }

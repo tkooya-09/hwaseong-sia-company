@@ -264,7 +264,7 @@ export class DongtanCar extends MapDriver {
     };
     super.drive(dt,[stop?0:steer,throttle?1:0],boost||(this.destinationDrive&&selected>320),0,stop,
       {returnAtDeadEnd:!this.reverse&&!this.touring,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
-       onTravel:this.touring?null:this.recordManualTravel,acceleration:this.destinationDrive?14:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
+       onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:this.destinationDrive?14:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
     if(this.touring&&this.blocked){this.newTourStart();return;}
     const current=this.position.edge;
 

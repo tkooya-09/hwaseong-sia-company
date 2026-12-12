@@ -65,7 +65,9 @@ export function initMapWalk({getView,sight=null,driveStart=null,onStart=()=>{}})
   pitch=dx||dy?Math.max(-30,Math.min(15,pitch+dy)):0;
   viewFocus();
  };
- function paint(){progress(vehicle&&walker.target?walker.targetEnd:null,walker.distance,Number(tripSpeed.value));const s=state();adapter.update(s);if(vehicle){el('drive-speed').textContent=String(Math.round(s.speed*3.6));el('drive-mode').textContent=walker.target?'목적지 · 최고 '+tripSpeed.value:s.boost?'BOOST · 최고 480':'SPORT · 최고 320';host.classList.toggle('is-boosting',s.boost&&s.moving);}if(eye&&s.moving){mini.update(s,yaw);adapter.eye(s,yaw,pitch);}else if(!eye&&follow&&s.moving&&s.time-cameraTime>.1){adapter.follow?.(walker.point,vehicle);cameraTime=s.time;}el('walk-position').textContent=`${walker.point[1].toFixed(5)}° N · ${walker.point[0].toFixed(5)}° E · ${Math.round(walker.distance)} m ${vehicle?'주행':'산책'}`;}
+ function paint(){progress(vehicle&&walker.target?walker.targetEnd:null,walker.distance,Number(tripSpeed.value));const s=state();
+ const tracked=sight&&vehicle&&!eye&&follow&&s.moving&&adapter.track?.(s);
+ adapter.update(s);if(vehicle){el('drive-speed').textContent=String(Math.round(s.speed*3.6));el('drive-mode').textContent=walker.target?'목적지 · 최고 '+tripSpeed.value:s.boost?'BOOST · 최고 480':'SPORT · 최고 320';host.classList.toggle('is-boosting',s.boost&&s.moving);}if(eye&&s.moving){mini.update(s,yaw);adapter.eye(s,yaw,pitch);}else if(!tracked&&!eye&&follow&&s.moving&&s.time-cameraTime>.1){adapter.follow?.(walker.point,vehicle);cameraTime=s.time;}el('walk-position').textContent=`${walker.point[1].toFixed(5)}° N · ${walker.point[0].toFixed(5)}° E · ${Math.round(walker.distance)} m ${vehicle?'주행':'산책'}`;}
  function movementBearing(){
   if(!eye)return adapter.bearing?.()||0;
   return heldBearing??(walker.heading*180/Math.PI+(vehicle?0:yaw));

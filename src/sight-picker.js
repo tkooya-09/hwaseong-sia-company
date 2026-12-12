@@ -5,7 +5,7 @@ export function sightPicker({driver,select,destinations,district}){
  const dialog=document.createElement('dialog');
  dialog.id='sights';dialog.setAttribute('aria-labelledby','sight-title');
  dialog.innerHTML=`<div class="sight-head"><div><strong id="sight-title">화성 여행</strong><span id="stamp-count"></span></div><button aria-label="관광지 닫기">닫기</button></div>
- <div class="sight-tabs"></div><p>출발을 누르면 현재 위치에서 관광지 인근까지 자동으로 달려요. 광역 코스는 전체 지도로 전환돼요.</p>
+ <div class="sight-tabs"></div><p>출발을 누르면 현재 위치에서 관광지 인근까지 자동으로 달려요. 광역 코스는 간소화한 3D 풍경으로 달려요.</p><p><label><input id="wide-map" type="checkbox"> 광역 코스는 전체 지도로 보기</label></p>
  <div class="sight-list"></div><a target="_blank" rel="noopener" href="https://www.hscity.go.kr/www/intro/trstMap.jsp">화성시 공식 여행 안내 ↗</a>`;
  document.body.append(dialog);
  const open=document.createElement('button');open.type='button';open.id='sight-open';open.textContent='화성 관광지  12곳  ›';select.before(open);
@@ -26,7 +26,8 @@ export function sightPicker({driver,select,destinations,district}){
  }
  function wide(i){
   const s=local.get(i);
-  if(!s||s.district===district)return false;
+  if(!s||(!driver.roads?.regional&&s.district===district))return false;
+  if(!dialog.querySelector('#wide-map').checked)return 'ride';
   const [lon,lat]=driver.point;
   location.assign('./twin.html?'+new URLSearchParams({sight:s.id,lon:lon.toFixed(6),lat:lat.toFixed(6),zoom:16}));
   return true;
@@ -40,7 +41,7 @@ export function sightPicker({driver,select,destinations,district}){
   for(const s of sights.filter(s=>type==='전체'||type===s.type)){
    const b=document.createElement('button'),near=s.district===district;
    b.dataset.spot=s.id;
-   b.innerHTML='<div><b>'+icons[s.type]+' '+s.name+(visited(s)?' ✓':'')+'</b><small>'+(near?'3D 도로':'광역 지도')+' · '+s.description+'</small></div><em>출발 ›</em>';
+   b.innerHTML='<div><b>'+icons[s.type]+' '+s.name+(visited(s)?' ✓':'')+'</b><small>'+(near&&!driver.roads?.regional?'3D 도로':'광역 주행')+' · '+s.description+'</small></div><em>출발 ›</em>';
    b.setAttribute('aria-label',s.name+' 출발');
    b.onclick=()=>launch(s);
    const row=document.createElement('div'),preview=document.createElement('button');
@@ -61,9 +62,9 @@ export function sightPicker({driver,select,destinations,district}){
  if(preset)queueMicrotask(()=>launch(preset));
  const hud=document.createElement('button');hud.id='sight-hud';hud.hidden=true;document.body.append(hud);
  let arrived=null;
- hud.onclick=()=>{if(driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived)openView(arrived,launch);else open.click();};
+ hud.onclick=()=>{if(driver.loadingTrip||driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived)openView(arrived,launch);else open.click();};
  function show(text){hud.textContent=text;hud.hidden=false;}
- return {local,wide,failed(){show("연결된 길이 없습니다 · 다시 선택");},progress(i,m){
+ return {local,wide,loading(){show('광역 도로 준비 중 · 취소');},failed(){show("연결된 길이 없습니다 · 다시 선택");},progress(i,m){
   const s=local.get(i);
   if(s)show(s.name+'  ·  '+(m>=1000?(m/1000).toFixed(1)+' km':Math.ceil(m)+' m')+'   ■ 중지');
  },clear(){arrived=null;hud.hidden=true;},arrive(i){

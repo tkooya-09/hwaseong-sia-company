@@ -15,6 +15,7 @@ for(const sight of sights){
  document.querySelector('#sight-quick').click();
  document.querySelector('[data-spot="'+sight.id+'"]').click();
  assert.equal(picker.local.get(Number(select.value)).id,sight.id);
+ assert.equal(picker.wide(Number(select.value)),sight.district==="dongtan"?false:"ride");
  assert.equal(destinations[Number(select.value)][0],sight.name);
 }
 assert.equal(count,12);assert.equal(localStorage.length,0);

@@ -1,4 +1,4 @@
-import {sightPicker} from './sight-picker.js?v=go1';
+import {sightPicker} from './sight-picker.js?v=ride2';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -103,24 +103,45 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  for(const stream of data.streams||[])for(const line of stream.lines)index(1.5,line,{name:stream.name,w:stream.width});
  for(const bridge of data.bridges||[])for(const line of bridge.lines)index(3.5,line,{name:bridge.name});
  let indexedVisits=0;
+ let revisionTrip=0,regionPromise;
  let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
  const status=document.getElementById('trip-status'),stop=document.getElementById('trip-stop');
  const progress=addTripProgress(document.getElementById('trip-controls'));
  function stopTrip(message=''){
+  revisionTrip++;driver.loadingTrip=false;
   trips.clear();progress(null);
   if(driver.destinationDrive)driver.halt();
   driver.destinationDrive=false;goal=null;route=[];selected='';failed=false;select.value='';stop.hidden=true;status.textContent=message;lastFrame='';
  }
- select.onchange=()=>{
+ select.onchange=async()=>{
   const choice=select.value;
   if(choice===''){stopTrip();return;}
-  if(trips.wide(Number(choice)))return;
+  const wide=trips.wide(Number(choice));
+  if(wide===true)return;
   select.dispatchEvent(new Event('tripstart'));
   stopTrip();
   selected=choice;select.value=choice;
   const [label,coords]=destinations[Number(choice)];
+  if(wide&&!driver.roads.regional){
+   const token=revisionTrip;
+   driver.halt();driver.loadingTrip=true;trips.loading();
+   try{
+    regionPromise??=import('./regional-drive.js').then(m=>m.loadRegion());
+    const roads=await regionPromise;
+    if(token!==revisionTrip)return;
+    const start=roads.nearest(driver.point,160);
+    if(!start)throw Error('출발 도로 없음');
+    const end=roads.nearest(coords,1500,roads.reachableFrom(start));
+    if(!end||!roads.route(start,end,Infinity))throw Error('연결 도로 없음');
+    driver.roads=roads;
+    driver.place(roads.point(start.edge,start.t));
+    document.getElementById('tour').disabled=true;
+    document.getElementById('next-block').disabled=true;
+   }catch(e){regionPromise=null;if(token===revisionTrip)trips.failed();return;}finally{if(token===revisionTrip)driver.loadingTrip=false;}
+  }
+  network=driver.roads;
   // Some parking aisles are disconnected from the main road graph.
-  goal=network.nearest(coords,trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
+  goal=network.nearest(coords,network.regional?1500:trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
   const legs=goal&&network.route(driver.position,goal,Infinity);
   if(!legs){if(trips.local.has(+choice))trips.failed();failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
   const distance=legs.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign>0?0:1)),0);
@@ -204,7 +225,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   const scale=mapScale(), ax=w*.5,ay=h*.67,rad=Math.ceil(Math.hypot(w,h)/scale/tile);
   while(indexedVisits<(driver.trace?.length||0)){
    const edge=driver.trace[indexedVisits++];
-   index(4,[local(network.points[edge.a]),local(network.points[edge.b])],{edge});
+   if(!network.regional)index(4,[local(network.points[edge.a]),local(network.points[edge.b])],{edge});
   }
   const items=new Set(),cx=Math.floor(x/tile),cz=Math.floor(z/tile);
   for(let a=-rad;a<=rad;a++)for(let b=-rad;b<=rad;b++)for(const it of grid.get((cx+a)+','+(cz+b))||[])items.add(it);
@@ -310,7 +331,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   const bridge=driver.position.edge.bridge;
   source.href=bridge?'https://www.openstreetmap.org/way/'+bridge.osm:'https://www.openstreetmap.org/?mlat='+driver.point[1].toFixed(6)+'&mlon='+driver.point[0].toFixed(6)+'#map=18/'+driver.point[1].toFixed(6)+'/'+driver.point[0].toFixed(6);
   source.textContent=bridge?'교량 원본 지도 ↗':'현재 위치 지도 ↗';
-  road.textContent=bridge?.name||driver.position.edge.name||(places?'병점구':'동탄')+' · 도로명 미등록 구간';
+  road.textContent=bridge?.name||driver.position.edge.name||(network.regional?'화성 광역':places?'병점구':'동탄')+' · 도로명 미등록 구간';
   info.textContent=selected===''?(driver.visits?.size?'보라 점선 · 이번 주행 진입 구간':'진행 방향 ↑'):failed?'연결 경로 없음':remaining<12?'목적지 인근 도착':(instruction?fmt(turnDistance)+' 앞 '+instruction:'경로 따라 주행')+' · 남은 '+fmt(remaining);
  }
  return draw;
