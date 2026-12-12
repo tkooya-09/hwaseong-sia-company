@@ -1,10 +1,10 @@
-import {parkingPicker} from './parking.js?v=town5';
-import {lots} from './parking-data.js?v=town5';
+import {parkingPicker} from './parking.js?v=street6';
+import {lots} from './parking-data.js?v=street6';
 import {civic} from './civic-places.js';
 import {westernDistricts} from './western-drive.js';
 import {PLACES} from './twin-data.js';
 import {nearStart} from './office-start.js';
-import {openView} from './sight-view.js?v=town5';
+import {openView} from './sight-view.js?v=street6';
 import {sights,visit,visited} from './sights.js?v=walk3';
 
 export function sightPicker({driver,select,destinations,district}){

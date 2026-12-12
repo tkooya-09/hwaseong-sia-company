@@ -13,7 +13,7 @@ export function alternative(lot,data,excluded=new Set()){
 }
 let links;
 function loadLinks(){
- return links??=fetch('./data/walk-links.json?v=town5').then(r=>r.json()).catch(()=>{links=null;return {};});
+ return links??=fetch('./data/walk-links.json?v=street6').then(r=>r.json()).catch(()=>{links=null;return {};});
 }
 export function parkingPicker(driver,launch,walk){
  const panel=document.createElement('dialog');
@@ -174,7 +174,7 @@ export function parkingPicker(driver,launch,walk){
   if(!window.WebGL2RenderingContext){skip.click();return;}
   const check=snapshot&&Date.now()-snapshot.checked<60000?Promise.resolve():live();
   view.querySelector('output').textContent='빈자리 확인 중';
-  Promise.all([import('./auto-park.js?v=town5'),check,loadLinks()]).then(([{parkScene},,all])=>{
+  Promise.all([import('./auto-park.js?v=street6'),check,loadLinks()]).then(([{parkScene},,all])=>{
    route=all[s.id];
    if(route)near=mapped={place:sights.find(p=>p.id===route.id),m:route.m};
    if(!box.open||view.hidden)return;

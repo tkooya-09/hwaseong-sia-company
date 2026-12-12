@@ -1,3 +1,4 @@
+import {cityData,cityLayer} from './walk-city.js';
 import * as T from './game/three.module.js';
 // Draw the local road network once, in the same north-up projection as the walking line.
 export function project(link){
@@ -58,7 +59,14 @@ export function mappedWalk(scene,link,roads,title,host){
  dot.rotation.x=-Math.PI/2;layer.add(dot);
  const inset=document.createElement('div'),marker=document.createElement('i');
  inset.className='walk-inset';inset.hidden=true;inset.append(canvas,marker);host.append(inset);
- return {layer,inset,draw(t,back,actor,camera,status){
+ let city,street=true;
+ const toggle=document.createElement('button');toggle.textContent='지도';toggle.hidden=true;toggle.className='street-toggle';host.append(toggle);
+ toggle.onclick=()=>{street=!street;toggle.textContent=street?'지도':'3D 거리';};
+ cityData().then(([rows])=>{
+  if(!host.isConnected)return;
+  city=cityLayer(layer,link.line.map(([x,y])=>[x*.886,22239-y*1.11195]),rows,roads);
+ }).catch(()=>{toggle.hidden=true;});
+ return {layer,inset,toggle,draw(t,back,actor,camera,status){
   layer.visible=true;
   const [x,z,yaw]=sample(t);
   inset.hidden=false;marker.style.left=x/10.24+'%';marker.style.top=z/10.24+'%';
@@ -67,6 +75,11 @@ export function mappedWalk(scene,link,roads,title,host){
   const p=actor.position;
   camera.position.set(p.x,82,p.z+6);
   camera.lookAt(p.x,70,p.z);
+  toggle.hidden=!city;
+  if(city){
+   city.group.visible=street;
+   if(street)city.draw(t,back,actor,camera);
+  }
   const remain=Math.round(link.m*(back?t:1-t));
   status.textContent=(back?'주차장':'관광지')+' · '+(remain>=1000?(remain/1000).toFixed(1)+' km':remain+' m');
  }};

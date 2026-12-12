@@ -90,7 +90,7 @@ export function walkingUI(canvas,selector,notify){
  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===finger){finger=null;side=forward=0;knob.style.transform='';}};
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']){
   canvas.addEventListener(type,e=>{
-   if(!current||document.body.classList.contains("shopping"))return;
+   if(!current||document.body.matches(".shopping,.street-on"))return;
    e.stopImmediatePropagation();
    if(type==='pointerdown'){look=e;canvas.setPointerCapture(e.pointerId);}
    else if(look?.pointerId===e.pointerId){
@@ -103,7 +103,7 @@ export function walkingUI(canvas,selector,notify){
   },true);
  }
  window.addEventListener('keydown',e=>{
-  if(!current||document.body.classList.contains("shopping"))return;
+  if(!current||document.body.matches(".shopping,.street-on"))return;
   if(e.key==='Escape'){leave();return;}
   if(['ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyW','KeyS','KeyA','KeyD'].includes(e.code)){e.preventDefault();keys.add(e.code);}
  });

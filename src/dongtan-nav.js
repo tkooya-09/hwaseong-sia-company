@@ -3,7 +3,7 @@ import {shore,islands} from './dongtan-lake.js?v=walk3';
 import {civic,civicLabel} from './civic-places.js';
 import {officeRoute,nearStart} from './office-start.js';
 import {driveInset} from './drive-inset.js?v=walk3';
-import {sightPicker} from './sight-picker.js?v=town5';
+import {sightPicker} from './sight-picker.js?v=street6';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';

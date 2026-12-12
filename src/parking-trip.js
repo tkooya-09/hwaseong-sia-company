@@ -1,4 +1,4 @@
-import {mappedWalk} from './walk-link.js';
+import {mappedWalk} from './walk-link.js?v=street6';
 import * as T from './game/three.module.js';
 import {rampPose,label} from './garage-walk.js?v=trip4';
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -92,7 +92,7 @@ export function tripWorld({scene,box,actor,car,camera,arm,floors,pose,status,sea
   time=Math.min(end,time+dt);
   const u=back?duration-time:time;
   let moving=true;
-  if(mapped){mapped.layer.visible=false;mapped.inset.hidden=true;}
+  if(mapped){mapped.layer.visible=false;mapped.inset.hidden=true;mapped.toggle.hidden=true;}
   if(!exit&&mapped&&u>=10){
    mapped.draw((u-10)/(duration-10),back,actor,camera,status);
   }else if(!exit){
@@ -138,7 +138,7 @@ export function tripWorld({scene,box,actor,car,camera,arm,floors,pose,status,sea
    if(link){
     savedMap??=mappedWalk(scene,link,roads,name,status.parentNode);
     mapped=savedMap;
-    duration=10+Math.min(32,Math.max(10,link.m/55));
+    duration=10+Math.min(48,Math.max(16,link.m/24));
    }
    if(!link){mapped=null;duration=18;}
    origin=actor.position.clone();stairs=useStairs;
