@@ -4,7 +4,7 @@ import {civic,civicLabel} from './civic-places.js?v=school196';
 import {towns} from './drive-places.js';
 import {sights} from './sights.js?v=walk3';
 // Heading-up mobile map. The larger pannable map keeps its own position and zoom.
-export function driveInset(follow,local){
+export function driveInset(follow,local,office){
  const button=document.createElement('button');
  button.id='drive-inset';button.type='button';
  button.setAttribute('aria-label','현재 위치와 주행 경로 지도 크게 보기');
@@ -58,7 +58,8 @@ export function driveInset(follow,local){
    if(d<900)candidates.push([0,name,[a,b]]);
   }
   const station=landmarks.filter(([,a,b])=>Math.hypot(a-x,b-z)<480).sort(([,a,b],[,c,d])=>Math.hypot(a-x,b-z)-Math.hypot(c-x,d-z))[0];
-  const title=(station?.[0]||nearest||'화성시')+' 인근';
+  const departing=office&&Math.hypot(x-office.point[0],z-office.point[1])<220;
+  const title=(departing?office.name:station?.[0]||nearest||'화성시')+' 인근';
   if(area.textContent!==title)area.textContent=title;
   const streetName=street||'';
   if(road.textContent!==streetName)road.textContent=streetName;

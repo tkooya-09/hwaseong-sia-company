@@ -26,7 +26,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=light1';
+import {loadRegion,regionalScene} from './regional-drive.js?v=light1';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -35,7 +35,7 @@ import {DongtanCar} from './dongtan-car.js?v=street6';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=ride2';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=school196';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=west3d2';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -731,8 +731,22 @@ function streamCity(scene,data,texture){
  };
 }
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
-const regionName=byeongjeom?'병점구':'동탄';
+// Midpoints on the connected road graph, facing down the departure street.
+const westStart=!byeongjeom&&new Map([
+ ['cityhall',['화성시청',126.8298665,37.2005537,.84]],
+ ['manse',['만세구청',126.9246158,37.135046,1.60]],
+ ['hyohaeng',['효행구청',126.9588832,37.2089634,2.21]]
+]).get(new URLSearchParams(location.search).get('office'));
+const regionName=westStart?westStart[0]:byeongjeom?'병점구':'동탄';
+
 async function start(){
+ if(westStart){
+  document.title='SIA 드라이브 · '+regionName;
+  $('reset').textContent=regionName;
+  $('road-name').textContent=regionName;
+  $('msg').textContent=regionName+' 인근 3D 도로를 준비하고 있어요…';
+ }
+
  if(byeongjeom){
   document.title='SIA 드라이브 · 병점구';
   $('road-name').textContent='병점구';$('msg').textContent='병점구 도로와 건물을 준비하고 있어요…';
@@ -929,14 +943,59 @@ async function start(){
    $('reset').textContent='병점구청';
   }
  }
- const spawn=nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
- let driver=new DongtanCar(spawn,null,network,start?.[2]??0);
+ const roads=westStart?await loadRegion(local):network;
+ const westRoad=westStart&&roads.nearest(westStart.slice(1,3),120);
+ if(westStart&&!westRoad)throw Error('청사 인근 차도를 찾을 수 없습니다.');
+ const spawn=westRoad?roads.point(westRoad.edge,westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
+ let driver=new DongtanCar(spawn,null,roads,westStart?.[3]??start?.[2]??0);
  // A shared ?at= link may point off the drivable network: start at the station instead of failing.
  if(!driver.position&&atStart)driver=new DongtanCar(officeStart,null,network,0);
  if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const moveTraffic=cityTraffic(local);
- const updateTraffic=stationTraffic(scene,network,data.points,records,approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
+ const eastTraffic=stationTraffic(scene,network,data.points,records,westStart||approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
+ const lightGroup=new T.Group();
+ // A local overhead location board uses the road tangent and clears both lanes.
+ function placeBoard([x,z],heading,width){
+  const group=new T.Group(),d=25;
+  group.position.set(x+d*Math.sin(heading),0,z-d*Math.cos(heading));
+  group.rotation.y=-heading;
+  const pole=width*.5+.64,steel=new T.MeshStandardMaterial({color:0x64787e});
+  function part(geometry,material,x,y,z){
+   const obj=new T.Mesh(geometry,material);
+   obj.position.set(x,y,z);group.add(obj);
+  }
+  part(new T.CylinderGeometry(.09,.15,7,10),steel,pole,3.5,0);
+  part(new T.BoxGeometry(pole+1.8,.14,.16),steel,(pole-1.8)/2,6.82,0);
+  part(new T.BoxGeometry(pole+1.8,.09,.12),steel,(pole-1.8)/2,5.61,0);
+  const c=document.createElement('canvas');c.width=960;c.height=416;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#04604e';ctx.fillRect(0,0,960,416);
+  ctx.strokeStyle='#e7fff6';ctx.lineWidth=10;ctx.strokeRect(10,10,940,396);
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold 166px system-ui';ctx.fillText(regionName,480,147,870);
+  ctx.font='bold 76px system-ui';ctx.fillText(westStart[0]==='화성시청'?'남양읍':westStart[0]==='만세구청'?'향남읍':'봉담읍',480,319);
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  part(new T.BoxGeometry(4.2,1.82,.12),steel,0,6.14,.15);
+  part(new T.PlaneGeometry(4.2,1.82),new T.MeshBasicMaterial({map,toneMapped:false}),0,6.14,.22);
+  lightGroup.add(group);
+ }
+ let updateTraffic=eastTraffic;
+ if(westRoad){
+  const origin=local(spawn),points=roads.streetIndex.points,signals=[];
+  placeBoard(origin,driver.heading,westRoad.edge.width);
+  // Game signals at nearby multi-way junctions. Keep adjacent split nodes together.
+  for(let i=0;i<roads.outgoing.length;i++){
+   const exits=roads.outgoing[i],p=points[i];
+   if(exits.length<3||Math.hypot(p[0]-origin[0],p[1]-origin[1])>520)continue;
+   if(!exits.some(v=>v.edge.width>=7)||signals.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<32))continue;
+   signals.push(p);
+  }
+  const westTraffic=stationTraffic(lightGroup,roads,points,{signals},null,origin);
+  updateTraffic=(time,car)=>Math.abs(car.point[0]-spawn[0])<.012&&Math.abs(car.point[1]-spawn[1])<.01?westTraffic(time,car):eastTraffic(time,car);
+  $('tour').disabled=true;
+  $('next-block').disabled=true;
+ }
  let clock=0;
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  if(!byeongjeom)startDetail(T,scene,car,data.buildings);
@@ -955,7 +1014,7 @@ async function start(){
  function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
  let hintUntil=0;
  const windshield=$('world');
- const panBounds=imagery?.bounds||region||imageryBounds;
+ const panBounds=westStart?{west:-54000,north:-14200,width:62000,depth:38000}:imagery?.bounds||region||imageryBounds;
  let mapCenter=null;
  const centerButton=$('map-recenter');
  function recenter(){mapCenter=null;drag=null;snapCamera=true;}
@@ -1040,7 +1099,8 @@ async function start(){
   changeView('cockpit');
  });
  data.hwaseongRing=hwaseongRing;
- const drawNav=initNavigation(data,navigation.names,network,driver,local,imagery?.canvas,imagery?.bounds,data.destinations);
+ if(westStart)data.officeOrigin={name:regionName,point:local(spawn)};
+ const drawNav=initNavigation(data,navigation.names,roads,driver,local,westStart?null:imagery?.canvas,panBounds,data.destinations);
  const tripSpeed=addTripSpeed($('trip-controls'),120);
  const limit=$('speed-limit');
  for(const speed of fastSpeeds){
@@ -1204,7 +1264,7 @@ async function start(){
   const badge=$('traffic-state');badge.hidden=!traffic;
   if(traffic){
    badge.dataset.color=traffic.color;
-   badge.textContent=traffic.color==='green'?'● 진행':traffic.color==='amber'?'● 황색 · 감속':traffic.gap<.25?'● 적색 · 신호 대기':'● 적색 · 정지선 '+Math.ceil(traffic.gap)+' m';
+   badge.textContent=traffic.color==='green'?'● 진행':traffic.color==='amber'?'● 감속':traffic.gap<.25?'● 정지':'● '+Math.ceil(traffic.gap)+' m';
   }
   if(driver.gearMessage){notice=t+1000;$('msg').hidden=false;$('msg').textContent=driver.gearMessage;}
   if(driver.blocked && (held('w')||cruise||driver.touring)){
@@ -1217,7 +1277,7 @@ async function start(){
   // The city and regional networks share the Dongtan street geometry.
   // Keep the detailed city until the car leaves it, without replacing the route.
   const [east,south]=local(driver.point);
-  if(regional&&!byeongjeom&&!westLoading&&east<500)void loadWest();
+  if(regional&&!byeongjeom&&!westLoading&&east<500&&east> -11500)void loadWest();
   const westActive=regional&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050;
   const inDongtan=byeongjeom?(east< -2400&&east> -9950&&south> -3980&&south<1050):east>=-5330&&east<3987&&Math.abs(south)<3447;
   const wideScene=regional&&!inDongtan&&!westActive;
@@ -1234,6 +1294,7 @@ async function start(){
   const [focusX,focusZ]=overview&&mapCenter?mapCenter:[x,z];
 
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
+  if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
   drawLake(activeScene,focusX,focusZ,clock,night);
   drawGrades(activeScene,driver.roads,x,z,clock);

@@ -4,7 +4,7 @@ import {coast} from './jebu-outline.js';
 import {shore,islands} from './dongtan-lake.js?v=walk3';
 import {civic,civicLabel} from './civic-places.js?v=school196';
 import {officeRoute,nearStart} from './office-start.js';
-import {driveInset} from './drive-inset.js?v=school196';
+import {driveInset} from './drive-inset.js?v=west3d2';
 import {sightPicker} from './sight-picker.js?v=school196';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
@@ -86,7 +86,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  size.onclick=()=>{const big=panel.classList.toggle('big');size.textContent=big?'축소':'확대';size.setAttribute('aria-expanded',String(big));};
  destinations.forEach(([label],i)=>select.add(new Option(label,i)));
  const trips=sightPicker({driver,select,destinations,district:places?'byeongjeom':'dongtan'});
- const inset=driveInset(followCar,local);
+ const inset=driveInset(followCar,local,data.officeOrigin);
  const tile=240, grid=new Map();
  function index(type,points,extra){
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
