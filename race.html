@@ -2,26 +2,37 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#f6fafc;background:radial-gradient(ellipse at 80% 0%,#25394c,transparent 50%),#0e1520;font:600 15px system-ui;min-height:100dvh}main{margin:auto;max-width:960px;padding:20px 16px 38px}a,button{color:inherit;text-decoration:none;font:inherit;cursor:pointer;touch-action:manipulation}button{background:#1d2b3b;border:0;border-radius:12px;min-height:45px}header,.line{display:flex;align-items:center;justify-content:space-between}header a{padding:10px 0;color:#cbd8e6}header strong{font:italic 950 20px Arial;letter-spacing:-1px}em{color:#c7fc56}h1{font-size:clamp(26px,5vw,42px);letter-spacing:-.05em;margin:26px 0 6px}p{font-weight:500;font-size:14px;line-height:1.6;color:#b8c7d7;margin:4px 0 18px;word-break:keep-all}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:sticky;top:0;background:#101824;padding:9px 0;z-index:2}button[aria-pressed=true]{background:#c7fc56;color:#14220a}#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:10px;margin:12px 0 24px}.track{background:linear-gradient(115deg,#243449,#172130);display:flex;align-items:center;gap:14px;border-radius:16px;padding:14px 15px;border:1px solid #ffffff12;transition:.15s}.track:hover,.track:focus-visible{border-color:#c7fc56;transform:translateY(-2px)}.track svg{width:78px;height:78px;padding:6px;background:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px),#101c2a;background-size:14px 14px;border-radius:12px;flex:none}.track b{display:block;font-size:18px;letter-spacing:-.6px;margin:4px 0;word-break:keep-all}.track small{color:#b6cbe0}.track i{color:#c7fc56;font:bold italic 12px Arial;letter-spacing:1px}.track span{margin-left:auto;color:#c7fc56;font-size:24px}.track strong{display:block;color:#ffdb89;font-size:12px;margin-top:5px}footer{font-size:12px;color:#90a6ba}footer a{text-decoration:underline}@media(max-width:375px){nav button{font-size:13px;padding:3px}.track{gap:10px;padding:11px}.track b{font-size:16px}}
 #openGarage,#season,#finalRace,.model{display:flex;align-items:center;justify-content:space-between;width:100%;border-radius:14px;background:#223448;padding:14px;margin:8px 0}#season{display:block;background:#172537}#finalRace{justify-content:center;color:#bed1df;font-size:13px;flex-wrap:wrap;gap:6px}#finalRace:has(a){background:#c7fc56;color:#142334}#finalRace a{text-align:center;width:100%;font-size:15px}.meter{background:#354454;border-radius:8px;margin:10px 0;overflow:hidden}.meter i{display:block;background:#c7fc56;height:5px}.won:before{content:"★ "}summary{font-size:13px;cursor:pointer;color:#bdcddd;padding:7px 1px}dialog{background:#122132;color:white;padding:15px;border:1px solid #4c657d;border-radius:20px;width:min(94vw,505px);max-height:90dvh;overflow:auto}dialog::backdrop{background:#07121dd9}dialog h2{margin:0}dialog button{padding:8px 14px}.model{display:grid;grid-template-columns:32% 1fr;gap:4px}.model svg{width:100%}.model small{display:block;margin-top:4px;color:#c1d5e7}.model button{grid-column:1/3;background:#c7fc56;color:#102131}.model button:disabled{background:#34485c;color:#cad9e7}.selected{outline:2px solid #c7fc56}.model.selected button{color:#c7fc56}
+#openGarage{font-size:14px}.conditions{display:grid;grid-template-columns:1fr 1.4fr;align-items:center;background:#223448;padding:12px 15px;border-radius:14px;gap:8px}.conditions small{grid-column:1/3;color:#c8d9ec}.conditions select{background:#0f1b28;color:#c7fc56;border:1px solid #47637a;border-radius:10px;font:inherit;padding:10px}#tuning{background:#203246;padding:13px;border-radius:16px}#tuning .line{padding-bottom:10px}.upgrade{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ffffff22;padding:11px 0;gap:5px}.upgrade small{display:block;font-size:12px;color:#b8cada;margin-top:4px}.upgrade small+small{color:#94e4ef}.upgrade button{font-size:13px;background:#c7fc56;color:#142015;padding:8px;min-width:75px}.upgrade button:disabled{background:#34485c;color:#c5d7eb}dialog{overscroll-behavior:contain}#garage>.line{position:sticky;top:-15px;background:#122132;padding:7px 0;z-index:1}#garage>p{font-size:13px}
 </style>
-<main><header><a href="./index.html">‹ 모드 선택</a><strong>SIA <em>RACING</em></strong></header><h1>어디까지 달려볼까요?</h1><p>구청에서 출발해 경쟁차 10대보다 먼저 도착하세요.<br>코스별 최고 순위로 구청 챔피언십에 자동 참가합니다.</p><button id="openGarage"><span>차고　<b id="selectedCar"></b></span><em id="credits"></em></button>
-<dialog id="garage"><div class="line"><h2>내 차고</h2><button id="closeGarage">닫기</button></div><em id="balance"></em><p>경주 상금으로 차량을 구입하고 바꿔 탈 수 있어요.</p><div id="models"></div><small>상금과 구입한 차는 이 브라우저에 저장됩니다.</small></dialog>
-<nav aria-label="출발 구청"></nav><section id="season"></section><div id="finalRace"></div><details><summary>우승 조건과 상금</summary><p>한 구청의 10코스를 모두 완주하고 총 100점 이상을 모으면 트로피와 3,000 CR을 받습니다. 각 코스의 최고 순위만 합산합니다.</p><p>1위부터 11위까지 15·12·10·8·7·6·5·4·3·2·1점입니다. 매번 250~1,800 CR을 받고, 트로피 4개를 모으면 상금 2배인 화성시 결승전에 참가할 수 있습니다. 결승 첫 우승 보너스는 10,000 CR입니다.</p></details><div id="list"></div><footer>게임 속 도로 기준 · 목적지 인근에서 완주<br><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자</a></footer></main>
+<main><header><a href="./index.html">‹ 모드 선택</a><strong>SIA <em>RACING</em></strong></header><h1>어디까지 달려볼까요?</h1><p>구청에서 출발해 경쟁차 10대보다 먼저 도착하세요.<br>코스별 최고 순위로 구청 챔피언십에 자동 참가합니다.</p><button id="openGarage"><span>차고 · 튜닝　<b id="selectedCar"></b></span><em id="credits"></em></button>
+<dialog id="garage"><div class="line"><h2>내 차고</h2><button id="closeGarage">닫기</button></div><em id="balance"></em><p>경주 상금으로 차량을 구입하고 바꿔 탈 수 있어요.</p><div id="tuning"></div><h3>차량 선택</h3><div id="models"></div><small>상금과 구입한 차는 이 브라우저에 저장됩니다.</small></dialog>
+<nav aria-label="출발 구청"></nav><section class="conditions"><label for="weather">경주 환경</label><select id="weather"></select><small id="weatherHelp"></small></section><section id="season"></section><div id="finalRace"></div><details><summary>우승 조건과 상금</summary><p>한 구청의 10코스를 모두 완주하고 총 100점 이상을 모으면 트로피와 3,000 CR을 받습니다. 각 코스의 최고 순위만 합산합니다.</p><p>1위부터 11위까지 15·12·10·8·7·6·5·4·3·2·1점입니다. 매번 250~1,800 CR을 받고, 트로피 4개를 모으면 상금 2배인 화성시 결승전에 참가할 수 있습니다. 결승 첫 우승 보너스는 10,000 CR입니다.</p></details><div id="list"></div><footer>게임 속 도로 기준 · 목적지 인근에서 완주<br><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자</a></footer></main>
 <script type="module">
-import {season} from './src/race-garage.js';
+import {season} from './src/race-garage.js?v=tune1';
+import {conditions,condition,recordKey} from './src/race-conditions.js';
+const select=document.querySelector('#weather');
+for(const [code,item] of Object.entries(conditions))select.add(new Option(item.label,code));
+select.value=condition(location.search);
+let active=0;
+select.onchange=()=>show(active);
 import {districts} from './src/race-courses.js';
 const nav=document.querySelector('nav'),list=document.querySelector('#list');
 function show(k){
+ active=k;
+ const mode=select.value;
+ history.replaceState(null,'','?gu='+k+'&mode='+mode);
+ document.getElementById('weatherHelp').textContent=conditions[mode].hint;
  [...nav.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
- const d=districts[k],career=season(k);list.replaceChildren();
+ const d=districts[k],career=season(k,mode);list.replaceChildren();
  d.courses.forEach(({goal,sketch,length,turns},i)=>{
   const a=document.createElement('a'),id=k*10+i;
-  a.className='track';a.href='./dongtan.html?race='+id+(d.query?'&'+d.query:'');
+  a.className='track';a.href='./dongtan.html?race='+id+(d.query?'&'+d.query:'')+'&mode='+mode;
   const [x,y]=sketch[0],[u,v]=sketch.at(-1);
-  let best;try{best=localStorage.getItem('sia.race.'+id)}catch{}
+  let best;try{best=localStorage.getItem(recordKey(id,false,mode))}catch{}
   a.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><polyline stroke="#99e5f6" stroke-width="4" stroke-linejoin="round" fill="none" points="'+sketch.join(' ')+'"/><circle cx="'+x+'" cy="'+y+'" r="6" fill="#c7fc56"/><circle cx="'+u+'" cy="'+v+'" r="6" fill="#ff726d"/></svg><div><i>COURSE '+String(i+1).padStart(2,'0')+(career.ranks[id]?' · '+career.ranks[id]+'위':'')+'</i><b>'+goal+'</b><small>'+(length/1000).toFixed(2)+' km　·　급커브 '+turns+'곳</small>'+(Number(best)>0?'<strong>최고 기록 '+Number(best).toFixed(2)+'초</strong>':'')+'</div><span>›</span>';
   list.append(a);
  });
 }
-districts.forEach(({name},k)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{history.replaceState(null,'','?gu='+k);show(k);scrollTo(0,0)};nav.append(b)});
+districts.forEach(({name},k)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{show(k);scrollTo(0,0)};nav.append(b)});
 const k=Number(new URLSearchParams(location.search).get('gu'));show(districts[k]?k:0);window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 </script></html>

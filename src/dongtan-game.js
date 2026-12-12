@@ -638,6 +638,7 @@ function city(scene,data,texture){
  mesh(scene,pavement,{map:texture.road,roughness:.79,normalMap:texture.grain,normalScale:new T.Vector2(.64,.64)});mesh(scene,road);
  const obj=new T.Object3D();
  function instances(items,geometry,color,transform,options={}){
+  if(texture.tunnelFree&&(items===lamps||items===data.canopy||items===data.shrubs||options.map===texture.tree||options.map===texture['tree-ginkgo']))items=items.filter(texture.tunnelFree);
   if(!items.length){geometry.dispose();return;}
   const group=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({color,...options}),items.length);
   for(const [i,item] of items.entries()){
@@ -1254,7 +1255,8 @@ async function start(){
  addEventListener('blur',()=>stopBlock());
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
- const race=racing?(await import('./race-ui.js?v=cup1')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView):null;
+ const race=racing?(await import('./race-ui.js?v=tune1')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
+ if(race?.weather==='night')$('night').click();
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
@@ -1349,7 +1351,7 @@ async function start(){
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
-  lightCar(activeScene,night,held('brake')||waiting||(held('s')&&!driver.reverse));
+  lightCar(activeScene,night||race?.weather==='tunnel'||race?.weather==='rain',held('brake')||waiting||(held('s')&&!driver.reverse));
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;

@@ -1,7 +1,9 @@
-import {cars,read,cup,trophies,settle} from './race-career.js';
+import {condition,conditions,recordKey} from './race-conditions.js';
+import {environment} from './race-weather.js';
+import {read,cup,trophies,settle,levels,performanceSpec} from './race-career.js?v=tune1';
 import {customize,opponents} from './race-fleet.js';
 import * as T from './game/three.module.js';
-import {makeRace,clamp} from './race-drive.js?v=cup1';
+import {makeRace,clamp} from './race-drive.js?v=tune1';
 import {roll,axis} from './tilt.js';
 import {elevation,slope} from './road-levels.js';
 
@@ -51,12 +53,13 @@ function gate(){
  line.rotation.x=-Math.PI/2;line.position.y=.08;root.add(line);return root;
 }
 const time=t=>Math.floor(Math.round(t*100)/6000)+':'+((Math.round(t*100)%6000)/100).toFixed(2).padStart(5,'0');
-export function raceUI(id,driver,car,local,geo,playerCar,changeView){
- const $=s=>document.getElementById(s),k=Math.floor(id/10),list='./race.html?gu='+k;
- const career=read(),spec=cars[career.car];
+export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
+ const weather=condition(location.search),suffix='&mode='+weather;
+ const $=s=>document.getElementById(s),k=Math.floor(id/10),list='./race.html?gu='+k+suffix;
+ const career=read(),up=levels(career),spec=performanceSpec(career.car,up);
  const final=id===29&&new URLSearchParams(location.search).has('final')&&trophies(career)===4;
  const jets=customize(playerCar,career.car,spec.color);
- let race=makeRace(id,driver.roads,local,career.car,final),mode='ready',count=0,view=false,steer=0;
+ let race=makeRace(id,driver.roads,local,career.car,final,up,weather),mode='ready',count=0,view=false,steer=0;
  const ui=document.createElement('div');ui.id='raceUI';document.body.append(ui);
  ui.innerHTML=`<div class="toolbar"><div class="dash"><span id="place">11/11</span><span id="timerRace">0:00.00</span></div><div class="row" id="raceTools"><button id="viewRace">운전석</button><button id="calRace">조향</button><button id="pauseRace" aria-label="일시정지">Ⅱ</button></div></div>
  <div class="status"><span id="speedRace">0</span> km/h<progress id="progressRace" max="1" value="0"></progress><span id="remainRace"></span></div>
@@ -106,22 +109,23 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView){
  $('calRace').onclick=()=>sensorControl.active?sensorControl.zero():pause();
  $('viewRace').onclick=()=>{view=!view;changeView(view?'cockpit':'chase');$('viewRace').textContent=view?'차량 뒤':'운전석'};
  const {district,course,length}=race;
- menu(final?'화성시 결승전  /  상금 2배':district.name+'  /  '+String(id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　11대 출전　·　'+spec.name+'<br>가속을 눌러 추월하고 직선에서 부스터를 쓰세요.<br>커브에서 드리프트를 누르면 부스터가 충전됩니다.<br>PC 조작　방향키 · Shift 부스터 · X 드리프트');
+ menu(final?'화성시 결승전  /  상금 2배':district.name+'  /  '+String(id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　11대 출전　·　'+spec.name+'<br><b style="color:#a8f6ff">'+conditions[weather].label+' · '+conditions[weather].hint+'</b><br>엔진 '+up[0]+'　타이어 '+up[1]+'　부스터 '+up[2]+'<br>가속 · 부스터(Shift) · 드리프트(X)');
  choice('기울기로 출발',()=>start(true),true);choice('버튼으로 출발',()=>start(false));choice('코스 선택',leave);
  function finish(){
   mode='finish';sensorControl.stop();
-  const key=final?'sia.race.cityBest':'sia.race.'+id,score=race.player.done;
+  const key=recordKey(id,final,weather),score=race.player.done;
   let best=Infinity;
   try{best=Number(localStorage.getItem(key))||Infinity;if(score<best)localStorage.setItem(key,String(score))}catch{}
   const {s,prize,bonus,saved}=settle(id,race.rank,score,final),c=cup(s,k);
   const stamp=final?(race.rank===1?'🏆 화성시 챔피언':'화성시 결승전'):district.name+' · '+c.count+'/10 완주 · '+c.score+'점'+(c.won?' 🏆':'');
   const summary=saved?'상금 +'+prize+' CR'+(bonus?' · 우승 보너스 +'+bonus+' CR':'')+'<br>잔액 '+s.cash.toLocaleString('ko-KR')+' CR':'저장 공간을 확인하세요. 상금과 순위가 저장되지 않았습니다.';
   menu(stamp,race.rank+'위  ·  '+time(score),summary+'<br>'+(score<best?'개인 최고 기록 달성!':'개인 최고 기록 '+time(best)));
-  if(saved&&!final&&trophies(s)===4)choice('화성시 결승전',()=>location.assign('./dongtan.html?race=29&office=manse&final=1'),true);
+  if(saved&&!final&&trophies(s)===4)choice('화성시 결승전',()=>location.assign('./dongtan.html?race=29&office=manse&final=1'+suffix),true);
   choice('다시 도전',()=>location.reload(),true);choice('코스 선택',leave);choice('차고',()=>location.assign(list+'#garage'));
-  if(id%10<9)choice('다음 코스',()=>location.assign('./dongtan.html?race='+(id+1)+(district.query?'&'+district.query:'')));
+  if(id%10<9)choice('다음 코스',()=>location.assign('./dongtan.html?race='+(id+1)+(district.query?'&'+district.query:'')+suffix));
  }
  const colors=[spec.color,'#378eff','#ffbf21','#13e9b4','#ee3478','#aff539','#33baf7','#404776','#a16ffe','#f2f5fd','#ff723c'],group=new T.Group(),arch=gate();group.add(arch);
+ const weatherDraw=environment(weather,group,race,texture);
  const renderFleet=opponents(car,group,colors);
  const ctx=$('routeRace').getContext('2d'),route=new Path2D();
  const points=Array.from({length:251},(_,i)=>race.at(i*length/250));
@@ -167,7 +171,7 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView){
   const p=race.pose(length,0);
   arch.position.set(p.x,.23+elevation(p.edge,p.t),p.z);arch.rotation.y=-p.h;
   arch.visible=length-race.player.s<240;
-  renderFleet(race);
+  weatherDraw(scene,dt);renderFleet(race);
  }
- return {update,draw,get steering(){return steer},get slide(){return race.player.drift*.39},get boost(){return mode==='go'&&race.player.boosting}};
+ return {update,draw,weather,get steering(){return steer},get slide(){return race.player.drift*.39},get boost(){return mode==='go'&&race.player.boosting}};
 }

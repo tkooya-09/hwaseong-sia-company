@@ -1,9 +1,10 @@
-import {cars} from './race-career.js';
+import {performanceSpec} from './race-career.js?v=tune1';
+import {conditions} from './race-conditions.js';
 import {districts} from './race-courses.js';
 import {turnAngle} from './road-network.js';
 
 export const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-export function makeRace(id,roads,local,model=0,final=false){
+export function makeRace(id,roads,local,model=0,final=false,up=[0,0,0],mode="day"){
  const district=districts[Math.floor(id/10)],course=district.courses[id%10];
  const start=roads.nearest(district.from,160);
  const end=roads.nearest(course.point,600,roads.reachableFrom(start));
@@ -34,7 +35,7 @@ export function makeRace(id,roads,local,model=0,final=false){
   p.z=(p.z*2+a.z+b.z)/4+Math.sin(h)*o;
   p.h=h;return p;
  }
- const spec=cars[model];
+ const spec=performanceSpec(model,up),traction=conditions[mode].traction;
  const racers=['나','코발트','망고','민트','루비','라임','스톰','미드나잇','라일락','화이트','피치'].map((name,i)=>({
   name,i,s:5.5*i,v:0,lane:i%2?.58:-.58,roll:0,done:0,boost:100,drift:0,boosting:false
  }));
@@ -53,29 +54,30 @@ export function makeRace(id,roads,local,model=0,final=false){
    if(!r.i){
     bend=turn;
     // Centre the steering wheel gradually. The course guides the heading at forks.
-    r.roll+=(steer-r.roll)*(1-Math.exp(-dt*7));
+    r.roll+=(steer-r.roll)*(1-Math.exp(-dt*7*traction));
     const drifting=slide&&r.v>8&&!brake&&(Math.abs(steer)>.1||Math.abs(turn)>.12);
     const driftAxis=drifting?(Math.abs(steer)>.1?steer:Math.sign(turn)*.57):0;
     r.drift+=(driftAxis-r.drift)*(1-Math.exp(-dt*6));
     r.boosting=nitro&&!brake&&!drifting&&r.boost>(r.boosting?0:8);
-    r.boost=clamp(r.boost+dt*(r.boosting?-32:drifting?23:nitro?0:3.5),0,100);
-    r.lane+=dt*(r.roll*1.78+r.drift*.54-r.lane*(Math.abs(steer)<.04?.55:.12)-turn*.25);
+    r.boost=clamp(r.boost+dt*(r.boosting?-100/spec.duration:(drifting?23:nitro?0:3.5)*spec.charge),0,100);
+    r.lane+=dt*(r.roll*1.78+r.drift*.54-r.lane*(Math.abs(steer)<.04?.55:.12)-turn*.25/traction);
     const penalty=Math.abs(turn)*Math.abs(ideal-r.lane);
-    const grip=spec.grip*(drifting&&turn*driftAxis>0?2.2:1);
-    top=(r.boosting?spec.top+24:gas?spec.top:40)/(1+(Math.abs(turn)*.85+penalty*.7)/grip);
+    const grip=spec.grip*traction*(drifting&&turn*driftAxis>0?2.2:1);
+    top=(r.boosting?spec.top+spec.extra:gas?spec.top:40)/(1+(Math.abs(turn)*.85+penalty*.7)/grip);
     if(drifting&&Math.abs(turn)<.12)top*=.80;
     if(Math.abs(r.lane)>.98)top*=.62;
     accel=r.boosting?26:gas?spec.acc:7;
    }else{
     const lane=ahead?(ahead.lane>0?-.67:.67):(r.i%2?1:-1)*(.36+(r.i%3)*.14)+ideal*.26;
     r.lane+=clamp(lane-r.lane,-dt*1.16,dt*1.16);
-    top=((final?63:54)-r.i*1.05+2.4*Math.sin(elapsed*.65+r.i*2))/(1+Math.abs(turn)*1.04);
+    top=((final?63:54)-r.i*1.05+2.4*Math.sin(elapsed*.65+r.i*2))/(1+Math.abs(turn)*1.04/traction);
     accel=(final?10.7:9.4)-r.i*.26;
    }
    r.lane=clamp(r.lane,-1,1);
    if(ahead&&ahead.s-r.s<7&&p.span>1.24)top=Math.min(top,Math.max(4,ahead.v+(ahead.s-r.s-4.9)*3));
    if(!r.i&&brake)top=0;
-   r.v+=clamp(top-r.v,-dt*(brake&&!r.i?24:15),dt*accel);
+   const decel=brake&&!r.i?24*spec.braking:15;
+   r.v+=clamp(top-r.v,-dt*decel*traction,dt*accel*Math.sqrt(traction));
    r.s+=r.v*dt;
    if(r.s>=length){r.done=elapsed-(r.s-length)/Math.max(.01,r.v);r.s=length;}
   }

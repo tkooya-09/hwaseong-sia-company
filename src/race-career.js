@@ -49,3 +49,26 @@ export function settle(id,rank,seconds,final){
  try{localStorage.setItem(key,JSON.stringify(s))}catch{saved=false}
  return {s,prize,bonus,saved};
 }
+
+// Upgrades belong to each car. Old saves without a tuning table start at level zero.
+export const parts=['엔진','타이어','부스터'];
+export const costs=[500,900,1400,2000,2800];
+export function levels(s,i=s.car){
+ return parts.map((_,j)=>{
+  const n=s.tuning?.[i]?.[j];
+  return Number.isInteger(n)&&n>=0&&n<=costs.length?n:0;
+ });
+}
+export function performanceSpec(i,up=[0,0,0]){
+ const c=cars[i],[engine,tire,boost]=up;
+ return {...c,top:c.top+engine*1.8,acc:c.acc+engine*.65,
+  grip:c.grip*(1+tire*.09),braking:1+tire*.055,
+  duration:3.125+boost*.45,charge:1+boost*.085,extra:24+boost*1.6};
+}
+export function upgrade(car,part,expected){
+ const s=read(),up=levels(s,car),cost=costs[expected];
+ if(s.car!==car||!s.owned.includes(car)||!Number.isInteger(part)||!cost||up[part]!==expected||s.cash<cost)return false;
+ up[part]++;s.cash-=cost;
+ s.tuning={...s.tuning,[car]:up};
+ try{localStorage.setItem(key,JSON.stringify(s));return true}catch{return false}
+}
