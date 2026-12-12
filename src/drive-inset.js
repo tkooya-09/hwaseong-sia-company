@@ -1,14 +1,19 @@
+import {towns} from './drive-places.js';
+import {sights} from './sights.js';
 // Heading-up mobile map. The larger pannable map keeps its own position and zoom.
-export function driveInset(follow){
+export function driveInset(follow,local){
  const button=document.createElement('button');
  button.id='drive-inset';button.type='button';
  button.setAttribute('aria-label','현재 위치와 주행 경로 지도 크게 보기');
  const canvas=document.createElement('canvas');
 
  const ctx=canvas.getContext('2d');
- button.append(canvas);document.body.append(button);
+ const bar=document.createElement('span'),area=document.createElement('span'),road=document.createElement('small');
+ bar.className='map-place';bar.append(area,road);
+ const landmarks=[['동탄구청',-25,308],['동탄역',0,0],...sights.map(s=>[s.name,...local(s.point)])];
+ button.append(canvas,bar);document.body.append(button);
  button.onclick=()=>{follow();document.getElementById('pocketMap').click();};
- return (items,line,x,z,heading,speed)=>{
+ return (items,line,x,z,heading,speed,street)=>{
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return;
   if(canvas.width!==2*w||canvas.height!==2*h){canvas.width=2*w;canvas.height=2*h;}
@@ -40,6 +45,63 @@ export function driveInset(follow){
    ctx.beginPath();ctx.arc(...goal,5/scale,0,2*Math.PI);ctx.fillStyle='#d74336';ctx.fill();stroke(1.8,'white');
   }
   ctx.restore();
+  const cos=Math.cos(heading),sin=Math.sin(heading);
+  const project=([a,b])=>[ax+scale*(cos*(a-x)+sin*(b-z)),ay+scale*(-sin*(a-x)+cos*(b-z))];
+  const candidates=[];
+  let nearest='',best=Infinity;
+  for(const [name,a,b] of [...towns,...landmarks]){
+   const d=Math.hypot(a-x,b-z);
+   if(d<best){best=d;nearest=name;}
+   if(d<900)candidates.push([0,name,[a,b]]);
+  }
+  const station=landmarks.filter(([,a,b])=>Math.hypot(a-x,b-z)<480).sort(([,a,b],[,c,d])=>Math.hypot(a-x,b-z)-Math.hypot(c-x,d-z))[0];
+  const title=(station?.[0]||nearest||'화성시')+' 인근';
+  if(area.textContent!==title)area.textContent=title;
+  const streetName=street||'';
+  if(road.textContent!==streetName)road.textContent=streetName;
+  area.style.fontSize=Math.min(12,(w-6)/title.length)+'px';
+  road.style.fontSize=Math.min(11,(w-6)/Math.max(1,streetName.length))+'px';
+
+  for(const it of items){
+   const name=it.estate||it.name;
+   if(!name||name.length>10||name.includes(' · '))continue;
+   const point=it.points[Math.floor(it.points.length/2)];
+   if(it.type===3&&name!==streetName)candidates.push([3,name,point]);
+   else if(it.type===1.5||it.type===3.5||/역$|학교$|공원$|구청$|센터$|도서관$|병원$|백화점$|시청$|박물관$/.test(name))candidates.push([1,name,point]);
+   else if(it.estate)candidates.push([2,name,point]);
+  }
+  // Keep lettering off the car, route and destination, including on bends.
+  const path=[];
+  if(line)for(const point of line){
+   const q=project(point);path.push(q);
+   if(Math.hypot(q[0]-ax,q[1]-ay)>Math.max(w,h)*1.8)break;
+  }
+  const boxes=[[ax,ay,13]],shown=new Set();
+  ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const [priority,name,point] of candidates.sort((a,b)=>a[0]-b[0])){
+   if(shown.has(name)||shown.size>=Math.min(4,Math.floor(h/38)))continue;
+   const [u,v]=project(point);
+   if(u<0||u>w||v<11||v>h-11)continue;
+   const half=ctx.measureText(name).width/2;
+   if(half>w/2-6)continue;
+   const left=Math.min(w-half-5,Math.max(half+5,u));
+   for(const a of [left,left-14,left+14]){
+    if(a-half<4||a+half>w-4||Math.abs(a-u)>half+8)continue;
+    if(boxes.some(([bx,by,r])=>Math.abs(a-bx)<half+r+5&&Math.abs(v-by)<22))continue;
+    if(path.some(([px,py],i)=>{
+     if(!i)return false;
+     const [qx,qy]=path[i-1],dy=py-qy;
+     if(v<Math.min(py,qy)-10||v>Math.max(py,qy)+10)return false;
+     if(Math.abs(dy)<1)return Math.min(px,qx)<a+half+5&&Math.max(px,qx)>a-half-5;
+     const at=y=>qx+(px-qx)*Math.max(0,Math.min(1,(y-qy)/dy));
+     const l=at(v-10),r=at(v+10);
+     return Math.min(l,r)<a+half+5&&Math.max(l,r)>a-half-5;
+    }))continue;
+    ctx.strokeStyle='white';ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeText(name,a,v);
+    ctx.fillStyle=priority<2?'#075747':'#394b5c';ctx.fillText(name,a,v);
+    boxes.push([a,v,half]);shown.add(name);break;
+   }
+  }
   ctx.beginPath();ctx.moveTo(ax,ay-11);ctx.lineTo(ax+8,ay+8);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-8,ay+8);ctx.closePath();
   ctx.lineJoin='round';ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#155ad2';ctx.fill();
  };

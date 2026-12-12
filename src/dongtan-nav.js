@@ -1,5 +1,6 @@
-import {driveInset} from './drive-inset.js?v=tall1';
-import {sightPicker} from './sight-picker.js?v=west5';
+import {officeRoute,nearStart} from './office-start.js';
+import {driveInset} from './drive-inset.js?v=place1';
+import {sightPicker} from './sight-picker.js?v=place1';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -80,7 +81,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  size.onclick=()=>{const big=panel.classList.toggle('big');size.textContent=big?'축소':'확대';size.setAttribute('aria-expanded',String(big));};
  destinations.forEach(([label],i)=>select.add(new Option(label,i)));
  const trips=sightPicker({driver,select,destinations,district:places?'byeongjeom':'dongtan'});
- const inset=driveInset(followCar);
+ const inset=driveInset(followCar,local);
  const tile=240, grid=new Map();
  function index(type,points,extra){
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
@@ -128,7 +129,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();
    try{
-    regionPromise??=import('./regional-drive.js?v=mini1').then(m=>m.loadRegion(local));
+    regionPromise??=import('./regional-drive.js?v=place1').then(m=>m.loadRegion(local));
     const roads=await regionPromise;
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);
@@ -144,10 +145,11 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   network=driver.roads;
   // Some parking aisles are disconnected from the main road graph.
   goal=network.nearest(coords,network.regional?1500:trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
-  const legs=goal&&network.route(driver.position,goal,Infinity);
+  const legs=goal&&officeRoute(network,driver,goal);
   if(!legs){if(trips.local.has(+choice))trips.failed();failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
   const distance=legs.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign>0?0:1)),0);
   if(distance<.1){stopTrip(label+' 인근에 도착했습니다.');trips.arrive(+choice);return;}
+  driver.officeDeparture=nearStart(driver.point)&&Math.cos(driver.heading)>.94?driver.distance:null;
   driver.requestTurn(0);driver.reverse=false;
   if(legs[0].sign!==driver.sign&&legs[0].edge===driver.position.edge)driver.speed=0;
   driver.target=legs;driver.destinationDrive=true;driver.destinationEnd=driver.distance+distance;
@@ -276,7 +278,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    }
    path(line);ctx.lineWidth=10/scale;ctx.strokeStyle='#fff';ctx.stroke();ctx.lineWidth=6/scale;ctx.strokeStyle='#007768';ctx.stroke();
   }
-  inset(sorted,line,carX,carZ,driver.heading,driver.speed);
+  inset(sorted,line,carX,carZ,driver.heading,driver.speed,driver.position.edge.name);
   if(driver.pendingTurn && driver.turnPoint){
    const [tx,tz]=local(driver.turnPoint);
    ctx.beginPath();ctx.arc(tx,tz,8/scale,0,2*Math.PI);

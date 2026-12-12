@@ -10,6 +10,19 @@ export async function loadRegion(local){
  roads.regional=true;
  const lanes=[1.8,1.8];
  for(const e of roads.edges){e.width=8;e.driveLines=lanes;}
+ // Optional names use the original hwaseong-roads way indices, not edge indices.
+ fetch('./data/drive-roads.gz').then(async response=>{
+  if(!response.ok)return;
+  const [names,spans]=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+  for(let i=0;i<spans.length;i+=3){
+   const end=spans[i]+spans[i+1];
+   for(let j=spans[i];j<end;j++){
+    const [a,b]=data.ways[j][1];
+    const edge=roads.outgoing[a].find(o=>o.next===b)?.edge||roads.outgoing[b].find(o=>o.next===a)?.edge;
+    if(edge)edge.name=names[spans[i+2]];
+   }
+  }
+ }).catch(()=>{});
  const cells=new Map(),points=roads.points.map(local);
  const tile=240,key=(x,z)=>x*10000+z;
  for(const edge of roads.edges){
@@ -26,7 +39,7 @@ export async function loadRegion(local){
   const found=new Set();
   for(let i=cx-rad;i<=cx+rad;i++)for(let j=cz-rad;j<=cz+rad;j++)
    for(const e of cells.get(key(i,j))||[])found.add(e);
-  return Array.from(found,e=>({type:3,w:e.width,points:[points[e.a],points[e.b]]}));
+  return Array.from(found,e=>({type:3,w:e.width,name:e.name,points:[points[e.a],points[e.b]]}));
  };
  roads.streetIndex={cells,points,tile,key};
  return roads;

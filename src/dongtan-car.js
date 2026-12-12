@@ -240,6 +240,25 @@ export class DongtanCar extends MapDriver {
       const approach=Math.max(0,this.turnAt-this.distance-6);
       limitKmh=Math.min(limitKmh,3.6*Math.sqrt(3.3**2+2*2.5*approach));
     }
+    const departure=this.destinationDrive&&this.officeDeparture!=null?this.distance-this.officeDeparture:Infinity;
+    if(departure<450&&this.target){
+      // Build speed gradually and brake before the first turns.
+      let gap=0,previous=null;
+      for(const leg of this.target){
+        if(gap>180)break;
+        const yaw=leg.edge.heading+(leg.sign<0?Math.PI:0);
+        if(previous!==null){
+          const angle=Math.abs(turnAngle(yaw,previous));
+          if(angle>.28){
+            const turnSpeed=angle>.85?5:9;
+            limitKmh=Math.min(limitKmh,3.6*Math.sqrt(turnSpeed**2+6*Math.max(0,gap-6)));
+          }
+        }
+        gap+=leg.edge.length*Math.abs(leg.end-(previous===null&&leg.edge===edge?this.position.t:leg.sign>0?0:1));
+        previous=yaw;
+      }
+      limitKmh=Math.min(limitKmh,46+Math.max(0,departure-160)*.23);
+    }
     if(this.touring)limitKmh=Math.min(limitKmh,this.tourLimit());
     if(cruise&&!this.pendingTurn&&!this.reverse){
       // Anticipate bends, including forced turns at T junctions.
@@ -262,9 +281,9 @@ export class DongtanCar extends MapDriver {
       if(this.lastRecordedEdge===edge)return;
       this.prepareHistory();this.markTourEdge(edge);this.lastRecordedEdge=edge;
     };
-    super.drive(dt,[stop?0:steer,throttle?1:0],boost||(this.destinationDrive&&selected>320),0,stop,
+    super.drive(dt,[stop?0:steer,throttle?1:0],boost||selected>320,0,stop,
       {returnAtDeadEnd:!this.reverse&&!this.touring,speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:3)*dt)),
-       onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:this.destinationDrive?14:boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
+       onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:this.destinationDrive?Math.min(14,2.6+Math.max(0,departure-160)*.032):boost&&forward&&!this.reverse?3:2,braking:7,coasting:2.8});
     if(this.touring&&this.blocked){this.newTourStart();return;}
     const current=this.position.edge;
 

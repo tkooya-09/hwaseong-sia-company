@@ -1,6 +1,7 @@
+import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
 import {startDetail} from './dongtan-start.js?v=station12';
-import {addTripSpeed} from './trip-speed.js';
+import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
 import {applyMappedNames,businessPanels} from './mapped-names.js';
 import {applyDistrictSurvey} from './district-survey.js';
 import {lowRoof,makeRoofSheet} from './dongtan-lowrise.js?v=survey';
@@ -15,16 +16,16 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=mini1';
+import {regionalScene} from './regional-drive.js?v=place1';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=ride2';
+import {DongtanCar} from './dongtan-car.js?v=place1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=tall1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=place1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -690,7 +691,7 @@ async function start(){
   document.title='SIA 드라이브 · 병점구';
   $('road-name').textContent='병점구';$('msg').textContent='병점구 도로와 건물을 준비하고 있어요…';
   $('district-link').href='./dongtan.html';$('district-link').textContent='동탄으로';
-  for(const el of document.querySelectorAll('button'))el.textContent=el.textContent.replace('동탄역','병점역');
+  for(const el of document.querySelectorAll('button'))el.textContent=el.textContent.replace(/동탄역|동탄구청/,'병점역');
  }
  const region=byeongjeom?await (await fetch('./data/byeongjeom-map.json')).json():null;
  const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
@@ -858,10 +859,10 @@ async function start(){
  const business=businessId!==null&&/^\d+$/.test(businessId)&&data.buildings[Number(businessId)];
  const target=business&&(business.businessNames?.size||business.streetShops?.length)?business:estate;
  const nearbyRoad=target&&network.nearest(geo(target[0][0]),500);
- const spawn=nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):[127.09618600454571,37.19678043448666];
+ const spawn=nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
  let driver=new DongtanCar(spawn,null,network,start?.[2]??0);
  // A shared ?at= link may point off the drivable network: start at the station instead of failing.
- if(!driver.position&&atStart)driver=new DongtanCar([127.09618600454571,37.19678043448666],null,network,0);
+ if(!driver.position&&atStart)driver=new DongtanCar(officeStart,null,network,0);
  if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const updateTraffic=stationTraffic(scene,network,data.points,records,approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
@@ -970,6 +971,18 @@ async function start(){
  const drawNav=initNavigation(data,navigation.names,network,driver,local,imagery?.canvas,imagery?.bounds,data.destinations);
  const tripSpeed=addTripSpeed($('trip-controls'),120);
  const limit=$('speed-limit');
+ for(const speed of fastSpeeds){
+  if(!Array.from(limit.options).some(o=>Number(o.value)===speed))
+   limit.add(new Option(speed+' km/h',speed),Array.from(limit.options).find(o=>Number(o.value)>speed)||null);
+ }
+ const tripQuick=tripSpeed.cloneNode(true);
+ tripQuick.id='trip-quick';tripQuick.value=tripSpeed.value;
+ tripQuick.setAttribute('aria-label','관광지 주행 최고 속도');
+ $('auto-bar').append(tripQuick);
+ tripQuick.onchange=()=>{
+  tripSpeed.value=tripQuick.value;tripSpeed.onchange();tripQuick.blur();
+ };
+ tripSpeed.addEventListener('change',()=>{tripQuick.value=tripSpeed.value;});
  try{
   const saved=localStorage.getItem('dongtan-speed-limit');
   if([...limit.options].some(option=>option.value===saved))limit.value=saved;
@@ -977,6 +990,9 @@ async function start(){
  driver.speedLimitKmh=Number(limit.value);
  limit.onchange=()=>{
   quickLimit.value=limit.value;
+  if(fastSpeeds.includes(Number(limit.value))){
+   tripSpeed.value=tripQuick.value=limit.value;tripSpeed.onchange();
+  }
   if(driver.touring){savedLimit=limit.value;}
   driver.speedLimitKmh=Number(limit.value);
   try{localStorage.setItem('dongtan-speed-limit',limit.value);}catch{}
@@ -1071,7 +1087,11 @@ async function start(){
   const dt=Math.max(.001,Math.min(.1,(t-prev)/1000));
   const startDistance=driver.distance,startYaw=driver.heading;
   const steering=Number(held('d'))-Number(held('a'));
-  $('auto-bar').hidden=!!(driver.touring||driver.destinationDrive||blockTrip||overview);
+  $('auto-bar').hidden=!!(driver.touring||blockTrip||overview);
+  const onTrip=Boolean(driver.destinationDrive);
+  if(tripQuick.hidden===onTrip||quick.hidden!==onTrip){
+   quick.hidden=quickLimit.hidden=onTrip;tripQuick.hidden=!onTrip;
+  }
   const steps=driver.touring?Number($('tour-rate').value):1;
   let traffic,waiting;
   for(let step=0;step<steps;step++){
