@@ -734,6 +734,7 @@ function streamCity(scene,data,texture){
   if(queue.length){const {id}=queue.pop(),group=new T.Group();city(group,blocks.get(id),texture);group.visible=visible;loaded.set(id,group);scene.add(group);}
  };
 }
+const racing=document.documentElement.classList.contains('racing');
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
 // Midpoints on the connected road graph, facing down the departure street.
 const westStart=!byeongjeom&&new Map([
@@ -759,14 +760,14 @@ async function start(){
  }
  const region=byeongjeom?await (await fetch('./data/byeongjeom-map.json')).json():null;
  const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
- const phone=matchMedia('(max-width:900px)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,phone?1.5:2));renderer.outputColorSpace=T.SRGBColorSpace;
+ const phone=matchMedia('(max-width:900px)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,phone?(racing?1.2:1.5):2));renderer.outputColorSpace=T.SRGBColorSpace;
  const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer,region).catch(()=>null)]);
  texture.imagery=imagery;texture.roofSheet=makeRoofSheet(T);texture.home=homeSheet(T);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.27;
  const scene=new T.Scene();scene.background=texture.sky;scene.environment=texture.sky;scene.fog=new T.FogExp2('#c2cfda',imagery ? .00049 : .00083);
  const skyLight=new T.HemisphereLight(0xe2f0ff,0xe4d1b9,1.22);scene.add(skyLight);
- const sun=new T.DirectionalLight(0xffeccf,2.42);sun.castShadow=true;sun.shadow.mapSize.setScalar(phone?1024:2048);
+ const sun=new T.DirectionalLight(0xffeccf,2.42);sun.castShadow=true;sun.shadow.mapSize.setScalar(phone?(racing?768:1024):2048);
  Object.assign(sun.shadow.camera,{left:-72,right:72,top:72,bottom:-72,near:1,far:480});sun.shadow.camera.updateProjectionMatrix();
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.045;scene.add(sun,sun.target);
  const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.position.y=imagery?-450:0;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
@@ -959,7 +960,7 @@ async function start(){
    $('reset').textContent='병점구청';
   }
  }
- const roads=westStart?await loadRegion(local):network;
+ const roads=westStart||racing?await loadRegion(local):network;
  const westRoad=westStart&&roads.nearest(westStart.slice(1,3),120);
  if(westStart&&!westRoad)throw Error('청사 인근 차도를 찾을 수 없습니다.');
  const spawn=westRoad?roads.point(westRoad.edge,westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
@@ -969,7 +970,7 @@ async function start(){
  if(!driver.position)throw Error('출발 차도');
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const moveTraffic=cityTraffic(local);
- const eastTraffic=stationTraffic(scene,network,data.points,records,westStart||approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
+ const eastTraffic=stationTraffic(scene,network,data.points,records,racing||westStart||approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
  const lightGroup=new T.Group();
  // A local overhead location board uses the road tangent and clears both lanes.
  function placeBoard([x,z],heading,width){
@@ -1014,7 +1015,8 @@ async function start(){
  }
  let clock=0;
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
- if(!byeongjeom)startDetail(T,scene,car,data.buildings);
+ if(!byeongjeom||racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
+ const raceModel=racing?car.clone(true):null;
  const animateCar=animateSportsCar(car),lightCar=carLight(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;
@@ -1252,6 +1254,7 @@ async function start(){
  addEventListener('blur',()=>stopBlock());
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
+ const race=racing?(await import('./race-ui.js?v=1')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,animateSportsCar,changeView):null;
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
@@ -1264,13 +1267,14 @@ async function start(){
   const startDistance=driver.distance,startYaw=driver.heading;
   const manual=held('d')||held('a');
   const lean=tilt(overview||driver.loadingTrip||driver.destinationDrive||driver.touring||blockTrip||!$('kakao-panel').hidden||held('brake')||manual||driver.pendingTurn);
-  const steering=manual?Number(held('d'))-Number(held('a')):lean;
+  if(race)race.update(dt);
+  const steering=race?race.steering:manual?Number(held('d'))-Number(held('a')):lean;
   $('auto-bar').hidden=!!(driver.touring||blockTrip||overview);
   const onTrip=Boolean(driver.destinationDrive);
   if(tripQuick.hidden===onTrip||quick.hidden!==onTrip){
    quick.hidden=quickLimit.hidden=onTrip;tripQuick.hidden=!onTrip;
   }
-  const steps=driver.touring?Number($('tour-rate').value):1;
+  const steps=race?0:driver.touring?Number($('tour-rate').value):1;
   let traffic,waiting;
   for(let step=0;step<steps;step++){
    clock+=dt;
@@ -1341,7 +1345,7 @@ async function start(){
   drawGrades(activeScene,driver.roads,x,z,clock);
   const surface=elevation(driver.position.edge,driver.position.t);
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
-  moveTraffic(activeScene,driver,x,z,visualHeading,dt,clock);
+  if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,dt,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading,0,'YXZ');
@@ -1405,7 +1409,7 @@ async function start(){
   // A little wider view at speed, like real peripheral blur, only behind the car.
   const fov=cockpit?57:57+speedFraction*7;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
-  nearHall(x,z);drawNav(t);syncRoadview(t);
+  if(!race){nearHall(x,z);drawNav(t);syncRoadview(t);}
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(activeScene,camera);requestAnimationFrame(frame);
  }
  requestAnimationFrame(frame);

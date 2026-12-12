@@ -1,0 +1,177 @@
+import * as T from './game/three.module.js';
+import {makeRace,clamp} from './race-drive.js';
+import {roll,axis} from './tilt.js';
+import {elevation,slope} from './road-levels.js';
+
+function sensor(note){
+ let active=false,neutral=null,filtered=0,last=0,rotation=null,timer,token=0;
+ function stop(message=''){
+  token++;clearTimeout(timer);active=false;filtered=0;neutral=null;
+  removeEventListener('deviceorientation',read);note.textContent=message;
+ }
+ function read(e){
+  if(!active||document.hidden||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+  const angle=screen.orientation?.angle??window.orientation??(innerWidth>innerHeight?90:0);
+  if(angle!==rotation){rotation=angle;neutral=null;}
+  const v=roll(e.beta,e.gamma,angle),now=performance.now();
+  if(neutral===null){neutral=v;filtered=0;note.textContent='기울기 조향 · 기준 설정 완료';}
+  filtered+=(v-neutral-filtered)*(1-Math.exp(-Math.min(150,now-last)/76));last=now;
+ }
+ async function start(){
+  stop('휴대폰을 편하게 잡고 잠시 유지하세요');
+  const sensor=window.DeviceOrientationEvent,id=token;
+  if(!sensor)return stop('센서 미지원 · 방향 버튼 사용');
+  try{
+   const permission=sensor.requestPermission?await sensor.requestPermission():'granted';
+   if(id!==token)return;
+   if(permission!=='granted')return stop('센서 권한 없음 · 방향 버튼 사용');
+   active=true;last=performance.now();addEventListener('deviceorientation',read);
+   timer=setInterval(()=>{if(performance.now()-last>4500)stop('센서 응답 없음 · 방향 버튼 사용')},900);
+  }catch{if(id===token)stop('센서 연결 실패 · 방향 버튼 사용')}
+ }
+ return {stop,start,get active(){return active},zero(){neutral=null;filtered=0;note.textContent='기준 재설정 중'},value(){
+  return active&&performance.now()-last<800?axis(filtered):0;
+ }};
+}
+function gate(){
+ const root=new T.Group(),cv=document.createElement('canvas');cv.width=1024;cv.height=144;
+ const g=cv.getContext('2d');
+ for(let j=0;j<4;j++)for(let i=0;i<29;i++){g.fillStyle=(i+j)%2?'#F4FAFF':'#101b2a';g.fillRect(36*i,j*36,36,36)}
+ g.fillStyle='#172638';g.fillRect(240,0,544,144);g.fillStyle='#c7fc56';g.font='italic 900 104px Arial';g.textAlign='center';g.fillText('FINISH',512,111);
+ const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+ const banner=new T.Mesh(new T.PlaneGeometry(12,1.65),new T.MeshBasicMaterial({map,side:T.DoubleSide}));
+ banner.position.y=5.6;root.add(banner);
+ for(const k of [-1,1]){
+  const post=new T.Mesh(new T.BoxGeometry(.24,6.5,.24),new T.MeshBasicMaterial({color:0xbaff50}));
+  post.position.set(k*5.85,3.2,0);root.add(post);
+ }
+ const line=new T.Mesh(new T.PlaneGeometry(12,.65),new T.MeshBasicMaterial({color:0xe3ff8d}));
+ line.rotation.x=-Math.PI/2;line.position.y=.08;root.add(line);return root;
+}
+const time=t=>Math.floor(Math.round(t*100)/6000)+':'+((Math.round(t*100)%6000)/100).toFixed(2).padStart(5,'0');
+export function raceUI(id,driver,car,local,geo,animate,changeView){
+ const $=s=>document.getElementById(s),k=Math.floor(id/10),list='./race.html?gu='+k;
+ let race=makeRace(id,driver.roads,local),mode='ready',count=0,view=false,steer=0;
+ const ui=document.createElement('div');ui.id='raceUI';document.body.append(ui);
+ ui.innerHTML=`<div class="toolbar"><div class="dash"><span id="place">4/4</span><span id="timerRace">0:00.00</span></div><div class="row" id="raceTools"><button id="viewRace">운전석</button><button id="calRace">조향</button><button id="pauseRace" aria-label="일시정지">Ⅱ</button></div></div>
+ <div class="status"><span id="speedRace">0</span> km/h<progress id="progressRace" max="1" value="0"></progress><span id="remainRace"></span></div>
+ <canvas id="routeRace" width="260" height="260" aria-label="코스와 차량 위치"></canvas>
+ <div class="pedals"><div class="row"><button id="leftRace" aria-label="왼쪽">←</button><button id="rightRace" aria-label="오른쪽">→</button></div><span id="wheel"></span><div class="row"><button id="stopRace">제동</button><button id="gas">가속</button></div></div>
+ <span id="raceNote"></span><div id="countRace"></div>
+ <div id="racePanel"><div class="sheet"><div class="tag"></div><h2></h2><p></p><div class="row" id="choices"></div></div></div>`;
+ const radio=$('sia-radio');if(radio)$('raceTools').prepend(radio);
+ const sensorControl=sensor($('raceNote')),held=new Set(),touch=new Map();
+ for(const [button,action] of [['leftRace','a'],['rightRace','d'],['stopRace','s'],['gas','w']]){
+  const b=$(button);
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch.set(e.pointerId,action);b.classList.add('pressed')};
+  b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{touch.delete(e.pointerId);b.classList.remove('pressed')};
+ }
+ function clear(){held.clear();touch.clear();ui.querySelectorAll('.pressed').forEach(b=>b.classList.remove('pressed'))}
+ const down=k=>held.has(k)||[...touch.values()].includes(k);
+ const aliases={ArrowLeft:'a',ArrowRight:'d',ArrowUp:'w',ArrowDown:'s',' ':'s'};
+ window.onkeydown=e=>{
+  if(e.key==='Escape'){pause();return;}
+  const key=aliases[e.key]||e.key.toLowerCase();
+  if(mode==='go'&&['a','d','s','w'].includes(key)){e.preventDefault();held.add(key)}
+ };
+ window.onkeyup=e=>held.delete(aliases[e.key]||e.key.toLowerCase());
+ const choice=(name,fn,primary=false)=>{
+  const b=document.createElement('button');b.textContent=name;b.onclick=fn;if(primary)b.className='lime';$('choices').append(b);
+ };
+ const menu=(tag,title,details)=>{
+  clear();$('racePanel').hidden=false;ui.querySelector('.tag').textContent=tag;ui.querySelector('h2').textContent=title;
+  ui.querySelector('p').innerHTML=details;$('choices').replaceChildren();$('countRace').textContent='';
+ };
+ async function start(tilt){
+  for(const b of $('choices').children)b.disabled=true;
+  if(tilt)await sensorControl.start();else sensorControl.stop();
+  if(document.hidden){mode='count';pause();return;}
+  $('racePanel').hidden=true;mode='count';count=3;
+ }
+ const leave=()=>location.assign(list);
+ function pause(){
+  if(!['go','count'].includes(mode))return;
+  mode='pause';menu('SIA RACING','일시정지','기울기 조향은 현재 자세를 기준으로 다시 맞춥니다.');
+  choice('기울기로 계속',()=>start(true),true);choice('버튼으로 계속',()=>start(false));choice('다시 시작',()=>location.reload());choice('코스 선택',leave);
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+ addEventListener('blur',pause);
+ $('pauseRace').onclick=pause;
+ $('calRace').onclick=()=>sensorControl.active?sensorControl.zero():pause();
+ $('viewRace').onclick=()=>{view=!view;changeView(view?'cockpit':'chase');$('viewRace').textContent=view?'차량 뒤':'운전석'};
+ const {district,course,length}=race;
+ menu(district.name+'  /  '+String(id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　4대 출전　·　단판 경주<br>자동으로 출발합니다. 가속을 길게 눌러 추월하세요.<br>코너에서 안쪽으로 기울이면 속도를 유지합니다.<br>방향 버튼 또는 키보드 방향키도 사용할 수 있어요.');
+ choice('기울기로 출발',()=>start(true),true);choice('버튼으로 출발',()=>start(false));choice('코스 선택',leave);
+ function finish(){
+  mode='finish';sensorControl.stop();
+  const key='sia.race.'+id,score=race.player.done;
+  let best=Infinity;
+  try{best=Number(localStorage.getItem(key))||Infinity;if(score<best)localStorage.setItem(key,String(score))}catch{}
+  menu(course.goal+'  /  FINISH',race.rank+'위  ·  '+time(score),score<best?'개인 최고 기록 달성!':'개인 최고 기록 '+time(best));
+  choice('다시 도전',()=>location.reload(),true);choice('코스 선택',leave);
+  if(id%10<9)choice('다음 코스',()=>location.assign('./dongtan.html?race='+(id+1)+(district.query?'&'+district.query:'')));
+ }
+ const colors=['#ff4557','#378eff','#ffbf21','#13e9b4'],group=new T.Group(),arch=gate();group.add(arch);
+ const bots=race.racers.slice(1).map(r=>{
+  const mesh=car.clone(true);
+  mesh.traverse(o=>{
+   if(!o.isMesh)return;
+   if(/light/i.test(o.name))o.material=o.material.clone();
+   const c=o.material.color;
+   if(c&&c.r>c.g*2&&c.r>c.b*1.6&&!/light/i.test(o.name)&&!(o.material.emissiveIntensity>1)){
+    o.material=o.material.clone();o.material.color.set(colors[r.i]);
+   }
+  });
+  const wheels=animate(mesh);group.add(mesh);return {mesh,wheels};
+ });
+ const ctx=$('routeRace').getContext('2d'),route=new Path2D();
+ const points=Array.from({length:251},(_,i)=>race.at(i*length/250));
+ const xs=points.map(p=>p.x),zs=points.map(p=>p.z),minX=Math.min(...xs),minZ=Math.min(...zs);
+ const w=Math.max(...xs)-minX,h=Math.max(...zs)-minZ,scale=207/Math.max(w,h);
+ const coord=p=>[130+(p.x-minX-w/2)*scale,130+(p.z-minZ-h/2)*scale];
+ points.forEach((p,i)=>route[i?'lineTo':'moveTo'](...coord(p)));
+ function paint(){
+  ctx.clearRect(0,0,260,260);ctx.lineWidth=7;ctx.lineJoin='round';ctx.strokeStyle='#afc7db';ctx.stroke(route);
+  ctx.fillStyle='#c7fc56';const [x,y]=coord(points.at(-1));ctx.fillRect(x-9,y-9,18,18);
+  for(const r of [...race.racers].reverse()){
+   ctx.fillStyle=colors[r.i];ctx.beginPath();ctx.arc(...coord(race.at(r.s)),r.i?8:11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+  }
+ }
+ function update(dt){
+  const key=Number(down('d'))-Number(down('a'));
+  steer=key||sensorControl.value();
+  if(mode==='count'){
+   count-=dt;$('countRace').textContent=Math.ceil(count);
+   if(count<=0){mode='go';$('countRace').textContent='GO';count=.6;}
+  }else if(mode==='go'){
+   if((count-=dt)<0)$('countRace').textContent='';
+   for(let j=0,n=Math.ceil(dt/.025);j<n;j++)race.step(dt/n,steer,down('w'),down('s'));
+   if(race.player.done)finish();
+  }
+  const r=race.player,p=race.pose(r.s,r.lane*race.at(r.s).span);
+  driver.position={edge:p.edge,t:p.t};driver.sign=p.sign;driver.heading=p.h+(mode==='go'?r.roll*.115:0);driver.point=geo([p.x,p.z]);driver.speed=mode==='go'?r.v:0;driver.distance=r.s;
+  $('place').textContent=race.rank+'/4';$('timerRace').textContent=time(r.done||race.time);
+  $('speedRace').textContent=Math.round(driver.speed*3.6);$('progressRace').value=r.s/length;
+  if(mode==='go'&&sensorControl.active&&race.time>3&&$('raceNote').textContent.includes('완료'))$('raceNote').textContent='';
+  const turn=Math.abs(race.bend)>.29?(race.bend>0?'↱ 우회전':'↰ 좌회전'):'🏁';
+  $('remainRace').textContent=turn+'  '+Math.ceil(length-r.s)+' m';
+  $('wheel').style.transform='rotate('+steer*110+'deg)';
+  $('calRace').textContent=sensorControl.active?'보정':'조향';
+  paint();
+ }
+ function draw(scene,dt){
+  if(group.parent!==scene)scene.add(group);
+  const p=race.pose(length,0);
+  arch.position.set(p.x,.23+elevation(p.edge,p.t),p.z);arch.rotation.y=-p.h;
+  arch.visible=length-race.player.s<240;
+  bots.forEach(({mesh,wheels},i)=>{
+   const r=race.racers[i+1],p=race.pose(r.s,r.lane*race.at(r.s).span);
+   mesh.visible=!r.done&&Math.abs(r.s-race.player.s)<280;
+   if(!mesh.visible)return;
+   mesh.position.set(p.x,.23+elevation(p.edge,p.t),p.z);
+   mesh.rotation.set(-slope(p.edge,p.t,p.sign),Math.PI-p.h,0,'YXZ');
+   wheels(mode==='go'?dt*r.v:0,0,false,dt);
+  });
+ }
+ return {update,draw,get steering(){return steer}};
+}
