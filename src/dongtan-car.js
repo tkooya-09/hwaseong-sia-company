@@ -33,9 +33,13 @@ function overlappingEdges(roads){
 }
 
 export class DongtanCar extends MapDriver {
+  alignLane(){
+    this.offset=this.position.edge.driveLines?.[this.sign>0?0:1]??0;
+    this.point=offsetMetres(this.roads.point(this.position.edge,this.position.t),this.offset*Math.cos(this.heading),-this.offset*Math.sin(this.heading));
+  }
   place(point) {
     if(!super.place(point))return false;
-    this.lastCorner=null;this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
+    this.lastCorner=null;this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.steer=0;this.alignLane();
     return true;
   }
   turnAround(){
@@ -45,7 +49,7 @@ export class DongtanCar extends MapDriver {
       this.halt();
       this.heading=edge.heading+(this.sign<0?Math.PI:0);
     }else if(!super.turnAround())return false;
-    this.lastCorner=null;this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.offset=0;this.steer=0;
+    this.lastCorner=null;this.turnHint='';this.assistUntil=0;this.pendingTurn=0;this.reverse=false;this.steer=0;this.alignLane();
     return true;
   }
   findBranch(exits,incoming,side){
@@ -138,7 +142,7 @@ export class DongtanCar extends MapDriver {
     this.position={edge:best,t:this.sign>0?0:1};
     this.heading=best.heading+(this.sign<0?Math.PI:0);
     this.point=this.roads.point(best,this.position.t);
-    this.lastCorner=null;this.offset=0;this.steer=0;this.reverse=false;
+    this.lastCorner=null;this.steer=0;this.alignLane();this.reverse=false;
     this.requestTurn(0);this.signalGap=Infinity;this.blocked=false;
     this.markTourEdge(best);this.tourRelocated=true;
     return true;
@@ -237,6 +241,20 @@ export class DongtanCar extends MapDriver {
       limitKmh=Math.min(limitKmh,3.6*Math.sqrt(3.3**2+2*2.5*approach));
     }
     if(this.touring)limitKmh=Math.min(limitKmh,this.tourLimit());
+    if(cruise&&!this.pendingTurn&&!this.reverse){
+      // Anticipate bends, including forced turns at T junctions.
+      let leg=edge,dir=this.sign,metres=(dir>0?1-this.position.t:this.position.t)*leg.length;
+      for(let i=0;i<32&&metres<this.speed**2/5+24;i++){
+        const yaw=leg.heading+(dir<0?Math.PI:0);
+        const next=super.choose(this.roads.outgoing[dir>0?leg.b:leg.a].filter(e=>e.edge!==leg),yaw);
+        const angle=next?Math.abs(turnAngle(next.edge.heading+(next.sign<0?Math.PI:0),yaw)):Math.PI;
+        if(angle>.32){
+          limitKmh=Math.min(limitKmh,3.6*Math.sqrt((angle>.8?4:8)**2+5*Math.max(0,metres-6)));
+          break;
+        }
+        leg=next.edge;dir=next.sign;metres+=leg.length;
+      }
+    }
     const gap=this.reverse?Infinity:(this.signalGap??Infinity);
     const signalLimit=Math.min(Math.sqrt(2*3*gap),dt>0?gap/dt:Infinity);
     const oldSign=this.sign;
@@ -258,6 +276,11 @@ export class DongtanCar extends MapDriver {
     const maxOffset=Math.max(0,(current.width||6)/2-1.25);
     const previous=this.offset;
     this.offset=Math.max(-maxOffset,Math.min(maxOffset,previous+steer*travel*.45*(this.reverse?-1:1)));
+    if(!steer&&!this.reverse&&current.driveLines){
+      const target=current.driveLines[this.sign>0?0:1];
+      const change=Math.min(travel*.32,dt*2.6);
+      this.offset+=Math.max(-change,Math.min(change,target-this.offset));
+    }
     const lateral=this.offset-previous;
     const aim=travel>.00001?Math.atan2(lateral*(this.reverse?-1:1),travel):0;
     this.steer+=(aim-this.steer)*(1-Math.exp(-dt*10));
