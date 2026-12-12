@@ -1,5 +1,5 @@
-import {facilities} from './facilities.js';
-import {newOffices} from './civic-places.js?v=gu29';
+import {facilities} from './facilities.js?v=school196';
+import {newOffices} from './civic-places.js?v=school196';
 // Front elevations interpreted from the photo references in data/public-architecture.md.
 // Dimensions are scaled for the walkable plazas. Side and rear elevations are illustrative.
 export const palettes={
@@ -15,7 +15,8 @@ for(const office of newOffices)palettes[office.id]=colours[office.gu];
 for(const s of facilities){
  const campus=['#803e34','#424d6f','#886142','#46786b'];
  const styles={'대학':[campus[s.variant%4],'#f1e4ca'],'도서관':['#ece1c9','#225b5a'],'경찰':['#e5e8eb','#214b86'],'소방':['#e0e0de','#af3023'],'공공기관':['#eae7df',s.name.endsWith('우체국')?'#b1342b':'#176761']};
- palettes[s.id]=styles[s.kind];
+ palettes[s.id]=s.school?[['#f3e1bf','#d8b9a2','#e9e4d8'][s.variant%3],
+  {초등학교:'#27776e',중학교:'#245887',고등학교:'#873f35'}[s.kind]]:styles[s.kind];
 }
 export function architecture(s,{box,line,ball,disk,roof,textSign}){
  const id=s.id,[stone,trim]=palettes[id],glass=id==='dongtan6'?'#1d608b':id==='cityhall'?'#256764':'#385768';
@@ -143,6 +144,27 @@ export function architecture(s,{box,line,ball,disk,roof,textSign}){
   fins(-9,2.11,4.7,9.95,3.37,22,'#837263');
   box(trim,6.9,3.92,.57,4.15,7.84,1.7);box(glass,6.9,4.5,1.5,2.58,3.98,.24);
   box('#a78980',11,2.66,-.12,6,1.2,1.3);
+ }else if(s.school){
+  // Illustrative campus with classroom wings, a clock and a sheltered entrance.
+  const elementary=s.kind==='초등학교',n=elementary?3:s.kind==='중학교'?4:5;
+  const side=s.variant%2?1:-1,w=28+2*(s.variant%3);
+  bay(0,-1.1,w,n,stone,1.55,10);
+  bay(0,.22,6.9,n,trim,1.6,12);
+  for(const d of [-1,1]){
+   const x=d*(w/2-2);
+   bay(x,1.36,5.8,n-(d===side?1:0),stone,1.35,14);
+   for(let i=0;i<3;i++)box(elementary?['#efb54c','#378895','#cc6046'][i]:trim,x-2.55+i*.49,3.25,1.65,.28,6.5,.45);
+   for(let i=1;i<n;i++)box(trim,d*(w/4+.4),i*3.32,-.8,w/2-5,.24,.66);
+  }
+  const cy=n*3.32+.65;
+  box(trim,0,cy,-1,5.6,3.27,3.3);
+  ball('#fcf7e3',0,cy,.71,2.7,2.7,.19);
+  for(let i=0;i<12;i++)ball('#244052',Math.sin(i*Math.PI/6)*1.08,cy+Math.cos(i*Math.PI/6)*1.08,.86,.13,.13,.09);
+  line('#173143',[0,cy,.89],[.71,cy+.48,.89],.105);
+  line('#173143',[0,cy,.89],[-.42,cy+.36,.89],.13);
+  if(elementary)roof(0,cy+1.66,-1,6.7,4.4,1.1);
+  for(const d of [-1,1])box('#f2ebda',d*3.18,2.88,.62,.38,5.76,.82);
+  label(0,5.52,.63,8.6);
  }else if(s.kind){
   const v=s.variant,side=v%2?1:-1;
   if(s.kind==='대학'){

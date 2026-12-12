@@ -1,6 +1,6 @@
 import {footMap} from './foot-map.js';
 import * as T from './game/three.module.js';
-import {cityData,cityLayer} from './walk-city.js?v=atlas1';
+import {cityData,cityLayer} from './walk-city.js?v=school196';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 
 export function nearbyWalk(canvas,walk,selector){

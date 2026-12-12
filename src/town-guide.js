@@ -1,6 +1,6 @@
 // Nearby destinations from © OpenStreetMap contributors (ODbL), plus existing scenic destinations.
 // Products are citywide tasting suggestions, not claims about production in each neighbourhood.
-import {civic} from './civic-places.js?v=gu29';
+import {civic} from './civic-places.js?v=school196';
 import {sights} from './sights.js?v=walk3';
 const choices={
  우정읍:['매향리 평화생태공원',126.751567,37.044631],

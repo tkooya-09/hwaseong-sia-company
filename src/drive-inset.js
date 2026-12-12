@@ -1,6 +1,6 @@
-import {facilities} from './facilities.js';
-import {visits} from './town-guide.js';
-import {civic,civicLabel} from './civic-places.js?v=gu29';
+import {facilities} from './facilities.js?v=school196';
+import {visits} from './town-guide.js?v=school196';
+import {civic,civicLabel} from './civic-places.js?v=school196';
 import {towns} from './drive-places.js';
 import {sights} from './sights.js?v=walk3';
 // Heading-up mobile map. The larger pannable map keeps its own position and zoom.

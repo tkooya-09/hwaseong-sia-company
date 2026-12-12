@@ -1,5 +1,5 @@
-import {streetElevation} from './public-architecture.js?v=gu29';
-import {civicBuilding} from './civic-places.js?v=gu29';
+import {streetElevation} from './public-architecture.js?v=school196';
+import {civicBuilding} from './civic-places.js?v=school196';
 import {gradeScene,levelIndex,elevation,slope} from './road-levels.js';
 import {tiltControl} from './tilt.js';
 import {lakeFrontage} from './lake-shops.js';
@@ -25,7 +25,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=gu29';
+import {regionalScene} from './regional-drive.js?v=school196';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -34,7 +34,7 @@ import {DongtanCar} from './dongtan-car.js?v=street6';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=ride2';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=gu29';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=school196';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];

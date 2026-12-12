@@ -1,3 +1,4 @@
+import {schools} from './schools.js';
 // Approximate game arrival points. See data/facilities.md for sources and limits.
 const categories={
  '대학':[
@@ -113,4 +114,4 @@ const categories={
 };
 export const facilities=Object.entries(categories).flatMap(([kind,list])=>list.map(([key,name,x,y],variant)=>({
  id:'site-'+key,name,kind,point:[x,y],variant,description:kind+' · 게임용 3D 외관과 앞마당'
-})));
+}))).concat(schools);

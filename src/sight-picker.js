@@ -1,22 +1,22 @@
-import {facilities} from './facilities.js';
-import {guide,visits,tasting} from './town-guide.js';
+import {facilities} from './facilities.js?v=school196';
+import {guide,visits,tasting} from './town-guide.js?v=school196';
 import {parkingPicker} from './parking.js?v=street6';
 import {lots} from './parking-data.js?v=street6';
-import {civic} from './civic-places.js?v=gu29';
+import {civic} from './civic-places.js?v=school196';
 import {westernDistricts} from './western-drive.js';
 import {PLACES} from './twin-data.js';
 import {nearStart} from './office-start.js';
-import {openView} from './sight-view.js?v=gu29';
+import {openView} from './sight-view.js?v=school196';
 import {sights,visit,visited} from './sights.js?v=walk3';
 
 export function sightPicker({driver,select,destinations,district}){
  const dialog=document.createElement('dialog');
  dialog.id='sights';dialog.setAttribute('aria-labelledby','sight-title');
  dialog.innerHTML=`<div class="sight-head"><div><strong id="sight-title">화성 여행</strong><span id="stamp-count"></span></div><button aria-label="관광지 닫기">닫기</button></div>
- <button type="button" id="orgToggle" aria-expanded="false" style="width:100%;margin:0 0 7px;padding:11px 5px;background:#1c475d;color:white;border-radius:12px">대학 · 도서관 · 경찰 · 소방 · 공공기관 ›</button>
+ <button type="button" id="orgToggle" aria-expanded="false" style="width:100%;margin:0 0 7px;padding:11px 5px;background:#1c475d;color:white;border-radius:12px">초·중·고 · 대학 · 도서관 · 공공기관 ›</button>
  <section id="orgPanel" hidden>
- <input id="orgQuery" type="search" aria-label="기관 이름 검색" placeholder="수원대, 협성대, 시민대학 등 검색" style="width:100%;padding:12px;font-size:16px;border-radius:12px;border:1px solid #a9bebc;background:white;color:#143e39">
- <div id="orgTypes" style="display:flex;gap:4px;flex-wrap:wrap;margin:8px 0"></div>
+ <input id="orgQuery" type="search" aria-label="기관 이름 검색" placeholder="학교·기관 검색 (예: 다올초, 동탄중)" style="width:100%;padding:12px;font-size:16px;border-radius:12px;border:1px solid #a9bebc;background:white;color:#143e39">
+ <div id="orgTypes" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:8px 0"></div>
  <p id="orgCount" aria-live="polite"></p><div class="sight-list" id="orgRows"></div>
  </section><section id="travelPanel">
  <button type="button" id="parking-open">Ⓟ 공영주차장 · 가까운 곳 찾기 ›</button>
@@ -103,11 +103,14 @@ export function sightPicker({driver,select,destinations,district}){
  const clean=v=>v.replace(/\s/g,'').replace('경찰서','경찰').replace('소방서','소방');
  function showInstitutions(){
   const term=clean(input.value);
-  const matches=facilities.filter(s=>(category==='전체'||s.kind===category)&&clean(s.name+s.kind).includes(term));
+  const matches=facilities.filter(s=>(category==='전체'||s.kind===category)&&(clean(s.name).includes(term)||s.kind.includes(term)));
   for(const b of types.children)b.setAttribute('aria-pressed',String(b.textContent===category));
   dialog.querySelector('#orgCount').textContent=matches.length?matches.length+'곳 · 인근 도로까지 주행 · 게임용 외관':'검색 결과가 없어요. 다른 이름으로 찾아보세요.';
   orgRows.replaceChildren();
-  for(const s of matches){
+  let offset=0;
+  function more(){
+  const slice=matches.slice(offset,offset+36);offset+=slice.length;
+  for(const s of slice){
    const row=document.createElement('div'),go=document.createElement('button'),view=document.createElement('button');
    row.className='sight-row';go.dataset.spot=s.id;
    go.innerHTML='<div><small>'+s.kind+'</small><b>'+s.name+'</b></div><em>출발 ›</em>';
@@ -115,17 +118,23 @@ export function sightPicker({driver,select,destinations,district}){
    view.setAttribute('aria-label',s.name+' 3D 보기');view.onclick=()=>openView(s,launch);
    row.append(go,view);orgRows.append(row);
   }
+  if(offset<matches.length){
+   const next=document.createElement('button');next.textContent='더 보기 · '+offset+' / '+matches.length;
+   next.onclick=()=>{next.remove();more();};orgRows.append(next);
+  }
+  }
+  more();
  }
- for(const value of ['전체',...new Set(facilities.map(s=>s.kind))]){
+ for(const value of ['전체','초등학교','중학교','고등학교','대학','도서관','경찰','소방','공공기관']){
   const b=document.createElement('button');b.textContent=value;b.style.cssText='flex:1;padding:5px;font-size:13px;white-space:nowrap';
-  b.onclick=()=>{category=value;input.value='';showInstitutions();};types.append(b);
+  b.onclick=()=>{category=value;input.value='';showInstitutions();dialog.scrollTop=0;};types.append(b);
  }
- input.oninput=()=>{category='전체';showInstitutions();};
+ input.oninput=()=>{showInstitutions();};
  toggle.onclick=()=>{
   org.hidden=!org.hidden;dialog.querySelector('#travelPanel').hidden=!org.hidden;
   toggle.setAttribute('aria-expanded',String(!org.hidden));dialog.scrollTop=0;
-  toggle.textContent=org.hidden?'대학 · 도서관 · 경찰 · 소방 · 공공기관 ›':'‹ 관광지 · 읍면동 · 주차장으로 돌아가기';
-  if(!org.hidden)showInstitutions();
+  toggle.textContent=org.hidden?'초·중·고 · 대학 · 도서관 · 공공기관 ›':'‹ 관광지 · 읍면동 · 주차장으로 돌아가기';
+  if(!org.hidden){category='전체';input.value='';showInstitutions();}
  };
  let type='전체';
  const icons={공원:'🌳',바다:'🌊',역사:'🏯',자연:'🌿'};

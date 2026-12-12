@@ -1,6 +1,6 @@
 import {extraSigns,attachSign} from './extra-signs.js';
 import {streetJoins,verges} from './streetscape.js';
-import {civicBuilding} from './civic-places.js?v=gu29';
+import {civicBuilding} from './civic-places.js?v=school196';
 // OSM road and storefront records and projected residential geometry.
 // See data/region/README.md for sources and reconstruction limits.
 import * as T from './game/three.module.js';

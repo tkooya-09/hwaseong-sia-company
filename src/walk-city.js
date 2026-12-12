@@ -3,10 +3,10 @@ import {shore,islands} from './dongtan-lake.js?v=walk3';
 
 let cache;
 export function cityData(){
- return cache??=Promise.all([fetch('./data/walk-city.gz?v=atlas1').then(async r=>{
+ return cache??=Promise.all([fetch('./data/walk-city.gz?v=school196').then(async r=>{
   if(!r.ok)throw Error('walk-city');
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
- }),fetch('./data/walk-local.json?v=atlas1').then(r=>r.json()),fetch('./data/walk-streets.json?v=atlas1').then(r=>r.json())]).catch(e=>{cache=null;throw e;});
+ }),fetch('./data/walk-local.json?v=school196').then(r=>r.json()),fetch('./data/walk-streets.json?v=school196').then(r=>r.json())]).catch(e=>{cache=null;throw e;});
 }
 export function track(points){
  const d=[0];

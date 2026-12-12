@@ -1,11 +1,11 @@
-import {facilities} from './facilities.js';
-import {visits} from './town-guide.js';
+import {facilities} from './facilities.js?v=school196';
+import {visits} from './town-guide.js?v=school196';
 import {coast} from './jebu-outline.js';
 import {shore,islands} from './dongtan-lake.js?v=walk3';
-import {civic,civicLabel} from './civic-places.js?v=gu29';
+import {civic,civicLabel} from './civic-places.js?v=school196';
 import {officeRoute,nearStart} from './office-start.js';
-import {driveInset} from './drive-inset.js?v=gu29';
-import {sightPicker} from './sight-picker.js?v=gu29';
+import {driveInset} from './drive-inset.js?v=school196';
+import {sightPicker} from './sight-picker.js?v=school196';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -136,7 +136,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();
    try{
-    regionPromise??=import('./regional-drive.js?v=gu29').then(m=>m.loadRegion(local));
+    regionPromise??=import('./regional-drive.js?v=school196').then(m=>m.loadRegion(local));
     const roads=await regionPromise;
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);

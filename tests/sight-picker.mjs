@@ -53,11 +53,19 @@ document.querySelector("#sight-quick").click();
 const toggle=document.querySelector('#orgToggle');
 toggle.click();
 const orgRows=()=>[...document.querySelectorAll('#orgRows [data-spot]')];
-assert.equal(new Set(orgRows().map(b=>b.dataset.spot)).size,100);
-for(const [button,expected] of [...document.querySelectorAll('#orgTypes button')].map((b,i)=>[b,[100,12,35,21,7,25][i]])){
- button.click();assert.equal(orgRows().length,expected);
+assert.equal(orgRows().length,36);
+const types=[...document.querySelectorAll('#orgTypes button')];
+assert.equal(types.length,9);
+for(const [i,b] of types.entries()){
+ b.click();
+ for(let p=0;p<10;p++){const more=document.querySelector('#orgRows > button');if(!more)break;more.click();}
+ assert.equal(new Set(orgRows().map(x=>x.dataset.spot)).size,[296,111,51,34,12,35,21,7,25][i]);
 }
+types[1].click();
 const query=document.querySelector('#orgQuery');
+query.value='다올초';query.dispatchEvent(new Event('input'));
+assert.equal(orgRows()[0].dataset.spot,'school-다올초등학교');
+types[0].click();
 query.value='협성대';query.dispatchEvent(new Event('input'));
 assert.equal(orgRows().length,1);
 orgRows()[0].click();

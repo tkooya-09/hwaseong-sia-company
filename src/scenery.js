@@ -1,13 +1,13 @@
-import {guide,tasting} from './town-guide.js';
-import {nearbyWalk} from './nearby-walk.js?v=atlas1';
+import {guide,tasting} from './town-guide.js?v=school196';
+import {nearbyWalk} from './nearby-walk.js?v=school196';
 import {walkStore} from './walk-store.js';
 import {buildTrails,pathAt} from './scenic-trails.js';
 import {skies,reflectSky,grove,meadow} from './park-nature.js';
 let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=nature3';
-import {architecture} from './public-architecture.js?v=gu29';
-import {publicPlaces} from './arrival-places.js?v=gu29';
-import {walkingUI} from './tour-walk.js?v=atlas1';
+import {architecture} from './public-architecture.js?v=school196';
+import {publicPlaces} from './arrival-places.js?v=school196';
+import {walkingUI} from './tour-walk.js?v=school196';
 import {lakeStores} from './lake-shops.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 import * as T from './game/three.module.js';
@@ -472,7 +472,37 @@ function heritage(id){
 // Horizontal framing at the subject, eye elevation, azimuth, focus height.
 const views={lake:[32,.29,-.12,3],yeoul:[22,.44,.16,1],central:[35,.49,.22,1],jebu:[24,.26,-.25,5],gung:[24,.24,.38,2],marina:[41,.56,-.46,2],fossil:[17,.73,.19,1],wetland:[19,.25,.17,1.2],garden:[32,.28,.41,3.6],royal:[24,.44,.58,3],temple:[23,.22,.39,4],jeam:[22,.23,-.31,3.9]};
 // Illustrative public plazas. Dimensions other than recorded floor counts are approximate.
+function schoolyard(s){
+ ground('#8bad6f');
+ architecture(s,{box,line,ball,disk,roof,textSign});
+ // Entrance promenade, track, grass field and white markings.
+ box('#e1d5c1',0,.012,4,42,.12,8);
+ box('#bc6348',0,.016,18,38,.12,21);
+ for(let i=0;i<12;i++)box(i%2?'#5b996a':'#579262',-14.85+i*2.7,.025,18,2.7,.12,16);
+ const stripe=(x,z,w,d)=>box('#f6f7dc',x,.102,z,w,.025,d);
+ stripe(0,18,.09,14);
+ for(const sign of [-1,1]){
+  stripe(0,18+7*sign,30,.11);stripe(sign*15,18,.11,14);
+  stripe(sign*11.7,18,.09,7);
+  for(const z of [-3.5,3.5])stripe(sign*13.35,18+z,3.3,.1);
+  for(let i=0;i<3;i++)stripe(0,18+sign*(8.4+.81*i),37,.07);
+  const x=15*sign;
+  for(const dz of [-2,2]){
+   box('#f7f8ee',x,1.15,18+dz,.14,2.16,.14);
+   line('#e0e9e4',[x,2.2,18+dz],[x+sign*1.25,.12,18+dz],.08);
+  }
+  box('#fffdfa',x,2.2,18,.15,.14,4.13);
+  for(let i=-6;i<=6;i++)line('#dce6de',[x,2.18,18+i*.31],[x+sign*1.25,.12,18+i*.31],.024);
+  for(let i=0;i<7;i++)tree(sign*(21+i%2),-4+i*5,4.2+(s.variant+i)%3);
+  for(let i=0;i<3;i++)box('#e0bb86',sign*(19.5+i*.6),.22+i*.36,15,.65,.38,10);
+ }
+ for(let i=0;i<36;i++){
+  const p=j=>[Math.cos(j*Math.PI/18)*2.8,.109,18+Math.sin(j*Math.PI/18)*2.8];
+  line('#f5f6e1',p(i),p(i+1),.07);
+ }
+}
 function plaza(s){
+ if(s.school)return schoolyard(s);
  const i=publicPlaces.indexOf(s),town=s.id==='cityhall',tech=s.id==='ai-center',district=s.id==='dongtan-office';
  const accent=['#155378','#007f82','#2b557f','#8a4c39','#297963','#315984'][i%6];
  const stone=['#e6e0cf','#dee8ea','#e6dbc9'][i%3],glass=tech?'#19668b':'#315568';
@@ -563,7 +593,7 @@ function show(id){
  if(guideEntry)$('p').textContent=guideEntry.town+' · '+guideEntry.spot.name+'  /  화성의 맛 · '+tasting(guideEntry.town);
  $('#cityWalk').hidden=!s.kind&&!guideEntry&&!views[id]&&!s.gu&&!['cityhall','ai-center','stadium'].includes(id);
  $('#depart').textContent=arrival&&id===new URLSearchParams(location.search).get('id')?'차에 타기':'이곳으로 출발 ›';
- config=s.kind==='대학'?[43,.22,.12,8]:views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];reset();base(id);
+ config=s.school?[49,.34,.15,5]:s.kind==='대학'?[43,.22,.12,8]:views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];reset();base(id);
  if(publicPlaces.includes(s))plaza(s);else if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
  if(views[id]){buildTrails(id,{box,cyl,ball});grove(scene,trees,night);meadow(scene,id,anim);}
  if(views[id])closeDetails(id,{box,ball,rock,cyl,disk,line,scene,rand,anim});

@@ -19,7 +19,7 @@ const areas={
 export const terrainX=(id,z)=>id==='yeoul'?Math.sin(z*.18)*4.5:0;
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
 export function walker(id){
- const [left,right,near,far,startX,startZ,base,pitch]=areas[id]||[-6.7,6.7,5,21,0,17,.08,.21];
+ const [left,right,near,far,startX,startZ,base,pitch]=id.startsWith("school-")?[-14.3,14.3,4.2,27.8,0,22,.09,.16]:areas[id]||[-6.7,6.7,5,21,0,17,.08,.21];
  const pos={x:startX+terrainX(id,startZ),z:startZ,y:base+1.59,pitch,yaw:id==='fossil'?Math.PI:id==='lake'?.18:0};
  function floor(x,z){
   const path=pathAt(id,x,z);

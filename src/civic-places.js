@@ -1,4 +1,4 @@
-import {facilities} from './facilities.js';
+import {facilities} from './facilities.js?v=school196';
 import {GEO_LOCATIONS} from './game/geo-locations.js';
 const address=id=>[GEO_LOCATIONS[id].lon,GEO_LOCATIONS[id].lat];
 const point=(x,z)=>[127.097+x/88600,37.2-z/111195];
@@ -57,8 +57,17 @@ export const civic=[
 ];
 export const civicLabel=s=>s.name.replace(' 행정복지센터','');
 const anchors=[...civic,...facilities].map(s=>[s,(s.point[0]-127.097)*88600,(37.2-s.point[1])*111195]);
+const buckets=new Map(),cell=(x,z)=>Math.floor(x/320)*10000+Math.floor(z/320);
+for(const anchor of anchors){
+ const [,x,z]=anchor;
+ for(const a of [-160,160])for(const b of [-160,160]){
+  const key=cell(x+a,z+b);
+  if(!buckets.has(key))buckets.set(key,[]);
+  buckets.get(key).push(anchor);
+ }
+}
 export function civicBuilding(ring){
- for(const [s,x,z] of anchors){
+ for(const [s,x,z] of buckets.get(cell(...ring[0]))||[]){
   if(Math.abs(x-ring[0][0])>160||Math.abs(z-ring[0][1])>160)continue;
   let inside=false;
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
