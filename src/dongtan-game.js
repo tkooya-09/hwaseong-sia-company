@@ -23,7 +23,7 @@ import {DongtanCar} from './dongtan-car.js?v=auto12';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=travel12';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=scene12';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -1039,6 +1039,7 @@ async function start(){
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
+  if(document.querySelector('#sight-view[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));

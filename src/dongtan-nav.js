@@ -1,4 +1,4 @@
-import {sightPicker} from './sight-picker.js?v=travel12';
+import {sightPicker} from './sight-picker.js?v=scene12';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';

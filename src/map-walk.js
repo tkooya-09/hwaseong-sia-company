@@ -1,3 +1,4 @@
+import {openView} from './sight-view.js';
 import {visit} from './sights.js';
 import {addTripProgress} from './trip-progress.js';
 import {addTripSpeed} from './trip-speed.js';
@@ -22,6 +23,8 @@ export function initMapWalk({getView,sight=null,driveStart=null,onStart=()=>{}})
   const pause=document.createElement('button');pause.textContent='■ 정지';pause.id='sight-stop';
   host.querySelector('.walk-title span').prepend(pause);
   pause.onclick=()=>el('walk-pause').click();
+  const preview=document.createElement('button');preview.id='sight-visit';preview.textContent='3D 보기';
+  preview.onclick=()=>openView(sight);document.body.append(preview);
   const back=document.createElement('a');back.id='sight-back';back.href='./dongtan.html?travel=1';back.textContent='‹ 관광지 목록';document.body.append(back);
  }
  function startWhenReady(){
@@ -58,7 +61,9 @@ export function initMapWalk({getView,sight=null,driveStart=null,onStart=()=>{}})
   if(!eye)return adapter.bearing?.()||0;
   return heldBearing??(walker.heading*180/Math.PI+(vehicle?0:yaw));
  }
- function tick(t){if(!active)return;const modal=document.querySelector('dialog[open]');if(modal)clearInput();const input=modal?[0,0]:pointer||[(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0),(keys.has('ArrowUp')||keys.has('w')?1:0)-(keys.has('ArrowDown')||keys.has('s')?1:0)];
+ function tick(t){if(!active)return;
+ if(document.querySelector('#sight-view[open]')){last=t;frame=requestAnimationFrame(tick);return;}
+ const modal=document.querySelector('dialog[open]');if(modal)clearInput();const input=modal?[0,0]:pointer||[(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0),(keys.has('ArrowUp')||keys.has('w')?1:0)-(keys.has('ArrowDown')||keys.has('s')?1:0)];
  if(eye&&(input[0]||input[1]))heldBearing??=movementBearing();else heldBearing=null;
  if(vehicle){
   const activeRoute=walker.target;const auto=Boolean(walker.target)&&!input.some(Boolean)&&!keys.has(' ');
@@ -66,6 +71,7 @@ export function initMapWalk({getView,sight=null,driveStart=null,onStart=()=>{}})
   walker.drive((t-last)/1000,input,auto?limit>320:fast||keys.has('Shift'),movementBearing(),keys.has(' '),auto?{speedLimit:Math.min(limit/3.6,Math.sqrt(60*Math.max(.01,walker.targetEnd-walker.distance))),acceleration:52}:{});
   if(auto&&!walker.target){
    if(sightRoute&&walker.distance>=sightRoute.end-.1&&sightRoute.route===activeRoute){
+    const preview=document.getElementById('sight-visit');preview.classList.add('ready');preview.textContent='도착 · 3D 보기';
     say(sight.name+' 인근 도착'+(visit(sight)?' · 방문 기록 완료':''));
    }else say('목적지에 도착했습니다.');
    sightRoute=null;
@@ -144,6 +150,6 @@ export function initMapWalk({getView,sight=null,driveStart=null,onStart=()=>{}})
  for(const button of host.querySelectorAll('[data-step]')){const vector=button.dataset.step.split(',').map(Number);button.addEventListener('pointerdown',e=>{e.preventDefault();clearInput(false);pointer=vector;button.setPointerCapture?.(e.pointerId);});for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,()=>{pointer=null;});button.addEventListener('click',e=>{if(e.detail===0){if(vehicle)walker.drive(.1,vector,fast,movementBearing());else walker.step(.1,vector,fast?9:3,movementBearing());paint();}});}
  const keyName=e=>e.key.length===1?e.key.toLowerCase():e.key;
  function keydown(e){const key=keyName(e);if(!active||document.querySelector('dialog[open]')||e.target.closest?.('input,select,textarea,[contenteditable=true]')||e.ctrlKey||e.altKey||e.metaKey)return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d',...(vehicle?['Shift',' ']:[])].includes(key)){e.preventDefault();e.stopPropagation();keys.add(key);}}
- window.addEventListener('keydown',keydown,true);window.addEventListener('keyup',e=>keys.delete(keyName(e)),true);window.addEventListener('blur',()=>clearInput());document.addEventListener('visibilitychange',()=>{clearInput();last=performance.now();});
+ window.addEventListener('keydown',keydown,true);window.addEventListener('keyup',e=>keys.delete(keyName(e)),true);window.addEventListener('blur',()=>{if(!document.querySelector('#sight-view[open]'))clearInput();});document.addEventListener('visibilitychange',()=>{clearInput();last=performance.now();});
  return {get active(){return active;},setAdapter(next){const wasActive=active;if(active){cancelAnimationFrame(frame);clearInput();resetEye();adapter.stop();}adapter=next;el('walk-toggle').disabled=!adapter||!geometry;if(wasActive&&adapter){adapter.start(state());viewFocus();last=performance.now();frame=requestAnimationFrame(tick);}else if(wasActive)stop();startWhenReady();},pick(point){if(!active)return false;if(vehicle?walker.targetAt(point,120):walker.targetAt(point))say(vehicle?'목적지 주행 중 · 속력을 바꾸거나 ■ 버튼으로 멈출 수 있어요.':'선택한 곳으로 이동 중 · ■ 버튼으로 멈출 수 있어요.');else say(vehicle?'현재 위치에서 연결되는 차도 가까이를 선택하세요.':'코리요와 300 m 이내인 지점을 선택하세요.');return true;},place(point){if(!active)return;clearInput();if(walker.place(point)){paint();viewFocus();say('선택한 지역에서 산책을 이어갑니다.');}else say(vehicle?'선택한 지역의 100m 안에 차도가 없어요.':'가까운 화성시 지점을 선택하세요.');},stop};
 }
