@@ -69,3 +69,18 @@ body:is(.mapOn,.toolsOn,.kakao-drive) #sight-hud{display:none}
 #lot-arrival button{margin-top:6px}
 #lot-arrival button:first-of-type{background:#136858;color:white}
 @media(max-height:480px){#parking[open]{width:min(94vw,720px);display:grid;grid-template-columns:42% 1fr;grid-template-rows:auto auto auto auto 1fr;height:94dvh;padding:10px}#parking .lots{grid-column:2;grid-row:1/6}#parking .lot-head{font-size:16px}}
+#parking em{font-style:normal}
+#parking .free{color:#007852;font-weight:800}
+#parking .full{color:#b2382c;font-weight:800}
+#lot-arrival{width:min(96vw,760px);padding:12px}
+#lot-arrival .garage{position:relative;height:56dvh;overflow:hidden;border-radius:14px;background:#243941;margin-bottom:9px}
+#lot-arrival canvas{width:100%;height:100%;display:block}
+.garage output,.garage small,#lot-arrival .garage button{position:absolute;border-radius:10px;padding:7px 10px;background:#102934ef;color:white;font-weight:bold;left:8px;top:8px}
+.garage small{top:auto;bottom:8px;font-size:11px}
+#lot-arrival .garage button{left:auto;right:8px;width:auto;margin:0;font-size:13px}
+#lot-arrival:not(.parked)>button{display:none}
+#lot-arrival p{margin:4px 0;font-size:13px}
+@media(orientation:landscape) and (max-height:550px){
+ #lot-arrival .garage:not([hidden]){float:left;width:60%;height:77dvh;margin:0 12px 0 0}
+ #lot-arrival:has(.garage:not([hidden]))>button{width:36%;font-size:14px}
+}

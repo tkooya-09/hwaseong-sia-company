@@ -30,11 +30,11 @@ import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=park1';
+import {DongtanCar} from './dongtan-car.js?v=park2';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=ride2';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=park1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=park2';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -1145,7 +1145,7 @@ async function start(){
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
-  if(document.querySelector('#sight-view[open],#sights[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(document.querySelector('#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));
