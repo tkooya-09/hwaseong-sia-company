@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {pathAt} from '../src/scenic-trails.js';
-import {walker} from '../src/tour-walk.js';
+import {walker,followYaw} from '../src/tour-walk.js';
 import {sights} from '../src/sights.js';
 import {coast} from '../src/jebu-outline.js';
 import {lakeFrontage} from '../src/lake-shops.js';
@@ -34,3 +34,18 @@ const {buildings}=JSON.parse(gunzipSync(readFileSync('data/dongtan-game.gz')));
 buildings[8072][3]=['commercial','레이크꼬모'];
 lakeFrontage(buildings);
 assert.equal(new Set(buildings[8072].streetShops.map(s=>s.text)).size,10);
+
+// Holds must converge, even when crossing the signed angle boundary.
+for(const fps of [15,30,60,120]){
+ for(const target of [-Math.PI/2,Math.PI/2,Math.PI]){
+  let yaw=0;
+  for(let n=0;n<fps*2;n++){
+   const next=followYaw(yaw,target,1/fps);
+   assert(Math.abs(next-yaw)<=4.6/fps+1e-9);
+   assert(Math.abs(next-target)<=Math.abs(yaw-target));
+   yaw=next;
+  }
+  assert(Math.abs(yaw-target)<.001);
+ }
+ assert(followYaw(Math.PI-.05,-Math.PI+.05,1/fps)>Math.PI-.05);
+}

@@ -48,13 +48,20 @@ export function walker(id){
  }
  return {pos,step,floor};
 }
+// Anchor each gesture to its starting view. Feeding the turning camera back
+// into held stick input would make the walker run in circles.
+export function followYaw(yaw,target,dt){
+ const delta=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw));
+ return yaw+clamp(delta*(1-Math.exp(-9*dt)),-4.6*dt,4.6*dt);
+}
 export function walkingUI(canvas,selector,notify){
  const $=id=>document.getElementById(id),pad=$('stick'),knob=pad.firstElementChild;
  const arrival=(new URLSearchParams(location.search).get('walk')==='1'||new URLSearchParams(location.search).has('arrival'))&&parent!==window;
  let current=null,side=0,forward=0,finger=null,look=null,auto=false;
+ let anchor=null,heading=null,freeLook=0,trail=0;
  const keys=new Set();
  function stop(){
-  side=forward=0;finger=look=null;auto=false;keys.clear();knob.style.transform='';
+  anchor=heading=null;freeLook=trail=0;side=forward=0;finger=look=null;auto=false;keys.clear();knob.style.transform='';
   $('autoWalk').textContent='자동 걷기';
  }
  function start(id){
@@ -80,26 +87,32 @@ export function walkingUI(canvas,selector,notify){
   }else{p.yaw+=Math.PI;p.pitch=.08;}
   if(selector.value==='lake')$('turnWalk').textContent=Math.cos(current.pos.yaw)<0?'호수 보기':'카페 보기';
  };
- $('autoWalk').onclick=()=>{auto=!auto;$('autoWalk').textContent=auto?'걷기 정지':'자동 걷기';};
+ $('autoWalk').onclick=()=>{
+  auto=!auto;anchor=heading=null;
+  const {x,z,yaw}=current.pos;
+  const onCurve=selector.value==='yeoul'&&Math.abs(x-terrainX('yeoul',z))<=1.7;
+  trail=auto&&onCurve&&Math.abs(Math.cos(yaw))>.5?-Math.sign(Math.cos(yaw)):0;
+  $('autoWalk').textContent=auto?'걷기 정지':'자동 걷기';
+ };
  function drag(e){
   const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
   const scale=Math.max(32,Math.hypot(x,y));side=x/scale;forward=-y/scale;
   knob.style.transform='translate('+side*31+'px,'+(-forward*31)+'px)';
  }
- pad.onpointerdown=e=>{finger=e.pointerId;pad.setPointerCapture(finger);auto=false;$('autoWalk').textContent='자동 걷기';drag(e);};
+ pad.onpointerdown=e=>{if(finger!==null)return;anchor=current.pos.yaw;heading=null;trail=0;finger=e.pointerId;pad.setPointerCapture(finger);auto=false;$('autoWalk').textContent='자동 걷기';drag(e);};
  pad.onpointermove=e=>{if(finger===e.pointerId)drag(e);};
  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===finger){finger=null;side=forward=0;knob.style.transform='';}};
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']){
   canvas.addEventListener(type,e=>{
    if(!current||document.body.matches(".shopping,.street-on"))return;
    e.stopImmediatePropagation();
-   if(type==='pointerdown'){look=e;canvas.setPointerCapture(e.pointerId);}
+   if(type==='pointerdown'){if(!auto&&finger===null)heading=null;look=e;canvas.setPointerCapture(e.pointerId);}
    else if(look?.pointerId===e.pointerId){
     if(type==='pointermove'){
      current.pos.yaw-=(e.clientX-look.clientX)*.006;
      current.pos.pitch=clamp(current.pos.pitch+(e.clientY-look.clientY)*.005,-1,1);
      look=e;
-    }else look=null;
+    }else {look=null;freeLook=.55;}
    }
   },true);
  }
@@ -113,10 +126,41 @@ export function walkingUI(canvas,selector,notify){
  const down=(a,b)=>Number(keys.has(a)||keys.has(b));
  return {start,stop,get active(){return !!current;},render(cam,dt){
   const p=current.pos;
-  p.yaw+=(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*dt*1.9;
+  const turn=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
+  freeLook=Math.max(0,freeLook-dt);
+  if(turn){p.yaw+=turn*dt*1.9;anchor=heading=null;trail=0;}
   const oldX=p.x,oldZ=p.z;
-  current.step(side+Number(keys.has('KeyD'))-Number(keys.has('KeyA')),
-    forward+(auto?1:0)+down('ArrowUp','KeyW')-down('ArrowDown','KeyS'),dt);
+  const x=side+Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  const y=forward+down('ArrowUp','KeyW')-down('ArrowDown','KeyS');
+  const strength=Math.hypot(x,y);
+  let speed=0;
+  if(strength>.12){
+   if(auto){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';}
+   anchor??=p.yaw;
+   heading=anchor+Math.atan2(x,y);
+   speed=Math.min(1,(strength-.12)/.88);
+  }else{
+   if(finger===null)anchor=null;
+   if(auto){
+    speed=1;
+    if(trail){
+     const next=clamp(p.z+trail*1.45,-24,24);
+     if(Math.abs(next-p.z)<.05)speed=0;
+     else {
+      const dx=terrainX('yeoul',next)-p.x;
+      heading=Math.atan2(dx,p.z-next);
+      speed=Math.min(1,Math.hypot(dx,p.z-next)/Math.max(dt*3.8,.001));
+     }
+    }else heading??=p.yaw;
+   }
+  }
+  if(heading!==null&&!look&&!freeLook){
+   p.yaw=followYaw(p.yaw,heading,dt);
+   if(!speed&&Math.cos(heading-p.yaw)>.99999)heading=null;
+  }
+  // Look independently during a drag, then ease back when walking resumes.
+  const offset=(heading??p.yaw)-p.yaw;
+  current.step(speed*Math.sin(offset),speed*Math.cos(offset),dt);
   if(auto&&dt>0&&Math.hypot(oldX-p.x,oldZ-p.z)<.0001){auto=false;$('autoWalk').textContent='자동 걷기';}
   footMap(current,p.x,p.z,p.yaw);
   cam.position.set(p.x,p.y,p.z);

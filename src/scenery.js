@@ -7,7 +7,7 @@ let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=nature3';
 import {architecture} from './public-architecture.js?v=school196';
 import {publicPlaces} from './arrival-places.js?v=school196';
-import {walkingUI} from './tour-walk.js?v=school196';
+import {walkingUI} from './tour-walk.js?v=walkturn1';
 import {lakeStores} from './lake-shops.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 import * as T from './game/three.module.js';
