@@ -3,7 +3,7 @@ import {shore,islands} from './dongtan-lake.js?v=walk3';
 import {civic,civicLabel} from './civic-places.js';
 import {officeRoute,nearStart} from './office-start.js';
 import {driveInset} from './drive-inset.js?v=walk3';
-import {sightPicker} from './sight-picker.js?v=nature3';
+import {sightPicker} from './sight-picker.js?v=park1';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -318,14 +318,15 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    if(boxes.some(([a,b,r])=>Math.abs(lx-a)<r+half+6&&Math.abs(v-b)<17))continue;
    labels.add(label);boxes.push([lx,v,half]);ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(label,lx,v,w-12);ctx.fillStyle='#474943';ctx.fillText(label,lx,v,w-12);
   }
-  for(const sight of [...trips.local.values(),...civic]){
+  const lot=trips.parkingAt(+selected);
+  for(const sight of [...trips.local.values(),...civic,...(lot?[lot]:[])]){
    const [px,pz]=local(sight.point),dx=px-x,dz=pz-z;
    const u=ax+scale*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),v=ay+scale*(-Math.sin(yaw)*dx+Math.cos(yaw)*dz);
    if(u<4||u>w-4||v<18||v>h-6)continue;
    ctx.fillStyle='#116655';ctx.beginPath();ctx.arc(u,v,6,0,Math.PI*2);ctx.fill();
    ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke();ctx.font='bold 12px system-ui';ctx.textAlign='center';
    const tx=Math.min(w-55,Math.max(55,u));
-   const text=civicLabel(sight);ctx.strokeText(text,tx,v-10);ctx.fillText(text,tx,v-10);
+   const text=sight.parking?"Ⓟ 주차장":civicLabel(sight);ctx.strokeText(text,tx,v-10);ctx.fillText(text,tx,v-10);
   }
   // Point symbols keep adjacent station exits distinct on the heading-up map.
   for(const [label,px,pz] of (places?[]:[...stops,...exits])){

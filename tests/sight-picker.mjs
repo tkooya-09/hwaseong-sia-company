@@ -44,5 +44,16 @@ for(const opt of Array.from(offices.options).slice(1)){
  picker.arrive(+select.value);assert(document.getElementById("sight-hud").textContent.includes(opt.textContent));
 }
 assert.equal(count,44);
+document.querySelector("#sight-view")?.remove();
+document.querySelector("#sight-quick").click();
+document.querySelector("#parking-open").click();
+const lakeLot=Array.from(document.querySelectorAll("[data-lot]")).find(b=>b.textContent.includes("동탄호수공원(지하)"));
+lakeLot.click();
+assert.equal(picker.wide(+select.value),"ride");
+assert.equal(picker.parkingAt(+select.value).spaces,312);
+picker.arrive(+select.value);
+assert(document.querySelector("#lot-arrival").textContent.includes("동탄호수공원 산책하기"));
+document.querySelector("#lot-arrival button").click();
+assert(document.querySelector("#sight-view iframe").src.includes("id=lake&walk=1"));
 await win.happyDOM.close();
 console.log('PASS: quick picker, 12 destinations, no visit credit for selection');

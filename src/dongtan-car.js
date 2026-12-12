@@ -251,7 +251,7 @@ export class DongtanCar extends MapDriver {
         if(previous!==null){
           const angle=Math.abs(turnAngle(yaw,previous));
           if(angle>.61&&!this.nextTurn&&gap<280)this.nextTurn={gap,side:Math.sign(turnAngle(yaw,previous))};
-          if(angle>.28&&(departure<450||angle>.43)){
+          if(angle>.28){
             const turnSpeed=departure<450?(angle>.85?5:9):(angle>.85?8:16);
             const braking=departure<450?6:24;
             limitKmh=Math.min(limitKmh,3.6*Math.sqrt(turnSpeed**2+braking*Math.max(0,gap-7)));

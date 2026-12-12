@@ -1,3 +1,4 @@
+import {lots} from '../src/parking-data.js';
 import {officeRoute} from "../src/office-start.js";
 import {sights} from '../src/sights.js';
 import {RoadNetwork} from '../src/road-network.js';
@@ -17,7 +18,7 @@ const local=makeDriveNetwork(data,[],([x,z])=>[127.097+x/88600,37.2-z/111195]);
 setDriveLines(data,local);
 const signals=stationTraffic(new Scene(),local,data.points,JSON.parse(readFileSync('data/station-traffic.json')),10080);
 for(const edge of regional.edges){edge.width=8;edge.driveLines=[1.8,1.8];}
-for(const sight of sights){
+for(const sight of process.argv.includes('--parking')?lots:sights){
  const net=sight.district==="dongtan"?local:regional;
  const car=new DongtanCar(spawn,null,net);
  const goal=net.nearest(sight.point,1500,net.reachableFrom(car.position));

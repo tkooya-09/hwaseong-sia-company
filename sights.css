@@ -55,3 +55,17 @@ body:is(.mapOn,.toolsOn,.kakao-drive) #sight-hud{display:none}
 }
 @media(max-width:390px){body:not(.toolsOn,.mapOn,.kakao-drive) #sight-quick{top:calc(var(--top) + 54px)}}
 @media(max-width:360px){body:has(#sight-hud:not([hidden])):has(#auto-bar:not([hidden])) #sight-quick{bottom:calc(var(--base) + 180px)}}
+#sights #parking-open{width:100%;margin-top:6px;background:#e2eefb;color:#154f90;border:1px solid #b3cfe8;border-radius:12px;min-height:44px}
+#parking,#lot-arrival{box-sizing:border-box;width:min(94vw,440px);padding:16px;border:0;border-radius:22px;color:#153c43;background:#f2f7f8;font:15px/1.45 system-ui;max-height:92dvh}
+#parking::backdrop,#lot-arrival::backdrop{background:#041824ab}
+#parking[open]{display:flex;flex-direction:column;gap:6px;height:86dvh}
+#parking .lot-head{display:flex;align-items:center;justify-content:space-between;font-size:20px}
+#parking :is(input,select,button),#lot-arrival button{box-sizing:border-box;background:white;color:#133545;border:1px solid #ccdcdf;padding:9px;border-radius:11px;font:600 16px system-ui;min-height:42px;width:100%;flex:none}
+#parking .lot-head button{width:auto}
+#parking .lots{overflow:auto;overscroll-behavior:contain;flex:1;min-height:60px}
+#parking .lots button{text-align:left;margin-bottom:6px;display:grid;grid-template-columns:1fr auto;gap:3px 6px;white-space:normal}
+#parking span{grid-column:2;grid-row:1/4;align-self:center;color:#006954}
+#parking small,#parking a{color:#42616c;font-size:12px;font-weight:500}
+#lot-arrival button{margin-top:6px}
+#lot-arrival button:first-of-type{background:#136858;color:white}
+@media(max-height:480px){#parking[open]{width:min(94vw,720px);display:grid;grid-template-columns:42% 1fr;grid-template-rows:auto auto auto auto 1fr;height:94dvh;padding:10px}#parking .lots{grid-column:2;grid-row:1/6}#parking .lot-head{font-size:16px}}
