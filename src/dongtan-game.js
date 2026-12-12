@@ -1,3 +1,4 @@
+import {startDetail} from './dongtan-start.js?v=station12';
 import {addTripSpeed} from './trip-speed.js';
 import {applyMappedNames,businessPanels} from './mapped-names.js';
 import {applyDistrictSurvey} from './district-survey.js';
@@ -840,6 +841,7 @@ async function start(){
  const updateTraffic=stationTraffic(scene,network,data.points,records,approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
  let clock=0;
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
+ if(!byeongjeom)startDetail(T,scene,car,data.buildings);
  const animateCar=animateSportsCar(car);
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;
@@ -1082,8 +1084,8 @@ async function start(){
    $('tach').textContent=Math.round(rpm/50)*50+' rpm';
   }
   const speedFraction=Math.min(driver.speed/16.67,1);
-  const distance=cockpit?-1:7.8+speedFraction*2.2;
-  cameraGoal.set(x-dx*distance,cockpit?1.6:3.35+speedFraction*.55,z-dz*distance);
+  const distance=cockpit?-1:(camera.aspect<.8?9.7:7.8)+speedFraction*2.2;
+  cameraGoal.set(x-dx*distance,cockpit?1.6:(camera.aspect<.8?3.16:3.35)+speedFraction*.55,z-dz*distance);
   const ahead=cockpit?18:4+speedFraction*3;
   lookGoal.set(x+dx*ahead,cockpit?1.5:.95,z+dz*ahead);
   if(cockpit&&(gazeYaw||gazePitch)){
