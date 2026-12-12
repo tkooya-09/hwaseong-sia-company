@@ -1,9 +1,11 @@
+import {facilities} from './facilities.js';
+import {visits} from './town-guide.js';
 import {coast} from './jebu-outline.js';
 import {shore,islands} from './dongtan-lake.js?v=walk3';
-import {civic,civicLabel} from './civic-places.js';
+import {civic,civicLabel} from './civic-places.js?v=gu29';
 import {officeRoute,nearStart} from './office-start.js';
-import {driveInset} from './drive-inset.js?v=walk3';
-import {sightPicker} from './sight-picker.js?v=street6';
+import {driveInset} from './drive-inset.js?v=gu29';
+import {sightPicker} from './sight-picker.js?v=gu29';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -134,7 +136,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();
    try{
-    regionPromise??=import('./regional-drive.js?v=walk3').then(m=>m.loadRegion(local));
+    regionPromise??=import('./regional-drive.js?v=gu29').then(m=>m.loadRegion(local));
     const roads=await regionPromise;
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);
@@ -178,12 +180,12 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  const gz=url=>fetch(url).then(r=>{if(!r.ok)throw Error(url);return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();});
  function loadIndex(){
   return placeIndex??=Promise.all([gz('./data/retail/'+region+'-addresses.json.gz'),gz('./data/retail/'+region+'-names.json.gz').catch(()=>null)])
-   .then(([addresses,catalog])=>buildPlaceIndex({...data,destinations:[...civic.map(s=>[s.name,s.point]),...(data.destinations||[])]},addresses,catalog,data.hwaseongRing));
+   .then(([addresses,catalog])=>buildPlaceIndex({...data,destinations:[...[...civic,...visits,...facilities].map(s=>[s.name,s.point]),...(data.destinations||[])]},addresses,catalog,data.hwaseongRing));
  }
  function use({label,detail,coords}){
   const name=detail&&!label.includes(detail)?label+' · '+detail:label;
-  const office=civic.find(s=>s.name.replaceAll(' ','')===label.replaceAll(' ',''));
-  let i=office?destinations.findIndex(d=>d[1]===office.point):destinations.findIndex(d=>d[0]===name);
+  const office=[...civic,...visits,...facilities].find(s=>s.name.replaceAll(' ','')===label.replaceAll(' ',''));
+  let i=office?destinations.findIndex(d=>d[1]===(office.dropoff??office.point)):destinations.findIndex(d=>d[0]===name);
   if(i<0){i=destinations.length;destinations.push([name,coords]);select.add(new Option(name,i));}
   select.value=String(i);select.dispatchEvent(new Event('change'));input.value=label;results.hidden=true;
  }
@@ -319,7 +321,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    labels.add(label);boxes.push([lx,v,half]);ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(label,lx,v,w-12);ctx.fillStyle='#474943';ctx.fillText(label,lx,v,w-12);
   }
   const lot=trips.parkingAt(+selected);
-  for(const sight of [...trips.local.values(),...civic,...(lot?[lot]:[])]){
+  for(const sight of [...trips.local.values(),...civic,...visits,...facilities,...(lot?[lot]:[])]){
    const [px,pz]=local(sight.point),dx=px-x,dz=pz-z;
    const u=ax+scale*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),v=ay+scale*(-Math.sin(yaw)*dx+Math.cos(yaw)*dz);
    if(u<4||u>w-4||v<18||v>h-6)continue;

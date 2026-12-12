@@ -1,3 +1,5 @@
+import {facilities} from './facilities.js';
+import {newOffices} from './civic-places.js?v=gu29';
 // Front elevations interpreted from the photo references in data/public-architecture.md.
 // Dimensions are scaled for the walkable plazas. Side and rear elevations are illustrative.
 export const palettes={
@@ -7,6 +9,14 @@ export const palettes={
  dongtan7:['#eee8db','#40434a'],dongtan8:['#ece8d9','#a34c32'],dongtan9:['#edeae4','#934435'],
  gibae:['#d4cdbc','#425056'],stadium:['#edf1f4','#244559']
 };
+// The additional centres are game models with district colours.
+const colours={'만세구':['#f3e4d1','#864938'],'효행구':['#e8ebdd','#23675d'],'병점구':['#e2e8ee','#30568b']};
+for(const office of newOffices)palettes[office.id]=colours[office.gu];
+for(const s of facilities){
+ const campus=['#803e34','#424d6f','#886142','#46786b'];
+ const styles={'대학':[campus[s.variant%4],'#f1e4ca'],'도서관':['#ece1c9','#225b5a'],'경찰':['#e5e8eb','#214b86'],'소방':['#e0e0de','#af3023'],'공공기관':['#eae7df',s.name.endsWith('우체국')?'#b1342b':'#176761']};
+ palettes[s.id]=styles[s.kind];
+}
 export function architecture(s,{box,line,ball,disk,roof,textSign}){
  const id=s.id,[stone,trim]=palettes[id],glass=id==='dongtan6'?'#1d608b':id==='cityhall'?'#256764':'#385768';
  const bay=(x,z,w,n,wall=stone,spacing=1.6,depth=9)=>{
@@ -133,6 +143,73 @@ export function architecture(s,{box,line,ball,disk,roof,textSign}){
   fins(-9,2.11,4.7,9.95,3.37,22,'#837263');
   box(trim,6.9,3.92,.57,4.15,7.84,1.7);box(glass,6.9,4.5,1.5,2.58,3.98,.24);
   box('#a78980',11,2.66,-.12,6,1.2,1.3);
+ }else if(s.kind){
+  const v=s.variant,side=v%2?1:-1;
+  if(s.kind==='대학'){
+   cap='#1f3946';
+   const n=4+v%2;
+   bay(0,-1.4,32,n,stone,1.85);
+   for(const d of [-1,1]){
+    bay(14*d,1.3,6,n-1,stone,1.45,13);
+    box(trim,d*14,3.32*(n-1)+.42,-4.9,6.4,.52,13.4);
+   }
+   bay(0,.14,10,n+1,trim,2.1);
+   for(let k=-2;k<=2;k++)box('#f1eadb',2.18*k,6.9,.66,.48,13.8,.63);
+   box('#e7d7bb',0,13.92,.6,10.2,.48,1.2);
+   if(v%3!==1)roof(0,3.32*(n+1)+.38,-4.4,11,10,2.4);
+   const cy=3.32*n+1.6;
+   ball('#fff7dc',0,cy,.56,2.55,2.55,.22);
+   for(let i=0;i<12;i++)ball('#223844',Math.sin(i*Math.PI/6)*1.07,cy+Math.cos(i*Math.PI/6)*1.07,.72,.11,.11,.1);
+   line(trim,[0,cy,.75],[.62,cy+.36,.75],.11);line(trim,[0,cy,.75],[0,cy+.9,.75],.09);
+  }else if(s.kind==='도서관'){
+   const n=s.name.includes('작은')?2:3+v%2;
+   bay(0,-.5,25,n,stone,2.2);
+   bay(9*side,.85,8,n-1,trim,1.5);
+   for(let i=0;i<8;i++){
+    const h=4.7+(i*7+v)%5*.46;
+    box(['#c48652','#207773','#deb25a','#865645'][(i+v)%4],side*(-12+i*.84),h/2,.04,.62,h,.9);
+   }
+   for(let j=0;j<n;j++)box(trim,0,3.32*(j+1),.1,25.6,.35,1.8);
+   for(const d of [-1,1]){
+    line('#faf2d5',[0,n*3.32+.35,.6],[3*d,n*3.32+1.48,.6],.28,2);
+    line(trim,[0,n*3.32+.1,.6],[3*d,n*3.32+1.08,.6],.19,2.1);
+   }
+  }else if(s.kind==='소방'){
+   bay(-7,-.4,18,3,stone);bay(8,-.4,13,2,stone);
+   doorX=-7;box(trim,-14,6,.15,3,12,1);
+   textSign('119',-14,10,.72,2.64,1.25,trim,'#fff');
+   for(let i=0;i<3;i++){
+    const x=1+i*5;
+    box(trim,x,2.56,.2,5.05,5.12,1);
+    box('#dededa',x,2.32,.74,4.45,4.55,.1);
+    for(let k=1;k<9;k++)box(k===5?glass:'#969fa1',x,k*.5,.83,4.44,k===5?.43:.04,.05);
+    box('!#ffbe55',x,4.84,.85,1,.14,.08);
+   }
+  }else{
+   const police=s.kind==='경찰',post=s.name.endsWith('우체국'),large=s.name.endsWith('경찰서')||(!post&&!police);
+   const n=large?4+v%2:2,w=large?30:19;
+   bay(0,-.32,w,n,stone,2);
+   bay(side*(w/2-3),.52,5,n,trim,1.4);
+   box(trim,0,n*3.32+.15,.12,w+.5,.58,1.62);
+   box(trim,0,5.35,.22,w,1.48,1.21);
+   textSign(police?'POLICE':post?'POST':s.name.includes('보건소')?'보건소':'화성특례시',0,5.35,.86,5,1.08,trim,'#fff');
+   if(police)box('#e9bc52',0,4.55,.91,w,.15,.12);
+   if(post){
+    box(trim,6,.84,5.4,.96,1.68,.82);
+    box('#3c3430',6,1.3,5.83,.71,.12,.05);
+    box('#fff7ea',6,.78,5.83,.65,.38,.04);
+   }
+  }
+ }else if(s.gu){
+  const district=s.name.endsWith('구청'),rural=s.name.includes('면 행정');
+  const h=district?5:rural?2:3;
+  bay(0,-.45,district?35:26,h,stone,1.95);
+  bay(-8,.55,6.7,h+1,trim,1.55);
+  fins(-8,.94,1.66*(h+1),6.4,3.32*(h+1),7,stone);
+  bay(8,.35,8,h-1,stone,2.25);
+  box(trim,8,3.32*(h-1),.68,8.4,.55,.85);
+  if(rural)roof(8,3.75,-4,9,10,1.25);
+  if(district)label(3,15.1,.13,12);
  }
  const x=doorX,z=entry;
  box('#224154',x,1.6,z-1,6.55,3.23,3.15);

@@ -1,3 +1,5 @@
+import {visits} from '../src/town-guide.js';
+import {facilities} from '../src/facilities.js';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -34,9 +36,9 @@ assert.equal(count,109965);
 assert.equal(signs,849);
 import {civic,civicBuilding} from '../src/civic-places.js';
 const city=JSON.parse(gunzipSync(readFileSync('data/dongtan-game.gz')));
-for(const s of civic){
+for(const s of [...civic,...facilities,...visits]){
  const car=new DongtanCar([127.096186,37.19678],null,roads);
- const goal=roads.nearest(s.point,125,roads.reachableFrom(car.position));
+ const goal=roads.nearest(s.dropoff??s.point,s.kind||s.street?1500:125,roads.reachableFrom(car.position));
  assert(goal,s.name);
  if(s.building)assert.equal(civicBuilding(city.buildings[s.building][0])?.id,s.id);
  car.target=officeRoute(roads,car,goal);

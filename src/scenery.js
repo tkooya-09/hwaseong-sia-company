@@ -1,12 +1,13 @@
-import {nearbyWalk} from './nearby-walk.js';
+import {guide,tasting} from './town-guide.js';
+import {nearbyWalk} from './nearby-walk.js?v=atlas1';
 import {walkStore} from './walk-store.js';
 import {buildTrails,pathAt} from './scenic-trails.js';
 import {skies,reflectSky,grove,meadow} from './park-nature.js';
 let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=nature3';
-import {architecture} from './public-architecture.js';
-import {publicPlaces} from './arrival-places.js';
-import {walkingUI} from './tour-walk.js?v=street6';
+import {architecture} from './public-architecture.js?v=gu29';
+import {publicPlaces} from './arrival-places.js?v=gu29';
+import {walkingUI} from './tour-walk.js?v=atlas1';
 import {lakeStores} from './lake-shops.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 import * as T from './game/three.module.js';
@@ -558,8 +559,11 @@ function show(id){
  const s=places.find(p=>p.id===id)||sights[0];id=s.id;
  selector.value=id;document.title=s.name+' · 화성 여행';$('h1').textContent=s.name;
  $('p').textContent=id==='fossil'?'공룡알 둥지 확대 모형 · 산책 데크':s.description||'게임용 3D 모형 · 광장과 출입구';
+ const guideEntry=guide.find(g=>g.office.id===id||g.spot.id===id);
+ if(guideEntry)$('p').textContent=guideEntry.town+' · '+guideEntry.spot.name+'  /  화성의 맛 · '+tasting(guideEntry.town);
+ $('#cityWalk').hidden=!s.kind&&!guideEntry&&!views[id]&&!s.gu&&!['cityhall','ai-center','stadium'].includes(id);
  $('#depart').textContent=arrival&&id===new URLSearchParams(location.search).get('id')?'차에 타기':'이곳으로 출발 ›';
- config=views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];reset();base(id);
+ config=s.kind==='대학'?[43,.22,.12,8]:views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];reset();base(id);
  if(publicPlaces.includes(s))plaza(s);else if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
  if(views[id]){buildTrails(id,{box,cyl,ball});grove(scene,trees,night);meadow(scene,id,anim);}
  if(views[id])closeDetails(id,{box,ball,rock,cyl,disk,line,scene,rand,anim});
@@ -620,7 +624,11 @@ const walk=walkingUI(canvas,selector,()=>{reset();dirty=true;cam.fov=walk.active
 const street=nearbyWalk(canvas,walk,selector);
 const store=walkStore(canvas,walk);
 resize();addEventListener('resize',resize);show(new URLSearchParams(location.search).get('id'));
-if(new URLSearchParams(location.search).get('walk')==='1')walk.start(selector.value);
+const params=new URLSearchParams(location.search);
+if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
+ walk.start(selector.value);
+ if(selector.value.startsWith('visit-'))$('#cityWalk').click();
+}
 let last=0;
 function tick(t){
  requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active))return;

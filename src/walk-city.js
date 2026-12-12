@@ -3,10 +3,10 @@ import {shore,islands} from './dongtan-lake.js?v=walk3';
 
 let cache;
 export function cityData(){
- return cache??=Promise.all([fetch('./data/walk-city.gz').then(async r=>{
+ return cache??=Promise.all([fetch('./data/walk-city.gz?v=atlas1').then(async r=>{
   if(!r.ok)throw Error('walk-city');
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
- }),fetch('./data/walk-local.json').then(r=>r.json()),fetch('./data/walk-streets.json').then(r=>r.json())]).catch(e=>{cache=null;throw e;});
+ }),fetch('./data/walk-local.json?v=atlas1').then(r=>r.json()),fetch('./data/walk-streets.json?v=atlas1').then(r=>r.json())]).catch(e=>{cache=null;throw e;});
 }
 export function track(points){
  const d=[0];
@@ -99,26 +99,27 @@ export function cityLayer(parent,points,rows,roads){
  const lake=ring=>ring.map(([x,z])=>new T.Vector2(x+8594.2,-z));
  const shape=new T.Shape(lake(shore));for(const ring of islands)shape.holes.push(new T.Path(lake(ring)));
  const water=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshBasicMaterial({color:0x569eb6}));water.rotation.x=-Math.PI/2;water.position.y=.025;group.add(water);
- function ribbon(lines,w,y,color){
+ function ribbon(lines,width,y,color){
   const vertices=[];
-  for(const [[x,z],[a,b]] of lines){
+  for(const [[x,z],[a,b],size] of lines){
+   const w=typeof width==="function"?width(size):width;
    const l=Math.hypot(a-x,b-z);if(l<.1)continue;
    const u=(b-z)*w/l,v=(x-a)*w/l;
    vertices.push(x-u,y,z-v,x+u,y,z+v,a+u,y,b+v,x-u,y,z-v,a+u,y,b+v,a-u,y,b-v);
   }
   group.add(new T.Mesh(geom(vertices),new T.MeshBasicMaterial({color,side:T.DoubleSide})));
  }
- const streets=Array.isArray(roads)?roads.map(([x,y,u,v])=>[[x,y],[u,v]]):[];
+ const streets=Array.isArray(roads)?roads.map(([x,y,u,v,w])=>[[x,y],[u,v],w||8]):[];
  if(roads?.points){
   const xy=roads.points.map(([x,y])=>[(x-127)*88600,(37.2-y)*111195]);
 
   for(const e of roads.edges){
    const a=xy[e.a],b=xy[e.b];
    if(a[0]<bounds.min.x||a[0]>bounds.max.x||a[1]<bounds.min.y||a[1]>bounds.max.y)continue;
-   streets.push([a,b]);
+   streets.push([a,b,e.width||8]);
   }
  }
- ribbon(streets,4.4,.03,0xc5bfb1);ribbon(streets,3.35,.04,0x606b75);ribbon(streets,.075,.05,0xffce55);
+ ribbon(streets,w=>w/2+1.05,.03,0xc5bfb1);ribbon(streets,w=>w/2,.04,0x606b75);ribbon(streets.filter(s=>s[2]>=6),.075,.05,0xffce55);
  const line=points.slice(1).map((b,i)=>[points[i],b]);
  ribbon(line,2.15,.08,0xebddc3);ribbon(line,.13,.092,0x049878);
  // Cosmetic streetscape details, separate from mapped outlines.
@@ -129,12 +130,14 @@ export function cityLayer(parent,points,rows,roads){
   batches.get(c).matrices.push(matrix);
  }
  // Keep long walks from rendering every distant tree on mobile.
- const chunks=[];
+ const chunks=[],occluders=[],hidden=new T.Matrix4().makeTranslation(0,-200,0);
  function flush(start){
   const chunk=new T.Group();
   for(const [color,{geometry,matrices}] of batches){
    const inst=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({color}),matrices.length);
    matrices.forEach((m,i)=>inst.setMatrixAt(i,m));chunk.add(inst);
+   if(geometry===leaves||color===0x795535||color===0x344655||color===0xffe9ac)
+    occluders.push({inst,matrices,mask:new Uint8Array(matrices.length),chunk});
   }
   batches.clear();group.add(chunk);chunks.push({start,chunk});
  }
@@ -145,6 +148,13 @@ export function cityLayer(parent,points,rows,roads){
   if(i%8!==4)continue;
   for(const side of [-1,1]){
    const px=x+Math.cos(yaw)*side*3.05,pz=z-Math.sin(yaw)*side*3.05;
+   // Keep the decorative trees out of mapped intersections.
+   if(Array.isArray(roads)&&streets.some(([[ax,az],[bx,bz],width])=>{
+    const dx=bx-ax,dz=bz-az;
+    if(Math.abs(ax-px)>Math.abs(dx)+width||Math.abs(az-pz)>Math.abs(dz)+width)return false;
+    const t=Math.min(1,Math.max(0,((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz||1)));
+    return (px-ax-t*dx)**2+(pz-az-t*dz)**2<(width/2+.8)**2;
+   }))continue;
    if((i+4)%24===0&&side===1){
     instance(0x344655,px,1.8,pz,.12,3.6,.12);
     instance(0xffe9ac,px,3.63,pz,.46,.52,.46);
@@ -181,7 +191,7 @@ export function cityLayer(parent,points,rows,roads){
    d.sign??=signFor(root,e);placeSign(d.sign,e,dx,dz);signs++;
   }
  }
- return {group,path,get nearest(){return nearbyName;},draw(t,back,actor,camera,orbit=0){
+ return {group,path,map:{blocks:nearby,streets,points},get nearest(){return nearbyName;},draw(t,back,actor,camera,orbit=0){
   const m=t*path.length,[x,z]=path.at(m),a=path.at(m-5),b=path.at(m+5);
   for(const {start,chunk} of chunks)chunk.visible=Math.abs(m-start-128)<420;
   if(Math.hypot(x-lastX,z-lastZ)>14)stream(x,z);
@@ -191,6 +201,17 @@ export function cityLayer(parent,points,rows,roads){
   ground.position.set(x,0,z);shade.position.set(x,.11,z);
   actor.position.set(x*scale,400.1,z*scale);actor.rotation.y=target;
   const sx=Math.sin(angle+orbit),sz=Math.cos(angle+orbit);
+  // Keep the sightline to the entire character clear even during a sideways swipe.
+  for(const {inst,matrices,mask,chunk} of occluders){
+   if(!chunk.visible)continue;
+   for(let i=0;i<matrices.length;i++){
+    const e=matrices[i].elements,dx=e[12]-x,dz=e[14]-z;
+    const depth=Math.max(0,Math.min(5.8/scale,-dx*sx-dz*sz));
+    const blocked=Number((dx+depth*sx)**2+(dz+depth*sz)**2<2.92**2);
+    if(mask[i]===blocked)continue;
+    mask[i]=blocked;inst.setMatrixAt(i,blocked?hidden:matrices[i]);inst.instanceMatrix.needsUpdate=true;
+   }
+  }
   camera.position.set(x*scale-sx*5.8,403.25,z*scale-sz*5.8);
   camera.lookAt(x*scale+sx*2,400.72,z*scale+sz*2);
   for(const root of buildings.values()){

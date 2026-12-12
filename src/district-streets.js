@@ -1,6 +1,6 @@
 import {extraSigns,attachSign} from './extra-signs.js';
 import {streetJoins,verges} from './streetscape.js';
-import {civicBuilding} from './civic-places.js';
+import {civicBuilding} from './civic-places.js?v=gu29';
 // OSM road and storefront records and projected residential geometry.
 // See data/region/README.md for sources and reconstruction limits.
 import * as T from './game/three.module.js';
@@ -92,6 +92,9 @@ export function districtDetail(scene,roads,city,texture){
     .catch(e=>console.warn('건물 자료',i,e));
   }
  }
+ dataset('extra').then(rows=>{
+  for(const row of rows)add([row[0]/4,row[1]/4],'buildings',row);
+ }).catch(e=>console.warn('추가 건물',e));
  dataset('land').then(rows=>{
   for(const [type,...xy] of rows){
    const ring=[];

@@ -1,3 +1,4 @@
+import {facilities} from '../src/facilities.js';
 import assert from 'node:assert/strict';
 import {architecture,palettes,streetElevation} from '../src/public-architecture.js';
 import {civic} from '../src/civic-places.js';
@@ -5,7 +6,7 @@ import {sights} from '../src/sights.js';
 import {closeDetails} from '../src/walk-details.js';
 import * as T from '../src/game/three.module.js';
 const valid=(...args)=>assert.ok(args.flat().every(a=>typeof a!=='number'||Number.isFinite(a)));
-for(const site of civic){
+for(const site of [...civic,...facilities]){
  assert.ok(palettes[site.id]);
  let panels=0;
  streetElevation(site.id,24,14,(color,coords,d)=>{valid(...coords,d);panels++;});
@@ -23,4 +24,4 @@ for(const s of sights){
  for(const f of anim)f(.56);
  assert.ok(count>10,s.id);
 }
-console.log(civic.length,'public sites,',sights.length,'tourist scenes');
+console.log(civic.length+facilities.length,'public sites,',sights.length,'tourist scenes');

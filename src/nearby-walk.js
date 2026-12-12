@@ -1,5 +1,6 @@
+import {footMap} from './foot-map.js';
 import * as T from './game/three.module.js';
-import {cityData,cityLayer} from './walk-city.js';
+import {cityData,cityLayer} from './walk-city.js?v=atlas1';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 
 export function nearbyWalk(canvas,walk,selector){
@@ -47,6 +48,8 @@ export function nearbyWalk(canvas,walk,selector){
   }
   camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?70:55;camera.updateProjectionMatrix();
   layer.draw(distance/length,back,hero,camera,orbit);
+  const [x,z]=layer.path.at(distance);
+  footMap(layer,x,z,Math.PI-hero.rotation.y,layer.map);
   const swing=paused?0:.55*Math.sin(distance*4);
   ['Left_hip','Right_hip','Left_shoulder','Right_shoulder'].forEach((part,i)=>{hero.getObjectByName(part).rotation.x=swing*[1,-1,-1,1][i];});
   title.textContent=selector.selectedOptions[0].textContent+' 인근 · '+Math.round(distance)+' m';

@@ -1,6 +1,6 @@
 import {islandView} from './jebu-shore.js';
 import {skyline} from './streetscape.js';
-import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=walk3';
+import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=gu29';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 

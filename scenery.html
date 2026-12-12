@@ -13,7 +13,7 @@ footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#08
 #stick{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:22px;border-radius:50%;width:112px;height:112px;pointer-events:auto;touch-action:none;background:#112f40ab;border:2px solid #ffffff9c;box-shadow:0 4px 18px #00142940;display:grid;place-items:center}
 #stick span{width:46px;height:46px;border-radius:50%;background:#f5fffbe8;color:#16584e;display:grid;place-items:center;box-shadow:0 2px 8px #0004}
 #walkActions{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));right:18px;display:grid;gap:9px}
-#walkHint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(155px + env(safe-area-inset-bottom));white-space:nowrap;background:#12292ed6;border-radius:20px;padding:8px 14px;font-size:12px;animation:vanish 6s forwards}
+#walkHint{position:absolute;left:12px;width:60%;text-align:center;bottom:calc(155px + env(safe-area-inset-bottom));white-space:normal;background:#12292ed6;border-radius:20px;padding:8px 14px;font-size:12px;animation:vanish 6s forwards}
 @keyframes vanish{0%,67%{opacity:1}100%{opacity:0}}
 #walk{background:#f4eed6;color:#133e38;font-weight:700;min-height:44px}
 #tourActions{display:flex;gap:8px}
@@ -37,8 +37,14 @@ footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#08
 #streetUI button{pointer-events:auto;min-height:44px;background:#0b6958}
 #stores #cityWalk{background:#194866}
 @media(max-height:460px){#streetUI span{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:48%;padding:6px;font-size:11px}}
+#footMap{display:none;position:fixed;right:12px;bottom:calc(144px + env(safe-area-inset-bottom));width:clamp(88px,27vw,124px);height:auto;border:3px solid white;border-radius:19px;box-shadow:0 3px 14px #16343255;pointer-events:none}
+.walking:not(.shopping) #footMap{display:block}
+.street-on #footMap{top:calc(79px + env(safe-area-inset-top));bottom:auto}
+#streetUI strong{max-width:60%;font-size:13px}
+@media(max-height:510px){#footMap,.street-on #footMap{width:clamp(64px,22dvh,94px);bottom:auto;top:68px}#walkActions{bottom:8px;gap:3px}#walkUI #walkActions button{padding:8px}}
 </style></head><body><canvas aria-label="화성시 관광지 3D 모형"></canvas>
 <header><a href="./dongtan.html?travel=1" id="back">‹ 관광지</a><select aria-label="관광지 선택"></select></header>
+<canvas id="footMap" width="240" height="264" aria-label="도보 보조 지도 · 현재 위치와 방향"></canvas>
 <section id="walkUI" aria-label="도보 탐방">
  <div id="walkTop"><span id="walkTitle"></span><button id="returnWalk">차에 타기</button></div>
  <div id="stores"><button id="cityWalk">주변 거리</button><button id="mart">편의점</button><button id="cafe">카페</button></div><div id="walkHint">왼쪽 원으로 이동 · 풍경을 밀어 둘러보기</div>
@@ -49,4 +55,4 @@ footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#08
 <section id="shopPanel"><div><strong></strong><button>산책로 복귀</button></div><output></output><div class="products"></div></section>
 <footer><h1></h1><p></p><div id="tourActions"><button id="walk">직접 걷기</button><button id="depart">이곳으로 출발 ›</button></div><nav><button id="near">가까이</button><button id="out" aria-label="축소">−</button><button id="in" aria-label="확대">＋</button><button id="spin" aria-pressed="false">자동 회전</button><button id="reset">처음 시점</button></nav><small>드래그로 회전 · 두 손가락으로 확대 · 게임용 3D 모형</small></footer>
 <div hidden id="error">3D 화면을 열 수 없습니다. 다른 브라우저에서 다시 열어 주세요.</div>
-<script type="module" src="./src/scenery.js?v=street6"></script></body></html>
+<script type="module" src="./src/scenery.js?v=gu29"></script></body></html>

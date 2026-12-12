@@ -1,3 +1,4 @@
+import {footMap} from './foot-map.js';
 import {pathAt} from './scenic-trails.js';
 // Tourist scenes use their own local metres. Keep the car on its road graph.
 const areas={
@@ -117,6 +118,7 @@ export function walkingUI(canvas,selector,notify){
   current.step(side+Number(keys.has('KeyD'))-Number(keys.has('KeyA')),
     forward+(auto?1:0)+down('ArrowUp','KeyW')-down('ArrowDown','KeyS'),dt);
   if(auto&&dt>0&&Math.hypot(oldX-p.x,oldZ-p.z)<.0001){auto=false;$('autoWalk').textContent='자동 걷기';}
+  footMap(current,p.x,p.z,p.yaw);
   cam.position.set(p.x,p.y,p.z);
   cam.lookAt(p.x+Math.sin(p.yaw),p.y+Math.tan(p.pitch),p.z-Math.cos(p.yaw));
  }};

@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 root=Path(__file__).resolve().parents[1]
 data=root/'data'
 routes=json.loads((data/'walk-links.json').read_text())
-sights=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {sights} from './src/sights.js';console.log(JSON.stringify(sights))"],cwd=root))
+sights=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {sights} from './src/sights.js';import {visits} from './src/town-guide.js';import {civic} from './src/civic-places.js';import {facilities} from './src/facilities.js';console.log(JSON.stringify([...sights,...civic,...visits,...facilities]))"],cwd=root))
 def xy(x,y):return round((x-127)*88600),round((37.2-y)*111195)
 anchors=[xy(*s['point']) for s in sights]
 for r in routes.values():
@@ -31,9 +31,11 @@ class City(osmium.SimpleHandler):
             p=w.nodes[0]
             if 126.56<p.lon<127.23 and 37.02<p.lat<37.36:
                 d,i=centers.query(xy(p.lon,p.lat))
-                if d<600:
+                if d<650:
                     line=LineString([xy(n.lon,n.lat) for n in w.nodes if n.location.valid()])
-                    if 24<line.length<750:paths[i].append((line,w.tags.get('highway')))
+                    if 24<line.length<750:
+                        for j in centers.query_ball_point(xy(p.lon,p.lat),600):
+                            paths[j].append((line,w.tags.get('highway')))
         if len(w.nodes)<4 or not w.is_closed() or not w.nodes[0].location.valid():return
         t=w.tags;b=t.get('building')
         if not b or b in ('no','construction','ruins','roof') or not nearby(w.nodes[0].lon,w.nodes[0].lat,240):return
@@ -95,10 +97,12 @@ for i,s in enumerate(sights):
     for line,kind in paths[i]:
         around=index.query(line,predicate='dwithin',distance=72)
         stores=sum(bool(records[j][3]) for j in around)
-        score=min(stores,5)*30+min(20,len(around))*4+min(240,line.length)*.4-line.distance(Point(anchors[i]))*.25+(0 if kind=='residential' else 55)
+        score=min(stores,5)*30+min(20,len(around))*4+min(240,line.length)*.4-line.distance(Point(anchors[i]))*(.25 if i<12 else 1.5)+(0 if kind=='residential' else 55)
         options.append((score,line))
     if not options:print('missing',s['id']);continue
     line=max(options,key=lambda v:v[0])[1]
-    local[s['id']]=list(line.coords)
+    coords=list(line.coords)
+    if i>=12 and math.dist(coords[-1],anchors[i])<math.dist(coords[0],anchors[i]):coords.reverse()
+    local[s['id']]=coords
 (data/'walk-local.json').write_text(json.dumps(local,separators=(',',':')))
 print('local',len(local))
