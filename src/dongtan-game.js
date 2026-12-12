@@ -15,7 +15,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=west5';
+import {regionalScene} from './regional-drive.js?v=mini1';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -24,7 +24,7 @@ import {DongtanCar} from './dongtan-car.js?v=ride2';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=west5';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=mini1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];

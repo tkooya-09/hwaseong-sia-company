@@ -2,7 +2,7 @@ import {westBuildings} from './west-buildings.js';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 
-export async function loadRegion(){
+export async function loadRegion(local){
  const res=await fetch('./data/hwaseong-roads.json.gz');
  if(!res.ok)throw Error('도로 다운로드 실패');
  const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
@@ -10,20 +10,7 @@ export async function loadRegion(){
  roads.regional=true;
  const lanes=[1.8,1.8];
  for(const e of roads.edges){e.width=8;e.driveLines=lanes;}
- return roads;
-}
-
-// Keep only nearby road surfaces and illustrative scenery in the GPU buffers.
-export function regionalScene(roads,local,source,car,sun){
- const scene=new T.Scene(), cells=new Map(), points=roads.points.map(local);
- scene.add(car,sun,sun.target,new T.HemisphereLight(0xfffcf5,0xc2d1b8,1.5));
- const ground=new T.Mesh(new T.PlaneGeometry(6000,6000,64,64),new T.MeshLambertMaterial({color:0x93af74}));
- ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
- // Approximate water strip along the Jebu causeway. Routing stays on the source graph.
- const west=-41400,east=-39300;
- const overWater=(x,z)=>x>west&&x<east&&z>1750&&z<3550;
- const sea=new T.Mesh(new T.PlaneGeometry(east-west,1800,32,32),new T.MeshPhongMaterial({color:0x3194ab,shininess:55}));
- sea.rotation.x=-Math.PI/2;sea.position.set((east+west)/2,.025,2650);scene.add(sea);
+ const cells=new Map(),points=roads.points.map(local);
  const tile=240,key=(x,z)=>x*10000+z;
  for(const edge of roads.edges){
   const [x,z]=points[edge.a],[u,v]=points[edge.b];
@@ -34,6 +21,28 @@ export function regionalScene(roads,local,source,car,sun){
     cells.get(k).push(edge);
    }
  }
+ // Share the existing road index with both navigation canvases.
+ roads.nearbyStreets=(cx,cz,rad)=>{
+  const found=new Set();
+  for(let i=cx-rad;i<=cx+rad;i++)for(let j=cz-rad;j<=cz+rad;j++)
+   for(const e of cells.get(key(i,j))||[])found.add(e);
+  return Array.from(found,e=>({type:3,w:e.width,points:[points[e.a],points[e.b]]}));
+ };
+ roads.streetIndex={cells,points,tile,key};
+ return roads;
+}
+
+// Keep only nearby road surfaces and illustrative scenery in the GPU buffers.
+export function regionalScene(roads,local,source,car,sun){
+ const scene=new T.Scene(),{cells,points,tile,key}=roads.streetIndex;
+ scene.add(car,sun,sun.target,new T.HemisphereLight(0xfffcf5,0xc2d1b8,1.5));
+ const ground=new T.Mesh(new T.PlaneGeometry(6000,6000,64,64),new T.MeshLambertMaterial({color:0x93af74}));
+ ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
+ // Approximate water strip along the Jebu causeway. Routing stays on the source graph.
+ const west=-41400,east=-39300;
+ const overWater=(x,z)=>x>west&&x<east&&z>1750&&z<3550;
+ const sea=new T.Mesh(new T.PlaneGeometry(east-west,1800,32,32),new T.MeshPhongMaterial({color:0x3194ab,shininess:55}));
+ sea.rotation.x=-Math.PI/2;sea.position.set((east+west)/2,.025,2650);scene.add(sea);
  const obj=new T.Object3D(),box=new T.BoxGeometry(),batches=[];
  function batch(color,geometry=box,n=16000){
   const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({color}),n);

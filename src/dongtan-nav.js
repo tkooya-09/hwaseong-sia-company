@@ -1,3 +1,4 @@
+import {driveInset} from './drive-inset.js';
 import {sightPicker} from './sight-picker.js?v=west5';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
@@ -79,6 +80,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  size.onclick=()=>{const big=panel.classList.toggle('big');size.textContent=big?'축소':'확대';size.setAttribute('aria-expanded',String(big));};
  destinations.forEach(([label],i)=>select.add(new Option(label,i)));
  const trips=sightPicker({driver,select,destinations,district:places?'byeongjeom':'dongtan'});
+ const inset=driveInset(followCar);
  const tile=240, grid=new Map();
  function index(type,points,extra){
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
@@ -126,7 +128,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();
    try{
-    regionPromise??=import('./regional-drive.js?v=west5').then(m=>m.loadRegion());
+    regionPromise??=import('./regional-drive.js?v=mini1').then(m=>m.loadRegion(local));
     const roads=await regionPromise;
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);
@@ -217,7 +219,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   const [carX,carZ]=local(driver.point);
   const [x,z,yaw]=center||[carX,carZ,driver.heading];
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
-  const frame=[Math.round(x*2),Math.round(z*2),yaw,carX,carZ,driver.heading,w,h,dpr,driver.visits?.size,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
+  const frame=[document.body.classList.contains('mapOn'),Math.round(x*2),Math.round(z*2),yaw,carX,carZ,driver.heading,w,h,dpr,driver.visits?.size,satellite,selected,driver.sign,driver.pendingTurn,driver.turnAt,panel.classList.contains('big')].join(',');
   if(lastFrame===frame&&!(driver.destinationDrive&&!driver.target))return;
   lastFrame=frame;updateRoute();
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
@@ -229,6 +231,8 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   }
   const items=new Set(),cx=Math.floor(x/tile),cz=Math.floor(z/tile);
   for(let a=-rad;a<=rad;a++)for(let b=-rad;b<=rad;b++)for(const it of grid.get((cx+a)+','+(cz+b))||[])items.add(it);
+  if(network.nearbyStreets&&!grid.get(cx+','+cz)?.some(it=>it.type===3))
+   for(const it of network.nearbyStreets(cx,cz,rad))items.add(it);
   ctx.save();ctx.translate(ax,ay);ctx.scale(scale,scale);ctx.rotate(-yaw);ctx.translate(-x,-z);
   if(satellite){
    const {west,north,width,depth}=bounds;
@@ -257,8 +261,9 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   }
   ctx.globalAlpha=1;
   let remaining=0,instruction='',turnDistance=0;
+  let line=null;
   if(route.length){
-   const line=[[carX,carZ]];
+   line=[[carX,carZ]];
    for(const [i,leg] of route.entries()){
     const start=i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign===1?0:1;
     const delta=Math.abs(leg.end-start)*leg.edge.length;
@@ -271,6 +276,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    }
    path(line);ctx.lineWidth=10/scale;ctx.strokeStyle='#fff';ctx.stroke();ctx.lineWidth=6/scale;ctx.strokeStyle='#007768';ctx.stroke();
   }
+  inset(sorted,line,carX,carZ,driver.heading,driver.speed);
   if(driver.pendingTurn && driver.turnPoint){
    const [tx,tz]=local(driver.turnPoint);
    ctx.beginPath();ctx.arc(tx,tz,8/scale,0,2*Math.PI);
