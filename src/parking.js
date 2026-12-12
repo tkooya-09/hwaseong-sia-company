@@ -11,6 +11,10 @@ export function alternative(lot,data,excluded=new Set()){
  if(!data||Date.now()-data.checked>=120000||data.available[lot.portalId]?.[0]!==0)return null;
  return ranked(lot.point).find(({s,m})=>m<=3000&&!excluded.has(s.id)&&data.available[s.portalId]?.[0]>0)?.s||null;
 }
+let links;
+function loadLinks(){
+ return links??=fetch('./data/walk-links.json?v=town5').then(r=>r.json()).catch(()=>{links=null;return {};});
+}
 export function parkingPicker(driver,launch,walk){
  const panel=document.createElement('dialog');
  panel.id='parking';panel.setAttribute('aria-label','공영주차장');
@@ -93,7 +97,7 @@ export function parkingPicker(driver,launch,walk){
   origin.value='';search.value='';refresh();panel.showModal();document.addEventListener('visibilitychange',resume);live();timer=setInterval(()=>{if(!document.hidden)live();},60000);
  }
  function arrival(s,show,leave=()=>{}){
-  const near=sights.map(place=>({place,m:distanceMetres(place.point,s.point)})).sort((a,b)=>a.m-b.m)[0];
+  let near=sights.map(place=>({place,m:distanceMetres(place.point,s.point)})).sort((a,b)=>a.m-b.m)[0];
   const gap=distanceMetres(driver.point,s.point);
   if(document.getElementById('lot-arrival'))return;
   show('Ⓟ '+s.name+' 인근 도착 · 직선 '+format(gap)+' ›');
@@ -114,6 +118,7 @@ export function parkingPicker(driver,launch,walk){
   const finish=()=>{box.classList.add('parked');skip.hidden=true;};
   skip.onclick=()=>{if(stop?.fast){stop.fast();skip.hidden=true;return;}text.textContent=original;finish();view.hidden=true;stop?.();stop=null;};
   let stop;
+  const closest=near;let route,mapped;
   function ready(trip,bill){
    finish();show('Ⓟ '+s.name+' · 주차 완료');
    if(!trip){text.textContent='주차 완료 · '+s.address;return;}
@@ -123,7 +128,14 @@ export function parkingPicker(driver,launch,walk){
    };
    const busy=message=>{buttons();text.textContent=message;box.scrollTop=0;};
    function menu(){
-    busy('바닥을 눌러 이동 · '+near.place.name+'까지 직선 '+format(near.m)+' · 게임용 축소 산책로');
+    busy(near.place.name+(near===mapped?' · 지도 보행 구간 '+format(route.m)+' · 양끝 '+route.gap.join('m / ')+'m 제외':'까지 직선 '+format(near.m)+' · 게임용 축소 산책로'));
+    if(mapped&&mapped.place.id!==closest.place.id){
+     const select=document.createElement('select');select.setAttribute('aria-label','산책 목적지');
+     select.append(new Option(mapped.place.name+' · 지도 경로','map'),new Option(closest.place.name+' · 게임 산책로','short'));
+     select.value=near===mapped?'map':'short';
+     select.onchange=()=>{near=select.value==='map'?mapped:closest;menu();};
+     text.append(select);
+    }
     if(/지하/.test(s.name)){
      button('엘리베이터로 올라가기',()=>go(false));
      button('계단으로 올라가기',()=>go(true));
@@ -131,15 +143,18 @@ export function parkingPicker(driver,launch,walk){
     button('주차 정산 · 출차',pay);
    }
    function go(stairs){
-    busy(near.place.name+'까지 자동으로 걸어갑니다.');
+    const link=near===mapped?route:null;
+    busy(link?'지도 경로를 따라 자동 걷기 · 게임용 배속':'게임용 산책로를 따라 걷습니다.');
+    const caption=view.querySelector('small');
+    if(link)caption.textContent='© OpenStreetMap 기여자 · 북쪽 ↑';
     trip.go(stairs,near.place.name,()=>{
      if(!box.open)return;
      walk(near.place,()=>{
       if(!box.open)return;
       busy('주차한 곳으로 돌아갑니다.');
-      trip.back(menu);
+      trip.back(()=>{caption.textContent='게임용 구획 · 실제 빈자리와 다름';menu();});
      });
-    });
+    },link,driver.roads);
    }
    function pay(){
     const {minutes,fee}=bill();
@@ -159,7 +174,9 @@ export function parkingPicker(driver,launch,walk){
   if(!window.WebGL2RenderingContext){skip.click();return;}
   const check=snapshot&&Date.now()-snapshot.checked<60000?Promise.resolve():live();
   view.querySelector('output').textContent='빈자리 확인 중';
-  Promise.all([import('./auto-park.js?v=trip4'),check]).then(([{parkScene}])=>{
+  Promise.all([import('./auto-park.js?v=town5'),check,loadLinks()]).then(([{parkScene},,all])=>{
+   route=all[s.id];
+   if(route)near=mapped={place:sights.find(p=>p.id===route.id),m:route.m};
    if(!box.open||view.hidden)return;
    const next=visited.size<4&&alternative(s,snapshot,visited);
    if(next){

@@ -1,10 +1,11 @@
+import {walkStore} from './walk-store.js';
 import {buildTrails,pathAt} from './scenic-trails.js';
 import {skies,reflectSky,grove,meadow} from './park-nature.js';
 let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=nature3';
 import {architecture} from './public-architecture.js';
 import {publicPlaces} from './arrival-places.js';
-import {walkingUI} from './tour-walk.js?v=trip4';
+import {walkingUI} from './tour-walk.js?v=town5';
 import {lakeStores} from './lake-shops.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 import * as T from './game/three.module.js';
@@ -615,12 +616,14 @@ $('#out').onclick=()=>adjust(.8);$('#in').onclick=()=>adjust(1.25);$('#spin').on
 selector.onchange=()=>{show(selector.value);if(parent===window)history.replaceState(null,'','?id='+selector.value);};
 if(parent!==window){$('#back').textContent='‹ 돌아가기';$('#back').onclick=e=>{e.preventDefault();parent.postMessage('sia-close-view',location.origin);};}
 const walk=walkingUI(canvas,selector,()=>{reset();dirty=true;cam.fov=walk.active?(innerWidth<innerHeight?80:70):47;cam.updateProjectionMatrix();});
+const store=walkStore(canvas,walk);
 resize();addEventListener('resize',resize);show(new URLSearchParams(location.search).get('id'));
 if(new URLSearchParams(location.search).get('walk')==='1')walk.start(selector.value);
 let last=0;
 function tick(t){
  requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active))return;
  if(!dirty&&t-last<32)return;
+ if(store.active){store.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(spin)angle+=Math.min(.1,(t-last)/1000)*.2;
  for(const f of anim)f(t*.001);
  if(walk.active){walk.render(cam,Math.min(.08,(t-last)*.001));renderer.render(scene,cam);}

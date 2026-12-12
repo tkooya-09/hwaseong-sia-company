@@ -1,4 +1,4 @@
-import {tripWorld,ticket} from './parking-trip.js';
+import {tripWorld,ticket} from './parking-trip.js?v=town5';
 import {buildLevels,rampPose,walker} from './garage-walk.js?v=trip4';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';

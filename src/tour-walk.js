@@ -90,7 +90,7 @@ export function walkingUI(canvas,selector,notify){
  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===finger){finger=null;side=forward=0;knob.style.transform='';}};
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']){
   canvas.addEventListener(type,e=>{
-   if(!current)return;
+   if(!current||document.body.classList.contains("shopping"))return;
    e.stopImmediatePropagation();
    if(type==='pointerdown'){look=e;canvas.setPointerCapture(e.pointerId);}
    else if(look?.pointerId===e.pointerId){
@@ -103,14 +103,14 @@ export function walkingUI(canvas,selector,notify){
   },true);
  }
  window.addEventListener('keydown',e=>{
-  if(!current)return;
+  if(!current||document.body.classList.contains("shopping"))return;
   if(e.key==='Escape'){leave();return;}
   if(['ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyW','KeyS','KeyA','KeyD'].includes(e.code)){e.preventDefault();keys.add(e.code);}
  });
  window.addEventListener('keyup',e=>keys.delete(e.code));
  window.addEventListener('blur',stop);
  const down=(a,b)=>Number(keys.has(a)||keys.has(b));
- return {start,get active(){return !!current;},render(cam,dt){
+ return {start,stop,get active(){return !!current;},render(cam,dt){
   const p=current.pos;
   p.yaw+=(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*dt*1.9;
   const oldX=p.x,oldZ=p.z;

@@ -1,3 +1,4 @@
+import {mappedWalk} from './walk-link.js';
 import * as T from './game/three.module.js';
 import {rampPose,label} from './garage-walk.js?v=trip4';
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -83,15 +84,18 @@ export function tripWorld({scene,box,actor,car,camera,arm,floors,pose,status,sea
  const shadow=new T.Mesh(new T.CircleGeometry(.31,24),new T.MeshBasicMaterial({color:0x111821,transparent:true,opacity:.35}));
  shadow.visible=false;shadow.rotation.x=-Math.PI/2;group.add(shadow);
  const joints=['Left_hip','Right_hip','Left_shoulder','Right_shoulder'].map(n=>actor.getObjectByName(n));
- let origin,stairs,sign,mode='idle',time=0,callback;
+ let savedMap,mapped,duration=18,origin,stairs,sign,mode='idle',time=0,callback;
  const run=(what,cb)=>{mode=what;time=0;callback=cb;};
  function animate(dt){
   if(mode==='hold')return;
-  const exit=mode==='exit',back=mode==='back',end=exit?12+3*floors:18;
+  const exit=mode==='exit',back=mode==='back',end=exit?12+3*floors:duration;
   time=Math.min(end,time+dt);
-  const u=back?18-time:time;
+  const u=back?duration-time:time;
   let moving=true;
-  if(!exit){
+  if(mapped){mapped.layer.visible=false;mapped.inset.hidden=true;}
+  if(!exit&&mapped&&u>=10){
+   mapped.draw((u-10)/(duration-10),back,actor,camera,status);
+  }else if(!exit){
    actor.position.set(...trail(u,stairs,floors,origin));
    lift.position.y=h*ease((u-5)/2.5);
    const v=actor.position;
@@ -130,9 +134,15 @@ export function tripWorld({scene,box,actor,car,camera,arm,floors,pose,status,sea
  }
  return {
   get paused(){return mode==='hold';},get active(){return mode!=='idle';},animate,
-  go(useStairs,name,cb){
+  go(useStairs,name,cb,link,roads){
+   if(link){
+    savedMap??=mappedWalk(scene,link,roads,name,status.parentNode);
+    mapped=savedMap;
+    duration=10+Math.min(32,Math.max(10,link.m/55));
+   }
+   if(!link){mapped=null;duration=18;}
    origin=actor.position.clone();stairs=useStairs;
-   if(!sign){label(group,name,0,h+3,-63,'#095647');sign=true;}
+   if(!link&&!sign){label(group,name,0,h+3,-63,'#095647');sign=true;}
    run('out',cb);
   },
   back(cb){run('back',cb);},
