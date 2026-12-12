@@ -921,6 +921,14 @@ async function start(){
  const business=businessId!==null&&/^\d+$/.test(businessId)&&data.buildings[Number(businessId)];
  const target=business&&(business.businessNames?.size||business.streetShops?.length)?business:estate;
  const nearbyRoad=target&&network.nearest(geo(target[0][0]),500);
+ const fromOffice=byeongjeom&&new URLSearchParams(location.search).get('office')==='1';
+ if(fromOffice){
+  const road=network.nearest([127.0355167,37.2087928],150);
+  if(road){
+   data.spawn=network.point(road.edge,Math.min(.9,Math.max(.1,road.t)));
+   $('reset').textContent='병점구청';
+  }
+ }
  const spawn=nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
  let driver=new DongtanCar(spawn,null,network,start?.[2]??0);
  // A shared ?at= link may point off the drivable network: start at the station instead of failing.
