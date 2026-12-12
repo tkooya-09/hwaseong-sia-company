@@ -23,7 +23,7 @@ import {DongtanCar} from './dongtan-car.js?v=auto12';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=scene12';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=go1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -919,7 +919,7 @@ async function start(){
  const cameraGoal=new T.Vector3(),lookGoal=new T.Vector3(),lookPoint=new T.Vector3();
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
  onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
- onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{driver.requestTurn(0);keys.clear();touches.clear();driver.halt();};
+ onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();if(document.querySelector('#sight-view[open]'))return;driver.requestTurn(0);driver.halt();};
  let notice=0,areaCheckAt=0;
  $('reset').onclick=()=>{faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
  $('turn').onclick=()=>{if(!driver.turnAround()){notice=performance.now()+2000;$('msg').hidden=false;$('msg').textContent='양방향 도로에서 정차 후 유턴하세요.';}};
@@ -1014,7 +1014,7 @@ async function start(){
  $('cruise').onclick=()=>{setTour(false);setCruise(!cruise);};
  $('turn').addEventListener('click',()=>setCruise(false));
  $('reset').addEventListener('click',()=>setTour(false));
- $('destination').addEventListener('tripstart',()=>{stopBlock();setTour(false);setCruise(false);keys.clear();touches.clear();});
+ $('destination').addEventListener('tripstart',()=>{if(overview)changeView('chase');stopBlock();setTour(false);setCruise(false);keys.clear();touches.clear();});
  addEventListener('blur',()=>setTour(false));
  addEventListener('blur',()=>setCruise(false));$('reset').addEventListener('click',()=>setCruise(false));
  let blockTrip=null;
@@ -1039,7 +1039,7 @@ async function start(){
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
-  if(document.querySelector('#sight-view[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(document.querySelector('#sight-view[open],#sights[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));

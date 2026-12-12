@@ -385,3 +385,9 @@ function tick(t){
  last=t;draw();dirty=false;
 }
 requestAnimationFrame(tick);
+
+$('#depart').onclick=()=>{
+ const id=selector.value;
+ if(parent!==window)parent.postMessage({action:'drive',id},location.origin);
+ else location.assign('./dongtan.html?go='+encodeURIComponent(id));
+};

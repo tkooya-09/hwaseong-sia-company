@@ -1,0 +1,22 @@
+import {Window} from 'happy-dom';
+import {sightPicker} from '../src/sight-picker.js';
+import {sights} from '../src/sights.js';
+import assert from 'node:assert/strict';
+const win=new Window({url:'https://example.org/dongtan.html'});
+for(const name of ['document','location','window','Event','localStorage'])globalThis[name]=win[name];
+globalThis.Option=function(label,value){const el=document.createElement('option');el.textContent=label;el.value=String(value);return el;};
+document.body.innerHTML='<select><option value="">목적지</option><option value="0">동탄역</option></select>';
+const select=document.querySelector('select'),destinations=[['동탄역',[127.097,37.2]]];
+const picker=sightPicker({driver:{point:[127.096,37.197]},select,destinations,district:'dongtan'});
+assert.equal(document.querySelectorAll('optgroup option').length,sights.length);
+let count=0;
+select.onchange=()=>count++;
+for(const sight of sights){
+ document.querySelector('#sight-quick').click();
+ document.querySelector('[data-spot="'+sight.id+'"]').click();
+ assert.equal(picker.local.get(Number(select.value)).id,sight.id);
+ assert.equal(destinations[Number(select.value)][0],sight.name);
+}
+assert.equal(count,12);assert.equal(localStorage.length,0);
+await win.happyDOM.close();
+console.log('PASS: quick picker, 12 destinations, no visit credit for selection');

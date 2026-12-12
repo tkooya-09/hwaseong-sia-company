@@ -1,5 +1,5 @@
 import {openView} from './sight-view.js';
-import {visit} from './sights.js';
+import {visit,sights} from './sights.js';
 import {addTripProgress} from './trip-progress.js';
 import {addTripSpeed} from './trip-speed.js';
 import {createEyeMap} from './eye-map.js';
@@ -24,8 +24,17 @@ export function initMapWalk({getView,sight=null,driveStart=null,onStart=()=>{}})
   host.querySelector('.walk-title span').prepend(pause);
   pause.onclick=()=>el('walk-pause').click();
   const preview=document.createElement('button');preview.id='sight-visit';preview.textContent='3D 보기';
-  preview.onclick=()=>openView(sight);document.body.append(preview);
-  const back=document.createElement('a');back.id='sight-back';back.href='./dongtan.html?travel=1';back.textContent='‹ 관광지 목록';document.body.append(back);
+  const launch=next=>{
+   if(!next)return;
+   const [lon,lat]=walker?.point||driveStart;
+   location.assign('./twin.html?'+new URLSearchParams({sight:next.id,lon:lon.toFixed(6),lat:lat.toFixed(6),zoom:16}));
+  };
+  preview.onclick=()=>openView(sight,launch);document.body.append(preview);
+  const back=document.createElement('select');back.id='sight-back';back.setAttribute('aria-label','관광지 선택 후 출발');
+  back.add(new Option('관광지 선택',''));for(const s of sights)back.add(new Option(s.name+' 출발',s.id));
+  back.add(new Option('동탄역으로 돌아가기','home'));
+  back.onchange=()=>{const id=back.value;back.value='';if(id==='home')location.assign('./dongtan.html?travel=1');else launch(sights.find(s=>s.id===id));};
+  document.body.append(back);
  }
  function startWhenReady(){
   if(!adapter||!geometry||!pendingDrive)return;

@@ -1,4 +1,4 @@
-import {sightPicker} from './sight-picker.js?v=scene12';
+import {sightPicker} from './sight-picker.js?v=go1';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -114,6 +114,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  select.onchange=()=>{
   const choice=select.value;
   if(choice===''){stopTrip();return;}
+  if(trips.wide(Number(choice)))return;
   select.dispatchEvent(new Event('tripstart'));
   stopTrip();
   selected=choice;select.value=choice;
@@ -121,7 +122,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   // Some parking aisles are disconnected from the main road graph.
   goal=network.nearest(coords,trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
   const legs=goal&&network.route(driver.position,goal,Infinity);
-  if(!legs){failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
+  if(!legs){if(trips.local.has(+choice))trips.failed();failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
   const distance=legs.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign>0?0:1)),0);
   if(distance<.1){stopTrip(label+' 인근에 도착했습니다.');trips.arrive(+choice);return;}
   driver.requestTurn(0);driver.reverse=false;
