@@ -1,5 +1,5 @@
-import {halls,buildHall} from './hall-models.js?v=hall1';
-import {openView as showOffice} from './sight-view.js?v=hall1';
+import {halls,buildHall} from './hall-models.js?v=campus2';
+import {openView as showOffice} from './sight-view.js?v=campus2';
 import {finish,carLight} from './surface-light.js';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
@@ -12,7 +12,7 @@ import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
-import {startDetail} from './dongtan-start.js?v=hall1';
+import {startDetail} from './dongtan-start.js?v=campus2';
 import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
 import {applyMappedNames,businessPanels} from './mapped-names.js';
 import {applyDistrictSurvey} from './district-survey.js';
@@ -893,7 +893,7 @@ async function start(){
    let mesh=officeMeshes.get(id);
    if(Math.hypot(east-x,south-z)>970){if(mesh?.parent)mesh.removeFromParent();continue;}
    if(!mesh){
-    mesh=buildHall(id);mesh.position.set(east,.17,south);mesh.rotation.y=yaw;
+    mesh=buildHall(id,true);mesh.position.set(east,.17,south);mesh.rotation.y=yaw;
     officeMeshes.set(id,mesh);
    }
    if(mesh.parent!==parent)parent.add(mesh);
@@ -1138,7 +1138,7 @@ async function start(){
   }
   if(id===viewedHall)return;
   viewedHall=id;hallButton.hidden=!id;
-  if(id)hallButton.textContent=halls.get(id)[5]+' 3D 보기';
+  if(id)hallButton.textContent=halls.get(id)[5]+' 주차 · 하차';
  }
  const tripSpeed=addTripSpeed($('trip-controls'),120);
  const limit=$('speed-limit');

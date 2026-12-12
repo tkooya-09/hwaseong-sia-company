@@ -24,6 +24,11 @@ export function walker(id){
  const [left,right,near,far,startX,startZ,base,pitch]=id.startsWith("school-")?[-14.3,14.3,4.2,27.8,0,22,.09,.16]:areas[id]||[-6.7,6.7,5,21,0,17,.08,.21];
  const pos={x:startX+terrainX(id,startZ),z:startZ,y:base+1.59,pitch,yaw:id==='fossil'?Math.PI:id==='lake'?.18:0};
  function floor(x,z){
+  if(pos.inside){
+   if(Math.abs(x)>6.65||z<5||z>21||Math.abs(x)<3&&z<8.1||Math.abs(x)>5&&z>7&&z<20)return null;
+   return .08;
+  }
+  if(pos.carSide&&z>14.4&&z<19.6&&Math.abs(x)>1.55)return null;
   const path=pathAt(id,x,z);
   if(path)return path[4]+.03;
   if(id==='marina'&&z>=-10.7&&z<=12&&Math.abs(x)<=18.47&&Math.abs(x-9*Math.round(x/9))<.48)return .63+.23*clamp((z-10)/.95,0,1);
@@ -62,7 +67,7 @@ export function walkingUI(canvas,selector,notify){
  let current=null,side=0,forward=0,finger=null,look=null,auto=false;
  let anchor=null,heading=null,freeLook=0,trail=0;
  const hero=companion(),view=$('walkView');
- let chase=true;
+ let chase=true,inside=false;
  view.onclick=()=>{
   chase=!chase;
   if(chase){hero.load();hero.reset(selector.value);}
@@ -132,7 +137,7 @@ export function walkingUI(canvas,selector,notify){
  window.addEventListener('keyup',e=>keys.delete(e.code));
  window.addEventListener('blur',stop);
  const down=(a,b)=>Number(keys.has(a)||keys.has(b));
- return {start,stop,drawHero(renderer,cam){if(chase&&hero.ready)hero.draw(renderer,cam);},get active(){return !!current;},render(cam,dt){
+ return {start,stop,get pos(){return current?.pos;},set inside(value){inside=value;if(current)current.pos.inside=value;},drawHero(renderer,cam){if(!inside&&chase&&hero.ready)hero.draw(renderer,cam);},get active(){return !!current;},render(cam,dt){
   const p=current.pos;
   const turn=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
   freeLook=Math.max(0,freeLook-dt);
@@ -166,8 +171,8 @@ export function walkingUI(canvas,selector,notify){
   const offset=(heading??p.yaw)-p.yaw;
   current.step(speed*Math.sin(offset),speed*Math.cos(offset),dt);
   if(auto&&dt>0&&Math.hypot(oldX-p.x,oldZ-p.z)<.0001){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';}
-  footMap(current,p.x,p.z,p.yaw);
-  if(chase&&hero.ready){hero.update(cam,p,p.x-oldX,p.z-oldZ,dt);return;}
+  if(!inside&&!p.carSide)footMap(current,p.x,p.z,p.yaw);
+  if(!inside&&chase&&hero.ready){hero.update(cam,p,p.x-oldX,p.z-oldZ,dt);return;}
   cam.position.set(p.x,p.y,p.z);
   cam.lookAt(p.x+Math.sin(p.yaw),p.y+Math.tan(p.pitch),p.z-Math.cos(p.yaw));
  }};

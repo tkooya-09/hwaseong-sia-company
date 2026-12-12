@@ -8,7 +8,7 @@ export const halls=new Map([
  ['hyohaeng-office',[-12192,-1028,.96,57,10,'효행구청','봉담읍 · 본관 4층']],
  ['manse-office',[-15272,6983,Math.PI/2,250,176,'만세구청','화성종합경기타운 · 1층 동측']]
 ]);
-export function buildHall(id){
+export function buildHall(id,street=false){
  const [,,,W,D,name]=halls.get(id),root=new T.Group(),items=new Map(),o=new T.Object3D();
  root.name=name;
  function solid(shape,c,x,y,z,w,h,d,ry=0,rx=0,rz=0){
@@ -37,6 +37,16 @@ export function buildHall(id){
    pole(silver,x+k*w*.47,2,z+3.3,.36,4,.36);
    box(white,x+k*.25,1.39,z+1.76,.07,.68,.09);
   }
+  // Brushed metal handrails, glazing dividers, threshold and canopy lights.
+  for(let i=1;i<8;i++)box(silver,x+(i/8-.5)*w,2,z+1.68,.07,3.64,.09);
+  for(const k of [-1,1]){
+   const edge=x+k*(w*.5-.42);
+   for(let j=0;j<3;j++)pole(steel,edge,.7,z+3.9+j*.83,.085,1.38-j*.22,.085);
+   for(const y of [.89,1.37])box(silver,edge,y,z+4.64,.09,.085,2.28,0,.26);
+   box('#fff8dc',x+k*w*.27,3.76,z+3.36,w*.27,.08,.24);
+   box(steel,x+k*w*.46,3.48,z+2.49,.07,.08,2,0,-.35);
+  }
+  box('#e9bb52',x,.182,z+5.41,w*.44,.055,.39);
   box(bg,x,4.34,z+2,w+1.4,1.1,4.3);
   box(silver,x,4.95,z+2,w+1.6,.13,4.45);
   sign(name.split('').join(' '),x,4.36,z+4.17,Math.min(w,10),1.02,bg,'#fff');
@@ -78,6 +88,7 @@ export function buildHall(id){
   box('#e3e6e2',-3,6.4,Z+.55,12.6,12.8,1.3);
   for(let k=0;k<6;k++)box('#367673',-8+k*2,8.3,Z+1.27,1.78,6.55,.18);
   sign('화성특례시  병점구청',-3,12.23,Z+1.27,12.3,1.34,white,'#163952');
+  for(const k of [-1,1])for(let j=1;j<=3;j++)box(silver,-3+k*3,5.1+j*1.48,Z+1.42,5.94,.095,.1);
   lobby(Z+1.2,11,'#27495b',-3);
  }else if(id==='hyohaeng-office'){
   wing(0,Z,W,D,3,'#e8eaea','#374f61',4.15,2.7);
@@ -87,6 +98,7 @@ export function buildHall(id){
   for(let i=0;i<5;i++)box('#284959',-7.15+i*1.56,10,Z+1.49,1.32,9.9,.15);
   for(const k of [-1,1])box(white,-4+k*4.4,8.95,Z+1.52,.51,18,1.24);
   sign('효행구청',-4,16.48,Z+1.52,8.4,1.93,'#526579','#fff');
+  for(let j=1;j<4;j++)box(steel,-4,4.1*j,Z+1.62,8.1,.23,.2);
   lobby(Z+1.6,10,'#364c59',-4);
  }else if(id==='cityhall'){
   for(let i=-3;i<=3;i++){
@@ -99,6 +111,7 @@ export function buildHall(id){
   wing(0,Z+2,14,14,5,'#e8e7de','#297069',4.12,1.8);
   pole(white,0,21.33,Z-4,15,1.75,14);
   sign('화 성 시 청',0,19.72,Z+2.51,13,2,white,'#185378');
+  for(const k of [-1,1])for(let j=0;j<4;j++)pole(white,k*(9+j*3.7),2.24,Z+1.04,.57,4.48,.57);
   lobby(Z+2.2,13,'#2c6865');
   const X=-19,z=Z+13;
   pole('#958c7d',X,.49,z,6,.98,6);
@@ -128,6 +141,9 @@ export function buildHall(id){
   }
   sign('동탄구청',-W/2-1.87,27.65,0,15.5,2.46,'#fafafa','#143957',-Math.PI/2);
   sign('동탄구청    |    그린파킹파크',0,27.65,Z+1.6,32,2.42,'#fafafa','#17415a');
+  box(ink,22,1.95,Z+1.45,9,3.9,.65);
+  for(const k of [-1,1])box(white,22+k*4.46,2,Z+1.92,.5,4,.8);
+  sign('P    그린파킹파크',22,3.65,Z+2.39,8.9,.94,'#165482',white);
   lobby(Z+1.3,14,'#274453');
  }else{
   // East stand, curved seating tiers and a rising silver roof around the oval.
@@ -138,6 +154,7 @@ export function buildHall(id){
    function arc(col,y,inset,w,height,depth,tilt=0){
     box(col,125*s-inset*Math.sin(yaw),y,88*c-inset*Math.cos(yaw),w,height,depth,yaw,tilt);
    }
+   for(const k of [-1,1])box('#d3e0e4',125*s-2*Math.sin(yaw),h*.5+4.35,88*c-2*Math.cos(yaw),.42,h-8, .54,yaw,0,k*.18);
    arc('#d7dcdd',5,3,width+.24,10,6.1);
    arc('#28495a',2.7,-.13,width*.93,4.78,.32);
    arc('#698894',7.4,-.16,width*.92,2.9,.33);
@@ -161,8 +178,32 @@ export function buildHall(id){
   }
   box('#cfdbe1',0,4.58,Z+2.7,26,.35,4.4);
   sign('화성종합경기타운',0,8.34,Z+.76,25,2.52,'#233b50','#fff');
+  sign('동측   1F',-18,3.2,Z+.7,7,1.58,'#15476a',white);
   lobby(Z+.5,17,'#153b57');
   sign('만 세 구 청',0,5.77,Z+4.75,16.9,2.2,'#123a57','#fff');
+ }
+ if(street){
+  const stadium=id==='manse-office',deck=id==='dongtan-office';
+  const side=deck||id==='hyohaeng-office'?-1:1;
+  const bays=stadium?16:deck?4:id==='cityhall'?8:5;
+  const x=side*(stadium?16:deck?12:10),z=Z+(stadium?16:deck?4.8:5.8);
+  box('#535e65',x+side*(bays-1)*1.4,.056,z+2,bays*2.8,.1,9.5);
+  for(let j=0;j<bays;j++){
+   const u=x+side*j*2.8;
+   for(const k of [-1,1])box(white,u+k*1.36,.126,z,.07,.033,5.12);
+   box('#ecd678',u,.179,z-2.03,1.5,.14,.17);
+   if(j%3!==1){
+    const c=j%2?'#eceeea':'#596e79';
+    box(c,u,.76,z,1.85,.86,4.38);box(ink,u,1.31,z,1.7,.68,2.73);
+    box(c,u,1.65,z,1.71,.09,2.72);
+    for(const k of [-1,1]){
+     box('#d93036',u+k*.65,.85,z+2.22,.44,.18,.1);
+     for(const a of [-1,1])box('#25262c',u+k*.87,.5,z+a*1.42,.23,.64,.68);
+    }
+   }
+  }
+  pole(steel,x-side*1.8,1.32,z+2,.12,2.6,.12);
+  sign(stadium?'P   동측':'P   주차',x-side*1.8,2.61,z+2.11,2.9,.95,'#15598c',white);
  }
  for(const [shape,list] of items){
   const geometry=shape==='box'?new T.BoxGeometry():shape==='pole'?new T.CylinderGeometry(.5,.5,1,28):shape==='orb'?new T.SphereGeometry(.5,24,16):new T.TorusGeometry(.5,.023,8,48);

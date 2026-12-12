@@ -1,0 +1,180 @@
+import * as T from './game/three.module.js';
+import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
+// Representative departments from the city's public floor guides. Local paths are game coordinates.
+const offices={
+ cityhall:[37.200554,126.829867,0,'#146359',['징수과 세정과 장애인복지과 위생정책과','중앙회의실 정책기획관 행정지원과','정보통신과 홍보담당관 균형발전과 통합돌봄과','건축과 기후환경정책과 자치분권과','대회의실 안전정책과 복지정책과 도시정책과']],
+ 'dongtan-office':[37.19678,127.096186,0,'#973a3f',['그린파킹파크 로비','트램건설추진단','차량등록2팀 NH농협은행','돌봄복지과 가정보육과 도시환경과','민원여권과 세무과','안전건설과 도시건축과','자치행정과 경제교통과 중회의실 구청장실','대회의실 직원식당']],
+ 'manse-office':[37.135046,126.924616,0,'#185382',['민원토지과 자치행정과 경제교통과 안전건설과 돌봄복지과 환경관리과 세무1과 도시건축과 허가민원1과']],
+ 'byeongjeom-office':[37.2085,127.035905,-1.61,'#226663',['민원토지과 자치행정과 도시건축과','세무과 안전건설과 경제환경과','돌봄복지과 대강당']],
+ 'hyohaeng-office':[37.208963,126.958883,-2.67,'#37546b',['민원토지과 세무과 전자민원발급실 농협','안전건설과 돌봄복지과 도시건축과 소회의실','자치행정과 구청장실 경제환경과 중회의실','대회의실 구내식당']]
+};
+const el=id=>document.getElementById(id);
+function dispose(group){
+ group?.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}});
+}
+function lobby(name,color,level,rooms){
+ const s=new T.Scene(),cube=new T.BoxGeometry(),mat=new Map();
+ s.background=new T.Color('#c2dfef');
+ s.add(new T.HemisphereLight(0xfffaf4,0xe4ebf7,2.1));
+ const sun=new T.DirectionalLight(0xfff2dd,1.6);sun.position.set(-5,8,6);s.add(sun);
+ function box(c,x,y,z,w,h,d){
+  if(!mat.has(c))mat.set(c,new T.MeshLambertMaterial({color:c}));
+  const m=new T.Mesh(cube,mat.get(c));m.position.set(x,y,z);m.scale.set(w,h,d);s.add(m);return m;
+ }
+ function sign(label,x,y,z,w,h,bg=color,angle=0){
+  const cv=document.createElement('canvas');cv.width=1024;cv.height=Math.round(1024*h/w);
+  const ctx=cv.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,1024,cv.height);
+  ctx.fillStyle='white';ctx.font='700 '+Math.round(cv.height*.62)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,512,cv.height*.5,960);
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
+  m.position.set(x,y,z);m.rotation.y=angle;s.add(m);
+ }
+ const wood='#c79d75',trim='#384f5e',pale='#f2f0e9';
+ box('#e4e3dc',0,.03,13,16,.1,18);box(pale,0,4.25,13,16,.2,18);
+ for(let i=-7;i<=7;i++)box('#c3c5c2',i,.082,13,.014,.003,18);
+ for(let z=5;z<22;z++){
+  box('#c3c5c2',0,.082,z,16,.003,.014);
+  if(z%3===0)for(let i=-1;i<=1;i++)box('#ffffff',i*4,4.13,z,2,.05,.47);
+ }
+ box(pale,0,2,4,16,4.4,.22);
+ for(let i=-17;i<=17;i++)box(wood,i*.18,2.1,4.22,.14,4.2,.23);
+ sign(name+'   '+level+'F',0,2.9,4.36,5.2,.89);
+ box(wood,0,.58,7,5.4,1,1.2);box(trim,0,1.12,7,5.65,.1,1.37);
+ sign(level===1?'종합안내   INFORMATION':'층별 안내',0,.65,7.61,2.7,.47);
+ for(const k of [-1,1]){
+  box(trim,k*1.45,1.42,7,.7,.44,.12);
+  box('#a1bdc6',k*5.4,1.43,4.25,2.2,2.8,.15);
+  box(trim,k*5.4,1.43,4.36,.045,2.8,.04);
+  sign('승강기',k*5.4,3.13,4.36,1.8,.45);
+  box(pale,k*7.9,2,13,.23,4.4,18);
+  for(let j=0;j<5;j++){
+   const z=6.6+j*3.12;
+   box(trim,k*7.7,1.48,z,.21,2.87,2.83);
+   for(const a of [-1,1])box('#78a0ae',k*7.57,1.5,z+a*.67,.08,2.63,1.28);
+   box(wood,k*7.53,1.42,z,.1,.14,2.83);
+   sign(rooms[j*2+(k>0?1:0)]||'화성특례시',k*7.49,3.21,z,2.75,.56,color,-k*Math.PI/2);
+  }
+  for(const z of [10,16]){
+   box(wood,k*6,.49,z,1.1,.24,3.2);box(color,k*6.48,.94,z,.16,.86,3.2);
+   for(const a of [-1,1])box(trim,k*6,.26,z+a*1.28,.8,.45,.1);
+  }
+  for(const z of [8,13,19]){
+   box('#eae5dc',k*6,.44,z,.68,.74,.68);
+   for(let j=-2;j<=2;j++)box(j%2?'#488466':'#285d48',k*6+j*.11,1.15,z,.17,1.05-Math.abs(j)*.14,.4).rotation.z=-j*.26;
+  }
+  box('#86acbb',k*4,2,22,7.9,4,.2);
+ }
+ for(let i=-4;i<=4;i++)box(trim,i*1.88,2,21.82,.09,4,.1);
+ sign('출구   EXIT',0,3,21.68,2.1,.52,color,Math.PI);
+ for(let j=0;j<Math.ceil(rooms.length/3);j++)sign(rooms.slice(j*3,j*3+3).join('   ·   '),0,2.13-j*.5,4.37,6,.48,trim);
+ return s;
+}
+export function visitHall(id,name,scene,walk,{box,textSign,tree}){
+ const [lat,lng,door,color,floors]=offices[id],stadium=id==='manse-office',deck=id==='dongtan-office';
+ const side=deck||id==='hyohaeng-office'?-1:1,extent=stadium?31:deck?14:20;
+ const btn=el('enterHall'),floor=el('hallFloor'),body=document.body;
+ el('roadview').href='https://map.kakao.com/link/roadview/'+lat+','+lng;
+ floor.replaceChildren(...floors.map((r,i)=>new Option((i+1)+'층  ·  '+r.replaceAll(' ',' / '),i)));
+ floor.disabled=floors.length===1;
+ const n=stadium?9:deck?4:6;
+ box('#515b65',0,.05,20.5,extent*2,.12,13.4);
+ box('#515b65',side*(extent+5),.05,23.5,10.1,.12,7.4);
+ for(let j=-n;j<=n;j++){
+  const x=j*3;
+  if(j!==0){
+   for(const a of [-1,1])box('#faf9e9',x+a*1.46,.12,16.9,.07,.014,5.5);
+   box('#eeeedd',x,.12,14.2,2.93,.014,.09);
+   box('#252c33',x,.2,14.83,1.8,.17,.17);
+   for(const a of [-1,1])box('#ffc541',x+a*.53,.21,14.83,.32,.19,.18);
+   if(Math.abs(j)>1&&j%3!==0){
+    const c=['#ebebe6','#233343','#a5b1b7','#fcfcfa'][Math.abs(j+2)%4];
+    box(c,x,.71,17,1.89,.88,4.34);box('#335062',x,1.29,17,1.68,.67,2.68);box(c,x,1.65,17,1.71,.11,2.45);
+    for(const a of [-1,1]){
+     box('#ac3432',x+a*.64,.88,19.19,.5,.19,.06);
+     for(const b of [-1,1])box('#202932',x+a*.86,.44,17+b*1.39,.28,.63,.67);
+    }
+   }
+  }
+  box('#f9d459',x,.12,26.69,2.88,.015,.09);
+ }
+ for(let j=0;j<14;j++)box('#f8f6ec',0,.13,14.4+j*.89,2.35,.018,.41);
+ for(let j=0;j<10;j++)box('#e7ae40',door*j/10,.09,13.45-j*.86,.38,.034,.76);
+ for(const k of [-1,1]){
+  box('#506378',k*3,.58,13.3,.19,1,.19);
+  box('#fbd266',k*3,.94,13.3,.21,.15,.21);
+  for(let j=0;j<5;j++)tree(k*(5+j*3.6),39,4+j%3);
+ }
+ if(deck){
+  box('#c7cccf',0,3.68,16.8,28,.37,5.9);
+  for(let j=-4;j<=4;j+=2)for(const z of [14.4,19.3])if(j){
+   box('#e3e5e2',j*3+.5*Math.sign(j)*3,1.8,z,.38,3.5,.38);
+   box('#c64137',j*3+.5*Math.sign(j)*3,1.4,z,.4,.4,.4);
+  }
+ }
+ const sx=side*(extent-2);
+ box('#304654',sx,1.58,19.85,.14,3,.14);
+ textSign(stadium?'P   동측 출입구':deck?'P   그린파킹파크':'P   방문 주차',sx,2.86,20,3.7,.94,'#165684','white');
+ const car=new T.Group();scene.add(car);
+ const fallback=new T.Mesh(new T.BoxGeometry(1.87,.88,4.27),new T.MeshStandardMaterial({color:'#be1d34'}));fallback.position.y=.57;car.add(fallback);
+ let driver,closed=false,inside=null,start=0,guide=false;
+ new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb').then(({scene:m})=>{
+  if(closed){dispose(m);return;}
+  car.remove(fallback);dispose(fallback);
+  const bounds=new T.Box3().setFromObject(m),center=bounds.getCenter(new T.Vector3());
+  m.position.set(-center.x,-bounds.min.y,-center.z);car.add(m);driver=m.getObjectByName('Koriyo');if(driver)driver.visible=!!start;
+ }).catch(()=>{});
+ const path=new T.CatmullRomCurve3([[extent+6,23.5],[12,23.5],[7,23.5],[4.2,22.3],[3,19.6],[3,17]].map(([x,z])=>new T.Vector3(side*x,.13,z)));
+ function drive(t){
+  car.position.copy(path.getPointAt(t));
+  const d=path.getTangentAt(t);car.rotation.y=Math.atan2(d.x,d.z);
+ }
+ drive(1);
+ function reset(){
+  start=0;guide=false;body.classList.remove('parking','indoor');walk.inside=false;
+  dispose(inside);inside=null;floor.selectedIndex=0;drive(1);
+ }
+ function park(){
+  if(start){finish();return;}
+  if(driver)driver.visible=true;start=performance.now()||1;body.classList.add('parking');drive(0);
+ }
+ function finish(){
+  if(driver)driver.visible=false;drive(1);start=0;body.classList.remove('parking');walk.start(id);
+  Object.assign(walk.pos,{carSide:side,x:side*1.36,z:17,pitch:.11});
+ }
+ function moveIndoor(){
+  walk.stop();guide=false;dispose(inside);
+  inside=lobby(name,color,floor.selectedIndex+1,floors[floor.selectedIndex].split(' '));
+  body.classList.add('indoor');walk.inside=true;
+  Object.assign(walk.pos,{x:0,z:16,yaw:0,pitch:.025});
+  btn.textContent='밖으로 나가기';
+ }
+ floor.onchange=moveIndoor;
+ const near=()=>Math.hypot(walk.pos.x-door,walk.pos.z-5)<1.65;
+ btn.onclick=()=>{
+  walk.stop();
+  if(inside){
+   reset();Object.assign(walk.pos,{x:door,z:5.6,yaw:Math.PI,pitch:.04});
+  }else if(near())moveIndoor();
+  else guide=!guide;
+ };
+ return {park,finish,reset,close(){closed=true;reset();floor.onchange=btn.onclick=null;},
+  get parking(){return !!start;},
+  camera(cam,t){
+   const u=Math.min(1,Math.max(0,(t-start)/5100));
+   drive(u*(1.45-.45*u));
+   const p=car.position;cam.position.set(p.x+side*1.2,5.6,p.z+10.3);cam.lookAt(p.x-side*.55,1.32,p.z-2.3);
+   if(u===1)finish();
+  },
+  update(dt){
+   if(inside)return inside;
+   const p=walk.pos;
+   if(guide){
+    const dx=door-p.x,dz=p.z-5.1;
+    p.yaw=Math.atan2(dx,dz);p.pitch=.09;
+    const d=Math.min(1,dt*4.6/Math.max(.001,Math.hypot(dx,dz)));
+    p.x+=dx*d;p.z-=dz*d;if(near())guide=false;
+   }
+   btn.textContent=near()?'청사 입장':guide?'걷기 중지':'현관으로 걷기';
+   return scene;
+  }};
+}

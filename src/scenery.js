@@ -1,4 +1,6 @@
-import {buildHall,halls} from './hall-models.js?v=hall1';
+import {visitHall} from './hall-visit.js?v=campus2';
+let visit;
+import {buildHall,halls} from './hall-models.js?v=campus2';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=light1';
@@ -9,7 +11,7 @@ let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=nature3';
 import {architecture} from './public-architecture.js?v=school196';
 import {publicPlaces} from './arrival-places.js?v=school196';
-import {walkingUI} from './tour-walk.js?v=light1';
+import {walkingUI} from './tour-walk.js?v=campus2';
 import {lakeStores} from './lake-shops.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 import * as T from './game/three.module.js';
@@ -562,12 +564,12 @@ function plaza(s){
  for(let j=-6;j<=6;j++)for(let k=0;k<9;k++)
   box((j+k)%2?'#c7c7bf':'#d1cfc5',j*3,.014,k*3,2.98,.12,2.98);
  for(const side of [-1,1]){
-  for(let k=0;k<6;k++){
+  for(let k=0;k<(halls.has(s.id)?3:6);k++){
    tree(side*(16+k%2),k*5-3,4.8+rand()*2);
    box('#607073',side*12,.36,k*4,2,.68,3.8);
    ball('#67924d',side*12,.88,k*4,2.16,1.1,3.94);
   }
-  for(const z of [8,16]){
+  for(const z of (halls.has(s.id)?[8]:[8,16])){
    const x=side*9;
    box('#a26c43',x,.56,z,3,.16,.7);
    for(const d of [-1,1])box('#344749',x+d,.3,z,.14,.51,.58);
@@ -580,7 +582,8 @@ function plaza(s){
   const model=buildHall(s.id),scale=(stadium?54:38)/w;
   model.scale.setScalar(scale);model.position.z=-d*scale/2;
   scene.add(model);
-  $('p').textContent=detail+' · 외관 재현 모형';
+  visit=visitHall(s.id,s.name,scene,walk,{box,textSign,tree});
+  $('p').textContent=detail+' · 주차 동선과 내부는 게임용 재구성';
   if(parent===window)$('#depart').textContent='여기서 출발';
   for(const side of [-1,1]){
    for(let i=0;i<4;i++)tree(side*(22+i%2),3-i*5,4.8+i*.3);
@@ -651,6 +654,9 @@ function reset(){near=false;$('#near').textContent='가까이';angle=config[2];p
 function setSpin(b){spin=b;$('#spin').setAttribute('aria-pressed',String(b));$('#spin').textContent=b?'회전 정지':'자동 회전';}
 function show(id){
  const s=places.find(p=>p.id===id)||sights[0];id=s.id;
+ visit?.close();visit=null;
+ document.body.classList.toggle('campus',halls.has(id));
+ $('#walk').textContent=halls.has(id)?'주차 후 내리기':'직접 걷기';
  selector.value=id;document.title=s.name+' · 화성 여행';$('h1').textContent=s.name;
  $('p').textContent=id==='fossil'?'공룡알 둥지 확대 모형 · 산책 데크':s.description||'게임용 3D 모형 · 광장과 출입구';
  const guideEntry=guide.find(g=>g.office.id===id||g.spot.id===id);
@@ -725,7 +731,9 @@ $('#near').onclick=()=>{
 $('#out').onclick=()=>adjust(.8);$('#in').onclick=()=>adjust(1.25);$('#spin').onclick=()=>setSpin(!spin);$('#reset').onclick=()=>{reset();dirty=true;};
 selector.onchange=()=>{show(selector.value);if(parent===window)history.replaceState(null,'','?id='+selector.value);};
 if(parent!==window){$('#back').textContent='‹ 돌아가기';$('#back').onclick=e=>{e.preventDefault();parent.postMessage('sia-close-view',location.origin);};}
-const walk=walkingUI(canvas,selector,()=>{reset();dirty=true;cam.fov=walk.active?(innerWidth<innerHeight?80:70):47;cam.updateProjectionMatrix();});
+const walk=walkingUI(canvas,selector,()=>{if(!walk.active)visit?.reset();reset();dirty=true;cam.fov=walk.active?(innerWidth<innerHeight?80:70):47;cam.updateProjectionMatrix();});
+$('#walk').onclick=()=>{if(visit){setSpin(false);visit.park();dirty=true;}else walk.start(selector.value);};
+$('#skipPark').onclick=()=>visit?.finish();
 const street=nearbyWalk(canvas,walk,selector);
 const store=walkStore(canvas,walk);
 resize();addEventListener('resize',resize);show(new URLSearchParams(location.search).get('id'));
@@ -736,13 +744,17 @@ if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
 }
 let last=0;
 function tick(t){
- requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active))return;
+ requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active&&!visit?.parking))return;
  if(!dirty&&t-last<32)return;
  if(street.active){street.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(store.active){store.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(spin)angle+=Math.min(.1,(t-last)/1000)*.2;
  for(const f of anim)f(t*.001);
- if(walk.active){walk.render(cam,Math.min(.08,(t-last)*.001));renderer.render(scene,cam);walk.drawHero(renderer,cam);}
+ if(visit?.parking){visit.camera(cam,t);renderer.render(scene,cam);}
+ else if(walk.active){
+  const dt=Math.min(.08,(t-last)*.001),world=visit?.update(dt)||scene;
+  walk.render(cam,dt);renderer.render(world,cam);walk.drawHero(renderer,cam);
+ }
  else draw();
  last=t;dirty=false;
 }
