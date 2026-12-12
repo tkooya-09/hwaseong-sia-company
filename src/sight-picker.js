@@ -1,3 +1,5 @@
+import {westernDistricts} from './western-drive.js';
+import {PLACES} from './twin-data.js';
 import {nearStart} from './office-start.js';
 import {openView} from './sight-view.js?v=go1';
 import {sights,visit,visited} from './sights.js';
@@ -7,7 +9,8 @@ export function sightPicker({driver,select,destinations,district}){
  dialog.id='sights';dialog.setAttribute('aria-labelledby','sight-title');
  dialog.innerHTML=`<div class="sight-head"><div><strong id="sight-title">화성 여행</strong><span id="stamp-count"></span></div><button aria-label="관광지 닫기">닫기</button></div>
  <button type="button" id="jebu-drive" style="display:block;width:100%;background:#116655;color:white;text-align:center;padding:13px;border-radius:12px;font-weight:700;margin:8px 0"></button>
- <div class="sight-tabs"></div><p>출발을 누르면 현재 위치에서 관광지 인근까지 자동으로 달려요. 광역 코스는 간소화한 3D 풍경으로 달려요.</p><p><label><input id="wide-map" type="checkbox"> 광역 코스는 전체 지도로 보기</label></p>
+ <select id="area-drive" aria-label="효행구·만세구 목적지 선택 후 자동 출발" style="width:100%;min-height:44px;border:1px solid #89aea6;border-radius:12px;padding:8px;color:#16443d;background:#f3faf7;font-size:16px"><option value="">효행구·만세구 선택 후 바로 출발</option></select>
+ <div class="sight-tabs"></div><p>출발을 누르면 현재 위치에서 관광지 인근까지 자동으로 달려요. 지역을 선택하면 차량 시점으로 이어서 달려요.</p><p><label><input id="wide-map" type="checkbox"> 광역 코스는 전체 지도로 보기</label></p>
  <div class="sight-list"></div><a target="_blank" rel="noopener" href="https://www.hscity.go.kr/www/intro/trstMap.jsp">화성시 공식 여행 안내 ↗</a>`;
  document.body.append(dialog);
  const open=document.createElement('button');open.type='button';open.id='sight-open';open.textContent='화성 관광지  12곳  ›';select.before(open);
@@ -19,14 +22,23 @@ export function sightPicker({driver,select,destinations,district}){
   group.append(new Option(s.name,i));local.set(i,s);
  }
  select.insertBefore(group,select.options[1]||null);select.value='';
+ const areas=new Map(),area=dialog.querySelector('#area-drive');
+ for(const [id,name] of westernDistricts.flatMap(d=>d.places)){
+  const point=PLACES.find(p=>p.id===id).center,i=destinations.length;
+  areas.set(i,{id,name,point});destinations.push([name,point]);
+  const option=new Option(name,i);option.hidden=true;select.append(option);
+  area.append(new Option(name,i));
+ }
+ area.onchange=()=>{const place=areas.get(+area.value);area.value='';launch(place);};
  function launch(s){
   if(!s)return;
   if(dialog.open)dialog.close();
-  select.value=String([...local].find(([,place])=>place.id===s.id)[0]);
+  select.value=String([...local,...areas].find(([,place])=>place===s)[0]);
   select.dispatchEvent(new Event('change'));
   if(document.body.classList.contains('mapOn'))document.getElementById('pocketMap').click();
  }
  function wide(i){
+  if(areas.has(i))return 'ride';
   const s=local.get(i);
   if(!s||(!driver.roads?.regional&&s.district===district))return false;
   fromOffice=s.id==='jebu'&&atOffice();
@@ -69,16 +81,17 @@ export function sightPicker({driver,select,destinations,district}){
  const quick=document.createElement('button');quick.id='sight-quick';quick.textContent='관광지';quick.onclick=()=>open.click();document.body.append(quick);
  const query=new URLSearchParams(location.search);
  if(query.get('travel')==='1')open.click();
- const preset=sights.find(s=>s.id===query.get('go'));
+ const preset=[...sights,...areas.values()].find(s=>s.id===query.get('go'));
  if(preset)queueMicrotask(()=>launch(preset));
  const hud=document.createElement('button');hud.id='sight-hud';hud.hidden=true;document.body.append(hud);
  let arrived=null;
  hud.onclick=()=>{if(driver.loadingTrip||driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived)openView(arrived,launch);else open.click();};
  function show(text){hud.textContent=text;hud.hidden=false;}
  return {local,wide,loading(){show('광역 도로 준비 중 · 취소');},failed(){show("연결된 길이 없습니다 · 다시 선택");},progress(i,m){
-  const s=local.get(i);
+  const s=local.get(i)||areas.get(i);
   if(s)show((s.id==='jebu'&&fromOffice?'동탄구청 → 제부도':s.name)+'  ·  '+(m>=1000?(m/1000).toFixed(1)+' km':Math.ceil(m)+' m')+'   ■ 중지');
  },clear(){arrived=null;hud.hidden=true;},arrive(i){
+  if(areas.has(i))return show(areas.get(i).name+" 인근 도착 · 다시 선택");
   const s=local.get(i);if(!s)return;
   arrived=s;show(s.name+' 도착'+(visit(s)?' ✓':'')+' · 3D 보기 ›');
  }};

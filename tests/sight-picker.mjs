@@ -27,5 +27,14 @@ assert.equal(picker.wide(+select.value),'ride');
 assert.equal(count,13);
 assert.equal(location.search,'');
 assert.equal(localStorage.length,0);
+const area=document.getElementById("area-drive");
+assert.equal(area.options.length,18);
+for(const opt of Array.from(area.options).slice(1)){
+ area.value=opt.value;area.dispatchEvent(new Event("change"));
+ assert.equal(select.value,opt.value);assert.equal(picker.wide(+select.value),"ride");
+ picker.progress(+select.value,1234);picker.arrive(+select.value);
+ assert(document.getElementById("sight-hud").textContent.includes(opt.textContent));
+}
+assert.equal(count,30);
 await win.happyDOM.close();
 console.log('PASS: quick picker, 12 destinations, no visit credit for selection');

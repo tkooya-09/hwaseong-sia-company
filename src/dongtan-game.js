@@ -16,7 +16,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js?v=place1';
+import {regionalScene} from './regional-drive.js?v=region1';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -25,7 +25,7 @@ import {DongtanCar} from './dongtan-car.js?v=place1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=place1';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=region1';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -290,6 +290,7 @@ function city(scene,data,texture){
  const lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch(),trims=batch(),generic=batch(),crosses=batch();let signBudget=3000,realBudget=320;SIGNS??=signAtlas(T);
  boardingSigns(scene,data.boarding);
  renderPaths(data.paths,flat,tiled,pavers);
+ for(const ring of data.fields||[])surface(flat,ring,.012,new T.Color('#b5b477'));
  for(const ring of data.parks)if(!texture.imagery||!covered(ring,texture.imagery.bounds))surface(flat,ring,.015,new T.Color('#86a875'));
  for(const corners of data.streamQuads)quad(flat,new T.Color('#6fa7b9'),...corners);
  for(const ring of data.water)surface(flat,ring,.025,new T.Color('#6fa7b9'));
@@ -495,7 +496,7 @@ function city(scene,data,texture){
     const corners=[pt(start,-r),pt(start,r),pt(end,r),pt(end,-r)];
     quad(color===surfaceColor?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
    }
-   if(!bridge && width>=9 && len>=20){
+   if(!bridge && width>=(data.district?8:9) && len>=20){
     for(let t=12;t<len-5;t+=33){
      const x=a[0]+dx*t/len,z=a[1]+dz*t/len,r=width/2+1;
      if(data.clear(x+nx*r,z+nz*r,.55))trees.push([x+nx*r,z+nz*r]);
@@ -1129,10 +1130,12 @@ async function start(){
   const [east,south]=local(driver.point);
   if(regional&&!byeongjeom&&!westLoading&&east<500)void loadWest();
   const westActive=regional&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050;
-  const inDongtan=!byeongjeom&&east>=-5330&&east<3987&&Math.abs(south)<3447;
+  const inDongtan=byeongjeom?(east< -2400&&east> -9950&&south> -3980&&south<1050):east>=-5330&&east<3987&&Math.abs(south)<3447;
   const wideScene=regional&&!inDongtan&&!westActive;
   if(westStream)westStream(east,south,Boolean(westActive));
-  if(wideScene&&!regionView){regionView=regionalScene(driver.roads,local,scene,car,sun);snapCamera=true;}
+  const prepareRegion=regional&&(wideScene||east< -8350||south>2600||east>3200||south< -2600||east< -4750&&south>300);
+  if(prepareRegion&&!regionView)regionView=regionalScene(driver.roads,local,scene,car,sun,city,texture);
+  if(prepareRegion&&!wideScene)regionView(east,south);
   if(!regional||snapCamera)visualHeading=driver.heading;
   else{
    const d=driver.heading-visualHeading;
