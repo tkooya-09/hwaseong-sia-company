@@ -30,3 +30,27 @@ for(let i=0;i<=1200;i++){
   if(i===1200)assert(px>4 && Math.abs(pz)<1.65);
  }
 }
+import {alternative} from '../src/parking.js';
+import {rampPose} from '../src/garage-walk.js';
+const lake=lots.find(s=>s.portalId===25);
+const other=lots.find(s=>s.name==='동탄호수공원(노외)');
+const data={checked:Date.now(),available:{25:[0,312],[other.portalId]:[2,29],38:[3,228]}};
+assert.equal(alternative(lake,data)?.id,other.id);
+assert.equal(alternative(lake,data,new Set([other.id])),null);
+assert.equal(alternative(lake,{...data,checked:Date.now()-125000}),null);
+assert.equal(alternative(lake,{...data,available:{[other.portalId]:[2,29]}}),null);
+assert.equal(alternative(other,data),null);
+for(const floors of [1,2]){
+ const length=4*floors+1;
+ let last=rampPose(0,floors);
+ assert.equal(last.y,4*floors);
+ assert.equal(last.level,'B1');
+ for(let i=1;i<=length*100;i++){
+  const p=rampPose(i/100,floors);
+  assert(p.z<=last.z&&p.y<=last.y&&last.y-p.y<.03);
+  last=p;
+ }
+ assert.equal(last.y,0);
+ assert.equal(last.z,pose(0).z);
+ assert.equal(last.level,'B'+floors);
+}

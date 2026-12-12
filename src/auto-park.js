@@ -1,3 +1,4 @@
+import {buildLevels,rampPose,walker} from './garage-walk.js';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 const clamp=t=>Math.min(1,Math.max(0,t));
@@ -9,7 +10,7 @@ export function pose(t){
  return {x:5*(1-Math.cos(a))+extra-1.3*Math.sin(a),z:18*(1-roll)-5+5*Math.sin(a)-1.3*Math.cos(a),yaw:Math.PI+a,
  gear:t<5.25?'D':t<11.85?'R':'P'};
 }
-export function parkScene(host,lot,done){
+export function parkScene(host,lot,done,floor=2){
  const renderer=new T.WebGLRenderer({antialias:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
  host.append(renderer.domElement);
@@ -75,6 +76,9 @@ export function parkScene(host,lot,done){
   box(white,0,.01,z,.22,.025,1.75);
   for(const k of [-1,1])box(white,k*.31,.012,z-.61,.2,.026,1).rotation.y=k*.77;
  }
+ const floors=/지하/.test(lot.name)?floor:0;
+ const approach=floors?floors*4+1:0;
+ if(floors)buildLevels(scene,box,floors);
  const arm=new T.Group();arm.position.set(-2.7,1,8);scene.add(arm);
  box(yellow,-2.7,.65,8,.48,1.3,.48);box(white,2.5,0,0,5,.13,.13,arm);
  for(let i=0;i<6;i++)box(0xdc4430,.36+i*.8,0,0,.33,.15,.15,arm);
@@ -94,27 +98,40 @@ export function parkScene(host,lot,done){
   root.traverse(o=>{if(o.geometry)resources.add(o.geometry);if(o.material){resources.add(o.material);if(o.material.map)resources.add(o.material.map);}});
   resources.forEach(r=>r.dispose());
  }
- let dead=false,frame,start,ended=false;
+ let dead=false,frame,start,ended=false,actor,walking;
  new GLTFLoader().load('./assets/sportscar/sportscar.glb',({scene:body})=>{
   if(dead){dispose(body);return;}
-  model.visible=false;body.position.y=.23;car.add(body);
+  model.visible=false;body.position.y=.23;car.add(body);actor=body.getObjectByName("Koriyo");
  },undefined,()=>{});
  const status=host.querySelector('output');
  function draw(now){
   start??=now;
-  const t=(now-start)/1000,p=pose(t),w=host.clientWidth,h=host.clientHeight;
+  const t=(now-start)/1000-approach,p=pose(t),w=host.clientWidth,h=host.clientHeight;
   if(!w||!h){frame=requestAnimationFrame(draw);return;}
   arm.rotation.z=smooth(t/1.7)*1.48;
-  car.position.set(p.x,0,p.z);car.rotation.y=p.yaw;
+  const ramp=t<0?rampPose(t+approach,floors):null;
+  car.position.set(p.x,ramp?.y||0,ramp?.z??p.z);car.rotation.set(ramp?.pitch||0,p.yaw,0,'YXZ');
   const overhead=smooth((t-3)/3);
   camera.aspect=w/h;camera.fov=49+Math.max(0,1-camera.aspect)*35;camera.updateProjectionMatrix();
   camera.position.set(p.x-2.7*overhead,4+9*overhead,p.z+7-4*overhead);
   camera.lookAt(p.x+.6*overhead,.2,p.z-2.6*(1-overhead));
+  if(ramp){
+   camera.position.set(0,ramp.y+4,ramp.z+7);
+   camera.lookAt(0,ramp.y+.2,ramp.z-2.6);
+  }
+  const elapsed=t-12;
+  if(elapsed>=0&&actor){
+   if(!walking){scene.attach(actor);walking=walker(actor,renderer.domElement,camera);}
+   walking.step(elapsed);
+  }
   renderer.render(scene,camera);
   status.textContent=p.gear==='D'?'D  ·  주차장 진입':p.gear==='R'?'R  ·  자동 후진 주차':'P  ·  주차 완료';
-  if(p.gear==='P'){if(!ended){ended=true;done();}}else frame=requestAnimationFrame(draw);
+  if(floors)status.textContent=ramp?ramp.level+' · 진입 경사로':'B'+floors+' · '+status.textContent;
+  if(walking)status.textContent=elapsed<1.35?'코리요 하차 중':'코리요 · 걷기';
+  if(elapsed>=4.3&&!ended){ended=true;done(Boolean(walking));}
+  if(!dead)frame=requestAnimationFrame(draw);
  }
- function resize(){renderer.setSize(host.clientWidth,host.clientHeight,false);if(ended)draw(start+12000);}
+ function resize(){renderer.setSize(host.clientWidth,host.clientHeight,false);}
  const observer=new ResizeObserver(resize);observer.observe(host);resize();frame=requestAnimationFrame(draw);
- return ()=>{dead=true;observer.disconnect();cancelAnimationFrame(frame);dispose(scene);renderer.dispose();renderer.forceContextLoss();};
+ return ()=>{dead=true;walking?.dispose();observer.disconnect();cancelAnimationFrame(frame);dispose(scene);renderer.dispose();renderer.forceContextLoss();};
 }

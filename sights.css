@@ -84,3 +84,9 @@ body:is(.mapOn,.toolsOn,.kakao-drive) #sight-hud{display:none}
  #lot-arrival .garage:not([hidden]){float:left;width:60%;height:77dvh;margin:0 12px 0 0}
  #lot-arrival:has(.garage:not([hidden]))>button{width:36%;font-size:14px}
 }
+#parking .floor-pick{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700}
+#parking .floor-pick select{width:auto;padding:4px 10px;min-height:36px;font-size:14px}
+#parking .lots button span{white-space:nowrap}
+.lot-notice{position:fixed;z-index:9999;top:33%;left:50%;transform:translateX(-50%);background:#0a3538ef;color:white;border-radius:16px;padding:12px 18px;text-align:center;font:700 15px system-ui;pointer-events:none;width:max-content;max-width:88vw}
+.garage canvas{touch-action:none}
+@media(max-height:480px){#parking[open]{grid-template-rows:repeat(7,auto);overflow-y:auto}#parking .lots{grid-row:1/8}#parking .floor-pick{flex-wrap:wrap}}

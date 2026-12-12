@@ -7,6 +7,10 @@ export function ranked(point,query=''){
  return lots.filter(s=>clean(s.name+s.address).includes(clean(query)))
   .map(s=>({s,m:distanceMetres(point,s.point)})).sort((a,b)=>a.m-b.m);
 }
+export function alternative(lot,data,excluded=new Set()){
+ if(!data||Date.now()-data.checked>=120000||data.available[lot.portalId]?.[0]!==0)return null;
+ return ranked(lot.point).find(({s,m})=>m<=3000&&!excluded.has(s.id)&&data.available[s.portalId]?.[0]>0)?.s||null;
+}
 export function parkingPicker(driver,launch,walk){
  const panel=document.createElement('dialog');
  panel.id='parking';panel.setAttribute('aria-label','공영주차장');
@@ -16,12 +20,29 @@ export function parkingPicker(driver,launch,walk){
  <small class="fresh" role="status">빈자리 조회 중</small>
  <a href="https://smartparking.hscity.go.kr/realtimeparking" target="_blank" rel="noopener">화성시 통합주차포탈 · 실시간 정보 ↗</a>
  <a href="https://www.data.go.kr/data/15153965/fileData.do" target="_blank" rel="noopener">화성시 공영주차장 정보 · 2025.11.17 ↗</a>
+ <label class="floor-pick">게임용 지하주차장
+ <select aria-label="지하 주차층"><option value="1">지하 1층</option><option value="2" selected>지하 2층</option></select></label>
  <div class="lots"></div>`;
  document.body.append(panel);
  const origin=panel.querySelector('select'),search=panel.querySelector('input'),list=panel.querySelector('.lots');
  for(const s of sights)origin.append(new Option(s.name+'에서 가까운 순',s.id));
  panel.querySelector('button').onclick=()=>panel.close();
- let snapshot=null,timer,pending;
+ const floor=panel.querySelector('.floor-pick select'),visited=new Set();
+ let snapshot=null,timer,pending,tripFloor=2;
+ function notice(msg){
+  const el=document.createElement('div');el.className='lot-notice';el.setAttribute('role','status');
+  el.textContent=msg;document.body.append(el);setTimeout(()=>el.remove(),5200);
+ }
+ function choose(s){
+  tripFloor=Number(floor.value);visited.clear();visited.add(s.id);
+  const next=alternative(s,snapshot);
+  if(next){
+   visited.add(next.id);notice(s.name+' 만차 → '+next.name+' 자동 안내');
+  }else if(snapshot&&Date.now()-snapshot.checked<120000&&snapshot.available[s.portalId]?.[0]===0){
+   notice('3km 안에 확인된 빈자리가 없어 원래 목적지로 게임 주행합니다.');
+  }
+  panel.close();launch(next||s);
+ }
  function paint(){
   const active=snapshot&&Date.now()-snapshot.checked<120000;
   panel.querySelector('.fresh').textContent=active?
@@ -31,12 +52,15 @@ export function parkingPicker(driver,launch,walk){
    const entry=active&&snapshot.available[b.dataset.portal];
    const line=b.querySelector('em');
    line.textContent=entry?(entry[0]?'빈자리 '+entry[0]+' / '+entry[1]+'면':'만차 · 총 '+entry[1]+'면'):'총 '+b.dataset.total+'면 · 빈자리 확인 불가';
+   const next=entry&&entry[0]===0&&alternative(lots.find(s=>s.id===b.dataset.lot),snapshot);
+   b.querySelector('span').textContent=next?'대체 출발 ›':'출발 ›';
+   if(next)line.textContent+=' → '+next.name;
    line.className=entry?(entry[0]?'free':'full'):'';
   }
  }
  async function live(){
-  if(pending)return;
-  pending=true;paint();
+  if(pending)return pending;
+  let resolve;pending=new Promise(r=>{resolve=r;});paint();
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9500);
   try{
    const res=await fetch('https://sia-hwaseong-parking.vercel.app/api/live',{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
@@ -44,7 +68,7 @@ export function parkingPicker(driver,launch,walk){
    const data=await res.json();
    if(!data.available||!Number.isFinite(data.checked)||data.checked>Date.now()+60000)throw Error();
    snapshot=data;
-  }catch{snapshot=null;}finally{clearTimeout(timeout);pending=false;if(panel.open)paint();}
+  }catch{snapshot=null;}finally{clearTimeout(timeout);pending=false;resolve();if(panel.open)paint();}
  }
  panel.onclose=()=>{clearInterval(timer);document.removeEventListener('visibilitychange',resume);};
  function resume(){if(!document.hidden&&panel.open)live();}
@@ -55,7 +79,10 @@ export function parkingPicker(driver,launch,walk){
    const b=document.createElement('button');b.dataset.lot=s.id;b.dataset.portal=s.portalId;b.dataset.total=s.spaces;
    b.innerHTML='<b></b><span>출발 ›</span><small></small><small>'+format(m)+' · <em></em></small>';
    b.querySelector('b').textContent=s.name;b.querySelector('small').textContent=s.address;
-   b.onclick=()=>{panel.close();launch(s);};
+   b.onclick=async()=>{
+    if(pending)await pending;
+    if(panel.open&&b.isConnected)choose(s);
+   };
    list.append(b);
   }
   paint();
@@ -89,12 +116,22 @@ export function parkingPicker(driver,launch,walk){
   let stop;
   box.onclose=()=>{stop?.();box.remove();};document.body.append(box);box.showModal();
   if(!window.WebGL2RenderingContext){skip.click();return;}
-  import('./auto-park.js').then(({parkScene})=>{
+  const check=snapshot&&Date.now()-snapshot.checked<60000?Promise.resolve():live();
+  view.querySelector('output').textContent='빈자리 확인 중';
+  Promise.all([import('./auto-park.js?v=park3'),check]).then(([{parkScene}])=>{
    if(!box.open||view.hidden)return;
-   text.textContent='인근 도로에서 게임용 주차장으로 이동했어요.';stop=parkScene(view,s,()=>{
-    finish();text.textContent='게임 속 주차 완료 · '+s.address;
+   const next=visited.size<4&&alternative(s,snapshot,visited);
+   if(next){
+    visited.add(s.id);visited.add(next.id);box.close();
+    notice(s.name+' 만차 → '+next.name+' 자동 안내');launch(next);return;
+   }
+   if(snapshot&&Date.now()-snapshot.checked<120000&&snapshot.available[s.portalId]?.[0]===0)
+    view.querySelector('small').textContent='실제 만차 · 게임에서만 주차';
+   if(!box.open||view.hidden)return;
+   text.textContent='인근 도로에서 게임용 주차장으로 이동했어요.';stop=parkScene(view,s,canWalk=>{
+    finish();text.textContent=canWalk?'주차 완료 · 바닥을 누르면 코리요가 걸어가요.':'주차 완료 · '+s.address;
     show('Ⓟ '+s.name+' · 주차 완료');exit.textContent='다시 운전하기';
-   });
+   },tripFloor);
   }).catch(()=>skip.click());
  }
  return {open,arrival};

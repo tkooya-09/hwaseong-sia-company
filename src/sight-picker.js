@@ -1,5 +1,5 @@
-import {parkingPicker} from './parking.js?v=park2';
-import {lots} from './parking-data.js?v=park2';
+import {parkingPicker} from './parking.js?v=park3';
+import {lots} from './parking-data.js?v=park3';
 import {civic} from './civic-places.js';
 import {westernDistricts} from './western-drive.js';
 import {PLACES} from './twin-data.js';
