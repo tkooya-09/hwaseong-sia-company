@@ -2,16 +2,41 @@ import {offsetMetres} from './map-motion.js';
 const markerHTML='<img src="./assets/koriyo-sculpt/map-marker.png" alt=""><span>코리요</span>';
 export function basicWalkAdapter({map,leaf,lib}){
  let marker=null,element=null,model=null,latest=null,generation=0,eyeActive=false,previousPitch=70,previousGroundClamp=true;
- function stop(){generation++;model?.remove();model=null;marker?.remove?.();marker=null;element=null;}
+ let removeTour=()=>{};
+ function stop(){removeTour();removeTour=()=>{};generation++;model?.remove();model=null;marker?.remove?.();marker=null;element=null;}
  return {
+  itinerary(points,roads){
+   const key=([x,y])=>Math.floor(x*250)*100000+Math.floor(y*250);
+   const cells=new Set();
+   for(const p of points)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)cells.add(key(p)+a*100000+b);
+   const streets=roads.edges.filter(e=>cells.has(key(roads.points[e.a]))).map(e=>[roads.points[e.a],roads.points[e.b]]);
+   if(map){
+    const ids=[];
+    removeTour=()=>{for(const id of ids.reverse()){if(map.getLayer(id))map.removeLayer(id);if(map.getSource(id))map.removeSource(id);}};
+    for(const [id,coordinates,color,width] of [['sight-streets',streets,'#829b95',2.4],['sight-line',[points],'#007e66',7]]){
+     map.addSource(id,{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'MultiLineString',coordinates}}});
+     map.addLayer({id,source:id,type:'line',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':color,'line-width':width,'line-opacity':id==='sight-line'?1:.64}});
+     ids.push(id);
+    }
+   }else{
+    const flip=([x,y])=>[y,x];
+    const line=window.L.polyline(points.map(flip),{interactive:false,color:'#007e66',weight:6}).addTo(leaf);
+    const nearby=window.L.polyline(streets.map(seg=>seg.map(flip)),{interactive:false,color:'#829b95',weight:2,opacity:.65}).addTo(leaf).bringToBack();
+    removeTour=()=>{line.remove();nearby.remove();};
+   }
+  },
   start(state){stop();latest=state;element=document.createElement('div');element.className='koriyo-map-marker';element.setAttribute('aria-label','코리요 위치');element.innerHTML=markerHTML;if(state.vehicle){element.classList.add('is-car');element.querySelector('img').src='./assets/sportscar/top.png';element.querySelector('span').textContent='코리요 스포츠카';}
    if(map){marker=new lib.Marker({element,anchor:state.vehicle?'top-left':'bottom',offset:state.vehicle?[-40,-40]:[0,0]}).setLngLat(state.point).addTo(map);const token=generation;
-    import(new URL('./map-koriyo-3d.js?v=20261210-drive-hd',document.baseURI).href).then(m=>{if(token!==generation)return;model=m.addMapKoriyo(map,lib,()=>eyeActive?null:latest);}).catch(()=>{/* The rendered character marker remains available without a 3D model. */});
+    if(!document.body.classList.contains('sight-mode'))import(new URL('./map-koriyo-3d.js?v=20261210-drive-hd',document.baseURI).href).then(m=>{if(token!==generation)return;model=m.addMapKoriyo(map,lib,()=>eyeActive?null:latest);}).catch(()=>{/* The rendered character marker remains available without a 3D model. */});
    }else{marker=window.L.marker([state.point[1],state.point[0]],{icon:window.L.divIcon({html:element,className:'koriyo-leaf-marker',iconSize:state.vehicle?[80,100]:[60,94],iconAnchor:state.vehicle?[40,40]:[30,94]}),interactive:false,zIndexOffset:1000}).addTo(leaf);}
   },
   update(state){latest=state;if(!marker)return;if(map)marker.setLngLat(state.point);else marker.setLatLng([state.point[1],state.point[0]]);if(state.vehicle)element.querySelector('img').style.transform='rotate('+((state.heading*180/Math.PI)-(map?.getBearing?.()||0))+'deg)';element.classList.toggle('is-moving',state.moving);element.classList.toggle('is-boosting',Boolean(state.boost&&state.moving));element.classList.toggle('model-visible',Boolean(model?.rendered&&map.getZoom()>=17.5));if(model)map.triggerRepaint();},
   focus(point,car=false){if(map)map.flyTo({center:point,zoom:car?17.5:19,pitch:55,duration:500});else leaf.flyTo([point[1],point[0]],car?17:18,{duration:.4});},
-  follow(point,car=false){if(map)map.easeTo({center:point,...(car?{bearing:latest.heading*180/Math.PI,pitch:62,zoom:18}:{}),duration:100,easing:t=>t});else leaf.panTo([point[1],point[0]],{animate:false});},
+  follow(point,car=false){
+   if(map&&car&&document.body.classList.contains('sight-mode')){
+    map.jumpTo({center:point,bearing:latest.heading*180/Math.PI,pitch:48,zoom:16});return;
+   }
+   if(map)map.easeTo({center:point,...(car?{bearing:latest.heading*180/Math.PI,pitch:62,zoom:18}:{}),duration:100,easing:t=>t});else leaf.panTo([point[1],point[0]],{animate:false});},
   eye:map?(state,yaw,tilt)=>{
    if(!eyeActive){
     previousPitch=map.getMaxPitch();

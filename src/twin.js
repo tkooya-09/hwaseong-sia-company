@@ -1,3 +1,4 @@
+import {sights} from './sights.js';
 import {westernDistricts,westernUrl} from './western-drive.js';
 import {initMapWalk} from './map-walk.js';
 import {basicWalkAdapter} from './map-walk-adapters.js';
@@ -9,12 +10,14 @@ const $=id=>document.getElementById(id),params=new URLSearchParams(location.sear
 const district=westernDistricts.find(d=>d.id===params.get('district'));
 if(district && !district.places.some(([id])=>id===params.get('place')))params.set('place',district.places[0][0]);
 const initial=initialView(params);
+const sight=sights.find(s=>s.id===params.get('sight'));
+if(sight)document.title=sight.name+' · 화성 관광 드라이브';
 let map=null,leaf=null,is3D=false,terrain=true,buildings=true,measuring=false,measurePoints=[],leafLine=null,ready=false,fallbackStarted=false,loadTimer=null;
 const official=initOfficialData({getMap:()=>map,getLeaf:()=>leaf,isReady:()=>ready});
 const status=text=>$('map-status').textContent=text;
 let selectionView=null;
 const currentView=()=>{const c=map?.getCenter()||leaf?.getCenter();return {center:c?[c.lng,c.lat]:initial.center,zoom:map?.getZoom?.()||leaf?.getZoom?.()||initial.zoom};};
-const walk=initMapWalk({getView:currentView,driveStart:district && initial.center,onStart:()=>{measuring=false;updateMeasurementUI();$('selection').hidden=true;}});
+const walk=initMapWalk({getView:currentView,sight,driveStart:sight?(initial.point?initial.center:[127.096186,37.19678]):district && initial.center,onStart:()=>{measuring=false;updateMeasurementUI();$('selection').hidden=true;}});
 const openProviders=initProviders(currentView);
 $('providers-open').onclick=()=>openProviders();
 $('selection-real').onclick=()=>openProviders(selectionView||currentView());

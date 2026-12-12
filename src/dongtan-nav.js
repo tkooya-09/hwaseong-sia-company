@@ -1,3 +1,4 @@
+import {sightPicker} from './sight-picker.js?v=travel12';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -77,6 +78,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  canvas.onlostpointercapture=()=>{drag=null;};
  size.onclick=()=>{const big=panel.classList.toggle('big');size.textContent=big?'축소':'확대';size.setAttribute('aria-expanded',String(big));};
  destinations.forEach(([label],i)=>select.add(new Option(label,i)));
+ const trips=sightPicker({driver,select,destinations,district:places?'byeongjeom':'dongtan'});
  const tile=240, grid=new Map();
  function index(type,points,extra){
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
@@ -105,7 +107,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  const status=document.getElementById('trip-status'),stop=document.getElementById('trip-stop');
  const progress=addTripProgress(document.getElementById('trip-controls'));
  function stopTrip(message=''){
-  progress(null);
+  trips.clear();progress(null);
   if(driver.destinationDrive)driver.halt();
   driver.destinationDrive=false;goal=null;route=[];selected='';failed=false;select.value='';stop.hidden=true;status.textContent=message;lastFrame='';
  }
@@ -117,11 +119,11 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   selected=choice;select.value=choice;
   const [label,coords]=destinations[Number(choice)];
   // Some parking aisles are disconnected from the main road graph.
-  goal=network.nearest(coords,400,network.reachableFrom(driver.position));
+  goal=network.nearest(coords,trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
   const legs=goal&&network.route(driver.position,goal,Infinity);
   if(!legs){failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
   const distance=legs.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign>0?0:1)),0);
-  if(distance<.1){stopTrip(label+' 인근에 도착했습니다.');return;}
+  if(distance<.1){stopTrip(label+' 인근에 도착했습니다.');trips.arrive(+choice);return;}
   driver.requestTurn(0);driver.reverse=false;
   if(legs[0].sign!==driver.sign&&legs[0].edge===driver.position.edge)driver.speed=0;
   driver.target=legs;driver.destinationDrive=true;driver.destinationEnd=driver.distance+distance;
@@ -132,7 +134,10 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  const preset=shopName?destinations.map(d=>d[0]).lastIndexOf(shopName):-1;
  if(preset>=0){select.value=String(preset);select.onchange();}
  function updateRoute(){
-  if(driver.destinationDrive&&!driver.target){stopTrip(destinations[Number(selected)][0]+' 인근에 도착했습니다.');return;}
+  if(driver.destinationDrive&&!driver.target){const index=Number(selected),arrived=driver.distance>=driver.destinationEnd-.2;
+   stopTrip(arrived?destinations[index][0]+' 인근에 도착했습니다.':'주행이 중지되었습니다.');
+   if(arrived)trips.arrive(index);return;}
+  if(driver.destinationDrive)trips.progress(Number(selected),Math.max(0,driver.destinationEnd-driver.distance));
   route=driver.target||[];
  }
  const form=document.getElementById('address-search'),input=document.getElementById('drive-address'),results=document.getElementById('address-results');
@@ -276,6 +281,15 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const lx=Math.max(half+5,Math.min(w-half-5,u));
    if(boxes.some(([a,b,r])=>Math.abs(lx-a)<r+half+6&&Math.abs(v-b)<17))continue;
    labels.add(label);boxes.push([lx,v,half]);ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(label,lx,v,w-12);ctx.fillStyle='#474943';ctx.fillText(label,lx,v,w-12);
+  }
+  for(const sight of trips.local.values()){
+   const [px,pz]=local(sight.point),dx=px-x,dz=pz-z;
+   const u=ax+scale*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),v=ay+scale*(-Math.sin(yaw)*dx+Math.cos(yaw)*dz);
+   if(u<4||u>w-4||v<18||v>h-6)continue;
+   ctx.fillStyle='#116655';ctx.beginPath();ctx.arc(u,v,6,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke();ctx.font='bold 12px system-ui';ctx.textAlign='center';
+   const tx=Math.min(w-55,Math.max(55,u));
+   ctx.strokeText(sight.name,tx,v-10);ctx.fillText(sight.name,tx,v-10);
   }
   // Point symbols keep adjacent station exits distinct on the heading-up map.
   for(const [label,px,pz] of (places?[]:[...stops,...exits])){

@@ -1,0 +1,33 @@
+#sight-open{display:block;width:100%;background:#116655!important;color:white!important;font-size:14px;padding:10px;margin:4px 0 8px;border-radius:10px;grid-column:1/-1}
+#sights{width:min(450px,94vw);max-height:88dvh;padding:0 15px 16px;border:0;border-radius:22px;background:#f4f7f2;color:#163931;overscroll-behavior:contain;box-shadow:0 12px 60px #001b2350;font:500 14px system-ui;word-break:keep-all}
+#sights::backdrop{background:#08212aba}
+.sight-head,.sight-head>div,.sight-tabs,.sight-list button{display:flex;align-items:center;gap:8px}
+.sight-head{justify-content:space-between;padding:15px 0 8px;position:sticky;top:0;background:#f4f7f2}
+#sight-title{font-size:22px;letter-spacing:-1px}
+#stamp-count{font-size:12px;color:#267562}
+#sights button{background:#e2ebe5;color:#163931;min-height:39px;font-weight:700}
+.sight-tabs{gap:4px;position:sticky;top:62px;background:#f4f7f2;padding-bottom:6px}
+.sight-tabs button{flex:1;padding:5px 1px}
+#sights button[aria-pressed=true]{background:#115e50;color:white}
+#sights p,#sights a{font-size:12px;line-height:1.55;color:#47605a}
+#sights p{margin:6px 2px 12px}
+#sights .sight-list button{background:white;width:100%;padding:13px 9px;border-radius:14px;text-align:left;margin:0 0 7px;border:1px solid #e3e9e4}
+#sights .sight-list button:active{background:#daf4e4}
+.sight-list span{font-size:23px}
+.sight-list small{font-size:11px;font-weight:500;margin-top:3px;color:#516b63}
+.sight-list em{margin-left:auto;font:700 11px system-ui;white-space:nowrap;color:#13745d}
+#sight-hud{position:fixed;top:max(71px,calc(env(safe-area-inset-top) + 62px));right:12px;background:#123a35ef;color:white;padding:10px 14px;border-radius:15px;font-size:13px;box-shadow:0 2px 10px #001b231f}
+body:is(.mapOn,.toolsOn,.kakao-drive) #sight-hud{display:none}
+@media(min-width:951px){#sight-hud{top:auto;bottom:20px;right:14px}}
+#sight-back{position:fixed;z-index:910;top:max(10px,env(safe-area-inset-top));left:12px;background:#123a35;color:white;text-decoration:none;border-radius:14px;padding:12px;font-size:14px;font-weight:bold}
+.sight-mode.map-walking :is(.twin-header,.twin-search,#region-nav,.twin-bottom,#map-status){display:none}
+.sight-mode #map-walk.is-active{bottom:max(24px,env(safe-area-inset-bottom));left:12px}
+.sight-mode #map-walk #walk-panel{width:340px;max-width:calc(100vw - 24px);max-height:70dvh;overflow:auto}
+.sight-mode .eye-compact #walk-panel #drive-dashboard:not([hidden]){display:flex}
+.sight-mode .eye-compact #walk-panel #walk-message{display:block;min-height:0}
+.sight-mode .eye-compact #drive-dashboard :is(img,#drive-mode,#drive-turn){display:none}
+.sight-mode #drive-dashboard :is(select,button){color:#123a35;background:white}
+.sight-mode #sight-stop{font-size:12px;background:#a23b32;color:#fff;padding:5px 8px;border-radius:12px}
+.sight-mode .walk-title b{font-size:13px;max-width:54%}
+.sight-mode .walk-title span{flex-shrink:0}
+@media(max-height:500px){.sight-mode #map-walk #walk-panel{width:260px}.sight-mode .eye-compact #walk-panel #walk-message{display:none}}

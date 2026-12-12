@@ -1,3 +1,4 @@
+import {visit} from './sights.js';
 import {addTripProgress} from './trip-progress.js';
 import {addTripSpeed} from './trip-speed.js';
 import {createEyeMap} from './eye-map.js';
@@ -6,7 +7,7 @@ import {MapWalker,insideCity} from './map-motion.js';
 import {MapDriver} from './map-drive.js';
 import {RoadNetwork} from './road-network.js';
 export {MapWalker,insideCity,offsetMetres} from './map-motion.js';
-export function initMapWalk({getView,driveStart=null,onStart=()=>{}}){
+export function initMapWalk({getView,sight=null,driveStart=null,onStart=()=>{}}){
  const host=document.createElement('section');host.id='map-walk';host.setAttribute('aria-label','코리요 지도 산책');
  host.innerHTML=`<button id="walk-toggle" aria-expanded="false" disabled><img src="./assets/koriyo-sculpt/map-marker.png" alt="">코리요 산책 · 스포츠카</button><div id="walk-panel" hidden><div class="walk-title"><b>코리요와 화성 산책</b><span><button id="walk-compact" aria-label="조작창 접기" aria-pressed="false" hidden>−</button><button id="walk-stop" aria-label="산책 끝내기">×</button></span></div><p id="walk-message" role="status">지도를 준비하고 있어요.</p><div class="walk-actions"><button id="walk-focus">코리요 찾기</button><button id="walk-place">화면 중심으로</button><button id="walk-speed" aria-pressed="false">걷기</button></div><div class="walk-vehicle"><button id="walk-car" aria-pressed="false">🏎 스포츠카 타기</button><button id="walk-follow" aria-pressed="false">따라가기</button><button id="walk-eye" aria-pressed="false">코리요 눈높이</button></div><div id="walk-look" class="walk-actions" hidden><button data-look="-30,0" aria-label="왼쪽 보기">←</button><button data-look="30,0" aria-label="오른쪽 보기">→</button><button data-look="0,15" aria-label="위로 보기">↑</button><button data-look="0,-15" aria-label="아래로 보기">↓</button><button data-look="0,0">정면</button></div><div id="drive-dashboard" hidden><img src="./assets/sportscar/marker.png" alt="코리요 스포츠카"><div><b id="drive-speed">0</b><span>km/h · 게임 속도</span><button id="drive-turn" type="button">유턴</button><small id="drive-mode">SPORT · 최고 320</small></div></div><div class="walk-lower"><div class="walk-pad" aria-label="이동 방향"><button data-step="0,1" aria-label="앞으로 이동">▲</button><button data-step="-1,0" aria-label="왼쪽 이동">◀</button><button id="walk-pause" aria-label="이동 멈추기">■</button><button data-step="1,0" aria-label="오른쪽 이동">▶</button><button data-step="0,-1" aria-label="뒤로 이동">▼</button></div><p class="walk-help"><span id="walk-instruction">방향키·WASD 또는 버튼을 길게 누르세요.<br>지도에서 가까운 곳을 누르면 이동합니다.</span></p></div><output id="walk-position" aria-live="off"></output></div>`;
  document.body.append(host);const el=id=>host.querySelector('#'+id);let adapter=null,geometry=null,walker=null,active=false,fast=false,vehicle=false,follow=false,cameraTime=0,frame=0,last=0,keys=new Set(),pointer=null;
@@ -14,7 +15,15 @@ export function initMapWalk({getView,driveStart=null,onStart=()=>{}}){
  const progress=addTripProgress(el('drive-dashboard').querySelector('div'));
  const mini=createEyeMap();
  let roadsPromise, eye=false, yaw=0, pitch=0, boarding=false, heldBearing=null;
- let pendingDrive=driveStart;
+ let pendingDrive=driveStart,sightRoute=null;
+ if(sight){
+  document.body.classList.add('sight-mode');
+  host.querySelector('.walk-title b').textContent='화성 여행 · '+sight.name;
+  const pause=document.createElement('button');pause.textContent='■ 정지';pause.id='sight-stop';
+  host.querySelector('.walk-title span').prepend(pause);
+  pause.onclick=()=>el('walk-pause').click();
+  const back=document.createElement('a');back.id='sight-back';back.href='./dongtan.html?travel=1';back.textContent='‹ 관광지 목록';document.body.append(back);
+ }
  function startWhenReady(){
   if(!adapter||!geometry||!pendingDrive)return;
   const point=pendingDrive;pendingDrive=null;
@@ -33,7 +42,7 @@ export function initMapWalk({getView,driveStart=null,onStart=()=>{}}){
   el('walk-compact').setAttribute('aria-label',compact?'조작창 펼치기':'조작창 접기');
  }
  el('walk-compact').onclick=()=>compactPanel(!host.classList.contains('eye-compact'));
- function resetEye(){mini.hide();eye=false;heldBearing=null;compactPanel(false);el('walk-compact').hidden=true;yaw=0;pitch=0;el('walk-eye').textContent='코리요 눈높이';el('walk-eye').setAttribute('aria-pressed','false');el('walk-look').hidden=true;adapter?.exitEye?.();}
+ function resetEye(){mini.hide();eye=false;heldBearing=null;compactPanel(false);el('walk-compact').hidden=!sight;yaw=0;pitch=0;el('walk-eye').textContent='코리요 눈높이';el('walk-eye').setAttribute('aria-pressed','false');el('walk-look').hidden=true;adapter?.exitEye?.();}
  el('walk-eye').onclick=()=>{if(!adapter.eye){say('코리요 눈높이는 3D 지도에서 볼 수 있어요.');return;}
   if(eye)resetEye();else{eye=true;el('walk-compact').hidden=false;el('walk-eye').textContent='위에서 보기';el('walk-eye').setAttribute('aria-pressed','true');el('walk-look').hidden=false;}
   viewFocus();paint();
@@ -52,10 +61,15 @@ export function initMapWalk({getView,driveStart=null,onStart=()=>{}}){
  function tick(t){if(!active)return;const modal=document.querySelector('dialog[open]');if(modal)clearInput();const input=modal?[0,0]:pointer||[(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0),(keys.has('ArrowUp')||keys.has('w')?1:0)-(keys.has('ArrowDown')||keys.has('s')?1:0)];
  if(eye&&(input[0]||input[1]))heldBearing??=movementBearing();else heldBearing=null;
  if(vehicle){
-  const auto=Boolean(walker.target)&&!input.some(Boolean)&&!keys.has(' ');
+  const activeRoute=walker.target;const auto=Boolean(walker.target)&&!input.some(Boolean)&&!keys.has(' ');
   const limit=Number(tripSpeed.value);
   walker.drive((t-last)/1000,input,auto?limit>320:fast||keys.has('Shift'),movementBearing(),keys.has(' '),auto?{speedLimit:Math.min(limit/3.6,Math.sqrt(60*Math.max(.01,walker.targetEnd-walker.distance))),acceleration:52}:{});
-  if(auto&&!walker.target)say('목적지에 도착했습니다.');
+  if(auto&&!walker.target){
+   if(sightRoute&&walker.distance>=sightRoute.end-.1&&sightRoute.route===activeRoute){
+    say(sight.name+' 인근 도착'+(visit(sight)?' · 방문 기록 완료':''));
+   }else say('목적지에 도착했습니다.');
+   sightRoute=null;
+  }
  }else walker.step((t-last)/1000,input,fast?9:3,movementBearing());last=t;paint();frame=requestAnimationFrame(tick);}
  function stop(){active=false;cancelAnimationFrame(frame);clearInput();if(eye){resetEye();viewFocus();}adapter?.stop();host.classList.remove('is-active','is-boosting');document.body.classList.remove('map-walking');el('walk-panel').hidden=true;el('walk-toggle').setAttribute('aria-expanded','false');el('walk-toggle').hidden=false;}
  function start(center=getView().center){if(!adapter||!geometry)return;onStart();const start=insideCity(center,geometry)?center:PLACES.find(p=>p.id==='cityhall').center;walker=new MapWalker(start,geometry);vehicle=false;fast=false;follow=false;vehicleUI();active=true;host.classList.add('is-active');document.body.classList.add('map-walking');el('walk-panel').hidden=false;el('walk-toggle').hidden=true;el('walk-toggle').setAttribute('aria-expanded','true');try{adapter.start(state());viewFocus();paint();say('코리요가 도착했어요! 가까운 곳을 누르거나 방향 버튼으로 이동하세요.');last=performance.now();frame=requestAnimationFrame(tick);}catch{stop();el('walk-toggle').textContent='코리요 다시 불러오기';}}
@@ -110,6 +124,15 @@ export function initMapWalk({getView,driveStart=null,onStart=()=>{}}){
   next.distance=old.distance;
   vehicle=!vehicle;fast=false;follow=vehicle;walker=next;
   adapter.start(state());viewFocus();vehicleUI();paint();
+  if(vehicle&&departure&&sight){
+   if(walker.targetAt(sight.point,750)){
+    sightRoute={route:walker.target,end:walker.targetEnd};
+    el('walk-compact').hidden=false;compactPanel(true);
+    try{adapter.itinerary?.([walker.point,...walker.target.map(leg=>walker.roads.point(leg.edge,leg.end))],walker.roads);}catch(e){console.warn('관광 경로 표시',e);}
+    say(sight.name+' 인근으로 자동 주행 중 · '+sight.description);
+   }else say('이 도로에서 '+sight.name+'까지 연결되는 길을 찾지 못했어요.');
+   return;
+  }
   say(vehicle?'스포츠카 탑승! 연결된 차도에서 주행할 수 있어요.':'스포츠카에서 내렸어요.');
  };
  el('drive-turn').onclick=()=>{
