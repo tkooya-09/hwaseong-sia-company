@@ -12,6 +12,11 @@ export function footMap(who,x,z,yaw,route){
    g.fillStyle='#fff9ed';
    for(let a=0;a<320;a++)for(let b=0;b<320;b++)
     if(who.floor(a/4-40,b/4-40)!=null)g.fillRect(a,b,1,1);
+   if(who.route){
+    g.beginPath();
+    for(const [u,v] of who.route)g.lineTo(160+u*4,160+v*4);
+    g.closePath();g.lineJoin='round';g.strokeStyle='#128675';g.lineWidth=2.2;g.stroke();
+   }
    g.fillStyle='#147867';g.beginPath();g.arc(160+x*4,160+z*4,6,0,7);g.fill();
   }
  }

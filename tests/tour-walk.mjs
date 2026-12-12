@@ -49,3 +49,26 @@ for(const fps of [15,30,60,120]){
  }
  assert(followYaw(Math.PI-.05,-Math.PI+.05,1/fps)>Math.PI-.05);
 }
+
+import {plan,advance,tours} from '../src/tour-routes.js';
+assert.equal(Object.keys(tours).length,12);
+for(const {id} of sights){
+ const w=walker(id),p=w.pos,track=plan(id,w);
+ assert.ok(track,id);
+ const [sx,sz]=[p.x,p.z];
+ let length=0;
+ for(let i=0;i<12000;i++){
+  const dt=[.08,.04,.016][i%3],target=advance(track,p,dt);
+  if(!target)break;
+  const {x,z}=p;
+  p.yaw=followYaw(p.yaw,target.yaw,dt);
+  const offset=target.yaw-p.yaw;
+  w.step(target.speed*Math.sin(offset),target.speed*Math.cos(offset),dt);
+  const step=Math.hypot(p.x-x,p.z-z);
+  assert.ok(step>.0001&&step<=1.951*dt&&w.floor(p.x,p.z)!=null,id);
+  length+=step;
+  if(i%70===0)assert.ok(plan(id,w),id+' resume');
+ }
+ assert.equal(track.index,track.points.length,id);
+ assert.ok(length>40&&Math.hypot(sx-p.x,sz-p.z)<.04,id);
+}

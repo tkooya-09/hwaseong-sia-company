@@ -1,4 +1,6 @@
-import {footMap} from './foot-map.js';
+import {footMap} from './foot-map.js?v=loop12';
+import {plan,advance,tours} from './tour-routes.js';
+import {companion} from './tour-actor.js';
 import {pathAt} from './scenic-trails.js';
 // Tourist scenes use their own local metres. Keep the car on its road graph.
 const areas={
@@ -59,13 +61,20 @@ export function walkingUI(canvas,selector,notify){
  const arrival=(new URLSearchParams(location.search).get('walk')==='1'||new URLSearchParams(location.search).has('arrival'))&&parent!==window;
  let current=null,side=0,forward=0,finger=null,look=null,auto=false;
  let anchor=null,heading=null,freeLook=0,trail=0;
+ const hero=companion(),view=$('walkView');
+ let chase=true;
+ view.onclick=()=>{
+  chase=!chase;
+  if(chase){hero.load();hero.reset();}
+  view.textContent=chase?'1인칭':'코리요';
+ };
  const keys=new Set();
  function stop(){
   anchor=heading=null;freeLook=trail=0;side=forward=0;finger=look=null;auto=false;keys.clear();knob.style.transform='';
   $('autoWalk').textContent='자동 걷기';
  }
  function start(id){
-  stop();current=walker(id);document.body.classList.add('walking');
+  stop();current=walker(id);current.route=tours[id];hero.reset();hero.load();document.body.classList.add('walking');
   $('turnWalk').textContent=id==='lake'?'카페 보기':'뒤돌기';
   $('returnWalk').textContent=new URLSearchParams(location.search).has('garage')?'주차장 복귀':arrival?'차에 타기':'3D 전경';
   $('walkTitle').textContent=selector.selectedOptions[0].textContent;
@@ -89,10 +98,9 @@ export function walkingUI(canvas,selector,notify){
  };
  $('autoWalk').onclick=()=>{
   auto=!auto;anchor=heading=null;
-  const {x,z,yaw}=current.pos;
-  const onCurve=selector.value==='yeoul'&&Math.abs(x-terrainX('yeoul',z))<=1.7;
-  trail=auto&&onCurve&&Math.abs(Math.cos(yaw))>.5?-Math.sign(Math.cos(yaw)):0;
-  $('autoWalk').textContent=auto?'걷기 정지':'자동 걷기';
+  if(auto&&current.route&&!trail)trail=plan(selector.value,current);
+  if(auto&&current.route&&!trail)auto=false;
+  $('autoWalk').textContent=auto?'걷기 정지':trail?'이어 걷기':'자동 걷기';
  };
  function drag(e){
   const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
@@ -124,18 +132,18 @@ export function walkingUI(canvas,selector,notify){
  window.addEventListener('keyup',e=>keys.delete(e.code));
  window.addEventListener('blur',stop);
  const down=(a,b)=>Number(keys.has(a)||keys.has(b));
- return {start,stop,get active(){return !!current;},render(cam,dt){
+ return {start,stop,drawHero(renderer,cam){if(chase&&hero.ready)hero.draw(renderer,cam);},get active(){return !!current;},render(cam,dt){
   const p=current.pos;
   const turn=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
   freeLook=Math.max(0,freeLook-dt);
-  if(turn){p.yaw+=turn*dt*1.9;anchor=heading=null;trail=0;}
+  if(turn){p.yaw+=turn*dt*1.9;anchor=heading=null;trail=0;auto=false;$('autoWalk').textContent='자동 걷기';}
   const oldX=p.x,oldZ=p.z;
   const x=side+Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   const y=forward+down('ArrowUp','KeyW')-down('ArrowDown','KeyS');
   const strength=Math.hypot(x,y);
   let speed=0;
   if(strength>.12){
-   if(auto){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';}
+   if(auto||trail){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';}
    anchor??=p.yaw;
    heading=anchor+Math.atan2(x,y);
    speed=Math.min(1,(strength-.12)/.88);
@@ -144,13 +152,9 @@ export function walkingUI(canvas,selector,notify){
    if(auto){
     speed=1;
     if(trail){
-     const next=clamp(p.z+trail*1.45,-24,24);
-     if(Math.abs(next-p.z)<.05)speed=0;
-     else {
-      const dx=terrainX('yeoul',next)-p.x;
-      heading=Math.atan2(dx,p.z-next);
-      speed=Math.min(1,Math.hypot(dx,p.z-next)/Math.max(dt*3.8,.001));
-     }
+     const next=advance(trail,p,dt);
+     if(next){heading=next.yaw;speed=next.speed;}
+     else speed=0;
     }else heading??=p.yaw;
    }
   }
@@ -161,8 +165,9 @@ export function walkingUI(canvas,selector,notify){
   // Look independently during a drag, then ease back when walking resumes.
   const offset=(heading??p.yaw)-p.yaw;
   current.step(speed*Math.sin(offset),speed*Math.cos(offset),dt);
-  if(auto&&dt>0&&Math.hypot(oldX-p.x,oldZ-p.z)<.0001){auto=false;$('autoWalk').textContent='자동 걷기';}
+  if(auto&&dt>0&&Math.hypot(oldX-p.x,oldZ-p.z)<.0001){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';}
   footMap(current,p.x,p.z,p.yaw);
+  if(chase&&hero.ready){hero.update(cam,p,p.x-oldX,p.z-oldZ,dt);return;}
   cam.position.set(p.x,p.y,p.z);
   cam.lookAt(p.x+Math.sin(p.yaw),p.y+Math.tan(p.pitch),p.z-Math.cos(p.yaw));
  }};

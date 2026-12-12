@@ -42,12 +42,14 @@ footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#08
 .street-on #footMap{top:calc(79px + env(safe-area-inset-top));bottom:auto}
 #streetUI strong{max-width:60%;font-size:13px}
 @media(max-height:510px){#footMap,.street-on #footMap{width:clamp(64px,22dvh,94px);bottom:auto;top:68px}#walkActions{bottom:8px;gap:3px}#walkUI #walkActions button{padding:8px}}
+#stores #walkView{background:#164a60}
+@media(max-width:375px){#stores button{padding:9px 8px;font-size:13px}}
 </style></head><body><canvas aria-label="화성시 관광지 3D 모형"></canvas>
 <header><a href="./dongtan.html?travel=1" id="back">‹ 관광지</a><select aria-label="관광지 선택"></select></header>
 <canvas id="footMap" width="240" height="264" aria-label="도보 보조 지도 · 현재 위치와 방향"></canvas>
 <section id="walkUI" aria-label="도보 탐방">
  <div id="walkTop"><span id="walkTitle"></span><button id="returnWalk">차에 타기</button></div>
- <div id="stores"><button id="cityWalk">주변 거리</button><button id="mart">편의점</button><button id="cafe">카페</button></div><div id="walkHint">왼쪽 원으로 이동 · 풍경을 밀어 둘러보기</div>
+ <div id="stores"><button id="cityWalk">주변 거리</button><button id="mart">편의점</button><button id="cafe">카페</button><button id="walkView">1인칭</button></div><div id="walkHint">왼쪽 원으로 이동 · 풍경을 밀어 둘러보기</div>
  <div id="stick" aria-label="이동 조이스틱"><span>이동</span></div>
  <div id="walkActions"><button id="turnWalk">뒤돌기</button><button id="autoWalk">자동 걷기</button></div>
 </section>
@@ -55,4 +57,4 @@ footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#08
 <section id="shopPanel"><div><strong></strong><button>산책로 복귀</button></div><output></output><div class="products"></div></section>
 <footer><h1></h1><p></p><div id="tourActions"><button id="walk">직접 걷기</button><button id="depart">이곳으로 출발 ›</button></div><nav><button id="near">가까이</button><button id="out" aria-label="축소">−</button><button id="in" aria-label="확대">＋</button><button id="spin" aria-pressed="false">자동 회전</button><button id="reset">처음 시점</button></nav><small>드래그로 회전 · 두 손가락으로 확대 · 게임용 3D 모형</small></footer>
 <div hidden id="error">3D 화면을 열 수 없습니다. 다른 브라우저에서 다시 열어 주세요.</div>
-<script type="module" src="./src/scenery.js?v=walkturn1"></script></body></html>
+<script type="module" src="./src/scenery.js?v=loop12"></script></body></html>

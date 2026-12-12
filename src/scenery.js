@@ -7,7 +7,7 @@ let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=nature3';
 import {architecture} from './public-architecture.js?v=school196';
 import {publicPlaces} from './arrival-places.js?v=school196';
-import {walkingUI} from './tour-walk.js?v=walkturn1';
+import {walkingUI} from './tour-walk.js?v=loop12';
 import {lakeStores} from './lake-shops.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 import * as T from './game/three.module.js';
@@ -667,7 +667,7 @@ function tick(t){
  if(store.active){store.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(spin)angle+=Math.min(.1,(t-last)/1000)*.2;
  for(const f of anim)f(t*.001);
- if(walk.active){walk.render(cam,Math.min(.08,(t-last)*.001));renderer.render(scene,cam);}
+ if(walk.active){walk.render(cam,Math.min(.08,(t-last)*.001));renderer.render(scene,cam);walk.drawHero(renderer,cam);}
  else draw();
  last=t;dirty=false;
 }
