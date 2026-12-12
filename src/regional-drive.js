@@ -1,3 +1,4 @@
+import {westBuildings} from './west-buildings.js';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 
@@ -18,6 +19,11 @@ export function regionalScene(roads,local,source,car,sun){
  scene.add(car,sun,sun.target,new T.HemisphereLight(0xfffcf5,0xc2d1b8,1.5));
  const ground=new T.Mesh(new T.PlaneGeometry(6000,6000,64,64),new T.MeshLambertMaterial({color:0x93af74}));
  ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
+ // Approximate water strip along the Jebu causeway. Routing stays on the source graph.
+ const west=-41400,east=-39300;
+ const overWater=(x,z)=>x>west&&x<east&&z>1750&&z<3550;
+ const sea=new T.Mesh(new T.PlaneGeometry(east-west,1800,32,32),new T.MeshPhongMaterial({color:0x3194ab,shininess:55}));
+ sea.rotation.x=-Math.PI/2;sea.position.set((east+west)/2,.025,2650);scene.add(sea);
  const tile=240,key=(x,z)=>x*10000+z;
  for(const edge of roads.edges){
   const [x,z]=points[edge.a],[u,v]=points[edge.b];
@@ -42,8 +48,10 @@ export function regionalScene(roads,local,source,car,sun){
  const pave=batch(0x525961),line=batch(0xffc44a),white=batch(0xf8f7ec,box,32000);
  const trunk=batch(0x735039),tree=batch(0x39734d,new T.DodecahedronGeometry(1)),pine=batch(0x285e49,new T.ConeGeometry(1,2,7));
  const hill=batch(0x75966d,new T.SphereGeometry(1,14,8,0,Math.PI*2,0,Math.PI/2),180);
+ const drawBuildings=westBuildings(scene);
  let last=null;
  return (x,z)=>{
+  drawBuildings(x,z);
   scene.background=source.background;scene.environment=source.environment;scene.fog=source.fog;
   const a=Math.floor(x/tile),b=Math.floor(z/tile);
   if(key(a,b)===last)return scene;
@@ -62,6 +70,13 @@ export function regionalScene(roads,local,source,car,sun){
     line(m,.13,p,.15,.012,L+.1,yaw);
     for(const side of [-3.65,3.65])white(m+nx*side,.13,p+nz*side,.12,.01,L,yaw);
     for(let d=0;d<L+4;d+=4)occupied.add(cell(x+dx*d/L,z+dz*d/L));
+    if(overWater(m,p)){
+     for(const side of [-4,4]){
+      white(m+nx*side,.64,p+nz*side,.13,.14,L+.1,yaw);
+      for(let d=0;d<L;d+=10)white(x+dx*d/L+nx*side,.4,z+dz*d/L+nz*side,.15,.68,.15,yaw);
+     }
+     continue;
+    }
     for(let d=8;d<L;d+=24){
      const side=(e.a%2?1:-1)*(14+e.a%12);
      trees.push([x+dx*d/L+nx*side,z+dz*d/L+nz*side,e.a]);
@@ -79,6 +94,7 @@ export function regionalScene(roads,local,source,car,sun){
   for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
    if(Math.max(Math.abs(i),Math.abs(j))<4)continue;
    const h=Math.abs(Math.sin((a+i)*33+(b+j)*9));
+   if(overWater((a+i)*tile,(b+j)*tile))continue;
    hill((a+i)*tile,0,(b+j)*tile,260,25+65*h,240);
   }
   for(const mesh of batches)mesh.instanceMatrix.needsUpdate=true;

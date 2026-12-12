@@ -16,11 +16,17 @@ for(const sight of sights){
  car.destinationDrive=true;
  car.tripLimitKmh=480;
  const distance=car.target.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===car.position.edge?car.position.t:leg.sign>0?0:1)),0);
+ let crossed=false;
+ if(sight.id==='jebu')assert(distance>49000&&distance<50000);
  for(let i=0;car.target&&i<15000;i++){
   car.signalGap=Math.max(0,distance-car.distance)+.001;
+  const before=car.distance;
   car.pedals(.1,0,false,false,false,false,false);
+  assert(car.distance>=before&&car.distance-before<13.34);
+  if(car.point[0]>126.637&&car.point[0]<126.641&&Math.abs(car.point[1]-37.177)<.003)crossed=true;
  }
  assert(!car.target&&Math.abs(car.distance-distance)<.2&&car.speed===0,sight.name);
  assert(Number.isFinite(car.heading));
+ if(sight.id==='jebu')assert(crossed&&goal.distance<5);
  console.log(sight.name,'PASS');
 }

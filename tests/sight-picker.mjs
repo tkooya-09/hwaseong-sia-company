@@ -18,6 +18,14 @@ for(const sight of sights){
  assert.equal(picker.wide(Number(select.value)),sight.district==="dongtan"?false:"ride");
  assert.equal(destinations[Number(select.value)][0],sight.name);
 }
-assert.equal(count,12);assert.equal(localStorage.length,0);
+assert.equal(count,12);
+document.querySelector('#sight-quick').click();
+document.querySelector('#wide-map').checked=true;
+document.querySelector('#jebu-drive').click();
+assert.equal(picker.local.get(+select.value).id,'jebu');
+assert.equal(picker.wide(+select.value),'ride');
+assert.equal(count,13);
+assert.equal(location.search,'');
+assert.equal(localStorage.length,0);
 await win.happyDOM.close();
 console.log('PASS: quick picker, 12 destinations, no visit credit for selection');

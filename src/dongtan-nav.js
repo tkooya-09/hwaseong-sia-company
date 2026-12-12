@@ -1,4 +1,4 @@
-import {sightPicker} from './sight-picker.js?v=ride2';
+import {sightPicker} from './sight-picker.js?v=west5';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -126,7 +126,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();
    try{
-    regionPromise??=import('./regional-drive.js').then(m=>m.loadRegion());
+    regionPromise??=import('./regional-drive.js?v=west5').then(m=>m.loadRegion());
     const roads=await regionPromise;
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);

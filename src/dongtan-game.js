@@ -15,7 +15,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=hill-relief';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {regionalScene} from './regional-drive.js';
+import {regionalScene} from './regional-drive.js?v=west5';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -24,7 +24,7 @@ import {DongtanCar} from './dongtan-car.js?v=ride2';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bansong-block';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=ride2';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=west5';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -665,7 +665,8 @@ function streamCity(scene,data,texture){
   }
  }
  let queue=[],previous='';
- return (x,z)=>{
+ return (x,z,visible=true)=>{
+  for(const group of loaded.values())group.visible=visible;
   const col=Math.floor(x/size),row=Math.floor(z/size),key=col+','+row;
   if(key!==previous){
    previous=key;queue=[];
@@ -679,7 +680,7 @@ function streamCity(scene,data,texture){
     group.traverse(m=>{if(m.material?.map?.userData.owned)m.material.map.dispose();m.geometry?.dispose();m.material?.dispose();});scene.remove(group);loaded.delete(id);
    }
   }
-  if(queue.length){const {id}=queue.pop(),group=new T.Group();city(group,blocks.get(id),texture);loaded.set(id,group);scene.add(group);}
+  if(queue.length){const {id}=queue.pop(),group=new T.Group();city(group,blocks.get(id),texture);group.visible=visible;loaded.set(id,group);scene.add(group);}
  };
 }
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
@@ -814,6 +815,28 @@ async function start(){
  if(!byeongjeom){stationFrontage(scene);sibeomJunction(scene);}
  texture.groundHeight=imagery?terrain(scene,imagery,data):()=>0;
  const stream=streamCity(scene,data,texture);
+ // The two district exports share the same metre coordinates. Only render
+ // the western part of Byeongjeom to avoid duplicate streets in the overlap.
+ let westStream,westLoading=false;
+ async function loadWest(){
+  westLoading=true;
+  try{
+   const res=await fetch('./data/byeongjeom-city.gz');
+   if(!res.ok)throw Error('병점구 지도');
+   const west=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
+   const {loadDistrictBuildings}=await import('./byeongjeom-buildings.js?v=signs');
+   await loadDistrictBuildings(west.buildings);
+   west.crossings=new Set(west.crossings.map(p=>p.join(',')));
+   const group=new T.Group();
+   const westernGround=new T.Mesh(new T.PlaneGeometry(7400,7200,32,32),new T.MeshLambertMaterial({color:0x9eaf8d,depthWrite:false}));
+   westernGround.rotation.x=-Math.PI/2;
+   westernGround.position.set(-8200,-.04,-1100);westernGround.renderOrder=-11;
+   group.add(westernGround);
+   const draw=streamCity(group,west,texture);
+   scene.add(group);
+   westStream=(x,z,visible)=>{group.visible=visible;draw(x,z);};
+  }catch(e){console.warn('병점 상세 지도 대신 광역 도로를 사용합니다.',e);}
+ }
  const network=makeDriveNetwork(data,navigation.names,geo);
  setDriveLines(data,network);
  network.tourArea=new Uint8Array(network.points.length);
@@ -1081,7 +1104,15 @@ async function start(){
    notice=t+3500;$('msg').hidden=false;$('msg').textContent=exhausted?'이 위치에서 연결되는 주행 경로가 없어요.':'연결된 진행 차도가 끝났어요. 출발 지점에서 다시 출발할 수 있어요.';
   }
   const regional=driver.roads.regional;
-  if(regional&&!regionView){regionView=regionalScene(driver.roads,local,scene,car,sun);snapCamera=true;}
+  // The city and regional networks share the Dongtan street geometry.
+  // Keep the detailed city until the car leaves it, without replacing the route.
+  const [east,south]=local(driver.point);
+  if(regional&&!byeongjeom&&!westLoading&&east<500)void loadWest();
+  const westActive=regional&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050;
+  const inDongtan=!byeongjeom&&east>=-5330&&east<3987&&Math.abs(south)<3447;
+  const wideScene=regional&&!inDongtan&&!westActive;
+  if(westStream)westStream(east,south,Boolean(westActive));
+  if(wideScene&&!regionView){regionView=regionalScene(driver.roads,local,scene,car,sun);snapCamera=true;}
   if(!regional||snapCamera)visualHeading=driver.heading;
   else{
    const d=driver.heading-visualHeading;
@@ -1090,7 +1121,9 @@ async function start(){
   const [x,z]=local(driver.point),dx=Math.sin(visualHeading),dz=-Math.cos(visualHeading);
   const [focusX,focusZ]=overview&&mapCenter?mapCenter:[x,z];
 
-  if(!regional)stream(focusX,focusZ);
+  const activeScene=wideScene?regionView(focusX,focusZ):scene;
+  if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
+  if(!wideScene)stream(focusX,focusZ, !westActive);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.2,z);car.rotation.y=Math.PI-visualHeading;
   const travel=driver.distance-startDistance;
@@ -1144,7 +1177,7 @@ async function start(){
   const fov=cockpit?57:57+speedFraction*7;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   drawNav(t);syncRoadview(t);
-  if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(regional?regionView(focusX,focusZ):scene,camera);requestAnimationFrame(frame);
+  if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(activeScene,camera);requestAnimationFrame(frame);
  }
  requestAnimationFrame(frame);
 }

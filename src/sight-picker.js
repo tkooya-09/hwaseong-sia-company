@@ -5,6 +5,7 @@ export function sightPicker({driver,select,destinations,district}){
  const dialog=document.createElement('dialog');
  dialog.id='sights';dialog.setAttribute('aria-labelledby','sight-title');
  dialog.innerHTML=`<div class="sight-head"><div><strong id="sight-title">화성 여행</strong><span id="stamp-count"></span></div><button aria-label="관광지 닫기">닫기</button></div>
+ <button type="button" id="jebu-drive" style="display:block;width:100%;background:#116655;color:white;text-align:center;padding:13px;border-radius:12px;font-weight:700;margin:8px 0"></button>
  <div class="sight-tabs"></div><p>출발을 누르면 현재 위치에서 관광지 인근까지 자동으로 달려요. 광역 코스는 간소화한 3D 풍경으로 달려요.</p><p><label><input id="wide-map" type="checkbox"> 광역 코스는 전체 지도로 보기</label></p>
  <div class="sight-list"></div><a target="_blank" rel="noopener" href="https://www.hscity.go.kr/www/intro/trstMap.jsp">화성시 공식 여행 안내 ↗</a>`;
  document.body.append(dialog);
@@ -27,6 +28,7 @@ export function sightPicker({driver,select,destinations,district}){
  function wide(i){
   const s=local.get(i);
   if(!s||(!driver.roads?.regional&&s.district===district))return false;
+  fromStation=s.id==='jebu'&&atStation();
   if(!dialog.querySelector('#wide-map').checked)return 'ride';
   const [lon,lat]=driver.point;
   location.assign('./twin.html?'+new URLSearchParams({sight:s.id,lon:lon.toFixed(6),lat:lat.toFixed(6),zoom:16}));
@@ -34,7 +36,15 @@ export function sightPicker({driver,select,destinations,district}){
  }
  let type='전체';
  const icons={공원:'🌳',바다:'🌊',역사:'🏯',자연:'🌿'};
+ const express=dialog.querySelector('#jebu-drive');
+ const atStation=()=>district==='dongtan'&&Math.hypot((driver.point[0]-127.096186)*88600,(driver.point[1]-37.19678)*111195)<120;
+ let fromStation=false;
+ express.onclick=()=>{
+  dialog.querySelector('#wide-map').checked=false;
+  launch(sights.find(s=>s.id==='jebu'));
+ };
  function render(){
+  express.textContent=atStation()?'동탄역 → 제부도 · 바로 출발 ›':'현재 위치에서 제부도까지 · 계속 주행 ›';
   dialog.querySelector('#stamp-count').textContent='방문 '+sights.filter(visited).length+' / '+sights.length;
   for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.textContent===type));
   list.replaceChildren();
@@ -66,7 +76,7 @@ export function sightPicker({driver,select,destinations,district}){
  function show(text){hud.textContent=text;hud.hidden=false;}
  return {local,wide,loading(){show('광역 도로 준비 중 · 취소');},failed(){show("연결된 길이 없습니다 · 다시 선택");},progress(i,m){
   const s=local.get(i);
-  if(s)show(s.name+'  ·  '+(m>=1000?(m/1000).toFixed(1)+' km':Math.ceil(m)+' m')+'   ■ 중지');
+  if(s)show((s.id==='jebu'&&fromStation?'동탄역 → 제부도':s.name)+'  ·  '+(m>=1000?(m/1000).toFixed(1)+' km':Math.ceil(m)+' m')+'   ■ 중지');
  },clear(){arrived=null;hud.hidden=true;},arrive(i){
   const s=local.get(i);if(!s)return;
   arrived=s;show(s.name+' 도착'+(visit(s)?' ✓':'')+' · 3D 보기 ›');
