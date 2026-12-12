@@ -4,7 +4,7 @@ import {read,cup,trophies,settle,levels,performanceSpec} from './race-career.js?
 import {customize,opponents} from './race-fleet.js';
 import * as T from './game/three.module.js';
 import {makeRace,clamp} from './race-drive.js?v=tune1';
-import {roll,axis} from './tilt.js';
+import {roll,axis} from './tilt.js?v=wheel2';
 import {elevation,slope} from './road-levels.js';
 
 function sensor(note){

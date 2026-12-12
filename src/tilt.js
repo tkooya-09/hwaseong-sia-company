@@ -1,8 +1,8 @@
-// Project device gravity onto screen-right, including both landscape rotations.
+// Positive steering lowers the right side of the display. At 90° the device top is on the left.
 export function roll(beta,gamma,angle){
  const r=Math.PI/180;
  return Math.asin(Math.min(1,Math.max(-1,
-  Math.cos(angle*r)*Math.sin(gamma*r)*Math.cos(beta*r)-Math.sin(angle*r)*Math.sin(beta*r))))/r;
+  Math.cos(angle*r)*Math.sin(gamma*r)*Math.cos(beta*r)+Math.sin(angle*r)*Math.sin(beta*r))))/r;
 }
 export function axis(degrees){
  return Math.sign(degrees)*Math.min(1,Math.max(0,(Math.abs(degrees)-4)/15))||0;

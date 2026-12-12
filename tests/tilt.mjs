@@ -7,8 +7,8 @@ const car=new DongtanCar(geo([0,0]),null,roads);
 import {axis,roll} from '../src/tilt.js';
 for(const angle of [90,270,-90]){
  const sign=angle===90?1:-1;
- assert.equal(axis(roll(20*sign,10,angle)),-1);
- assert.equal(axis(roll(-20*sign,10,angle)),1);
+ assert.equal(axis(roll(20*sign,10,angle)),1);
+ assert.equal(axis(roll(-20*sign,10,angle)),-1);
  assert.equal(axis(roll(3,22,angle)),0);
 }
 assert.equal(axis(roll(0,20,0)),1);

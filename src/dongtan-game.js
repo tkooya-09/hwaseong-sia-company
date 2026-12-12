@@ -4,7 +4,7 @@ import {finish,carLight} from './surface-light.js';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
 import {gradeScene,levelIndex,elevation,slope} from './road-levels.js';
-import {tiltControl} from './tilt.js';
+import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
 import {cityTraffic} from './city-traffic.js?v=pass1';
@@ -756,7 +756,7 @@ async function start(){
  if(byeongjeom){
   document.title='SIA 드라이브 · 병점구';
   $('road-name').textContent='병점구';$('msg').textContent='병점구 도로와 건물을 준비하고 있어요…';
-  $('district-link').href='./dongtan.html';$('district-link').textContent='동탄으로';
+  $('district-link').href='./dongtan.html?travel=1';$('district-link').textContent='동탄으로';
   for(const el of document.querySelectorAll('button'))el.textContent=el.textContent.replace(/동탄역|동탄구청/,'병점역');
  }
  const region=byeongjeom?await (await fetch('./data/byeongjeom-map.json')).json():null;
@@ -1255,7 +1255,7 @@ async function start(){
  addEventListener('blur',()=>stopBlock());
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
- const race=racing?(await import('./race-ui.js?v=tune1')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
+ const race=racing?(await import('./race-ui.js?v=wheel2')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
  if(race?.weather==='night')$('night').click();
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
