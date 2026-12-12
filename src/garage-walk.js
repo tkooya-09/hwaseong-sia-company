@@ -11,7 +11,7 @@ export function rampPose(t,floors){
  const slope=(road(z+1)-road(z-1))/2;
  return {x:0,z,y,pitch:-Math.atan(slope),level:floors===2&&z>43?'B1':'B'+floors};
 }
-function label(scene,text,x,y,z,color){
+export function label(scene,text,x,y,z,color){
  const c=document.createElement('canvas');c.width=512;c.height=144;
  const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,512,144);
  g.fillStyle='#fff';g.font='bold 82px system-ui';g.textAlign='center';g.fillText(text,256,101,490);
@@ -43,7 +43,7 @@ export function buildLevels(scene,box,floors){
   label(scene,'B'+level+'  ↓',-4,h+3.1,z+1.08,level===1?'#086c62':'#2151a2');
  }
  box(0x586575,0,floors*4-.13,16+floors*30+6,12,.24,12);
- for(let i=-2;i<=2;i++)label(scene,'B'+floors+'   P',i*4.1,2,-20.82,color);
+ for(const i of [-2,2])label(scene,'B'+floors+'   P',i*4.1,2,-20.82,color);
 }
 export function walker(actor,canvas,camera){
  const left=actor.getObjectByName('Left_hip'),right=actor.getObjectByName('Right_hip');
@@ -84,5 +84,5 @@ export function walker(actor,canvas,camera){
   camera.position.lerpVectors(new T.Vector3(4.1,13,3),new T.Vector3(v.x-2.5,v.y+2.65,v.z+4.2),k);
   camera.lookAt(v.x,v.y+.58,v.z);
  }
- return {step,dispose:()=>canvas.removeEventListener('pointerdown',tap)};
+ return {step,shadow,dispose:()=>canvas.removeEventListener('pointerdown',tap)};
 }

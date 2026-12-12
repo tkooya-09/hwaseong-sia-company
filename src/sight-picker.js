@@ -1,10 +1,10 @@
-import {parkingPicker} from './parking.js?v=park3';
-import {lots} from './parking-data.js?v=park3';
+import {parkingPicker} from './parking.js?v=trip4';
+import {lots} from './parking-data.js?v=trip4';
 import {civic} from './civic-places.js';
 import {westernDistricts} from './western-drive.js';
 import {PLACES} from './twin-data.js';
 import {nearStart} from './office-start.js';
-import {openView} from './sight-view.js?v=nature3';
+import {openView} from './sight-view.js?v=trip4';
 import {sights,visit,visited} from './sights.js?v=walk3';
 
 export function sightPicker({driver,select,destinations,district}){
@@ -43,7 +43,7 @@ export function sightPicker({driver,select,destinations,district}){
   area.append(new Option(name,i));
  }
  area.onchange=()=>{const place=areas.get(+area.value);area.value='';launch(place);};
- const parking=parkingPicker(driver,launch,s=>openView(s,launch,true));
+ const parking=parkingPicker(driver,launch,(s,returned)=>openView(s,launch,true,false,returned));
  dialog.querySelector('#parking-open').onclick=parking.open;
  for(const lot of lots){
   const i=destinations.length;areas.set(i,lot);destinations.push([lot.name,lot.point]);
@@ -105,7 +105,8 @@ export function sightPicker({driver,select,destinations,district}){
  if(preset)queueMicrotask(()=>launch(preset));
  const hud=document.createElement('button');hud.id='sight-hud';hud.hidden=true;document.body.append(hud);
  let arrived=null;
- hud.onclick=()=>{if(driver.loadingTrip||driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived?.parking)parking.arrival(arrived,show);else if(arrived)openView(arrived,launch,true);else open.click();};
+ hud.onclick=()=>{if(driver.loadingTrip||driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived?.parking)parking.arrival(arrived,show,leaveGarage);else if(arrived)openView(arrived,launch,true);else open.click();};
+ function leaveGarage(){arrived=null;hud.hidden=true;}
  function show(text){hud.textContent=text;hud.hidden=false;}
  return {local,wide,parkingAt:i=>areas.get(i)?.parking?areas.get(i):null,loading(){show('광역 도로 준비 중 · 취소');},failed(){show("연결된 길이 없습니다 · 다시 선택");},progress(i,m){
   const s=local.get(i)||areas.get(i);
@@ -114,7 +115,7 @@ export function sightPicker({driver,select,destinations,district}){
 
   const s=local.get(i)||areas.get(i);if(!s)return;
   driver.lakeLook=s.id==='lake';driver.beachLook=s.id==='jebu';arrived=s;
-  if(s.parking){parking.arrival(s,show);return;}
+  if(s.parking){parking.arrival(s,show,leaveGarage);return;}
   show(s.name+' 도착'+(local.has(i)&&visit(s)?' ✓':'')+' · 내려서 걷기 ›');
   openView(s,launch,false,true);
  }};

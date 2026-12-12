@@ -59,7 +59,7 @@ export function walkingUI(canvas,selector,notify){
  function start(id){
   stop();current=walker(id);document.body.classList.add('walking');
   $('turnWalk').textContent=id==='lake'?'카페 보기':'뒤돌기';
-  $('returnWalk').textContent=arrival?'차에 타기':'3D 전경';
+  $('returnWalk').textContent=new URLSearchParams(location.search).has('garage')?'주차장 복귀':arrival?'차에 타기':'3D 전경';
   $('walkTitle').textContent=selector.selectedOptions[0].textContent;
   notify();
  }

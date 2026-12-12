@@ -1,4 +1,5 @@
-import {buildLevels,rampPose,walker} from './garage-walk.js';
+import {tripWorld,ticket} from './parking-trip.js';
+import {buildLevels,rampPose,walker} from './garage-walk.js?v=trip4';
 import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 const clamp=t=>Math.min(1,Math.max(0,t));
@@ -69,7 +70,7 @@ export function parkScene(host,lot,done,floor=2){
  }
  if(indoor){
   for(const side of [-1,1])box(0x687584,side*12,4.95,0,5,.3,48);
-  box(0xabb6bc,0,2,-21,25,5,.3);
+  for(const x of [-8,8])box(0xabb6bc,x,2,-21,8,5,.3);
   for(const x of [-10,10])box(0xa93a35,x,4.15,0,.12,.13,43);
  }
  for(let z=-17;z<16;z+=6){
@@ -98,6 +99,7 @@ export function parkScene(host,lot,done,floor=2){
   root.traverse(o=>{if(o.geometry)resources.add(o.geometry);if(o.material){resources.add(o.material);if(o.material.map)resources.add(o.material.map);}});
   resources.forEach(r=>r.dispose());
  }
+ let trip,last,parkedAt,fast=false;
  let dead=false,frame,start,ended=false,actor,walking;
  new GLTFLoader().load('./assets/sportscar/sportscar.glb',({scene:body})=>{
   if(dead){dispose(body);return;}
@@ -106,9 +108,22 @@ export function parkScene(host,lot,done,floor=2){
  const status=host.querySelector('output');
  function draw(now){
   start??=now;
+  if(fast&&actor&&!walking){
+   start=now-(approach+13.4)*1000;
+   fast=false;
+  }
   const t=(now-start)/1000-approach,p=pose(t),w=host.clientWidth,h=host.clientHeight;
   if(!w||!h){frame=requestAnimationFrame(draw);return;}
-  arm.rotation.z=smooth(t/1.7)*1.48;
+  const dt=Math.min(.12,(now-(last??now))/1000);last=now;
+  if(trip?.active){
+   if(trip.paused){frame=requestAnimationFrame(draw);return;}
+   camera.aspect=w/h;camera.fov=w<h?62:50;camera.updateProjectionMatrix();
+   walking.shadow.visible=false;
+   trip.animate(dt);
+   if(!dead){renderer.render(scene,camera);frame=requestAnimationFrame(draw);}
+   return;
+  }
+  arm.rotation.z=ended?0:smooth(t/1.7)*1.48;
   const ramp=t<0?rampPose(t+approach,floors):null;
   car.position.set(p.x,ramp?.y||0,ramp?.z??p.z);car.rotation.set(ramp?.pitch||0,p.yaw,0,'YXZ');
   const overhead=smooth((t-3)/3);
@@ -128,10 +143,21 @@ export function parkScene(host,lot,done,floor=2){
   status.textContent=p.gear==='D'?'D  ·  주차장 진입':p.gear==='R'?'R  ·  자동 후진 주차':'P  ·  주차 완료';
   if(floors)status.textContent=ramp?ramp.level+' · 진입 경사로':'B'+floors+' · '+status.textContent;
   if(walking)status.textContent=elapsed<1.35?'코리요 하차 중':'코리요 · 걷기';
-  if(elapsed>=4.3&&!ended){ended=true;done(Boolean(walking));}
+  if(elapsed>=4.3&&!ended){
+   ended=true;parkedAt=Date.now();
+   if(walking){
+    const seat=car.localToWorld(new T.Vector3(-.4,.95,-.1));
+    trip=tripWorld({scene,box,actor,car,camera,arm,floors,pose,status,seat});
+    arm.rotation.z=0;
+   }
+   done(trip,()=>ticket((Date.now()-parkedAt)/1000));
+  }
+
   if(!dead)frame=requestAnimationFrame(draw);
  }
  function resize(){renderer.setSize(host.clientWidth,host.clientHeight,false);}
  const observer=new ResizeObserver(resize);observer.observe(host);resize();frame=requestAnimationFrame(draw);
- return ()=>{dead=true;walking?.dispose();observer.disconnect();cancelAnimationFrame(frame);dispose(scene);renderer.dispose();renderer.forceContextLoss();};
+ const stop=()=>{dead=true;walking?.dispose();observer.disconnect();cancelAnimationFrame(frame);dispose(scene);renderer.dispose();renderer.forceContextLoss();};
+ stop.fast=()=>{if(!walking)fast=true;};
+ return stop;
 }

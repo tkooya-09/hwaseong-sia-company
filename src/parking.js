@@ -92,7 +92,7 @@ export function parkingPicker(driver,launch,walk){
  function open(){
   origin.value='';search.value='';refresh();panel.showModal();document.addEventListener('visibilitychange',resume);live();timer=setInterval(()=>{if(!document.hidden)live();},60000);
  }
- function arrival(s,show){
+ function arrival(s,show,leave=()=>{}){
   const near=sights.map(place=>({place,m:distanceMetres(place.point,s.point)})).sort((a,b)=>a.m-b.m)[0];
   const gap=distanceMetres(driver.point,s.point);
   if(document.getElementById('lot-arrival'))return;
@@ -109,16 +109,57 @@ export function parkingPicker(driver,launch,walk){
   const view=document.createElement('div');view.className='garage';
   view.innerHTML='<output>자동주차 준비 중</output><small>게임용 구획 · 실제 빈자리와 다름</small>';
   box.prepend(view);
-  const text=box.querySelector('p'),original=text.textContent,exit=box.querySelector('button:last-of-type');
-  const skip=document.createElement('button');skip.textContent='건너뛰기';view.append(skip);
+  const text=box.querySelector('p'),original=text.textContent;
+  const skip=document.createElement('button');skip.textContent='주차 생략';skip.hidden=true;view.append(skip);
   const finish=()=>{box.classList.add('parked');skip.hidden=true;};
-  skip.onclick=()=>{text.textContent=original;finish();view.hidden=true;stop?.();stop=null;};
+  skip.onclick=()=>{if(stop?.fast){stop.fast();skip.hidden=true;return;}text.textContent=original;finish();view.hidden=true;stop?.();stop=null;};
   let stop;
+  function ready(trip,bill){
+   finish();show('Ⓟ '+s.name+' · 주차 완료');
+   if(!trip){text.textContent='주차 완료 · '+s.address;return;}
+   const buttons=()=>box.querySelectorAll(':scope > button').forEach(b=>b.remove());
+   const button=(title,fn)=>{
+    const b=document.createElement('button');b.textContent=title;b.onclick=fn;box.append(b);
+   };
+   const busy=message=>{buttons();text.textContent=message;box.scrollTop=0;};
+   function menu(){
+    busy('바닥을 눌러 이동 · '+near.place.name+'까지 직선 '+format(near.m)+' · 게임용 축소 산책로');
+    if(/지하/.test(s.name)){
+     button('엘리베이터로 올라가기',()=>go(false));
+     button('계단으로 올라가기',()=>go(true));
+    }else button(near.place.name+'까지 걷기',()=>go(false));
+    button('주차 정산 · 출차',pay);
+   }
+   function go(stairs){
+    busy(near.place.name+'까지 자동으로 걸어갑니다.');
+    trip.go(stairs,near.place.name,()=>{
+     if(!box.open)return;
+     walk(near.place,()=>{
+      if(!box.open)return;
+      busy('주차한 곳으로 돌아갑니다.');
+      trip.back(menu);
+     });
+    });
+   }
+   function pay(){
+    const {minutes,fee}=bill();
+    busy('게임 '+minutes+'분 · '+fee.toLocaleString('ko-KR')+'원 · 실제 결제 없음');
+    const rule=document.createElement('small');
+    rule.textContent='1초 = 게임 1분 · 처음 10분 무료 · 이후 10분당 100원';
+    text.append(document.createElement('br'),rule);
+    button('가상 정산 후 출차',()=>{
+     busy('가상 정산 완료 · 차에 탑승 후 출차합니다.');
+     trip.exit(()=>{leave();box.close();notice('출차 완료 · 주행을 계속하세요.');});
+    });
+    button('돌아가기',menu);
+   }
+   menu();
+  }
   box.onclose=()=>{stop?.();box.remove();};document.body.append(box);box.showModal();
   if(!window.WebGL2RenderingContext){skip.click();return;}
   const check=snapshot&&Date.now()-snapshot.checked<60000?Promise.resolve():live();
   view.querySelector('output').textContent='빈자리 확인 중';
-  Promise.all([import('./auto-park.js?v=park3'),check]).then(([{parkScene}])=>{
+  Promise.all([import('./auto-park.js?v=trip4'),check]).then(([{parkScene}])=>{
    if(!box.open||view.hidden)return;
    const next=visited.size<4&&alternative(s,snapshot,visited);
    if(next){
@@ -128,10 +169,7 @@ export function parkingPicker(driver,launch,walk){
    if(snapshot&&Date.now()-snapshot.checked<120000&&snapshot.available[s.portalId]?.[0]===0)
     view.querySelector('small').textContent='실제 만차 · 게임에서만 주차';
    if(!box.open||view.hidden)return;
-   text.textContent='인근 도로에서 게임용 주차장으로 이동했어요.';stop=parkScene(view,s,canWalk=>{
-    finish();text.textContent=canWalk?'주차 완료 · 바닥을 누르면 코리요가 걸어가요.':'주차 완료 · '+s.address;
-    show('Ⓟ '+s.name+' · 주차 완료');exit.textContent='다시 운전하기';
-   },tripFloor);
+   text.textContent='인근 도로에서 게임용 주차장으로 이동했어요.';stop=parkScene(view,s,ready,tripFloor);skip.hidden=false;
   }).catch(()=>skip.click());
  }
  return {open,arrival};
