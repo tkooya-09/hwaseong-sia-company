@@ -1,3 +1,4 @@
+import {details} from './sculta-detail.js';
 import * as T from './game/three.module.js';
 // Shared, tileable fine grain, mottling and broad colour variation in RGB.
 let sample;
@@ -78,6 +79,13 @@ export function softSpot(){
  return new T.CanvasTexture(c);
 }
 export function carLight(car){
+ const kit=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.35,metalness:.35}),details.sport.length);
+ kit.name='Sculta sport trim';
+ details.sport.forEach(([c,x,y,z,w,h,d],i)=>{
+  kit.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
+  kit.setColorAt(i,new T.Color(c));
+ });
+ car.add(kit);
  const map=softSpot(),pool=new T.Group();
  const plane=new T.PlaneGeometry();
  function patch(parent,x,y,z,w,d,color,opacity,blend=T.NormalBlending){
