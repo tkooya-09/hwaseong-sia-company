@@ -31,9 +31,9 @@ for(const [k,name] of types.entries()){
   assert.ok(json.meshes.some(m=>m.primitives[0].attributes.TEXCOORD_0!==undefined))
  }
 }
-assert.equal(count,48)
+assert.equal(count,60)
 for(const k of [20,22,23,24,25,26,32,33,34,35]){
  const car=await model({k,n:83,hd:false})
  assert.equal(car.children.filter(o=>o.name.startsWith('axle')).length,4)
 }
-console.log('48 model families, both quality levels, UVs, GLB, STL, 10 drive vehicles passed')
+console.log('60 model families, both quality levels, UVs, GLB, STL, 10 drive vehicles passed')

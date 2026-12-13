@@ -2,9 +2,9 @@ import * as T from './game/three.module.js'
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js'
 import {types,read,design} from '../sculta/models.js?v=hd2'
 import {buildCar,roadCar} from '../sculta/coupe.js?v=live2'
-import {sculpted,sculpt} from '../sculta/sculpt.js?v=tree3'
+import {sculpted,sculpt} from '../sculta/sculpt.js?v=bloom1'
 import {glb} from '../sculta/car-files.js'
-import {textured} from '../sculta/photo.js?v=tree3'
+import {textured} from '../sculta/photo.js?v=bloom1'
 import {init} from '../sculta/engine.js'
 
 // Only model parameters cross between pages. Source text and remote asset URLs are never executed.
@@ -35,7 +35,7 @@ export async function useStudio(car,params){
  const back=()=>{const u=new URL('./sculta/',location.href);u.searchParams.set('q',query);if(!hd)u.searchParams.set('quality','lite');location.assign(u)}
  try{
   const opt={...read(query),hd},driving=roadCar(opt.k),obj=await model(opt)
-  obj.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;if(m.material.map&&sculpted(opt.k)){m.material.bumpMap=m.material.map;m.material.bumpScale=opt.k<10?.018:.004}}})
+  obj.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;if(m.material.map&&sculpted(opt.k)){m.material.bumpMap=m.material.map;m.material.bumpScale=opt.k<10?.018:opt.k>=78?.0004:.004}}})
   const caption=types[opt.k]+' '+opt.n+'번'
   const bounds=new T.Box3().setFromObject(obj),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3())
   obj.position.set(-center.x,-bounds.min.y,-center.z)

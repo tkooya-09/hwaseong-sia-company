@@ -1,9 +1,10 @@
 import * as T from '../src/game/three.module.js'
 import {paints} from './models.js?v=hd2'
-export const sculpted=k=>k<10||k>=40&&k<78
+export const sculpted=k=>k<10||k>=40&&k<90
 // Merge parts of the same surface in local coordinates for the viewer, exports and drive.
 export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  if(k>=65&&k<78)return tree(k,n,paints[color],hd)
+ if(k>=78&&k<90)return botanical(k,n,paints[color],hd)
  const bins=new Map(),root=new T.Group(),steps=hd?18:10
  const paint=paints[color],a=(n-1)%10,b=Math.floor((n-1)/10),sides=[-1,1]
  let seed=n*311+k
@@ -538,6 +539,299 @@ function tree(k,n,paint,hd){
   const mesh=new T.Mesh(geo,mat)
   mesh.name=mat.name='#'+c
   root.add(mesh)
+ }
+ return root
+}
+
+// Herbaceous plants. All coordinates are relative to stem height until final assembly.
+function botanical(k,n,paint,hd){
+ const root=new T.Group(),bins=new Map()
+ const pi=Math.PI,tau=2*pi,golden=pi*(3-Math.sqrt(5))
+ const a=(n-1)%10,b=Math.floor((n-1)/10)
+ const height=[1.48,1.57,.405,.585,.213,.84,.78,.54,.237,.558,.95,.465][k-78]*(.83+.037*a)
+ let seed=10301*k+919*n
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const V=(...args)=>new T.Vector3(...args),Y=V(0,1,0),O=V()
+ const add=(p,v,l)=>p.clone().addScaledVector(v,l)
+ const polar=(p,t,r,h=0)=>V(p.x+r*Math.cos(t),p.y+h,p.z+r*Math.sin(t))
+ const axis=(t,h)=>V(Math.cos(t),h,Math.sin(t)).normalize()
+ const green=['245431','427835','639641','8cab52'],stem='315c32',rib='9cbc72'
+ const main=paint||['436f51','ffba08','f94453','ce1639','ffd217','e44c84','839bed','fb86a7','fffdf2','8555c5','215f4a','548531'][k-78]
+ const tint=(c,m,l=0)=>new T.Color('#'+c).multiplyScalar(m).lerp(new T.Color(0xfff5e7),l).getHexString()
+ const palette=[tint(main,.49),tint(main,.77),main,tint(main,1,.19),tint(main,1,.44)]
+ function batch(c){
+  if(!bins.has(c))bins.set(c,{v:[],i:[]})
+  return bins.get(c)
+ }
+ // Indexed grids with a controllable outline and midrib.
+ function grid(c,rows,cols,point,skip){
+  const {v,i}=batch(c),start=v.length/3
+  for(let j=0;j<=rows;j++)for(let l=0;l<=cols;l++){
+   const p=point(j/rows,l/cols)
+   v.push(p.x,p.y,p.z)
+   if(j===rows||l===cols||skip?.(j,l))continue
+   const q=start+j*(cols+1)+l,r=q+cols+1
+   i.push(q,r,q+1,q+1,r,r+1)
+  }
+ }
+ function frame(normal){
+  const x=V(0,0,1).cross(normal)
+  if(x.lengthSq()<.001)x.set(1,0,0).cross(normal)
+  x.normalize()
+  const z=normal.clone().cross(x)
+  return t=>x.clone().multiplyScalar(Math.cos(t)).addScaledVector(z,Math.sin(t))
+ }
+ function stalk(c,A,B,r,s=r,steps=hd?8:5){
+  const delta=B.clone().sub(A)
+  if(delta.lengthSq()<1e-12)return
+  const circle=frame(delta.clone().normalize())
+  grid(c,1,steps,(u,v)=>add(add(A,delta,u),circle(tau*v),r+(s-r)*u))
+ }
+ function arc(c,r,s,steps,point){
+  let p=point(0)
+  for(let j=1;j<=steps;j++){
+   const q=point(j/steps)
+   stalk(c,p,q,(r+(s-r)*(j-1)/steps)*1.04,r+(s-r)*j/steps)
+   p=q
+  }
+ }
+ function bead(c,p,w,h=w,d=w,res=hd?8:5){
+  grid(c,Math.max(4,Math.floor(res*.66)),res,(u,v)=>{
+   const t=pi*(u-.5),f=Math.cos(t)
+   return V(p.x+w*f*Math.cos(tau*v),p.y+h*Math.sin(t),p.z+d*f*Math.sin(tau*v))
+  })
+ }
+ function leaf(p,t,L,W,lift,bend,c,style='plain'){
+  const dir=axis(t,0),side=axis(t+pi/2,0)
+  const center=u=>add(add(p,dir,u*L),Y,u*lift+Math.sin(pi*u)*bend)
+  const detailed=style==='split',lobed=style==='tooth'
+  const rows=detailed?(hd?36:24):lobed?24:hd?10:6,cols=detailed?12:hd?6:4
+  function point(u,v){
+   const f=2*v-1
+   let w=W*Math.pow(Math.sin(u*pi),style==='heart'||detailed?.55:.82)*(1.24-.52*u)
+   if(lobed)w*=.41+.64*((Math.round(u*24)%4)/3)
+   if(style==='serrated')w*=1-.12*(Math.round(u*rows)%2)
+   const p=center(u)
+   p.addScaledVector(side,w*f)
+   p.y+=w*(.17*Math.abs(f)-.27*f*f+.057*Math.sin(10*u+f*2))
+   if(detailed||style==='heart')p.addScaledVector(dir,-W*.72*Math.abs(f)*(1-u)**3*Math.sin(Math.min(1,u*4)*pi/2))
+   if(lobed)p.addScaledVector(dir,-w*.32*Math.abs(f))
+   return p
+  }
+  grid(c,rows,cols,point,detailed?(j,l)=>{
+   const f=Math.abs(l-5.5),u=j/rows,phase=(j+Math.round(f*.61)+(l<6?1:0))%(rows/6)
+   return u>.13&&u<.93&&((f>=2.5&&phase===0)||(hd&&f===1.5&&phase===3&&u<.7))
+  }:null)
+  if(hd&&W>.025||detailed){
+   arc(rib,W*.026,.00045,7,center)
+   if(W>.048)for(let j=1;j<=5;j++)for(const d of [-1,1]){
+    const u=.11+j*.117
+    stalk(rib,center(u),point(u+.093,.5+d*(detailed?.12:.38)),W*.008,.00035,4)
+   }
+  }
+  return center(1)
+ }
+ // The corolla is built around a local axis so individual flowers can nod in different directions.
+ function flower(p,normal){
+  const circle=frame(normal)
+  function petal(c,t,base,L,W,h,curl,style='round',small=false){
+   const dir=circle(t),side=circle(t+pi/2)
+   const rows=small?4:hd?11:6,cols=small?4:hd?8:4
+   grid(c,rows,cols,(u,v)=>{
+    const f=2*v-1
+    const shape=style==='point'?.86:style==='rose'?.37:.57
+    const w=W*(.015+Math.sin(pi*u)**shape)*(.65+.64*u)
+    const edge=style==='cosmos'?Math.cos(6*pi*v)*L*.045*u**5:0
+    const spread=.88+b*.024
+    const len=base+L*u*spread+edge+(style==='rose'?.28*W*Math.sin(pi*u)-W*.21*f*f:0)
+    const rise=h*u+curl*u*u+W*(.22*f*f+.035*Math.sin(4*pi*v)*u)
+    const q=add(add(p,dir,len),side,w*f)
+    if(style==='rose')q.addScaledVector(side,W*.45*(u-.3))
+    return q.addScaledVector(normal,rise)
+   })
+  }
+  function ring(count,c,base,L,W,h,curl,phase=0,style='round',small=false){
+   for(let j=0;j<count;j++){
+    const t=tau*j/count+phase
+    petal(Array.isArray(c)?c[j%c.length]:c,t,base,L*(.96+.08*random()),W,h+L*(random()-.5)*.095,curl,style,small)
+   }
+  }
+  function heart(radius,depth,col,count,pollen){
+   grid(col,hd?8:5,hd?26:14,(u,v)=>add(add(p,normal,depth*Math.sqrt(1-u*u)),circle(tau*v),radius*u))
+   const N=hd?count:Math.ceil(count*.35)
+   for(let j=0;j<N;j++){
+    const r=Math.sqrt((j+.35)/N)
+    const q=add(add(p,circle(golden*j),radius*r),normal,depth*Math.sqrt(1-r*r))
+    bead(pollen[j%pollen.length],q,radius*.89/Math.sqrt(N),radius*.89/Math.sqrt(N),radius*.89/Math.sqrt(N),5)
+   }
+  }
+  return {ring,heart,circle}
+ }
+ const facing=1.05+.28*(random()-.5)
+ if(k===78){
+  // Fluted cactus columns and radial clusters of spines.
+  const column=(p,H,r,angle)=>{
+   const grooves=10+b%4
+   const core=u=>polar(p,angle,r*.52*u*u,H*u)
+   const radius=u=>r*(.9+.1*Math.sin(pi*u))*Math.sqrt(Math.max(0,1-Math.max(0,(u-1)*H/r+1)**2))
+   grid(main,hd?36:18,grooves*(hd?6:4),(u,v)=>polar(core(u),tau*v,radius(u)*(.91+.09*Math.cos(tau*v*grooves))))
+   for(let j=0;j<grooves;j++)for(let l=1;l<=(hd?12:7);l++){
+    const u=(l+(j%2)*.37)/(hd?14:9),t=tau*j/grooves
+    const q=polar(core(u),t,radius(u))
+    bead('ebd5a7',q,r*.043,r*.06,r*.043,5)
+    if(hd)for(const d of [-1,0,1])stalk('e4c496',q,polar(q,t+d*.56,r*.14,r*(.068+d*.092)),r*.014,.0001,4)
+   }
+   return core(1)
+  }
+  const tip=column(O,1,.124,2.61)
+  for(const d of [-1,1]){
+   const t=d<0?2.8:-.34,h=d<0?.31:.51
+   const p=polar(O,t,.281,h+.084)
+   // A single swept elbow keeps the ridges joined at the bend.
+   grid(main,hd?19:10,hd?60:30,(u,v)=>{
+    const f=pi*u/2,g=tau*v
+    const q=polar(O,t,.281*Math.sin(f),h+.084*u**3)
+    const slope=Math.atan2(.252*u*u,.281*pi*.5*Math.cos(f))
+    const r=(.091-.017*u)*(.93+.07*Math.cos(10*g))
+    return polar(polar(q,t+pi/2,r*Math.sin(g)),t,-r*Math.cos(g)*Math.sin(slope),r*Math.cos(g)*Math.cos(slope))
+   })
+   column(p,d<0?.39:.313,.079,t)
+  }
+  for(let j=0;j<3;j++){
+   const p=polar(tip,j*2.1,.053,-.016),f=flower(p,axis(j*2.1,1.3))
+   f.ring(11,['ff8362','dc355a'],0,.06,.021,.075,-.047)
+   f.ring(8,'ffe17d',0,.036,.013,.05,-.009,.29)
+  }
+ }else if(k===88){
+  for(let i=0;i<9;i++){
+   const t=golden*i+.28*b,H=.86-.067*i+random()*.056,L=.438+random()*.153
+   const path=u=>polar(O,t,(.12+.033*i)*u*u,H*u)
+   arc(stem,.021,.009,9,path)
+   leaf(path(1),t,L,L*.61,.15-.060*i,.139,palette[1+i%3],'split')
+  }
+ }else if(k===89){
+  for(let i=0;i<11;i++){
+   const t=i*golden+b*.14,L=.32+.092*i,H=1-.063*i
+   const path=u=>polar(O,t,L*u**1.55,H*u+.32*Math.sin(pi*u))
+   arc('65914a',.014,.002,hd?17:10,path)
+   const pairs=hd?18:12
+   for(let j=0;j<pairs;j++){
+    const u=.14+.84*j/pairs,w=(.25+.033*random())*Math.sin(pi*u)**.71
+    for(const d of [-1,1])leaf(path(u),t+d*1.19,w,w*.186,w*(.54-u*.75),.024,palette[1+(j+i)%3],hd?'serrated':'plain')
+   }
+  }
+  for(let l=0;l<2;l++){
+   const t=2+l*2.2,p=polar(O,t,.18,.72)
+   stalk('65914a',O,p,.018,.01)
+   arc(palette[2],.013,.005,23,u=>polar(p,t,.074*(1-u)*Math.sin(9*u),.074-.074*(1-u)*Math.cos(9*u)))
+  }
+ }else if(k===85){
+  for(let i=0;i<5;i++){
+   const t=golden*i+.17*b,p=polar(O,t,.37+random()*.42,.045+random()*.133),r=.35+.16*random()
+   stalk(stem,O,p,.011,.008)
+   grid(green[i%3],hd?9:5,hd?56:24,(u,v)=>polar(p,v*6.11,r*u,.093*u*u+.025*u*Math.sin(11*tau*v)))
+   if(hd)for(let j=0;j<15;j++)arc(rib,.003,.0007,7,u=>polar(p,j*.41,r*u,.093*u*u+.025*u*Math.sin(11*j*.41)))
+  }
+  const p=V(.09+.01*b,.821,-.04)
+  stalk('65914a',O,p,.018,.012)
+  const f=flower(p,axis(facing,3.6))
+  for(let j=0;j<4;j++)f.ring(12-j,[palette[2],palette[3],palette[4]],.017,.34-.059*j,.099-j*.009,.035+.054*j,.058,.39*j,'point')
+  f.heart(.074,.074,'ffd343',72,['ffb221','fff0a5'])
+ }else if(k===87){
+  for(let i=0;i<17;i++){
+   const t=i*golden+.21*b,h=.68+.32*random(),path=u=>polar(O,t,(.05+i*.022)*u**1.7,h*u)
+   arc('65914a',.007,.0035,7,path)
+   for(let j=1;j<=6;j++)for(const d of [-1,1])leaf(path(j*.082),t+d*1.26,.107,.014,.124,.031,'65914a')
+   const tiers=hd?9:6
+   for(let j=0;j<tiers;j++)for(let l=0;l<5;l++){
+    const dir=t+l*tau/5+j*golden,p=path(.74+.26*j/tiers),w=.029-.013*j/tiers
+    const q=polar(p,dir,w,.028)
+    stalk(palette[0],p,q,w*.39,w*.53,5)
+    bead(palette[1+(l+j)%3],q,w*.56,w*.78,w*.56,5)
+    if(hd)bead(palette[4],polar(q,dir,.008,.01),.006,.007,.006,5)
+   }
+  }
+ }else{
+  const count=k===84?3:k===83||k===86?5:k===82?3:1
+  for(let i=0;i<count;i++){
+   const dir=golden*i+.28*b
+   const h=(k===79?.86:k===80?.78:k===84?.747:.87)*(i?1-.076*i-.069*random():1)
+   const reach=i?.218+random()*.23:.035+random()*.069
+   const path=u=>polar(O,dir,reach*(.64*u+.36*u*u)+.034*Math.sin(u*pi),h*u)
+   const R=k===79?.016:k===84?.024:k===83?.005:.009
+   arc(stem,R,R*.58,hd?12:7,path)
+   const p=path(1)
+   const tilt=k===79?.33:k===80?4:k===81?1.28:k===82?1.53:1.15
+   const normal=axis(i?facing+.93*Math.sin(dir):facing,tilt+.23*random())
+   const {ring,heart,circle}=flower(p,normal)
+   if(k===82){
+    if(!i)for(let j=0;j<13;j++)leaf(O,j*golden,.419+.29*random(),.097,.17*random(),.093,green[j%3],'tooth')
+    for(let j=0;j<4;j++)ring(32-j*4,[palette[1+j%3],palette[2]],.01,.159-j*.027,.013,.037+j*.019,-.024,.13*j,'point',true)
+    heart(.042,.079,main,51,['ffdb26','ffe67b'])
+   }else if(k===80){
+    for(let j=0;j<5;j++)leaf(path(.015+.067*j),dir+golden*j,.327-.036*j,.074,.48+.075*random(),.114,green[1+j%2])
+    ring(3,[palette[1],palette[2]],.004,.132,.156,.28,-.043,0,'rose')
+    ring(3,[palette[2],palette[3]],.004,.086,.133,.299,-.036,pi/3,'rose')
+    heart(.036,.086,'eaae11',12,['382519'])
+   }else if(k===84){
+    for(let j=0;j<8;j++)leaf(path(.138+j*.065),dir+j*golden,.334,.14,.035,.115,green[j%3],'serrated')
+    const N=hd?94:47
+    for(let j=0;j<N;j++){
+     const t=j*golden,y=1-1.41*j/N,d=V(Math.cos(t)*Math.sqrt(1-y*y),y,Math.sin(t)*Math.sqrt(1-y*y))
+     const q=add(p,d,.206+.014*random()),w=hd?.054:.075
+     stalk(green[1],p,q,.004,.002,4)
+     const floret=flower(q,d)
+     floret.ring(4,[palette[1+j%4],palette[2+j%3]],0,w,w*.57,.018,.004,t,'round',true)
+     bead('fff6c4',add(q,d,.009),.007,.007,.007,5)
+    }
+   }else if(k===81){
+    for(let j=0;j<5;j++){
+     const t=j*golden,base=path(.145+j*.124),tip=polar(base,t,.174,.082)
+     stalk(stem,base,tip,.004,.0025)
+     leaf(tip,t,.125,.05,.029,.018,green[1],'serrated')
+     for(const d of [-1,1])for(let l=1;l<3;l++)leaf(base.clone().lerp(tip,l/3),t+d*1.04,.111,.042,.042,.026,green[1+l%2],'serrated')
+     const thorn=path(.106+j*.129)
+     stalk('795139',thorn,polar(thorn,t+.79,.024,-.018),.007,.0003)
+    }
+    ring(6,green[1],0,.112,.022,.03,-.057,0,'point')
+    for(let j=0;j<6;j++){
+     const r=1-j/6
+     ring(8-j,palette[Math.max(0,3-Math.floor(j*.66))],.006,.154*r,.088*r+.018,.24-.012*j,-.157+.029*j,j*.49,'rose')
+    }
+   }else{
+    for(let j=0;j<(k===79?8:5);j++){
+     const t=j*golden+dir,base=path(.11+j*.087)
+     if(k===83){
+      const tip=leaf(base,t,.177,.009,.12,.025,green[1])
+      for(let l=1;l<=4;l++)for(const d of [-1,1])leaf(base.clone().lerp(tip,.18*l),t+d,.074,.006,.06,.014,green[2])
+     }else if(k===79){
+      const tip=polar(base,t,.083,.045)
+      stalk(stem,base,tip,.006,.004)
+      leaf(tip,t,.224,.105,-.046,.084,green[j%3],'heart')
+     }else leaf(base,t,.15,.034,.044,.068,green[j%3])
+    }
+    if(k===79){
+     ring(14,green[1],.02,.171,.03,.03,-.074,0,'point')
+     ring(27,[palette[2],palette[3]],.082,.143,.025,.029,-.061,.075,'point')
+     ring(25,[palette[1],palette[2]],.079,.117,.024,.047,-.036,0,'point')
+     heart(.111,.041,'552511',hd?341:161,['492311','6a3716','90521b','a96819'])
+    }else if(k===83){
+     ring(8,[palette[2],palette[3]],.014,.132,.045,.012,.022,0,'cosmos')
+     heart(.026,.023,'efa50d',48,['ffcc30','ec8d00'])
+    }else{
+     ring(22,[main,palette[3]],.025,.123,.016,.019,-.026)
+     ring(18,[main,palette[4]],.023,.105,.017,.036,-.026,.19)
+     heart(.041,.031,'ffb316',74,['ffdc36','df8916'])
+    }
+   }
+  }
+ }
+ for(const [c,{v,i}] of bins){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(i);g.computeVertexNormals()
+  g.scale(height,height,height)
+  const m=new T.MeshStandardMaterial({color:'#'+c,side:T.DoubleSide,roughness:.77})
+  const mesh=new T.Mesh(g,m);mesh.name=m.name='#'+c;root.add(mesh)
  }
  return root
 }
