@@ -1,3 +1,5 @@
+import {finishModel,renderCPU} from './depth.js?v=relief1'
+const studioModel=opt=>finishModel(vehicle(opt.k)?buildCar(opt):sculpt(opt),opt)
 import {sculpted,sculpt,catalog,limit,buildCar,vehicle,roadCar,glb,stl,textured,types,paints,read,design} from './live.js'
 import {current} from './revision.js'
 import {browser,recipe} from './browse.js?v=sync1'
@@ -29,8 +31,32 @@ $('quality').onclick=()=>{hd=!hd;quality();make()}
 import {gestures} from './gestures.js?v=2'
 const pose=gestures($('gestures'),()=>{if(renderer)renderer.shadowMap.needsUpdate=true;draw()})
 let portrait=false
+let soft,queued=false
 function draw(){
- if(!renderer)return
+ if(!renderer){
+  if(!active||queued)return
+  queued=true
+  requestAnimationFrame(()=>{
+   queued=false
+   if(!soft){
+    soft=document.createElement('canvas')
+    soft.style.cssText='width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 6px #152c4526)'
+    stage.prepend(soft)
+    let begin
+    soft.onpointerdown=e=>{soft.setPointerCapture(e.pointerId);begin=[e.clientX,e.clientY,yaw,pitch]}
+    soft.onpointermove=e=>{if(begin&&soft.hasPointerCapture(e.pointerId)){
+      yaw=begin[2]-(e.clientX-begin[0])*.012
+      pitch=Math.max(-1.48,Math.min(1.48,begin[3]+(e.clientY-begin[1])*.009));draw()
+    }}
+    soft.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))}
+   }
+   const sz=spin?384:Math.min(900,Math.max(448,Math.round(stage.clientHeight*1.35)))
+   soft.width=soft.height=sz
+   const data=renderCPU(group,yaw,pitch,zoom,sz)
+   soft.getContext('2d').putImageData(new ImageData(data,sz,sz),0,0)
+  })
+  return
+ }
  cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((active?.car?Math.max(roadCar(active.k)?2.4:active.k===37?4.44:3.67,3.48/cam.aspect):(active?.tree?Math.max(3.68,active.tall*(stage.clientHeight<450?5.52:4.75)):active?.shape?(stage.clientHeight<450?Math.max(3.78,active.tall*5.84):3.82):stage.clientHeight<440?4.58:3.9)/Math.min(1,cam.aspect))/zoom)
  if(portrait&&active?.face){
   cam.position.setLength(active.face.radius*5.55/zoom/Math.min(1,cam.aspect)).add(active.face.target)
@@ -111,16 +137,17 @@ function display(obj,opt,bytes,code,s){
  const herb=k>=78&&k<90
  fill.intensity=car?.54:herb?1.42:1.98;sun.intensity=car?1.62:herb?1.7:2.15
  const animal=k>=40&&k<65
- $('options').hidden=!car&&!animal&&k<120
+ $('options').hidden=false
  $('colors').hidden=!car&&k<320
- faceButton.hidden=!animal&&k<320
+ faceButton.hidden=!renderer||!obj.userData.face||(!animal&&k<320)
  if(animal){fill.intensity=1.42;sun.intensity=1.73}
  for(const el of $('colors').children)el.setAttribute('aria-pressed',opt.color===el.title)
  $('title').textContent=[name,opt.f?opt.f+'층':'',opt.color,opt.solar&&k<10?'태양광':'',opt.balcony&&k<10?'발코니':''].filter(Boolean).join(' ')
  const cm=(herb||animal)&&size.y<1||k>=120&&Math.max(size.x,size.y,size.z)<1
  const dim=x=>cm?Math.round(x*100):x.toFixed(1)
  $('meta').textContent='폭 '+dim(size.x)+' × 깊이 '+dim(size.z)+' × 높이 '+dim(size.y)+(cm?' cm':' m')
- if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=40&&k<90))$('meta').textContent+=' · 사진 재질 1K'
+ if(!renderer)$('meta').textContent+=' · 기본 렌더링'
+ else if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=40&&k<90))$('meta').textContent+=' · 사진 재질 1K'
  const changed=active?.k!==k
  const fp=obj.userData.face
  const face=fp?{target:new T.Vector3(...fp).add(obj.position).multiplyScalar(2/size.length()),radius:2*fp[3]/size.length()}:null
@@ -159,28 +186,21 @@ async function make(record=true){
  try{
  const opt={...read(s),hd}
  if(vehicle(opt.k)){
-  const obj=buildCar(opt)
+  const obj=studioModel(opt)
   display(obj,opt,glb(obj),null,s)
-  if(!renderer){
-   document.querySelector('.controls').hidden=true
-   $('views').hidden=true
-   stage.style.background='center / 1000% 3200% url(./catalog.webp?v=town1)'
-   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*100/31+'%'
-   $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
-  }
   updateBrowse(opt,record);status.textContent='';lock(false);return
  }
  const native=sculpted(opt.k)
  const code=native?null:design(opt)
  if(renderer){
-  display(native?sculpt(opt):preview(opt),opt,null,code,s)
+  display(native?studioModel(opt):preview(opt),opt,null,code,s)
   status.textContent=''
   $('meta').textContent+=' · 미리보기'
   $('src').disabled=$('link').disabled=false
  }
  const build=native?null:await get()
  if(id!==token)return
- let bytes=native?glb(renderer?active.shape:sculpt(opt)):await build(code,'glb')
+ let bytes=native?glb(renderer?active.shape:studioModel(opt)):await build(code,'glb')
  if(opt.hd&&opt.k<320)try{bytes=await textured(bytes,opt.k)}catch(e){if(id===token)$('feedback').textContent='사진을 불러오지 못해 기본 재질로 표시합니다.'}
  if(id!==token)return
  const face=renderer&&native?active.shape.userData.face:null
@@ -189,13 +209,6 @@ async function make(record=true){
  if(id!==token)return
  display(obj,opt,bytes,code,s)
  if(renderer&&opt.k>=320)pose(obj,animations)
- if(!renderer&&native){
-   document.querySelector('.controls').hidden=true
-   stage.style.background='center / 1000% 3200% url(./catalog.webp?v=town1)'
-   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*100/31+'%'
-   $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
-    if(opt.k>=320)stage.style.background='center / 1000% auto url(./people.webp)',stage.style.backgroundPosition=((opt.k-320)*100/9)+'% center'
- }else if(!renderer){const png=await build(code,'png');if(id!==token)return;const u=URL.createObjectURL(new Blob([png]));stage.style.background='center / contain no-repeat url('+u+')';document.querySelector('.controls').hidden=true}
  updateBrowse(opt,record);status.textContent='';lock(false)
  }catch(e){if(id===token){if(active?.bytes)lock(false);status.textContent=active?.s===s?'':active?'이전 모형을 표시하고 있어요.':'입력과 네트워크를 확인하세요.';$('feedback').textContent=e.message}}
 }
@@ -236,7 +249,7 @@ $('zip').onclick=async()=>{
  for(let n=1;n<=limit(k);n++){
  p.textContent=types[k]+' · '+n+' / '+limit(k)
  const opt={k,n,hd:detail}
- const raw=build?await build(design(opt),'glb'):glb(sculpted(k)?sculpt(opt):buildCar(opt))
+ const raw=build?await build(design(opt),'glb'):glb(studioModel(opt))
  const file=new ZipDeflate(types[k]+'-'+String(n).padStart(2,'0')+'.glb',{level:1})
  zip.add(file);file.push(detail&&k<320?await textured(raw,k):raw,true)
  if(n%3===0)await new Promise(r=>setTimeout(r,10))
@@ -249,3 +262,4 @@ quality()
 const initial=new URLSearchParams(location.search).get('q')?.slice(0,140)
 q.value=initial||q.value
 make(!!initial)
+
