@@ -32,12 +32,12 @@ for(const [k,name] of types.entries()){
   assert.ok(json.meshes.some(m=>m.primitives[0].attributes.TEXCOORD_0!==undefined))
  }
 }
-assert.equal(count,170)
+assert.equal(count,270)
 for(const k of Array.from({length:20},(_,i)=>20+i)){
  const car=await model({k,n:83,hd:false,haul:true})
  assert.equal(car.children.filter(o=>o.name.startsWith('axle')).length,4)
 }
-console.log('170 model families, both quality levels, UVs, GLB, STL, 20 drive vehicles passed')
+console.log('270 model families, both quality levels, UVs, GLB, STL, 20 drive vehicles passed')
 
 const fixtures=types.slice(120,220)
 assert.equal(new Set(fixtures).size,100)

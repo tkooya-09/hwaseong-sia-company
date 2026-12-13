@@ -1,3 +1,4 @@
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=town1'
 import {assignModels,drawModels} from './sculta-overlay.js?v=photo3';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
@@ -47,7 +48,7 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=sky6';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=live7';
+import {stationTraffic} from './station-traffic.js?v=town1';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=grade4';
 
 const $=id=>document.getElementById(id);
@@ -636,6 +637,7 @@ function city(scene,data,texture){
     const depth=stationBlock&&width>=9?2.4:1.6;
     const runs=bridge?[[pathStart,pathEnd]]:curbRuns(data.clear,a,nx,nz,side,width,depth,pathStart,pathEnd);
     for(const [pathStart,pathEnd] of runs){
+     if(siaEnabled&&!bridge&&!texture.levels?.hasSpan(a,b))sidewalkRun(scene,frame,side,width,depth,pathStart,pathEnd);
      if(stationBlock || style==='local'||width>=7){
       const corner=(t,w)=>frame(t,w,.28);
       const near=side*width/2,far=near+side*depth;
@@ -781,6 +783,7 @@ function city(scene,data,texture){
   o.rotation.x=-Math.PI/2;o.rotation.z=-Math.atan2(nx,nz);o.position.set(x+nx*2,.23,z+nz*2);
  },{map:texture.lampGlow,transparent:true,opacity:.31,depthWrite:false,emissive:0xffda9e,blending:T.AdditiveBlending});
  if(glow){glow.layers.set(1);glow.castShadow=false;glow.receiveShadow=false;}
+ if(siaEnabled)finishWalkways(scene,data,trees,lamps);
  // Cut the newly streamed surface before its first visible frame.
  if(texture.gradePatch)scene.traverse(texture.gradePatch);
 
@@ -1137,9 +1140,10 @@ async function start(){
  if(!byeongjeom||racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
  const raceModel=racing?car.clone(true):null;
  const animateCar=animateSportsCar(car),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
+ const cityLife=siaEnabled?streetLife():null
  let studioFrame
  if(!racing&&siaURL.searchParams.has('studio')){
-  import('./studio-drive.js?v=street100').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
+  import('./studio-drive.js?v=town1').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
  }
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;
@@ -1480,6 +1484,7 @@ async function start(){
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
   if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,clock-frameClock,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
+  cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
   const wet=climate?.(activeScene,night,overview,x,z,surface,t*.001);

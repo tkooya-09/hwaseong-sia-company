@@ -6,44 +6,86 @@ export function walkState(clock,rule,index){
  const progress=Math.min(1,Math.max(0,(phase-12.25-index*.72)/11.45));
  return {progress,walking:progress>0&&progress<1,cycle:Math.floor((clock+rule.offset+rule.axis*13)/26)};
 }
-export function crossingPeople(scene,sites){
- const max=24,body=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),max*16);
- const heads=new T.InstancedMesh(new T.SphereGeometry(.5,10,7),body.material,max*2);
- for(const m of [body,heads]){
-  m.name='횡단보도 보행자';m.frustumCulled=false;m.count=0;m.castShadow=true;scene.add(m);
+// Shared articulated pedestrians, +Z forward. Two batches regardless of crowd size.
+export function crowd(scene,max,name){
+ const mat=new T.MeshLambertMaterial()
+ const cloth=new T.InstancedMesh(new T.SphereGeometry(.5,10,8),mat,max*42)
+ const trim=new T.InstancedMesh(new T.BoxGeometry(),mat,max*10)
+ for(const m of [cloth,trim]){
+  m.name=name;m.count=0;m.frustumCulled=false;m.castShadow=true;scene.add(m)
  }
- const root=new T.Object3D(),piece=new T.Object3D(),mat=new T.Matrix4(),color=new T.Color();
- const jackets=[0xf0b340,0x2e7e98,0xc95050,0x417562,0xa385bb,0xe3e8e5];
- function part(c,x,y,z,w,h,d,rot=0,m=body){
-  piece.position.set(x,y,z);piece.scale.set(w,h,d);piece.rotation.x=rot;piece.updateMatrix();
-  m.setMatrixAt(m.count,mat.multiplyMatrices(root.matrix,piece.matrix));m.setColorAt(m.count++,color.setHex(c));
+ const root=new T.Object3D(),piece=new T.Object3D(),matrix=new T.Matrix4(),color=new T.Color()
+ const jackets=[0xeaae38,0x428da1,0xc55941,0x357c64,0x946aaa,0xf3e7cf,0x335989,0xcb7588]
+ function part(c,x,y,z,w,h,d,rot=0,m=cloth){
+  piece.position.set(x,y,z);piece.scale.set(w,h,d);piece.rotation.x=rot;piece.updateMatrix()
+  m.setMatrixAt(m.count,matrix.multiplyMatrices(root.matrix,piece.matrix));m.setColorAt(m.count++,color.setHex(c))
  }
- return (clock,point)=>{
-  body.count=heads.count=0;
-  if(!point)return;
-  const x=(point[0]-127.097)*88600,z=(37.2-point[1])*111195;
-  const nearby=sites.filter(p=>Math.hypot(p.x-x,p.z-z)<115&&!p.edge.level);
-  nearby.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
-  for(const p of nearby.slice(0,max/2))for(let i=0;i<2;i++){
-   const {progress,walking,cycle}=walkState(clock,p.rule,i);
-   const dir=(cycle+i)%2?-1:1,along=dir*(progress-.5)*(p.width+1.35),lane=i?.54:-.54;
-   const swing=walking?Math.sin(clock*7+i)*.54:0;
-   root.position.set(p.x-p.dz*along+p.dx*lane,.23+Math.abs(swing)*.06,p.z+p.dx*along+p.dz*lane);
-   root.rotation.y=Math.atan2(-p.dz*dir,p.dx*dir);
-   root.scale.setScalar(i?.93:1);root.updateMatrix();
-   const coat=jackets[(p.node+i)%jackets.length],skin=0xe7b28e;
-   part(coat,0,1.07,0,.42,.59,.27);
-   part(0x293546,0,1.09,-.18,.28,.39,.15);
-   part(skin,0,1.53,.02,.315,.37,.3,0,heads);
-   part(0x342b2a,0,1.63,-.014,.33,.23,.32,0,heads);
-   for(const side of [-1,1]){
-    const a=swing*side;
-    part(0x30435e,side*.115,.81-.34*Math.cos(a),-.34*Math.sin(a),.165,.7,.18,a);
-    part(0x202737,side*.115,.81-.71*Math.cos(a),.04-.71*Math.sin(a),.18,.14,.28,a);
-    part(coat,side*.275,1.29-.235*Math.cos(a),.235*Math.sin(a),.12,.5,.16,-a);
-    part(skin,side*.275,1.29-.52*Math.cos(a),.52*Math.sin(a),.105,.14,.13);
-   }
+ function person(x,y,z,yaw,seed,phase,effort,detail){
+  const coat=jackets[seed%8],hair=[0x332720,0x1e1c20,0x633f2b,0x514948][seed%4]
+  const skin=[0xe9b392,0xc48a64,0xffce9c][seed%3],pants=[0x243750,0x384149,0x645444][seed%3]
+  const height=.88+.031*(seed%6),bob=.026*Math.cos(phase*2)*effort,hip=.852-.041*effort-bob
+  root.position.set(x,y,z);root.rotation.y=yaw;root.scale.setScalar(height);root.updateMatrix()
+  const top=hip+.482
+  part(coat,0,hip+.255,0,.459,.69,.303)
+  part(pants,0,hip+.004,0,.38,.245,.268)
+  part(skin,0,top+.087,0,.143,.233,.139)
+  part(skin,0,top+.255,.023,.295,.369,.305)
+  part(hair,0,top+.354,-.013,.328,.23,.339)
+  part(hair,0,top+.247,-.091,.305,.278,.159)
+  if(seed%3===0){
+   part(coat,0,top+.428,0,.348,.134,.351)
+   part(coat,0,top+.399,.175,.303,.036,.19)
+  }else if(seed%3===1)part(hair,0,top+.241,-.188,.215,.333,.148,-.38)
+  if(seed%2){
+   part(0x263544,0,hip+.272,-.168,.327,.431,.168,.04,trim)
+   part(0x54687d,0,hip+.213,-.262,.247,.179,.065,.04,trim)
   }
-  for(const m of [body,heads])if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;}
- };
+  if(detail){
+   part(skin,0,top+.243,.174,.046,.062,.042)
+   part(0x90473f,0,top+.182,.163,.067,.014,.019)
+   part(0xfaf0dc,0,top+.009,0,.231,.093,.22)
+  }
+  for(const side of [-1,1]){
+   if(detail){
+    part(hair,side*.056,top+.269,.164,.029,.032,.023)
+    part(skin,side*.142,top+.234,.006,.047,.086,.064)
+    if(seed%2)part(0x33465a,side*.132,top-.099,.112,.044,.301,.045,0,trim)
+   }
+   // Solve two equal leg links from hip to the planted or swinging foot.
+   const stride=phase+(side===1?0:Math.PI)
+   const footZ=.28*Math.cos(stride)*effort,footY=.089+.128*Math.max(0,-Math.sin(stride))*effort
+   const reach=Math.hypot(hip-footY,footZ),bend=Math.sqrt(Math.max(0,.386**2-reach**2/4))
+   const kneeZ=footZ/2+bend*(hip-footY)/reach,kneeY=(hip+footY)/2+bend*footZ/reach
+   const X=side*.102
+   part(pants,X,(hip+kneeY)/2,kneeZ/2,.185,.509,.19,-Math.atan2(kneeZ,hip-kneeY))
+   part(pants,X,(kneeY+footY)/2,(kneeZ+footZ)/2,.142,.48,.148,-Math.atan2(footZ-kneeZ,kneeY-footY))
+   part(0x252931,X,footY-.019,footZ+.045,.164,.128,.286)
+   part(0xe4ded2,X,footY-.068,footZ+.049,.155,.041,.252,0,trim)
+   const angle=.441*Math.cos(stride)*effort,elbow=top-.288*Math.cos(angle),ez=-.288*Math.sin(angle)
+   const fore=angle-.349
+   part(coat,side*.233,(top+elbow)/2,ez*.5,.157,.381,.162,angle)
+   part(coat,side*.255,elbow-.126*Math.cos(fore),ez-.126*Math.sin(fore),.134,.338,.136,fore)
+   part(skin,side*.256,elbow-.291*Math.cos(fore),ez-.291*Math.sin(fore),.103,.148,.108,fore)
+  }
+ }
+ return {person,reset(){cloth.count=trim.count=0},finish(){
+  for(const m of [cloth,trim])if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
+ }}
+}
+export function crossingPeople(scene,sites){
+ const people=crowd(scene,24,'횡단보도 보행자')
+ return (clock,point)=>{
+  people.reset()
+  if(!point)return
+  const x=(point[0]-127.097)*88600,z=(37.2-point[1])*111195
+  const dist=p=>(p.x-x)**2+(p.z-z)**2
+  const nearby=sites.filter(p=>dist(p)<115**2&&!p.edge.level).sort((a,b)=>dist(a)-dist(b))
+  for(const p of nearby.slice(0,12))for(let i=0;i<2;i++){
+   const {progress,walking,cycle}=walkState(clock,p.rule,i)
+   const dir=(cycle+i)%2?-1:1,along=dir*(progress-.5)*(p.width+1.35),lane=i?.54:-.54
+   people.person(p.x-p.dz*along+p.dx*lane,walking?.168:.286,p.z+p.dx*along+p.dz*lane,Math.atan2(-p.dz*dir,p.dx*dir),
+     (p.node+i)>>>0,progress*(p.width+1.35)*4.98,walking?1:0,dist(p)<36**2)
+  }
+  people.finish()
+ }
 }
