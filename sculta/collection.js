@@ -164,6 +164,14 @@ export function collection(k,n,paint,emit,hd=true){
  k-=70
  const c=paint||accent,X=(is(0,5,14)?.68:is(4,6,7,12)?1.92:1.38)*s,D=(is(6,7)?2.14:is(4,5)?.93:.65)*t,H=(is(0,4,5,14)?.47:is(9,10,11,12,16,18,19)?1.78:.76)*t
  if(hd){
+  if(is(0,1,2,3,4,5,14,15))for(const e of both)for(const f of both)B(dark,e*X*.42,.026,f*D*.39,.087,.053,.087)
+  if(is(6,7))for(const h of k===7?[.38,1.61]:[.38]){
+   for(let i=0;i<4;i++)B('e5d3ad',0,h+.296,D*(.23+i*.052),X*.93,.013,.014)
+  }
+  if(is(9,10,11,12,13,19))B(dark,0,.045,0,X*.94,.089,D*.92)
+  if(k===17)C('ffdf9e',0,t*1.43-.2,0,.319*s,.027)
+  if(is(16,18))for(const e of both)B(steel,e*X*.45,H-.026,0,.074,.047,.074)
+  if(is(4,5))for(const e of both)B(timber,e*X*.486,H+.32,0,.119,.052,D*.96)
   if(is(4,5))for(const e of both){
    O(c,e*X*.21,H+.297,-D*.329,X*.214,.238,.093)
    O(white,e*X*.21,H+.319,-D*.235,.024,.024,.011)
@@ -193,3 +201,4 @@ export function collection(k,n,paint,emit,hd=true){
  }
  return out.join('\n')
 }
+
