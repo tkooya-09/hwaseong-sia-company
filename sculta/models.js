@@ -116,5 +116,24 @@ export function design({k,n=1,f,color,solar,balcony,hd=true},emit){
  B(a,0,.62*U,0,.48,1.24*U,.48);B(m,0,1.18*U,0,.54,.24,.54);B(w,L*1.5,U,.3,3*L,.14,.1)
  for(let r=0;r<6;r++)B('de4235',L*(.28+r*.5),U,.3,.22,.15,.12)
  }
+ if(hd){
+  if(k===10||k===18){
+   const X=3.1*L,Z=k===18?X:1.65,h=2.44*U
+   for(const d of sides)for(const e of sides)B(b,d*(X/2-.14),.267,e*(Z/2-.13),.237,.196,.235)
+   for(let r=-4;r<=4;r++)B(k===10?'fff1ba':wood,r*X*.097,h-.135,0,.083,.072,Z-.26)
+   if(k===10)for(let r=-1;r<=1;r++)B(m,r*X*.235,h*.51,-.711,.038,h-.41,.053)
+  }
+  if(k===11||k===12){
+   for(let r=0;r<3;r++)B(b,0,.83+r*.107,0,.19,.043,.19)
+   B(b,0,.058,0,.48,.116,.48)
+   if(k===12)B(m,L,3.6*U-.061,.226,1.39,.041,.37)
+  }
+  if(k===13)for(const d of sides)for(let r=0;r<4;r++)B(b,d*L*.59,.557,r*.15-.22,.029,.012,.029)
+  if(k===14||k===15)for(const d of sides)B(b,d*L,1.71*U,0,.158,.056,.168)
+  if(k===16)for(const d of sides)B(y,0,.102,d*.232,2*L,.012,.034)
+  if(k===17)for(let r=1;r<5;r++)B(wood,0,r*U*.114,.471,2*L,.028,.025)
+  if(k===19)for(let r=0;r<4;r++)B(m,0,.31+r*.062,.244,.329,.022,.018)
+ }
  return p.join('\n')
 }
+
