@@ -38,6 +38,11 @@ export function shopPicker(records,position,day,workers){
  function visit(r){
   frame=document.createElement('iframe');frame.title='상점 산책'
   frame.src='./shop.html?'+new URLSearchParams(r.row===undefined?{type:r.id}:{district:r.region,row:r.row})
+  const skyParams=new URL(frame.src)
+  skyParams.searchParams.set('season',document.querySelector('#skyChoices select[aria-label="계절"]').value)
+  const current=document.querySelector('#weather').value
+  skyParams.searchParams.set('weather',current==='auto'?document.body.dataset.skyWeather||'clear':current)
+  frame.src=skyParams.href
   body.hidden=true;dialog.classList.add('visiting');close.textContent='목록으로';dialog.append(frame)
   frame.onload=()=>frame.focus()
  }

@@ -17,3 +17,17 @@ body:is(.toolsOn,.mapOn) #nearStores{display:none}
 #market #journey{width:100%;height:173px;background:#e1eeea;border-radius:12px}
 #market #tripInfo{line-height:1.6;margin:6px 0 12px}
 #market [hidden]{display:none!important}
+#skyOpen{position:fixed;top:calc(var(--top,8px) + 111px);left:calc(var(--edge,10px) + 84px);background:#163855e8;color:white;border:1px solid #ffffff75;z-index:6;border-radius:14px;font:700 13px system-ui;padding:8px 12px;min-height:39px}
+body:has(canvas#view) #skyOpen{left:auto;right:14px;top:65px}
+body:is(.toolsOn,.mapOn) #skyOpen,body.skyLook #skyOpen,#skyPanel{display:none}
+body.skyLook>:not(#skyPanel,#world,#view){visibility:hidden!important}
+body.skyLook #skyPanel{display:block;position:fixed;inset:0;z-index:2147483646;color:white;pointer-events:auto;font:600 14px system-ui}
+#skyDrag{position:absolute;inset:0;touch-action:none;cursor:grab}
+.skyControls{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,422px);box-sizing:border-box;padding:12px 15px;border-radius:22px;background:#081c30c9;border:1px solid #ffffff42;box-shadow:0 6px 30px #11233826;backdrop-filter:blur(12px)}
+.skyControls strong{display:inline-block;color:#fff;font:700 17px/38px system-ui}
+#skyChoices{display:grid;grid-template-columns:1.18fr 1fr 1fr;gap:6px;margin:8px 0}
+#skyChoices select,#skyExit{background:#ffffff1f;color:white;border:1px solid #ffffff54;border-radius:11px;font:600 14px system-ui;padding:6px;min-width:0;min-height:40px;width:100%}
+#skyChoices option{background:white;color:#15324a}
+#skyExit{float:right;width:auto;min-height:36px;background:#e6f6ff;color:#15324a;padding-inline:12px}
+.skyControls span{font:500 12px system-ui;color:#e0edff}
+@media(max-height:490px){.skyControls{bottom:6px;padding:6px 12px}.skyControls span{display:none}#skyChoices{margin:4px 0}body:has(canvas#view) #skyOpen{top:55px}}
