@@ -18,7 +18,7 @@ export const families={
  거리재료:{자연지면:[110,111,112],보행공간:[113,114,115],도로:[116,117,118,119]},
  가구:{의자소파:[90,94,95,104],책상테이블:[91,92,93,98,105],침대:[96,97],수납:[99,100,101,102,103,108,109],인테리어:[106,107]}
 }
-export const limit=k=>k>=388?5:k>=385?3:k>=335?1:k>=330?20:k===4?1050:k<20?50:100
+export const limit=k=>k>=220&&k<320?210:k>=388?5:k>=385?3:k>=335?1:k>=330?20:k===4?1050:k<20?50:100
 export function catalog(select){
  const $=id=>document.getElementById(id),search=$('search'),grid=$('grid'),names=Object.keys(families)
  let family,sub='',current
@@ -41,12 +41,14 @@ export function catalog(select){
   }
   for(const name of term?names:[family])for(const [key,ids] of Object.entries(families[name])){
    if(!term&&sub&&sub!==key)continue
-   const matches=ids.filter(k=>[types[k],key,name].some(v=>v.toLowerCase().includes(term)))
+   const district=term.match(/^(만세구|효행구)형?/)?.[0]
+   const query=district?term.slice(district.length):term
+   const matches=ids.filter(k=>(!district||k>=220&&k<320)&&[types[k],key,name].some(v=>v.toLowerCase().includes(query)))
    if(!matches.length)continue
    const h=document.createElement('h3');h.textContent=(term?name+' / ':'')+key;grid.append(h)
    for(const k of matches){
     const el=button(grid,types[k],k===current,()=>{
-     select(k===4?51:1,k)
+     select(k===4?51:k>=220&&k<320?(district?.startsWith("효행")?156:101):1,k)
      if(matchMedia('(max-width:790px)').matches)$('stage').scrollIntoView({block:'start'})
     })
     el.dataset.k=k
@@ -84,6 +86,10 @@ export function catalog(select){
    const start=k>=388?388:385
    const labels=k>=388?['기본','물빛','초록','가을','늦가을']:['초기','생장','결실']
    for(let i=0;i<limit(k);i++)$('variant').options[i].text=types[k]+' '+(i+1)+'번 · '+(k>=388?((k-start)*5+i+1)+'/100':labels[i])
+  }
+  if(k>=220&&k<320){
+   const start=1+Math.floor((n-1)/5)*5
+   $('zip').textContent=types[k]+' '+start+'~'+(start+4)+'번 받기 · ZIP'
   }
   if(k===4){
    const start=1+Math.floor((n-1)/10)*10
