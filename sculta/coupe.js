@@ -189,6 +189,10 @@ export function buildCar({k=20,n=1,color,hd=true,rolling=false}={}){
      disc(black,x+d*.217,r+r*.418*Math.cos(t),z+r*.418*Math.sin(t),r*.074,.012)
      if(hd)disc(rim,x+d*.269,r+r*.168*Math.cos(t),z+r*.168*Math.sin(t),.018,.021)
     }
+    if(hd&&!farm)for(let j=0;j<40;j++){
+     const t=tau*j/40
+     box(rubber,x,r+(r-.001)*Math.cos(t),z+(r-.001)*Math.sin(t),.298,.012,.026,t,.08*(j%2?1:-1))
+    }
     if(farm)for(let j=0;j<24;j++){
      const t=tau*j/24
      box(rubber,x,r+r*Math.cos(t),z+r*Math.sin(t),.39,.052,.074,t)
@@ -224,6 +228,10 @@ export function buildCar({k=20,n=1,color,hd=true,rolling=false}={}){
    // Rounded tyre shoulder, rim flange, inset rotor and floating brake caliper.
    const x=d*.917
    if(rolling){wheel=new Map();wheel.hub=[x,wheelY,z]}
+   if(hd)for(let j=0;j<44;j++){
+    const t=tau*j/44
+    box(rubber,x,wheelY+.351*Math.cos(t),z+.351*Math.sin(t),.179,.009,.029,t,.089)
+   }
    disc(rubber,x,wheelY,z,.352,.198)
    ring(rubber,d*1.008,wheelY,z,.309,.044)
    ring(rubber,d*1.024,wheelY,z,.284,.019)
@@ -375,3 +383,4 @@ export function buildCar({k=20,n=1,color,hd=true,rolling=false}={}){
  }
  return root
 }
+
