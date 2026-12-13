@@ -33,8 +33,8 @@ export function read(s){
  const k=types.reduce((best,x,i)=>t.toUpperCase().includes(x)&&x.length>(types[best]?.length||0)?i:best,t.includes('정류장')?10:-1)
  if(k<0)throw Error('아래 목록의 종류를 한 가지 입력하세요. 예) 파란색 8층 아파트')
  const c=t.replace(/파란색?|청색/,'파랑').replace(/빨간색?|붉은/,'빨강').replace(/하얀|화이트/,'흰색').replace(/노란색?/,'노랑').replace(/검은색?|검정색/,'검정').replace(/녹색/,'초록')
- const n=Number(t.match(/(\d+)번/)?.[1]||1),f=Number(t.match(/(\d+)층/)?.[1]||0)
- if(n<1||n>(k>=388?5:k>=385?3:k>=335?1:k>=330?20:k===4?1050:k<20?50:100)||f>40||/\b0층/.test(t)||f&&k>=10)throw Error('화성 경관은 1~5번, 농경지는 1~3번, 농작물은 1번, 자연경관은 1~20번, 아파트는 1~1050번, 다른 도시 모형은 1~50번, 나머지는 1~100번, 층수는 건물만 1~40층이에요.')
+ const n=Number(t.match(/(\d+)번/)?.[1]||(k>=220&&k<320?(t.includes('효행구')?156:101):1)),f=Number(t.match(/(\d+)층/)?.[1]||0)
+ if(n<1||n>(k>=220&&k<320?210:k>=388?5:k>=385?3:k>=335?1:k>=330?20:k===4?1050:k<20?50:100)||f>40||/\b0층/.test(t)||f&&k>=10)throw Error('상업시설은 1~210번, 화성 경관은 1~5번, 농경지는 1~3번, 농작물은 1번, 자연경관은 1~20번, 아파트는 1~1050번, 다른 도시 모형은 1~50번, 나머지는 1~100번, 층수는 건물만 1~40층이에요.')
  return {k,n,f,color:Object.keys(paints).find((x,i)=>(i<10||k===4)&&c.includes(x)),solar:t.includes('태양광'),balcony:t.includes('발코니')||t.includes('베란다')}
 }
 export function design({k,n=1,f,color,solar,balcony,hd=true},emit){
