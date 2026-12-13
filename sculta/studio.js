@@ -148,6 +148,7 @@ function display(obj,opt,bytes,code,s){
  $('meta').textContent='폭 '+dim(size.x)+' × 깊이 '+dim(size.z)+' × 높이 '+dim(size.y)+(cm?' cm':' m')
  if(!renderer)$('meta').textContent+=' · 기본 렌더링'
  else if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=40&&k<90))$('meta').textContent+=' · 사진 재질 1K'
+ if(bytes&&opt.hd&&!car&&(k<65||k>=90))$('meta').textContent+=' · Sculta'
  const changed=active?.k!==k
  const fp=obj.userData.face
  const face=fp?{target:new T.Vector3(...fp).add(obj.position).multiplyScalar(2/size.length()),radius:2*fp[3]/size.length()}:null
@@ -220,9 +221,15 @@ $('src').onclick=async()=>{
  try{
   const url=current(a.shape?'./sculpt.js':'./coupe.js')
   const res=await fetch(url);if(!res.ok)throw Error('코드를 불러오지 못했습니다.')
-  const source=(await res.text()).replace('../src/game/three.module.js',new URL('../src/game/three.module.js',url).href)
+  let source=(await res.text()).replace('../src/game/three.module.js',new URL('../src/game/three.module.js',url).href)
    .replace("import {current} from './revision.js'",'')
    .replace(/const \{paints\}=await import.+/, 'const paints='+JSON.stringify(paints))
+  if(a.shape&&source.includes("const {piece}=await import")){
+   const parts=await fetch(current('./parts.js'))
+   if(!parts.ok)throw Error('스컬타 부품 파일을 불러오지 못했습니다.')
+   const partsText=await parts.text()
+   source=source.replace("const {piece}=await import(current('./parts.js'))",()=>partsText)
+  }
   save(source+'\nexport default '+(a.shape?'sculpt':'buildCar')+'('+JSON.stringify(read(a.s)).slice(0,-1)+',"hd":'+a.hd+'})',a.name+'.mjs')
  }catch(e){$('feedback').textContent=e.message}
 }
