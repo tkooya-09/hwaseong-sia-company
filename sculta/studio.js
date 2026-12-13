@@ -2,7 +2,7 @@ import {finishModel,renderCPU} from './depth.js?v=relief1'
 const studioModel=opt=>finishModel(vehicle(opt.k)?buildCar(opt):sculpt(opt),opt)
 import {sculpted,sculpt,catalog,limit,buildCar,vehicle,roadCar,glb,stl,textured,types,paints,read,design} from './live.js'
 import {current} from './revision.js'
-import {browser,recipe} from './browse.js?v=homes102'
+import {browser,recipe} from './browse.js?v=west453'
 import {init} from './engine.js'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
@@ -188,7 +188,7 @@ $('browse-info').after(homesPanel)
 homesPanel.innerHTML='<div><button>만세구형</button><button>효행구형</button></div><div><select aria-label="주택과 시설 유형"></select><select aria-label="건물 배치"></select></div><div><select aria-label="외관 구성"></select><select aria-label="건물 규모"></select></div><small></small>'
 const homeButtons=homesPanel.querySelectorAll('button')
 const [house,scheme,facade,area]=homesPanel.querySelectorAll('select')
-for(let j=428;j<452;j++)house.add(new Option(types[j],j))
+for(let j=428;j<453;j++)house.add(new Option(types[j],j))
 for(const [el,labels] of [[scheme,'독립동 짧은날개 ㄱ자형 앞마당 후퇴형 연결동 측면확장 긴날개 분리형 상층테라스'],[facade,'외관Ⅰ 외관Ⅱ 외관Ⅲ 외관Ⅳ 외관Ⅴ'],[area,'규모Ⅰ 규모Ⅱ 규모Ⅲ 규모Ⅳ 규모Ⅴ']]){
  labels.split(' ').forEach((s,i)=>el.add(new Option(s,i)))
  el.onchange=()=>select((active.n>250?251:1)+Number(scheme.value)+Number(facade.value)*10+Number(area.value)*50)
@@ -206,7 +206,7 @@ function homesView(k,n){
  homeButtons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===Number(n>count))))
  house.value=k;scheme.value=i%10;facade.value=Math.floor(i/10)%5;area.value=Math.floor(i/50)
  scheme.hidden=facade.parentElement.hidden=site
- homesPanel.querySelector('small').textContent=(n>count?'효행구':'만세구')+'형 · '+((k-(site?448:428))*count+i+1).toLocaleString('ko')+' / '+(site?'100':'5,000')+' · 지역별 설계안'
+ homesPanel.querySelector('small').textContent=(n>count?'효행구':'만세구')+'형 · '+((k-(site?448:428))*count+i+1).toLocaleString('ko')+' / '+(site?'125':'5,000')+' · 지역별 설계안'
 }
 function select(n,k=active?.k??20){q.value=k===4&&active?.k===4?recipe({...active,n}):types[k]+' '+n+'번';make()}
 $('variant').onchange=e=>active?.k>=335&&active.k<385?select(1,+e.target.value):select(+e.target.value)
