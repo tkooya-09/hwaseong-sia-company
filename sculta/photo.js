@@ -1,7 +1,7 @@
 // UVs for the non-interleaved, Y-up, single-buffer meshes exported by Sculta 0.4.6.
 export function surface(k,c){
  if(k<10)return ['39677d','49798e','82b7c9','183f68','36434e','a9b2b4','ffdf9e','427588','76a7b8','86bdca','254875','233849','a8bec5','f6da97','ffbe48','dc4040'].includes(c)?null:'wall'
- if(k>=40&&k<65)return ['72b891','a2642e','edab33','ddcebf','d96473','101215','211d20','ffffff','e59285','eda332','b95e17','dc8422','eb9024','ede1bd','202d42','ffbc3e','efac9e','edb49c','e45042','d56f87'].includes(c)?null:'pile'
+ if(k>=40&&k<65)return null
  if(k>=78&&k<90)return ["245431","427835","639641","8cab52","315c32","65914a","436f51","215f4a","548531","9cbc72"].includes(c)?"leaf":null
  if(k>=65&&k<90)return ['915331','745039','413932','ac7448','e1ddd0','716d64'].includes(c)?'wood':'leaf'
  return null
@@ -37,7 +37,7 @@ function load(key){
  return cache.get(key)
 }
 export async function textured(bytes,k,get=load){
- if(k>=10&&(k<40||k>=90))return bytes
+ if(k>=10&&(k<65||k>=90))return bytes
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),len=v.getUint32(12,true)
  const g=JSON.parse(new TextDecoder().decode(bytes.subarray(20,20+len)))
  const start=len+28,bin=bytes.subarray(start,start+g.buffers[0].byteLength)
