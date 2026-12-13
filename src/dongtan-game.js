@@ -18,7 +18,7 @@ import {gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=sky6';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=live7';
+import {cityTraffic} from './city-traffic.js?v=fleet2k';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';

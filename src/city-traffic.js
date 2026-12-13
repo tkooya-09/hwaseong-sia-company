@@ -1,3 +1,4 @@
+import {modelPool,vehicleParts} from './traffic-models.js';
 import {elevation,slope} from './road-levels.js?v=grade4';
 import * as T from './game/three.module.js';
 import {phase} from './station-traffic.js?v=ride2';
@@ -104,6 +105,7 @@ export function streetFlow(net,local){
   v.h+=angle(h-v.h)*ease;v.side=shift;
   v.x=x+(u-x)*t+v.side*Math.cos(v.h);v.z=z+(w-z)*t+v.side*Math.sin(v.h);
  }
+ const assign=modelPool(Math.floor(Math.random()*10000));
  let serial=0,refresh=0,conditions;
  function populate(x,z,h){
   const seen=new Set(),options=[],cx=Math.floor(x/120),cz=Math.floor(z/120);
@@ -134,7 +136,7 @@ export function streetFlow(net,local){
    pose(v,0);
    if(fleet.some(p=>Math.hypot(v.x-p.x,v.z-p.z)<(bus||p.bus?20:14)))continue;
    if(bus)buses++;
-   fleet.push(v);serial++;
+   assign(v);fleet.push(v);serial++;
   }
  }
  function nearJunction(v){
@@ -238,8 +240,8 @@ export function streetFlow(net,local){
 
 // All road users share one body batch and one wheel batch.
 export function cityTraffic(local){
- const bodies=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.47,metalness:.22}),1800);
- const tires=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,12),new T.MeshLambertMaterial(),320);
+ const bodies=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.47,metalness:.22}),3200);
+ const tires=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,12),new T.MeshLambertMaterial(),512);
  // Round the body corners without allocating a mesh per vehicle.
  const shell=new T.BoxGeometry(1,1,1,6,5,8);
  const pos=shell.attributes.position;
@@ -250,10 +252,11 @@ export function cityTraffic(local){
  }
  shell.computeVertexNormals();
  const hull=new T.InstancedMesh(shell,bodies.material,36);
- const lamps=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),224);
+ const lamps=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),320);
+ const windows=new T.InstancedMesh(shell,new T.MeshStandardMaterial({metalness:.38,roughness:.21}),40);
  const group=new T.Group();group.name='화성 시내 교통';
  const root=new T.Object3D(),piece=new T.Object3D(),matrix=new T.Matrix4(),color=new T.Color();
- for(const m of [bodies,tires,hull,lamps]){m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;group.add(m);}
+ for(const m of [bodies,tires,hull,lamps,windows]){m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;group.add(m);}
  function part(c,x,y,z,w,h,l,tilt=0,wheel=false,batch=null){
   const m=batch||(wheel?tires:bodies);
   piece.position.set(x,y,z);piece.scale.set(w,h,l);piece.rotation.set(tilt,0,wheel?Math.PI/2:0);piece.updateMatrix();
@@ -263,7 +266,7 @@ export function cityTraffic(local){
  function draw(scene,driver,x,z,h,dt,clock){
   if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local);}
   if(group.parent!==scene)scene.add(group);
-  bodies.count=tires.count=hull.count=lamps.count=0;
+  bodies.count=tires.count=hull.count=lamps.count=windows.count=0;
   fleet=step(x,z,h,dt,clock,driver.conditions);
   for(const v of fleet){
    const a=v.x-x,b=v.z-z;
@@ -271,7 +274,7 @@ export function cityTraffic(local){
    if(Math.abs(a*Math.cos(h)+b*Math.sin(h))<(v.bus?2.45:2.12)&&Math.abs(a*Math.sin(h)-b*Math.cos(h))<(v.bus?16:12))continue;
    const t=v.s>0?v.d/v.e.length:1-v.d/v.e.length;
    root.position.set(v.x,.21+elevation(v.e,t),v.z);root.rotation.set(slope(v.e,t,v.s),-v.h,0,'YXZ');root.updateMatrix();
-   const glass=0x203944,paint=v.bus?0x167caa:v.taxi?0xf1a72b:v.color,half=length(v)/2,w=v.bus?1.19:.9;
+
    if(v.bike){
     // Compact scooter, rear carrier, front fairing and seated rider.
     for(const end of [-1,1]){
@@ -295,62 +298,22 @@ export function cityTraffic(local){
     part(0xff342a,0,.67,.98,.28,.1,.07,0,false,lamps);
     continue;
    }
-   if(v.bus){
-    part(0xf3f6ef,0,1.67,0,2.38,2.81,10.4);
-    part(paint,0,.85,0,2.41,1.17,10.43);
-    part(glass,0,2.16,0,2.42,1.31,10.45);
-    part(0xdde4e4,0,3.21,.8,1.8,.28,4.3);
-    part(0x15232a,0,2.83,-5.24,2.32,.36,.06);
-    part(0xf2bc49,0,2.84,-5.28,1.45,.12,.04);
-    for(let k=-4;k<=4;k+=1.35)part(0x101f25,0,2.18,k,2.45,1.32,.09);
-    for(const k of [-3.97,.5]){
-     part(0x162e3b,1.22,1.57,k,.05,2.55,1.29);
-     part(0x879da0,1.25,1.57,k,.03,2.5,.05);
+   const hd=a*a+b*b<(v.high?95:82)**2
+   if(!v.parts||v.high!==hd){v.high=hd;v.parts=vehicleParts(v.model,hd)}
+   const braking=v.speed<.2||clock<v.brakeUntil
+   v.roll=(v.roll||0)+dt*v.speed
+   for(const p of v.parts){
+    let y=p.y,z=p.z,c=p.color
+    if(p.bolt){
+     const theta=p.phase+v.roll/p.radius
+     y=p.cy+p.radius*.436*Math.sin(theta);z=p.cz+p.radius*.436*Math.cos(theta)
     }
-    for(let k=0;k<4;k++)part(0x1c424d,0,.99+k*.11,5.23,1.36,.045,.03);
-   }else{
-    part(paint,0,.69,0,1.82,.77,4.45,0,false,hull);
-    part(0x17272e,0,.62,2.19,1.57,.32,.12);
-    part(paint,0,1.04,1.79,1.65,.09,.65);
-    part(0x334954,0,.43,-2.19,1.48,.06,.11);
-    for(const side of [-1,1]){
-     part(0x121e24,side*.824,1.29,.08,.045,.53,.12);
-     part(0xb5b9b8,side*.827,1.06,.13,.04,.035,2.42);
-     for(const z of [-.13,1.02])part(0xc3c6c8,side*.909,.9,z,.035,.05,.21);
-     part(0x202831,side*.905,.39,0,.04,.07,2.22);
-    }
-    part(glass,0,1.24,.13,1.64,.62,2.31);
-    part(paint,0,1.565,.13,1.66,.09,2.31);
-    part(glass,0,1.27,-1.2,1.64,.76,.09,.67);
-    part(glass,0,1.28,1.44,1.64,.75,.09,-.62);
-    part(0x1b2227,0,.59,-2.24,1,.27,.04);
-    part(0x182128,0,.36,0,1.81,.15,4.47);
-    part(0x141e23,0,1.28,.06,1.69,.55,.11);
+    if(p.light&&z>0)c=braking?0xff2310:0x991925
+    part(c,p.x,y,z,p.w,p.h,p.d,0,p.wheel,p.shell?hull:p.pane?windows:p.light?lamps:null)
    }
-   if(v.taxi){
-    part(0x253445,0,1.645,0,.76,.09,.33);
-    part(0xf6fbff,0,1.77,0,.66,.21,.25,0,false,lamps);
-    for(const k of [-1,1]){
-     part(0x184665,k*.917,.81,.22,.036,.125,2.64);
-     for(let j=0;j<4;j++)part(0xffffff,k*.94,.81,.2+j*.27,.035,.12,.14);
-    }
-   }
-   const braking=v.speed<.2||clock<v.brakeUntil;
-   if(braking)part(0xff3928,0,v.bus?2.98:1.5,v.bus?5.25:1.36,.66,.065,.05,0,false,lamps);
-   for(const s of [-1,1]){
-    part(0xfff2cc,s*w*.73,.83,-half-.015,.39,.11,.09,0,false,lamps);
-    part(braking?0xff2418:0x8a1d21,s*w*.69,.87,half+.012,.47,braking?.16:.09,.1,0,false,lamps);
-    part(paint,s*(w+.075),v.bus?2.3:1.13,-half+(v.bus?.37:1.14),.19,.14,.24);
-    const r=v.bus?.5:.34;
-    for(const t of [-1,1]){
-     const p=t*(v.bus?3.28:1.45);
-     part(0x151a1d,s*(w-.07),r,p,r,.23,r,0,true);
-     part(0x98a1a8,s*(w+.055),r,p,r*.57,.035,r*.57,0,true);
-    }
-   }
-   part(0xf6f5ed,0,.61,half+.055,.48,.14,.03);
+   if(braking)part(0xff3829,0,v.bus?1.01:.89,v.bus?5.18:2.22,.43,.058,.033,0,false,lamps)
   }
-  for(const m of [bodies,tires,hull,lamps]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+  for(const m of [bodies,tires,hull,lamps,windows]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
  }
  draw.followLimit=(driver,h)=>{
   if(network!==driver.roads||!driver.conditions)return Infinity;

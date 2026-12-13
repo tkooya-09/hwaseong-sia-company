@@ -1,3 +1,4 @@
+import {finish,chamfer} from './finish.js'
 // Parametric miniature collection. Sculta Z-up input, glTF Y-up output.
 export const families=['자동차','동물','식물','가구']
 export const extra=[
@@ -6,17 +7,18 @@ export const extra=[
 '소나무 전나무 삼나무 은행나무 단풍나무 벚나무 사과나무 귤나무 야자나무 버드나무 자작나무 느티나무 대나무 선인장 해바라기 튤립 장미 민들레 코스모스 수국 연꽃 데이지 라벤더 몬스테라 고사리',
 '의자 책상 식탁 원탁 소파 안락의자 침대 이층침대 협탁 서랍장 책장 옷장 신발장 TV장 스툴 화장대 파티션 스탠드 행거 수납장'
 ].map(x=>x.split(' '))
-export function collection(k,n,paint){
+export function collection(k,n,paint,emit,hd=true){
+ const type=k+20
  const a=(n-1)%10,b=Math.floor((n-1)/10),s=(.82+.04*a)*(1+(k%25)*.003),t=(.82+.045*b)*(1+(k%19)*.002)
  const out=[],dark='202d42',white='f7f3e7',glass='53809a',steel='a2afb8',timber='ac7448',gold='ffbc3e',red='e45042',green='38784b'
  const accent=paint||['3577ab','ce5142','39836a','da8b35','845ba8','d26b86','467490','267984','b54834','698441'][b]
  const num=x=>+x.toFixed(5)
  function part(c,x,y,z,shape,r=0){
-  out.push('p'+out.length+' = '+shape+(r?' | rot(0,'+num(r)+',0)':'')+' | move('+[x,-z,y].map(num)+') | color('+c.match(/../g).map(h=>num(parseInt(h,16)/255))+')')
+  out.push('p'+out.length+' = '+shape+(r?' | rot(0,'+num(r)+',0)':'')+' | move('+[x,-z,y].map(num)+')' +finish(c,type))
  }
- const B=(c,x,y,z,w,h,d,r)=>part(c,x,y,z,'box('+[w,d,h].map(num)+')',r)
- const O=(c,x,y,z,w,h=w,d=w,r)=>part(c,x,y,z,'sphere(1, segments=10) | scale('+[w,d,h].map(num)+')',r)
- const C=(c,x,y,z,w,h,r=0,end=w)=>part(c,x,y,z,'cone('+[w,end,h].map(num)+', segments=16)',r)
+ const B=(c,x,y,z,w,h,d,r)=>emit?emit('B',c,x,y,z,w,h,d,r||0):part(c,x,y,z,'box('+[w,d,h].map(num)+')'+(hd?chamfer(w,h,d,type):''),r)
+ const O=(c,x,y,z,w,h=w,d=w,r)=>emit?emit('O',c,x,y,z,w,h,d,r||0):part(c,x,y,z,'sphere(1, segments='+(hd?22:10)+') | scale('+[w,d,h].map(num)+')',r)
+ const C=(c,x,y,z,w,h,r=0,end=w)=>emit?emit('C',c,x,y,z,w,h,end,r):part(c,x,y,z,'cone('+[w,end,h].map(num)+', segments='+(hd?32:16)+')',r)
  const both=[-1,1],is=(...ids)=>ids.includes(k)
  if(k<20){
  const long=is(1,7,8,10,11,16,18,19),sport=is(0,15),L=(long?7.9:k===3?3.4:4.6)*s,W=(long?2.42:1.88)*t,R=k===17?.57:long?.47:.36
@@ -38,6 +40,26 @@ export function collection(k,n,paint){
   for(let l=0;l<=(long&&!bed?6:2);l++)B(c,e*W*.458,(H+R+.46)/2,z+L*cab*(l/(long&&!bed?6:2)-.5),.075,Math.max(.26,H-R-.42),.082)
   B(is(6,16)?dark:k===7?red:steel,e*W*.501,R+.36,0,.045,.096,L*.88)
   if(sport){B(dark,e*.48,.95,-L*.402,.067,.41,.11);B(white,e*.17,R+.56,L*.36,.097,.025,L*.23)}
+ }
+ if(hd){
+  // Mirrors, slatted grille, wheel spokes, trim and inset rear plate.
+  for(const e of both){
+   B(dark,e*W*.509,H*.81,z+L*cab*.35,.21,.12,.17)
+   B(steel,e*W*.508,H*.81,z+L*cab*.35-.085,.16,.08,.025)
+   B(steel,e*W*.49,R+.14,0,.038,.052,L*.57)
+   B(steel,e*W*.478,R+.51,z,.05,.038,.21)
+   if(!long)B(c,e*W*.461,H-.13,z+L*cab*.36,.06,.28,.09)
+   for(const f of both){
+    const r=k===17&&f===-1?.79:R
+    for(let j=0;j<6;j++){
+     const a=j*Math.PI/3
+     B(dark,e*(W*.492+.164),r+r*.436*Math.sin(a),L*.316*f+r*.436*Math.cos(a),.025,.042,.043)
+    }
+   }
+  }
+  for(let j=0;j<3;j++)B(steel,0,R+.107+j*.06,L*.5+.05,W*.41,.014,.023)
+  B(white,0,R+.23,-L*.5-.018,.47,.143,.039)
+  if(is(4,11,12,13))for(const e of both)B(dark,e*W*.315,H+.301,0,.052,.05,L*.4)
  }
  if(sport)B(dark,0,1.16,-L*.402,W*1.06,.09,.29)
  if(is(5,6,7,8,16))for(const e of both)B(k===5?gold:e>0?red:'2975e3',e*.23,H+.17,z,.46,.18,.23)
@@ -74,6 +96,22 @@ export function collection(k,n,paint){
   if(is(7,15))for(let l=0;l<4;l++)O(dark,e*.346*t,body+.085,(l-1.5)*.154*s,.043,.226,.041)
   if(is(10,12,14))for(let l=0;l<3;l++)O(timber,e*.355*t,body+.055,(l-1)*.23*s,.046,.09,.082)
  }
+ if(hd){
+  for(const e of both){
+   if(!bird&&!low&&k!==13)O('efac9e',e*.235*t,head+.256,z+.072,.053,k===2?.215*t:.081,.028,e*21)
+   if(is(1,5,7,2))for(let j=-1;j<=1;j++)O('684435',e*.238*t,head-.087+j*.042,z+.286,.133,.008,.009,e*j*13)
+   if(k===14)for(let j=0;j<2;j++)C(timber,e*(.25+j*.024),head+.43+j*.085,z,.026,.19,e*42,.008)
+   if(k===6)for(let j=-2;j<=2;j++)O('bb6c25',e*.375*t*Math.cos(j*.55),head+.365*Math.sin(j*.55),z-.019,.127,.139,.13)
+   if(is(11,15))O(k===11?timber:dark,e*.075,head+.323,z-.116,.087,.116,.245)
+   if(is(0,3,5,8,12,24))O('edb49c',e*.204*t,head-.048,z+.267,.056,.029,.019)
+   if(k===21)O('eeb75e',e*.129*t,head+.059,z+.264,.124,.129,.041)
+   if(k===23)O(green,e*.172*t,head+.239,z+.047,.131,.129,.132)
+  }
+  if(k===9)for(let j=0;j<10;j++)O('faf6ea',.308*t*Math.sin(j*.628),body+.213,.393*s*Math.cos(j*.628),.132)
+  if(k===22)for(let j=0;j<6;j++)O('8ca64c',.223*t*Math.sin(j*1.047),body+.274,.31*s*Math.cos(j*1.047),.103,.044,.12)
+  if(k===20)for(let j=-1;j<=1;j++)O('ef9146',j*.052,head+.346,z,.042,.088,.055,j*28)
+  if(k===0)C(red,0,head-.215,z-.087,.289*t,.068)
+ }
  if(k===13)O(c,0,head-.2,z+.31,.102,.31,.113)
  else if(k===17)C(white,0,head+.04,z+.38,.09,.29,0,.012)
  else if(bird)O(gold,0,head-.064,z+.327,.142,.063,.151)
@@ -85,6 +123,16 @@ export function collection(k,n,paint){
  if(k<12){
  const h=(k===8?4.2:2.64)*s
  C(k===10?'e1ddd0':timber,0,h/2,0,.19*t,h,0,.117*t)
+ if(hd){
+  for(let j=0;j<5;j++){
+   const a=2.4*j
+   C(k===10?'716d64':timber,0,h*(.13+.13*j),0,.19*t-j*.008,.035,0,.184*t-j*.008)
+   if(k>=3){
+    O(leaf,Math.cos(a)*t,h+(j%3)*.25*s,Math.sin(a)*t,.58*t,.56*s,.51*t,j*23)
+    if(is(5,6,7))for(let v=0;v<3;v++)O(k===5?'ffe0e7':k===6?red:gold,Math.cos(a+v*.18)*1.52*t,h+(.17+v*.175)*s,Math.sin(a+v*.18)*1.52*t,.112)
+   }
+  }
+ }
  if(k<3)for(let l=0;l<3+k;l++)C(leaf,0,h*.61+l*.69*s,0,(1.23-l*.19)*t,1.95*s,0,.03)
  else for(let l=0;l<7;l++){
   const r=l*2.4,x=Math.sin(r)*t*.8,z=Math.cos(r)*t*.8
@@ -96,10 +144,16 @@ export function collection(k,n,paint){
  C(leaf,i*.27*t,h/2,0,.105*t,h);O(leaf,i*.27*t,h,0,.106*t,.15,.103*t)
  if(k===12)for(let l=1;l<6;l++){C('76a94c',i*.27*t,h*l/6,0,.12*t,.05);O(leaf,i*.27*t+.15,h*l/6,0,.25,.06,.08,-24)}
  }
+ if(hd&&k===13)for(const d of both)O('ed7c88',d*.27*t,1.35*s+.101,0,.093,.129,.1)
  }else{
  const h=(k===14?1.52:.72)*s,c=paint||[gold,'ed5059','c9244f','ffcc21','f389c7','6f8fec','f4a3cb',white,'8962d3',green,green][k-14]
  C(green,0,h/2,0,.026*t,h)
  for(let i=0;i<(k>=23?9:4);i++)O(green,(i%2?1:-1)*.15*t,h*(.18+i*.081),i%3*.025,.21*t,.054,.088,i%2?-29:29)
+ if(hd){
+ for(let j=0;j<4;j++){const d=j%2?1:-1
+ O('579f50',d*.157*t,h*(.14+.135*j),.039,.168*t,.025,.074,-d*32)
+ if(k<23)O('ffe4a3',.07*t*Math.sin(j*1.57),h+.066*t*Math.cos(j*1.57),.161,.023)}
+ }
  if(k<23){const count=6+(k-14)%5
  for(let l=0;l<count;l++){const r=l*2*Math.PI/count
  O(c,Math.sin(r)*.16*t,h+(k===22?l*.044:Math.cos(r)*.15*t),Math.cos(r)*.04,.089*t,k===15?.19:.127*t,.09,-r*57.2958)}
@@ -108,6 +162,15 @@ export function collection(k,n,paint){
  }else{
  k-=70
  const c=paint||accent,X=(is(0,5,14)?.68:is(4,6,7,12)?1.92:1.38)*s,D=(is(6,7)?2.14:is(4,5)?.93:.65)*t,H=(is(0,4,5,14)?.47:is(9,10,11,12,16,18,19)?1.78:.76)*t
+ if(hd){
+  if(is(4,5))for(const e of both){
+   O(c,e*X*.21,H+.297,-D*.329,X*.214,.238,.093)
+   O(white,e*X*.21,H+.319,-D*.235,.024,.024,.011)
+  }
+  if(is(9,10,11,12,13,19))B('97633c',0,H+.089,0,X+.048,.063,D+.046)
+  if(is(1,2))for(let i=-2;i<=2;i++)B('dfb477',X*.157*i,H+.064,0,.006,.004,D*.95)
+  if(k===0)for(const e of both)B(timber,e*X*.42,H+.29,-D*.371,.027,.54,.029)
+ }
  function legs(h){for(const e of both)for(const d of both)B(timber,e*X*.42,h/2,d*D*.39,.077,h,.077)}
  if(is(9,10,11,12,13,19)){
  B(timber,0,H/2,-D*.48,X,H,.05)
