@@ -29,6 +29,7 @@ export function glb(root){
   }
   g.materials.push(material)
   g.meshes.push({primitives:[{attributes:{POSITION:buffer(o.attributes.position.array,34962,{min:b.min.toArray(),max:b.max.toArray()}),NORMAL:buffer(o.attributes.normal.array,34962)},indices:buffer(o.index.array,34963),material:i}]})
+  if(o.attributes.color)g.meshes[i].primitives[0].attributes.COLOR_0=buffer(o.attributes.color.array,34962)
  }
  // Preserve the static mesh coordinates for STL, with local pivots in glTF.
  if(root.userData.joints){
@@ -115,3 +116,4 @@ export function stl(root){
  }
  return out.buffer
 }
+
