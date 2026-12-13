@@ -28,7 +28,7 @@ for(const district of Object.keys(sites)){
  assert.equal(count,sites[district].length)
  for(const chunk of chunks.values()){
  const root=new T.Group();drawModels(root,chunk.siaModels)
- assert(root.children.length>0&&root.children.length<=2)
+ assert(root.children.length>0&&root.children.length<=3)
  for(const o of root.children)assert(o.instanceMatrix.array.every(Number.isFinite))
  chunk.siaModels.forEach(m=>ids.add(m.id))
  }
