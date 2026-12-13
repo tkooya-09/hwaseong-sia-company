@@ -26,15 +26,15 @@ export const shopGroups={
  운동여가:'헬스장 요가원 태권도장 당구장 볼링장 탁구장 실내골프장 키즈카페 만화카페 노래연습장'.split(' '),
  업무교육:'은행 우편취급국 공유오피스 스터디카페 미술학원 음악학원 영어학원 독서실 인쇄소 공방'.split(' '),
 }
-export const types='시청 구청 혁신센터 학교 아파트 도서관 병원 상가 호텔 사무실 버스정류장 가로등 신호등 벤치 울타리 안내판 자전거거치대 화단 정자 주차차단기'.split(' ').concat(extra.flat(),'흙 잔디 나뭇잎 보도블록 점자블록 경계석 아스팔트 차선 횡단보도 배수구'.split(' '),Object.values(streetGroups).flat(),Object.values(shopGroups).flat(),'어린이 학생 시민 어르신 회사원 의사 요리사 소방관 건설작업자 등산객'.split(' '))
+export const types='시청 구청 혁신센터 학교 아파트 도서관 병원 상가 호텔 사무실 버스정류장 가로등 신호등 벤치 울타리 안내판 자전거거치대 화단 정자 주차차단기'.split(' ').concat(extra.flat(),'흙 잔디 나뭇잎 보도블록 점자블록 경계석 아스팔트 차선 횡단보도 배수구'.split(' '),Object.values(streetGroups).flat(),Object.values(shopGroups).flat(),'어린이 학생 시민 어르신 회사원 의사 요리사 소방관 건설작업자 등산객 하천 계곡 폭포 바위 바위섬'.split(' '))
 export const paints={파랑:'2761bc',빨강:'ce4035',초록:'268562',노랑:'edb832',주황:'eb7538',보라:'8663bf',흰색:'fffaf2',검정:'242e3e',분홍:'e98899',회색:'8794a4',네이비:'203f64',민트:'53bca4',라벤더:'a58bd8',모카:'896145',크림:'eedbb4',코랄:'ec7665',올리브:'89984a',하늘:'72b9eb',청록:'168b91',와인:'963857',벽돌:'b45a42',황토:'c88937',차콜:'455463',샌드:'d2b58b'}
 export function read(s){
- const t=s.replace(/사람|인물/,"시민").replace(/커피숍|커피전문점/g,'카페').replace(/빵집/g,'베이커리').replace(/자동차정비소/g,'정비소').replace(/자동차전시장/g,'차량전시장').replace(/전신주/g,'전봇대').replace(/맨홀뚜껑/g,'맨홀').replace(/라바콘/g,'안전콘').replace(/블럭/g,'블록').replace(/나무잎|낙엽/g,'나뭇잎').replace(/^(도로|차도)(?=\s*([0-9]|$))/,'아스팔트').replace(/\s/g,'').replace(/버스승강장|버스정류소|정류장(?!버스)/,m=>m==='정류장'?m:'버스정류장').replace(/자동차|승용차/,'스포츠카').replace(/빌딩|(?<!공유)오피스/,'사무실').replace(/아파트단지/,'아파트')
+ const t=s.replace(/시냇물|하천물|강물|개울/,'하천').replace(/암석|바윗돌/,'바위').replace(/사람|인물/,"시민").replace(/커피숍|커피전문점/g,'카페').replace(/빵집/g,'베이커리').replace(/자동차정비소/g,'정비소').replace(/자동차전시장/g,'차량전시장').replace(/전신주/g,'전봇대').replace(/맨홀뚜껑/g,'맨홀').replace(/라바콘/g,'안전콘').replace(/블럭/g,'블록').replace(/나무잎|낙엽/g,'나뭇잎').replace(/^(도로|차도)(?=\s*([0-9]|$))/,'아스팔트').replace(/\s/g,'').replace(/버스승강장|버스정류소|정류장(?!버스)/,m=>m==='정류장'?m:'버스정류장').replace(/자동차|승용차/,'스포츠카').replace(/빌딩|(?<!공유)오피스/,'사무실').replace(/아파트단지/,'아파트')
  const k=types.reduce((best,x,i)=>t.toUpperCase().includes(x)&&x.length>(types[best]?.length||0)?i:best,t.includes('정류장')?10:-1)
  if(k<0)throw Error('아래 목록의 종류를 한 가지 입력하세요. 예) 파란색 8층 아파트')
  const c=t.replace(/파란색?|청색/,'파랑').replace(/빨간색?|붉은/,'빨강').replace(/하얀|화이트/,'흰색').replace(/노란색?/,'노랑').replace(/검은색?|검정색/,'검정').replace(/녹색/,'초록')
  const n=Number(t.match(/(\d+)번/)?.[1]||1),f=Number(t.match(/(\d+)층/)?.[1]||0)
- if(n<1||n>(k===4?1050:k<20?50:100)||f>40||/\b0층/.test(t)||f&&k>=10)throw Error('아파트는 1~1050번, 다른 도시 모형은 1~50번, 나머지는 1~100번, 층수는 건물만 1~40층이에요.')
+ if(n<1||n>(k>=330?20:k===4?1050:k<20?50:100)||f>40||/\b0층/.test(t)||f&&k>=10)throw Error('자연경관은 1~20번, 아파트는 1~1050번, 다른 도시 모형은 1~50번, 나머지는 1~100번, 층수는 건물만 1~40층이에요.')
  return {k,n,f,color:Object.keys(paints).find((x,i)=>(i<10||k===4)&&c.includes(x)),solar:t.includes('태양광'),balcony:t.includes('발코니')||t.includes('베란다')}
 }
 export function design({k,n=1,f,color,solar,balcony,hd=true},emit){
