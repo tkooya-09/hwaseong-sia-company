@@ -1,5 +1,6 @@
 import {current} from './revision.js'
 import * as T from '../src/game/three.module.js'
+const {piece}=await import(current('./parts.js'))
 const {paints}=await import(current('./models.js'))
 export const sculpted=k=>k<10||k>=110||k>=40&&k<90
 // Merge parts of the same surface in local coordinates for the viewer, exports and drive.
@@ -23,7 +24,12 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
   else for(let j=0;j<v.length/3;j++)i.push(base+j)
   g.dispose()
  }
- const box=(c,x,y,z,w,h,d,...r)=>add(c,new T.BoxGeometry(w,h,d),x,y,z,...r)
+ const P=(key,c,x,y,z,w,h,d,...r)=>add(c,piece(T,key,w,h,d),x,y,z,...r)
+ const box=(c,x,y,z,w,h,d,...r)=>{
+  const edge=Math.min(w,h,d)
+  if(hd&&k>=110&&k<320&&edge>.018&&Math.max(w,h,d)<edge*22)return P('panel',c,x,y,z,w,h,d,...r)
+  add(c,new T.BoxGeometry(w,h,d),x,y,z,...r)
+ }
  const egg=(c,x,y,z,w,h,d,rx=0,ry=0,rz=0,res=steps)=>add(c,new T.SphereGeometry(1,res,Math.max(5,Math.floor(res*.7))).scale(w,h,d),x,y,z,rx,ry,rz)
  function rod(c,A,B,r,end=r){
   const v=new T.Vector3(...B).sub(new T.Vector3(...A))
@@ -100,6 +106,21 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    }
 
   }
+  if(hd){
+   const edging=formal?navy:role===7||role===8?'fadc65':'e8dfce'
+   for(const d of sides){
+    P('soft',formal?coat:edging,d*.099,.675,.121,.113,.117,.031,0,d*.39,0)
+    P('panel',navy,d*.099,.721,.139,.104,.019,.013,0,d*.39,0)
+    if(formal||role===6)P('tuft',role===4?'415375':'e3e5ea',d*.081,.91,.136,.087,.217,.028,0,0,-d*.38)
+    if(role===7||role===8)P('panel',gold,d*.106,.864,.12,.051,.274,.034,0,d*.39,0)
+   }
+   if(kid||role===9){
+    P('soft',navy,0,.836,-.245,.391,.426,.175)
+    P('soft',accent,0,.752,-.337,.33,.199,.086)
+    P('panel',gold,0,.8,-.381,.296,.02,.011)
+    for(const d of sides)P('soft',white,d*.121,.882,-.336,.03,.092,.022)
+   }
+  }
   if(role===5){
    for(const s of sides)curve(navy,.009,[s*.09,1.04,.04],[s*.13,.94,.131],[s*.112,.78,.162],[0,.746,.16])
    egg(navy,0,.746,.169,.044,.044,.017);egg(sole,0,.746,.185,.032,.032,.008)
@@ -136,6 +157,10 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    rod(pants,knee,[x*1.14,.118,z],.078,.067)
    rod(white,[x*1.14,.102,z],[x*1.14,.157,z],.069)
    attach("Foot"+side,"Knee"+side,x*1.14*width,.104,0)
+   if(hd){
+    P('soft',navy,x*1.14,.031,.043,.186,.053,.285)
+    for(let j=0;j<4;j++)P('soft',white,x*1.14,.045,.107+j*.018,.168-j*.012,.021,.026)
+   }
    egg(sole,x*1.14,.033,z+.036,.092,.033,.149)
    egg(formal?navy:accent,x*1.14,.079,z+.033,.09,.068,.142)
    for(let j=0;j<3;j++)egg(white,x*1.14,.143-j*.007,z+.059+j*.022,.04,.005,.006)
@@ -199,6 +224,12 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    const tilt=(role%3-1)*.6
    egg(hair,j*.085,H+.195+.018*Math.sin(j+a+role),.168-.016*j*j,.082,.103,.069,0,0,tilt-j*.13)
    if(hd&&!cap)egg(senior?'e4e1d9':'835b45',j*.085,H+.215+.018*Math.sin(j+a+role),.234-.016*j*j,.012,.021,.004,0,0,tilt-j*.13)
+  }
+  if(hd&&!cap){
+   for(let j=-4;j<=4;j++){
+    const u=j/4,t=Math.sqrt(1-u*u*.74)
+    P('tuft',j%3?hair:senior?'d4d2c9':'513735',u*.215,H+.166+.03*t,.214*t,.106,.19+.065*t,.067,Math.PI-.13,.2*u,-.37+.25*u)
+   }
   }
   if(cap){
    egg(role===6?white:accent,0,H+.216,0,.322,.16,.301)
@@ -312,7 +343,7 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    rod(metal,[x,H+1.35,-2],[x,H+1.46,-2],.59)
    for(let l=-2;l<=2;l++)box(silver,x,H+1.47,-2+l*.18,.89,.03,.043)
   }
-  if(solar||k===2)for(let j=-3;j<=3;j++)for(let l=0;l<2;l++){
+  if(solar&&(!hd||![3,5,7,8].includes(k))||k===2)for(let j=-3;j<=3;j++)for(let l=0;l<2;l++){
    box(metal,j*2,H+.89,1.42+l*1.8,2,.13,1.76,.29)
    box('183f68',j*2,H+.985,1.42+l*1.8,1.91,.09,1.67,.29)
   }
@@ -331,8 +362,117 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    rod(silver,[0,H+.8,1],[0,H+4.9,1],.057)
    box(trim,.99,H+4.22,1,2,1.23,.062)
   }
+  // Stepped massing, arcades and a separate street frontage for each use.
+  if(hd){
+   const ivory='f7edda',bronze='ac784c',slate='263d51',sky='699dad',copper='ac5839'
+   const top=H+.8
+   const roof=(c,x,y,z,w,h,d)=>{
+    P('hip',c,x,y+h/2,z,w,h,d)
+    P('panel',metal,x,y+h,z,w*.55,.16,d*.116)
+   }
+   function pavilion(x,z,w,d,F,finish,style){
+    const t=F*3.4
+    P('panel',finish,x,t/2,z,w,t,d)
+    for(let j=0;j<F;j++){
+     const y=1.8+j*3.4
+     for(const side of sides){
+      const front=z+side*d/2
+      box(metal,x,y,front,w-.54,2.51,.21)
+      box(j%3?glass:sky,x,y,front+side*.123,w-.77,2.27,.068)
+      for(let i=-2;i<=2;i++)box(style?bronze:silver,x+i*(w-.74)/5,y,front+side*.22,.112,2.52,.24)
+      box(ivory,x,y-1.28,front,w+.22,.16,.78)
+      const end=x+side*w/2
+      box(glass,end,y,z,.11,2.22,d-1)
+      for(let l=-2;l<=2;l++)box(silver,end+side*.11,y,z+l*(d-1)/5,.19,2.25,.1)
+     }
+    }
+    P('panel',trim,x,t+.1,z,w+.72,.41,d+.62)
+    if(style)roof(slate,x,t+.29,z,w+1.07,1.59,d+.97)
+   }
+   if(solar&&[3,5,7,8].includes(k)){
+    const y=top+[0,0,0,2.72,0,3.16,0,2.26,3.91][k]
+    for(let j=-3;j<=3;j++){
+     box(metal,j*2,y,-.2,1.98,.16,2.22,.12)
+     box('183f68',j*2,y+.092,-.2,1.89,.07,2.14,.12)
+     for(const d of sides)box(silver,j*2+d*.72,y-.49,-.2,.077,1,.077)
+    }
+   }
+   const sidewalk=Z+3.16
+   P('panel','c3bfb3',0,-.14,.7,W+4,.28,D+10.1)
+   for(const s of sides){
+    const X=s*(W*.25+2.22),w=W*.5-4.93
+    P('panel','a8a39b',X,.21,sidewalk,w,.43,1.29)
+    P('soft','425f48',X,.59,sidewalk,w-.23,.53,1.09)
+    for(let l=0;l<8;l++){
+     const x=X+(l-3.5)*w/8
+     egg(l%3?'698855':'80a35f',x,.78,sidewalk,w/12,.29+.14*Math.sin(l*3+k),.48,0,0,0,9)
+    }
+    for(let l=0;l<2;l++){
+     const x=s*(4.25+l*(W/2-4.4))
+     P('column',slate,x,1.26,sidewalk+1, .22,2.52,.22)
+     P('soft',light,x,2.79,sidewalk+1,.35,.6,.35)
+     P('panel',metal,x,3.12,sidewalk+1,.46,.11,.46)
+    }
+   }
+   for(let j=-3;j<=3;j++)box('928c81',j,.003,Z+5.29,.025,.012,.81)
+   if(k===0&&floors>1){
+    for(const s of sides)pavilion(s*W*.42,.74,7.28,D+2.46,Math.max(1,Math.ceil(floors*.72)),stone,true)
+    const t=Math.max(3.2,H-3.67)
+    for(const i of [-3,-2,-1,1,2,3])P('column',ivory,i*1.44,3.64+t/2,Z+2.18,.79,t,.86)
+    P('panel',ivory,0,H+.51,Z+.75,11.1,1.01,5.21)
+    P('peak',stone,0,H+2.48,Z+.89,11.79,3.04,5.68)
+    P('peak',trim,0,H+2.32,Z+3.79,9.77,2.24,.17)
+    rod('efbf58',[0,H+2.06,Z+3.85],[0,H+2.06,Z+4.08],.63)
+    for(const s of sides)box(slate,s*2.98,H+2.55,Z+.95,6.94,.21,6.18,0,0,-s*.47)
+   }else if(k===0||k===1){
+    pavilion(-W*.42,.4,7.6,D+3.5,f?floors:floors+1,trim,false)
+    for(let i=0;i<4;i++)box(bronze,W*.48-i*.52,H/2,Z+.52,.2,H+1,.95)
+    P('panel',trim,W*.155,top,0,W*.73,.54,D+2.3)
+   }else if(k===2||k===9){
+    pavilion(W*.37,-.71,W*.33,D+1.96,f?floors:floors+(k===2?1:3),slate,false)
+    const m=W*.32
+    for(let i=0;i<9;i++)box(k===2?'33c5c0':bronze,-W*.46+i*m/9,H/2,Z+.58,.18,H+1.26,1.1,0,.33)
+    const bands=k===2?2:3
+    for(let i=1;i<=floors;i+=bands)P('panel',k===2?ivory:silver,-W*.15,3.4*i,0,W*.77,.34,D+2.19)
+   }else if(k===3){
+    for(const s of sides){
+     roof('514959',s*W*.29,top,0,W*.435,2.43,D+1.36)
+     for(let i=1;i<=3;i++)P('arch',ivory,s*(i+1)*3.45,1.77,Z+.43,3.36,3.31,.64)
+    }
+    roof(copper,0,H+2.68,Z,5.65,1.81,2.5)
+   }else if(k===4){
+    for(const s of sides){
+     P('panel',trim,s*(W/2-.34),H/2,Z+.7,.8,H+.58,2.03)
+     for(let j=1;j<floors;j++)for(let i=0;i<4;i++)box(metal,s*(1.67+i*1.62),3.4*j+.69,Z+1.484,.038,1.09,.066)
+    }
+    P('panel',trim,0,H+1,0,W*.34,2.65,D*.74)
+   }else if(k===5){
+    for(let i=0;i<5;i++)P('peak',i%2?bronze:trim,(i-2)*W/5,top+1.35,0,W/5,2.85,D+.55)
+    for(let i=0;i<bays;i++){
+     const x=(i-(bays-1)/2)*3.45
+     if(Math.abs(x)>4)P('arch',ivory,x,H/2,Z+.64,3.41,H,.92)
+    }
+   }else if(k===6){
+    pavilion(-W*.41,.9,7.02,D+1.66,Math.max(1,floors-2),'deebe9',false)
+    for(let i=1;i<floors;i+=2)box(trim,0,i*3.4,Z+.51,W,.33,.87)
+    P('panel',ivory,W*.32,3.49,Z+2.16,7.67,.51,5.21)
+    for(const s of sides)P('column',trim,W*.32+s*3.4,1.7,Z+4.46,.32,3.4,.32)
+    P('panel','bd3b39',W*.32,3.52,Z+4.8,6.71,.32,.11)
+   }else if(k===7){
+    for(let i=0;i<bays;i++){
+     const x=(i-(bays-1)/2)*3.45
+     P('peak',i%2?copper:slate,x,top+.86,0,3.43,1.93,D+.85)
+     if(Math.abs(x)>3)P('column',ivory,x+Math.sign(x)*1.54,1.43,Z+.89,.28,2.86,.28)
+    }
+   }else if(k===8){
+    roof(slate,0,top,0,W+1.61,3.64,D+1.2)
+    for(const s of sides)for(let j=0;j<3;j++)P('column',bronze,s*(4+j*3.45),H/2,Z+.44,.55,H,.61)
+    P('arch',bronze,0,H*.52,Z+2,7.5,H,.61)
+   }
+  }
+
  }else if(k>=220){
-  storefront(k-220,{B:box,E:egg,R:rod,C:curve,add,hd,paint})
+  storefront(k-220,{P,B:box,E:egg,R:rod,C:curve,add,hd,paint})
   scale=[.91+.02*a,.91+.02*b,.91+.02*a]
  }else if(k>=120){
   streetFixture(k-120,{box,egg,rod,curve,add,hd,paint})
@@ -350,6 +490,15 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
     egg(palette[i%palette.length],x,0,z,r,r*.38,r*.73,0,rand()*6,0,5)
    }
   }
+  if(hd&&earth){
+   for(let j=0;j<47;j++){
+    const size=.012+rand()*.061
+    P('soft',j%2?'886045':'b3936b',rand()*1.9-.95,.006,rand()*1.9-.95,size,.57*size,size*1.22,rand()*.41,rand()*6)
+   }
+  }
+  if(hd&&paved)for(let i=0;i<36;i++)
+   P('panel','6a6c71',rand()*1.88-.94,.002,rand()*1.88-.94,.026,.005,.019,0,rand()*6)
+
   if(k===111){
    box('557333',0,.006,0,2,.018,2)
    for(let i=0;i<(hd?3200:750);i++){
@@ -470,6 +619,9 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    if(duck)rod(milk,[0,1.13,.6],[0,1.2,.6],.365)
    for(const d of sides){
     egg(coat,d*.51,.97,-.08,.156,.62,.31,duck?1.26:-.17,0,d*.18)
+    if(hd)for(let j=0;j<6;j++){
+     P('tuft',j%2?coat:deep,d*.607,.888,-.29+.091*j,.107,.574,.149,duck?1.7:2.91,0,d*.173)
+    }
     if(owl){
      egg(milk,d*.267,y,z+.358,.314,.342,.135)
      egg('edab33',d*.267,y,z+.471,.17,.17,.061)
@@ -538,6 +690,10 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
     }
    }
    curve(mark,.012,[-.28,.594,1.017],[0,.56,1.218],[.28,.594,1.017])
+   if(hd)for(const s of sides)for(let j=0;j<6;j++){
+    const t=j*Math.PI/3
+    P('soft',frog?'abca66':'d3a958',s*(.55+.137*Math.cos(t)),frog?.504:.54,.61*Math.sin(t),.142,.069,.209,0,t,0)
+   }
    if(!frog){
     egg('66442b',0,.54,-.09,.804,.628,1.04)
     function shell(t,u,r){return [.804*Math.cos(t)*Math.sin(u)*r,.54+.628*Math.cos(u)*r,-.09+1.04*Math.sin(t)*Math.sin(u)*r]}
@@ -569,6 +725,18 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
     return [rho*Math.cos(t),y+rho*1.106*Math.sin(t)+.043*u,z]
    }
    patch(coat,hd?48:28,hd?46:24,(u,v)=>contour(L*(2*v-1),Math.PI*2*u))
+   if(hd){
+    for(const d of sides){
+     egg(coat,d*r*.615,y-.14,L*.512,r*.457,r*.768,r*.728,-.28)
+     egg(coat,d*r*.617,y-.1,-L*.526,r*.434,r*.843,r*.772,.27)
+     if(!heavy&&!hoof)for(let j=0;j<5;j++){
+      const x=d*head*(.67+j*.047)
+      P('tuft',j%2?coat:sunlit,x,Y-head*(.396-j*.096),Z+head*.435,head*.316,head*.62,head*.34,0,0,d*(2.41-j*.125))
+     }
+    }
+    if(!heavy&&k!==48)for(let j=-2;j<=2;j++)
+     P('tuft',j%2?coat:deep,j*head*.136,Y+head*.89,Z,head*.29,head*(.38-.064*Math.abs(j)),head*.46,-.6,0,-.21*j)
+   }
    const neckBase=[0,y,L*.49],neckEnd=[0,Y,Z]
    taper(coat,[[...neckBase,r*.801],[0,y+(Y-y)*.45,L*.49+(Z-L*.49)*.45,giraffe?.266:head*.892],[...neckEnd,head*.689]])
    if(!heavy&&!panda&&!horse)egg(k===44?black:milk,0,y-.122,L*.762,r*.628,r*.704,.285,.24)
@@ -1285,7 +1453,10 @@ function streetFixture(i,{box:B,egg:E,rod:R,curve:C,add,hd}){
  const ring=(n,r,fn)=>{for(let j=0;j<n;j++)fn(Math.sin(tau*j/n)*r,Math.cos(tau*j/n)*r,tau*j/n,j)}
  function post(x,h,z=0,c=metal,r=.047){
   pole(x,h,z,r,c);pole(x,.14,z,r*1.6,dark);pole(x,.026,z,r*1.92,silver,.115)
-  if(hd)for(const d of S)B(ink,x+d*r*1.38,.145,z,.022,.02,.025)
+  if(hd){
+   add(silver,piece(T,'column',r*3.08,.261,r*3.08),x,.133,z)
+   for(const d of S)for(const f of S)pole(x+d*r,.043,z+f*r,.015,ink,.033)
+  }
  }
  function panel(x,y,z,w,h,c=blue){
   B(dark,x,y,z,w+.056,h+.052,.079)
@@ -1312,11 +1483,32 @@ function streetFixture(i,{box:B,egg:E,rod:R,curve:C,add,hd}){
   for(let j=0;j<=n;j++)post(w*(j/n-.5),h,0,c,.055)
   for(const y of [.21,h-.057])R(c,[-w/2,y,0],[w/2,y,0],.042)
  }
+ if(hd){
+  const cap=(c,x,y,z,w,h,d,a=0)=>add(c,piece(T,'soft',w,h,d),x,y,z,0,a)
+  if(i===7)for(let j=-4;j<=4;j++)cap(metal,0,.332,j*.241,.97,.043,.043)
+  if(i===12)for(const x of S)for(const z of S)cap(stone,x*1.65,.15,z*1.65,.63,.34,.63)
+  if(i===17)for(const d of S)ring(8,.36,(u,v,t)=>cap(silver,d*.41,.51+u,v,.026,.042,.042))
+  if(i===23)for(const x of [-.48,0,.48])cap(ink,x,.788,0,.189,.064,.189)
+  if(i===28||i===93)ring(4,i===28?.111:.165,(x,z)=>cap(silver,x,i===28?.062:.069,z,.019,.012,.019))
+  if(i===39)for(let j=-2;j<=2;j++)cap('c9bfa9',j*.74,.18+.025*Math.cos(j),j%2*.232,.456,.048,.44,j*.4)
+  if(i===61||i===62)for(const j of i===61?[0]:[-1,0,1]){
+   cap(ink,j*.637,.609,.307,.31,.247,.049)
+   for(let t=0;t<3;t++)cap(chalk,j*.637,.665-t*.058,.335,.163-t*.022,.026,.013)
+  }
+  if(i===66)add(ink,piece(T,'column',.47,.77,.47),0,.39,0)
+  if(i===70)ring(8,.188,(x,z)=>cap(silver,x,.116,z,.041,.047,.041))
+  if(i===74)for(let j=0;j<3;j++)for(let n=0;n<4-j;n++)cap('a18b6d',(n-(3-j)/2)*.489,.111+j*.18,.286,.29,.019,.076)
+  if(i===81)ring(3,.692,(x,z,a)=>cap(metal,x,.059,z,.191,.136,.192,a))
+  if(i===82)ring(18,.464,(x,z,a)=>add('cd8f58',piece(T,'tuft',.095,.204,.04),x,.438,z,.29,a))
+  if(i===87||i===88)ring(32,i===87?1.458:2.01,(x,z,a,j)=>cap(j%2?'d7cabc':'c5b7a4',x,.239,z,i===87?.28:.384,.133,.213,a))
+  if(i===96)for(let j=-2;j<=2;j++)cap(ink,j*.23,1.204+.239*Math.cos(j),0,.143,.072,.143)
+ }
  if(i<10){
   if(i<4){
    const r=[.42,.37,.28,.19][i],c=[ink,metal,green,gold][i]
    pole(0,.072,0,r,black);pole(0,.021,0,r*.935,metal,.071)
    rim(r*.942,.094,c,r*.034);rim(r*.337,.099,c,r*.026)
+   if(hd)ring(12,r*.88,(x,z,t)=>add(silver,piece(T,'panel',.026,.013,.026),x,.106,z,0,t))
    ring(hd?28:16,r*.683,(x,z,a,j)=>B(c,x,.096,z,r*.066,.014,r*(j%2?.47:.59),0,a))
    if(i===0)for(let j=1;j<=3;j++)rim(r*(.38+j*.128),.101,ink,.008)
    if(i===1)for(const x of [-.07,0,.07])B(chalk,x,.107,0,.022,.023,.131)
@@ -1819,7 +2011,7 @@ const signs=[
  'AAAAAAAAAAAAAAcAH//g4ccAH//g4ccAAAHg4ccAAAHg/8cAAAHg/8fgAPHA4cfgAPHA4cfgAPDA4ccAAPAA4ccAf//4/8cAf//4/8cAf//4AAcAAAAAAAAAAf4AB/gAD/+AH/4AD4fAP/8AHAHgOAeAHADgOAeAHgPAPAcAD//AH/8AA/8AD/wAAAAAAAAA',
 ]
 // Local shop kits. Lettering is geometry so GLB, STL and the live view agree.
-function storefront(id,{B,E,R,C,add,hd,paint}){
+function storefront(id,{P,B,E,R,C,add,hd,paint}){
  const group=Math.floor(id/10),j=id%10,S=[-1,1],pi=Math.PI
  const ivory='fff6df',milk='f6f7ee',coal='26313c',steel='83959d',wood='a56538',oak='dba565',amber='ffdf9e',glass='39677d',leaf='4e8957',red='dc4237'
  const accents=['18745f','86452f','993723','af343b','186997','236489','b96731','128077','4d429a','225285']
@@ -1899,6 +2091,43 @@ function storefront(id,{B,E,R,C,add,hd,paint}){
   B(coal,door,.14,Z+.445,1.61,.032,.61)
   for(let j=-6;j<=6;j++)B(steel,door+j*.116,.16,Z+.445,.023,.012,.56)
  }
+ if(hd){
+  const top=h+(upper?3.05:.34)
+  if(group===1||group===3){
+   const span=w*.33
+   for(const s of S){
+    P('arch',ivory,s*(L+.14),1.79,0,d*.72,2.37,.28,0,Math.PI/2,0)
+    P('column',oak,s*(L-.15),1.56,Z+.36,.246,2.94,.246)
+   }
+   if(![11,15,16,31,32].includes(id)){
+    P('peak',wall,0,h+.97,0,w+.16,1.95,d+.3)
+    for(const s of S)B('94462f',s*w*.25,h+1,0,Math.hypot(w/2,2)+.44,.16,d+.72,0,0,-s*Math.atan2(2,w/2))
+    P('arch',coal,0,h+.71,Z+.18,span*.57,1.14,.21)
+    B(oak,0,h+.27,Z+.14,span*.69,.116,.31)
+   }
+  }else if(group===0){
+   P('panel',accent,0,top+.22,.03,w+.42,.45,d+.48)
+   for(const s of S)B(amber,0,top+.22,s*(Z+.25),w+.27,.09,.057)
+  }else if(auto){
+   for(const s of S){
+    P('panel',coal,s*L,2.25,Z+.27,.51,4.5,.61)
+    for(let i=0;i<3;i++)B(amber,s*L,3.55+i*.19,Z+.59,.36,.08,.066)
+   }
+  }else if(group===7||group===9){
+   for(let i=0;i<4;i++)P('column',ivory,(i-1.5)*(w-.5)/3,1.56,Z+.51,.38,2.98,.4)
+   P('peak',accent,0,top+.67,0,w+.31,1.43,d+.38)
+   P('peak',ivory,0,top+.52,Z+.21,w*.82,1.026,.16)
+  }else if(group===5||group===6||group===8){
+   for(const s of S)for(let i=0;i<5;i++)B(i%2?oak:wood,s*(L+.18),top/2,-Z+i*.16,.29,top,.076)
+   P('panel',coal,0,top+.09,0,w+.61,.16,d+.56)
+  }
+  if(!fuel)for(const s of S){
+   const x=s*(L-.39)
+   B(coal,x,2.44,Z+.34,.08,.09,.58)
+   P('soft',amber,x,2.23,Z+.58,.22,.391,.22)
+   P('hip',coal,x,2.48,Z+.58,.31,.158,.31)
+  }
+ }
  label(h-.666,Z+.27)
  if(upper){
   B(wall,0,h+1.447,0,w,2.81,d)
@@ -1914,8 +2143,8 @@ function storefront(id,{B,E,R,C,add,hd,paint}){
  }else{
   for(const s of S)B(wall,s*(L-.069),h+.19,0,.128,.288,d)
   B(wall,0,h+.19,Z-.052,w,.288,.142)
-  B(steel,L*.526,h+.386,-.671,1.36,.608,.89)
-  for(let f=0;f<6;f++)B(coal,L*.526,h+.18+f*.083,-.211,1.187,.032,.027)
+   B(steel,group===1||group===3?0:L*.526,h+.386,-.671,1.36,.608,.89)
+  for(let f=0;f<6;f++)B(coal,group===1||group===3?0:L*.526,h+.18+f*.083,-.211,1.187,.032,.027)
  }
  if(fuel){
   const z=Z+3.619
