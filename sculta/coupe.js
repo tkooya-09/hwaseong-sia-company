@@ -3,7 +3,7 @@ import * as T from '../src/game/three.module.js'
 import {paints} from './models.js?v=hd2'
 export const roadCar=k=>[20,22,23,24,25,26,32,33,34,35].includes(k)
 const tau=Math.PI*2
-export function buildCar({k=20,n=1,color,hd=true}={}){
+export function buildCar({k=20,n=1,color,hd=true,rolling=false}={}){
  const sport=k===20||k===35,high=[24,32,33].includes(k),short=k===23,track=k===35
  const a=(n-1)%10,b=Math.floor((n-1)/10)
  const root=new T.Group(),buckets=new Map()
@@ -14,9 +14,16 @@ export function buildCar({k=20,n=1,color,hd=true}={}){
  }
  const paint=material('Lacquer',bodyColor,.54,.205),glass=material('Smoked glass','172938',.48,.105),trim=material('Graphite','161c24',.56,.29),black=material('Recess','080b0f',.08,.68),rubber=material('Rubber','191a1f',.02,.85),rim=material('Machined alloy',track?'ccb082':'c5cbd0',.84,.22),steel=material('Brake disc','565965',.7,.42),brake=material('Caliper','bf170b',.38,.32),lamp=material('Ice LED','def8ff',.15,.15,0xbdeaff),tail=material('Tail lens','ec1016',.18,.23,0x930004)
  if(hd){const finish=new T.MeshPhysicalMaterial({color:paint.color,metalness:.47,roughness:.185,clearcoat:.82,clearcoatRoughness:.065,side:T.DoubleSide});finish.name='Clearcoat';Object.assign(paint,{name:'Base paint'});paint.userData.top=finish}
+ let wheel
  function add(m,g,x=0,y=0,z=0,rx=0,ry=0,rz=0){
   if(m===paint&&hd)m=paint.userData.top
   g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz,'YXZ')).setPosition(x,y,z))
+  if(wheel&&m!==brake){
+   if(!wheel.has(m)){
+    const part=m.clone();part.userData.hub=wheel.hub;wheel.set(m,part)
+   }
+   m=wheel.get(m)
+  }
   let bin=buckets.get(m)
   if(!bin)buckets.set(m,bin={p:[],n:[],i:[]})
   const p=g.attributes.position.array,norm=g.attributes.normal.array,offset=bin.p.length/3
@@ -71,6 +78,7 @@ export function buildCar({k=20,n=1,color,hd=true}={}){
    disc(black,d*.825,wheelY,z,.395,.09)
    // Rounded tyre shoulder, rim flange, inset rotor and floating brake caliper.
    const x=d*.917
+   if(rolling){wheel=new Map();wheel.hub=[x,wheelY,z]}
    disc(rubber,x,wheelY,z,.352,.198)
    ring(rubber,d*1.008,wheelY,z,.309,.044)
    ring(rubber,d*1.024,wheelY,z,.284,.019)
@@ -93,6 +101,7 @@ export function buildCar({k=20,n=1,color,hd=true}={}){
     for(let j=0;j<5;j++)disc(black,d*1.092,wheelY+.049*Math.cos(tau*j/5),z+.049*Math.sin(tau*j/5),.008,.008)
     for(const off of [-.053,0,.053])ring(black,x+off,wheelY,z,.351,.005)
    }
+   wheel=null
   }
  }
  // Curved glasshouse, separate roof skin and continuous A/C pillars.
@@ -180,7 +189,16 @@ export function buildCar({k=20,n=1,color,hd=true}={}){
   const g=new T.BufferGeometry()
   for(const [key,arr] of [['position',o.p],['normal',o.n]])g.setAttribute(key,new T.Float32BufferAttribute(arr,3))
   g.setIndex(o.i);g.scale(wide,high?1.038:1,length)
-  const mesh=new T.Mesh(g,m);mesh.name=m.name;root.add(mesh)
+  const mesh=new T.Mesh(g,m);mesh.name=m.name
+  if(m.userData.hub){
+   const [x,y,z]=m.userData.hub
+   const name='axle'+x+','+z
+   let pivot=root.getObjectByName(name)
+   if(!pivot){
+    pivot=new T.Group();pivot.name=name;pivot.position.set(x*wide,y*(high?1.038:1),z*length);root.add(pivot)
+   }
+   mesh.position.copy(pivot.position).negate();pivot.add(mesh)
+  }else root.add(mesh)
  }
  return root
 }

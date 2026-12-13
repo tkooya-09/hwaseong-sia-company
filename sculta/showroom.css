@@ -31,7 +31,7 @@ summary{color:#486078}
 #grid h3{grid-column:1/-1;font-size:14px;margin:6px 0}
 #grid button{overflow:hidden;font-size:13px;padding:0 0 6px}
 #grid button[aria-pressed=true]{border-color:#195bd7;background:#195bd7;color:white}
-.thumb{display:block;aspect-ratio:160/116;background-image:url(./catalog.webp);background-size:1000% 1100%;margin-bottom:5px}
+.thumb{display:block;aspect-ratio:160/116;background-image:url(./catalog.webp?v=live2);background-size:1000% 1100%;margin-bottom:5px}
 #options,#colors,#views{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
 #options{justify-content:space-between;padding:10px 16px;border-bottom:1px solid #e6ebf1}
 #colors button{padding:5px;width:36px;min-height:40px;border:none;background:transparent}
@@ -60,3 +60,5 @@ summary{color:#486078}
  #bulk{padding:0 12px 10px}
 }
 @media(max-width:365px){header{gap:4px}nav{font-size:12px;gap:6px}strong{font-size:16px}}
+
+#drive{margin:0 12px 12px;background:#105d58;border-color:#105d58;font-size:15px}#drive:hover{background:#094741;color:white}
