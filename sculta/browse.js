@@ -5,6 +5,10 @@ export function recipe({k,n,color,f,solar,balcony}){
 export function advance(opt,step,mode){
  let {k,n}=opt
  if(mode==='kind')return recipe({k:(k+step+types.length)%types.length,n:1})
+ if(k>=330){
+  const i=((k-330)*20+n-1+step+100)%100
+  return recipe({k:330+Math.floor(i/20),n:i%20+1})
+ }
  if(k===4)return recipe({...opt,n:(n-1+step+limit(k))%limit(k)+1})
  n+=step
  if(n>limit(k))return recipe({k:(k+1)%types.length,n:1})
@@ -51,11 +55,11 @@ export function browser(open,current){
  document.getElementById('prev').onclick=()=>move(-1)
  document.getElementById('next').onclick=()=>move(1)
  refresh()
- let apartment=false
+ let series=false
  return function update(opt,record){
-  if(mode!=='recent'&&apartment!==(opt.k===4)){
-   apartment=opt.k===4
-   mode=apartment?'number':'kind'
+  if(mode!=='recent'&&series!==(opt.k===4||opt.k>=330)){
+   series=opt.k===4||opt.k>=330
+   mode=series?'number':'kind'
   }
   if(record){
    const text=recipe(opt)
