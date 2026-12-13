@@ -2,7 +2,7 @@ import {finishModel,renderCPU} from './depth.js?v=relief1'
 const studioModel=opt=>finishModel(vehicle(opt.k)?buildCar(opt):sculpt(opt),opt)
 import {sculpted,sculpt,catalog,limit,buildCar,vehicle,roadCar,glb,stl,textured,types,paints,read,design} from './live.js'
 import {current} from './revision.js'
-import {browser,recipe} from './browse.js?v=shops11k'
+import {browser,recipe} from './browse.js?v=industry10'
 import {init} from './engine.js'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
@@ -64,7 +64,7 @@ function draw(){
  }else cam.lookAt(0,0,0)
  renderer.render(scene,cam)
 }
-function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=40&&active.k<65?.43:active?.k>=220?.41:.57;pitch=active?.k>=385?.56:active?.k>=335?.26:active?.k>=330?.56:active?.k>=320?.095:active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
+function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=40&&active.k<65?.43:active?.k>=220?.41:.57;pitch=active?.k>=408?.38:active?.k>=385?.56:active?.k>=335?.26:active?.k>=330?.56:active?.k>=320?.095:active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -159,6 +159,28 @@ function shopView(k,n){
  tenant.value=k;plan.value=offset%11;finish.value=Math.floor(offset/11)
  shopPanel.querySelector('small').textContent=n<=100?'기존 모형 · 지역을 선택하면 새 건물을 볼 수 있어요':(n>=156?'효행구':'만세구')+'형 · '+((k-220)*55+offset+1).toLocaleString('ko')+' / 5,500 · 지역 특성을 참고한 설계안'
 }
+const plantPanel=document.createElement('div')
+plantPanel.id='plants'
+plantPanel.hidden=true
+$('browse-info').after(plantPanel)
+plantPanel.innerHTML='<div><button>만세구형</button><button>효행구형</button></div><div><select aria-label="산업시설"></select><select aria-label="배치"></select></div><div><select aria-label="지붕"></select><select aria-label="규모"></select></div><small></small>'
+const dBtns=plantPanel.querySelectorAll('button')
+const [industry,layout,roof,grade]=plantPanel.querySelectorAll('select')
+for(let i=408;i<428;i++)industry.add(new Option(types[i],i))
+for(const [el,labels] of [[layout,'단일동 사무동연결 후면별동 전면사옥 쌍동 중간사옥 삼연동 돌출별동 소형사옥 복합동'],[roof,'경사지붕 태양광지붕 컬러강판 채광띠지붕 천창지붕'],[grade,'규모Ⅰ 규모Ⅱ 규모Ⅲ 규모Ⅳ 규모Ⅴ']]){
+ labels.split(' ').forEach((name,i)=>el.add(new Option(name,i)))
+ el.onchange=()=>select((active.n>250?251:1)+Number(layout.value)+10*Number(roof.value)+50*Number(grade.value))
+}
+industry.onchange=()=>select(active.n,Number(industry.value))
+dBtns.forEach((b,i)=>b.onclick=()=>select(1+i*250+(active.n-1)%250))
+function plantView(k,n){
+ plantPanel.hidden=k<408
+ if(plantPanel.hidden)return
+ const offset=(n-1)%250
+ dBtns.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(n>250))))
+ industry.value=k;layout.value=offset%10;roof.value=Math.floor(offset/10)%5;grade.value=Math.floor(offset/50)
+ plantPanel.querySelector('small').textContent=(n>250?'효행구':'만세구')+'형 · '+((k-408)*250+offset+1).toLocaleString('ko')+' / 5,000 · 지역별 설계안'
+}
 function select(n,k=active?.k??20){q.value=k===4&&active?.k===4?recipe({...active,n}):types[k]+' '+n+'번';make()}
 $('variant').onchange=e=>active?.k>=335&&active.k<385?select(1,+e.target.value):select(+e.target.value)
 const updateBrowse=browser(s=>{q.value=s;make(false)},()=>active)
@@ -178,7 +200,7 @@ for(const color of ['빨강','주황','노랑','초록','파랑','흰색','회�
  el.onclick=()=>{q.value=color+' '+types[active.k]+' '+active.n+'번';make()}
  $('colors').append(el)
 }
-const examples=['만세구 카페 113번','효행구 약국 203번','논 3번','송산포도밭 3번','제부도매바위 2번','비봉습지공원 3번','벼','보리','포도','사과','배','하천 4번','폭포 8번','바위섬 17번','편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
+const examples=['만세구 금속가공공장 51번','효행구 물류창고 311번','만세구 카페 113번','효행구 약국 203번','논 3번','송산포도밭 3번','제부도매바위 2번','비봉습지공원 3번','벼','보리','포도','사과','배','하천 4번','폭포 8번','바위섬 17번','편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
 let ex=0
 $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();make()}
@@ -195,6 +217,7 @@ function display(obj,opt,bytes,code,s){
  list(k,n)
  apartmentPanel(opt)
  shopView(k,n)
+ plantView(k,n)
  const car=vehicle(k)
  $('haul').hidden=!car||roadCar(k)
  $('drive').textContent=roadCar(k)?'시아 드라이브에서 운전하기':'시아 드라이브에 배치하기'
@@ -314,7 +337,7 @@ function launch(haul){
 }
 $('link').onclick=async()=>{const url=location.origin+location.pathname+'?q='+encodeURIComponent(active.s)+(active.hd?'':'&quality=lite');try{await navigator.clipboard.writeText(url);$('feedback').textContent='링크를 복사했습니다.'}catch{prompt('링크 복사',url)}}
 $('zip').onclick=async()=>{
- const k=active?.k??20,p=$('progress'),detail=hd,shop=k>=220&&k<320,start=shop?1+Math.floor((active.n-1)/5)*5:k===4?1+Math.floor((active.n-1)/10)*10:1,end=shop?start+4:k===4?start+9:limit(k);$('zip').disabled=true
+ const k=active?.k??20,p=$('progress'),detail=hd,shop=k>=408||k>=220&&k<320,start=shop?1+Math.floor((active.n-1)/5)*5:k===4?1+Math.floor((active.n-1)/10)*10:1,end=shop?start+4:k===4?start+9:limit(k);$('zip').disabled=true
  try{
  p.textContent='묶음 준비 중…'
  const {Zip,ZipDeflate}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=vehicle(k)||sculpted(k)?null:await get(),chunks=[]
