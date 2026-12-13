@@ -14,6 +14,7 @@ export async function applyMappedNames(buildings,region){
   if(building.streetShops?.some(shop=>shop.name===name||shop.text===name))continue;
   (building.businessNames??=new Set()).add(name);
  }
+ return catalog.stores
 }
 
 // Group many tenants on directory panels. Each panel uses one atlas tile.
@@ -25,6 +26,7 @@ export function businessPanels(building,signs){
   if(length>=3)edges.push({a,b,length});
  }
  edges.sort((a,b)=>b.length-a.length);
+ if(edges.length>1&&edges[0].a===building.shopEdge)edges.shift()
  if(!edges.length)return;
  const groups=Array.from({length:Math.ceil(names.length/3)},(_,i)=>names.slice(i*3,i*3+3));
  const used=edges.slice(0,Math.min(4,groups.length));

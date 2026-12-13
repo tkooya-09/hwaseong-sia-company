@@ -31,7 +31,7 @@ function render(){
    address.textContent=row.address;card.append(name,address);
    if(row.building>=0){
     const target=new URL(game);target.searchParams.set('businessBuilding',row.building);
-    card.append(link('건물 앞에서 보기',target));
+    card.append(link('건물 앞에서 보기',target),link('상점 산책','../shop.html?district='+district+'&row='+row.row));
    }
    list.append(card);continue;
   }
@@ -53,7 +53,7 @@ async function load(){
  try{
   if(!cache.has(key))cache.set(key,read(key));
   const data=await cache.get(key);if(ticket!==revision)return;
-  rows=mode==='names'?data.stores.map(([name,address,building])=>({name,address,building})):checked?data.filter(s=>s.region===region.value):data.map(([name,count])=>({name,address:count.toLocaleString('ko-KR')+'개 점포 기록'}));render();
+  rows=mode==='names'?data.stores.map(([name,address,building],row)=>({name,address,building,row})):checked?data.filter(s=>s.region===region.value):data.map(([name,count])=>({name,address:count.toLocaleString('ko-KR')+'개 점포 기록'}));render();
  }catch(e){cache.delete(key);if(ticket===revision)status.textContent='점포 자료를 불러오지 못했습니다. 새로고침해 주세요.';}
 }
 byId('checked').onclick=()=>{mode='verified';load();};byId('addresses').onclick=()=>{mode='streets';load();};

@@ -1,3 +1,5 @@
+import {assignShops,shopFront} from './shop-map.js?v=life1'
+import {shopPicker} from './shop-picker.js?v=life1'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=town1'
 import {assignModels,drawModels} from './sculta-overlay.js?v=photo3';
 const siaURL=new URL(location.href);
@@ -19,14 +21,14 @@ import {gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=sky6';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=fleet2k';
+import {cityTraffic} from './city-traffic.js?v=life1';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
 import {startDetail} from './dongtan-start.js?v=campus2';
 import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
-import {applyMappedNames,businessPanels} from './mapped-names.js';
+import {applyMappedNames,businessPanels} from './mapped-names.js?v=life1';
 import {applyDistrictSurvey} from './district-survey.js';
 import {lowRoof,makeRoofSheet} from './dongtan-lowrise.js?v=survey';
 import {bansongStreet} from './bansong-street.js';
@@ -524,6 +526,7 @@ function city(scene,data,texture){
    quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[Math.hypot(u-x,v-z)/9,0],[Math.hypot(u-x,v-z)/9,h/12],[0,h/12]]);
   }
   streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
+  if(siaEnabled)shopFront(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
   businessPanels(data.buildings[i],signs);
   realBudget-=realNameBoards(data.buildings[i],i,e=>signs.push(e),realBudget);
   const apartment=data.buildings[i].apartmentSign;
@@ -993,7 +996,8 @@ async function start(){
   records.approaches=[{point:[-2568,179],from:[-2552,200]}];
  }
  await applyDistrictSurvey(data,district);
- await applyMappedNames(data.buildings,district);
+ const storeRows=await applyMappedNames(data.buildings,district);
+ const recordsForWalk=assignShops(data.buildings,district,storeRows);
  const extra=await extraSigns();
  data.buildings.forEach((row,i)=>attachSign(row,i,extra[district]));
  data.lamps=records.lamps;
@@ -1040,7 +1044,7 @@ async function start(){
    const west=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
    const {loadDistrictBuildings}=await import('./byeongjeom-buildings.js?v=signs');
    await loadDistrictBuildings(west.buildings);
-   await applyDistrictSurvey(west,'byeongjeom').then(()=>applyMappedNames(west.buildings,'byeongjeom')).catch(e=>console.warn('병점 상가',e));
+   await applyDistrictSurvey(west,'byeongjeom').then(()=>applyMappedNames(west.buildings,'byeongjeom')).then(rows=>recordsForWalk.push(...assignShops(west.buildings,'byeongjeom',rows))).catch(e=>console.warn('병점 상가',e));
    west.buildings.forEach((row,i)=>attachSign(row,i,extra.byeongjeom));
    west.crossings=new Set(west.crossings.map(p=>p.join(',')));
    const group=new T.Group();
@@ -1090,8 +1094,9 @@ async function start(){
  // A shared ?at= link may point off the drivable network: start at the station instead of failing.
  if(!driver.position&&atStart)driver=new DongtanCar(officeStart,null,network,0);
  if(!driver.position)throw Error('출발 차도');
+ if(!racing)shopPicker(recordsForWalk,()=>local(driver.point));
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
- const moveTraffic=cityTraffic(local);
+ const moveTraffic=cityTraffic(local,data.boarding);
  const eastTraffic=stationTraffic(scene,network,data.points,records,racing||westStart||approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
  const lightGroup=new T.Group();
  // A local overhead location board uses the road tangent and clears both lanes.
@@ -1218,7 +1223,7 @@ async function start(){
  let snapCamera=true,regionView,visualHeading;
  const cameraGoal=new T.Vector3(),lookGoal=new T.Vector3(),lookPoint=new T.Vector3();
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
- onkeydown=e=>{if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
+ onkeydown=e=>{if(document.querySelector("#market[open]"))return;if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();if(document.querySelector('#sight-view[open]'))return;driver.requestTurn(0);driver.halt();};
  let notice=0,areaCheckAt=0;
  $('reset').onclick=()=>{if(driver.roads.regional){const u=new URL(location.href);u.searchParams.delete('go');u.searchParams.delete('travel');location.assign(u);return;}faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
@@ -1393,7 +1398,7 @@ async function start(){
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
-  if(document.querySelector('#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(document.querySelector('#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));
