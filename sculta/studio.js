@@ -1,10 +1,20 @@
+import {catalog,limit} from './catalog.js'
+import {buildCar,roadCar} from './coupe.js'
+import {glb,stl} from './car-files.js'
 import {textured} from './photo.js'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
 import {types,paints,read,design} from './models.js?v=hd2'
-const $=id=>document.getElementById(id),stage=$('stage'),q=$('q'),kind=$('kind'),status=$('status')
+const $=id=>document.getElementById(id),stage=$('stage'),q=$('q'),status=$('status')
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.01,120),group=new T.Group(),sun=new T.DirectionalLight(0xfff1de,2.15)
-sun.position.set(5,8,4);scene.add(group,sun,new T.HemisphereLight(0xf9fdff,0xb6c1cf,1.98))
+const fill=new T.HemisphereLight(0xf9fdff,0xb6c1cf,1.98)
+sun.position.set(5,8,4);scene.add(group,sun,fill)
+const paperFloor=document.createElement('canvas');paperFloor.width=paperFloor.height=256
+const floorCtx=paperFloor.getContext('2d'),fade=floorCtx.createRadialGradient(128,128,0,128,128,128)
+fade.addColorStop(0,'#081422dc');fade.addColorStop(.55,'#0814229a');fade.addColorStop(1,'#08142200')
+floorCtx.fillStyle=fade;floorCtx.fillRect(0,0,256,256)
+const contact=new T.Mesh(new T.PlaneGeometry(1.46,2.55),new T.MeshBasicMaterial({map:new T.CanvasTexture(paperFloor),transparent:true,depthWrite:false}))
+contact.rotation.x=-Math.PI/2;contact.visible=false;scene.add(contact)
 let renderer,active,zoom=1,yaw,pitch,spin=false,token=0,engine
 let hd=new URLSearchParams(location.search).get('quality')!=='lite'
 const shadow=new T.Mesh(new T.PlaneGeometry(12,12),new T.ShadowMaterial({opacity:.2,color:0x24344b}))
@@ -19,10 +29,10 @@ function quality(){
 $('quality').onclick=()=>{hd=!hd;quality();make()}
 function draw(){
  if(!renderer)return
- cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((stage.clientHeight<440?4.58:3.9)/zoom/Math.min(1,cam.aspect))
+ cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((active?.car?Math.max(2.4,3.39/cam.aspect):(stage.clientHeight<440?4.58:3.9)/Math.min(1,cam.aspect))/zoom)
  cam.lookAt(0,0,0);renderer.render(scene,cam)
 }
-function reset(){zoom=1;yaw=.57;pitch=.34;draw()}
+function reset(){if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:.57;pitch=active?.car?.235:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -34,6 +44,10 @@ try{
  const ctx=paper.getContext('2d'),sky=ctx.createLinearGradient(0,0,0,256)
  ;['#b9d7ed','#fafbfc','#606b83','#8c919b','#e3e4e7'].forEach((c,i)=>sky.addColorStop(i/4,c))
  ctx.fillStyle=sky;ctx.fillRect(0,0,512,256);ctx.fillStyle='#fff';ctx.fillRect(32,47,104,62);ctx.fillRect(301,40,49,75)
+ ctx.fillStyle='#172030';ctx.fillRect(0,108,512,40)
+ ctx.fillStyle='#ffffff';ctx.fillRect(0,96,512,10);ctx.fillRect(76,110,36,39);ctx.fillRect(318,110,64,39)
+ ctx.fillStyle='#19232f';ctx.fillRect(0,0,512,74);ctx.fillRect(0,156,512,100)
+ ctx.fillStyle='#fff';ctx.fillRect(30,30,212,26);ctx.fillRect(262,12,200,38);ctx.fillRect(340,65,104,10)
  const env=new T.CanvasTexture(paper);env.mapping=T.EquirectangularReflectionMapping;env.colorSpace=T.SRGBColorSpace;scene.environment=env
  new ResizeObserver(()=>{cam.aspect=stage.clientWidth/stage.clientHeight;cam.updateProjectionMatrix();renderer.setSize(stage.clientWidth,stage.clientHeight,false);draw()}).observe(stage)
  const c=renderer.domElement
@@ -60,22 +74,22 @@ async function init(){
 }
 const get=()=>engine??=init().catch(e=>{engine=null;throw e})
 $('words').textContent=types.join(' · ')+' / '+Object.keys(paints).join(' · ')
-const family=$('family'),starts=[0,10,20,40,65,90,110],limit=k=>k<20?50:100
-;['건축물 · 500','도시시설물 · 500','자동차 · 2,000','동물 · 2,500','식물 · 2,500','가구 · 2,000'].forEach((x,i)=>family.add(new Option(x,i)))
-function list(k){
- const j=starts.findIndex(v=>v>k)-1
- family.value=j;kind.replaceChildren();$('grid').replaceChildren()
- for(let i=starts[j];i<starts[j+1];i++)kind.add(new Option(types[i]+' · '+limit(i),i))
- kind.value=k
- for(let n=1;n<=limit(k);n++){const el=document.createElement('button');el.textContent=String(n).padStart(2,'0');el.onclick=()=>select(n);$('grid').append(el)}
- $('zip').textContent=types[k]+' '+limit(k)+'개 받기 · ZIP'
+const list=catalog(select)
+function select(n,k=active?.k??20){q.value=types[k]+' '+n+'번';make()}
+$('variant').onchange=e=>select(+e.target.value)
+$('next').onclick=()=>select((active?.n||1)%limit(active?.k??20)+1)
+$('prev').onclick=()=>select(((active?.n||1)+limit(active?.k??20)-2)%limit(active?.k??20)+1)
+for(const [label,angle] of [['정면',0],['측면',Math.PI/2],['후면',Math.PI]]){
+ const el=document.createElement('button');el.textContent=label
+ el.onclick=()=>{if(spin)$('spin').click();yaw=angle;pitch=.12;zoom=angle===Math.PI/2?.95:Math.min(1.37,Math.max(1,1.48/cam.aspect));draw()}
+ $('views').append(el)
 }
-list(0)
-family.onchange=()=>{list(starts[+family.value]);select(1)}
-function select(n){q.value=types[+kind.value]+' '+n+'번';make()}
-kind.onchange=()=>{list(+kind.value);select(1)}
-$('next').onclick=()=>select((active?.n||0)%limit(+kind.value)+1)
-$('prev').onclick=()=>select(((active?.n||1)+limit(+kind.value)-2)%limit(+kind.value)+1)
+for(const color of ['빨강','주황','노랑','초록','파랑','흰색','회색','검정']){
+ const el=document.createElement('button');el.title=color;el.setAttribute('aria-label',color)
+ el.style.setProperty('--paint','#'+paints[color])
+ el.onclick=()=>{q.value=color+' '+types[active.k]+' '+active.n+'번';make()}
+ $('colors').append(el)
+}
 const examples=['기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
 let ex=0
 $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
@@ -84,21 +98,26 @@ function lock(flag){for(const b of $('bar').children)if(b.id!=='quality')b.disab
 function display(obj,opt,bytes,code,s){
  const box=new T.Box3().setFromObject(obj),size=box.getSize(new T.Vector3())
  obj.position.sub(box.getCenter(new T.Vector3()))
- obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.material.envMapIntensity=.52}})
+ obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.material.envMapIntensity=roadCar(opt.k)?.92:.52}})
  shadow.position.y=-size.y/size.length()-.005
  if(renderer)renderer.shadowMap.needsUpdate=true
  group.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});group.clear();group.add(obj);group.scale.setScalar(2/size.length())
  const {k,n}=opt,name=types[k]+' '+String(n).padStart(2,'0')+'번'
- if(+kind.value!==k)list(k)
- Array.from($('grid').children).forEach((b,l)=>b.classList.toggle('on',l===n-1))
+ list(k,n)
+ const car=roadCar(k)
+ contact.visible=car;contact.position.y=shadow.position.y+.001
+ fill.intensity=car?.54:1.98;sun.intensity=car?1.62:2.15
+ $('options').hidden=!car
+ for(const el of $('colors').children)el.setAttribute('aria-pressed',opt.color===el.title)
  $('title').textContent=[name,opt.f?opt.f+'층':'',opt.color,opt.solar&&k<10?'태양광':'',opt.balcony&&k<10?'발코니':''].filter(Boolean).join(' ')
  $('meta').textContent='폭 '+size.x.toFixed(1)+' × 깊이 '+size.z.toFixed(1)+' × 높이 '+size.y.toFixed(1)+' m'
  if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=40&&k<90))$('meta').textContent+=' · 사진 재질 1K'
- active={...opt,bytes,code,name,s}
+ const changed=active?.k!==k
+ active={...opt,bytes,code,name,s,car:car?obj:null}
  const visit=$('visit')
  visit.hidden=k<40||k>=90
  if(!visit.hidden)visit.href='/games/friends/?island='+((n-1)*5+(k-40+(k>=65?3:0))%5+1)
- if(!bytes||!renderer)reset();else draw()
+ if(changed||!renderer)reset();else draw()
 }
 // Display the same dimensions while the external exporter is starting.
 function preview(opt){
@@ -119,9 +138,23 @@ function preview(opt){
 }
 async function make(){
  const id=++token,s=q.value.trim()
+
  lock(true);$('feedback').textContent='';status.textContent='모형 제작 중…'
  try{
- const opt={...read(s),hd},code=design(opt)
+ const opt={...read(s),hd}
+ if(roadCar(opt.k)){
+  const obj=buildCar(opt)
+  display(obj,opt,glb(obj),null,s)
+  if(!renderer){
+   document.querySelector('.controls').hidden=true
+   $('views').hidden=true
+   stage.style.background='center / 1000% 1100% url(./catalog.webp)'
+   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*10+'%'
+   $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
+  }
+  status.textContent='';lock(false);return
+ }
+ const code=design(opt)
  if(renderer){
   display(preview(opt),opt,null,code,s)
   status.textContent=''
@@ -138,27 +171,41 @@ async function make(){
  display(obj,opt,bytes,code,s)
  if(!renderer){const png=await build(code,'png');if(id!==token)return;const u=URL.createObjectURL(new Blob([png]));stage.style.background='center / contain no-repeat url('+u+')';document.querySelector('.controls').hidden=true}
  status.textContent='';lock(false)
- }catch(e){if(id===token){status.textContent=active?.s===s?'':active?'이전 모형을 표시하고 있어요.':'입력과 네트워크를 확인하세요.';$('feedback').textContent=e.message}}
+ }catch(e){if(id===token){if(active?.bytes)lock(false);status.textContent=active?.s===s?'':active?'이전 모형을 표시하고 있어요.':'입력과 네트워크를 확인하세요.';$('feedback').textContent=e.message}}
 }
 function save(bytes,name){const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 $('glb').onclick=()=>save(active.bytes,active.name+'.glb')
-$('src').onclick=()=>save(active.code,active.name+'.sculta')
-$('stl').onclick=async()=>{const a=active;try{save(await (await get())(a.code,'stl'),a.name+'.stl')}catch(e){$('feedback').textContent=e.message}}
+$('src').onclick=async()=>{
+ const a=active
+ if(!a.car)return save(a.code,a.name+'.sculta')
+ try{
+  const url=new URL('./coupe.js',import.meta.url)
+  const res=await fetch(url);if(!res.ok)throw Error('코드를 불러오지 못했습니다.')
+  const source=(await res.text()).replace('../src/game/three.module.js',new URL('../src/game/three.module.js',url).href)
+   .replace(/import .paints. from .+/, 'const paints='+JSON.stringify(paints))
+  save(source+'\nexport default buildCar('+JSON.stringify(read(a.s)).slice(0,-1)+',"hd":'+a.hd+'})',a.name+'.mjs')
+ }catch(e){$('feedback').textContent=e.message}
+}
+$('stl').onclick=async()=>{const a=active;try{save(a.car?stl(a.car):await (await get())(a.code,'stl'),a.name+'.stl')}catch(e){$('feedback').textContent=e.message}}
 $('link').onclick=async()=>{const url=location.origin+location.pathname+'?q='+encodeURIComponent(active.s)+(active.hd?'':'&quality=lite');try{await navigator.clipboard.writeText(url);$('feedback').textContent='링크를 복사했습니다.'}catch{prompt('링크 복사',url)}}
 $('zip').onclick=async()=>{
- const k=+kind.value,p=$('progress'),detail=hd;$('zip').disabled=true
+ const k=active?.k??20,p=$('progress'),detail=hd;$('zip').disabled=true
  try{
  p.textContent='묶음 준비 중…'
- const {zipSync}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=await get(),files={}
+ const {Zip,ZipDeflate}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=roadCar(k)?null:await get(),chunks=[]
+ const zip=new Zip((error,chunk)=>{if(error)throw error;chunks.push(chunk)})
  for(let n=1;n<=limit(k);n++){
  p.textContent=types[k]+' · '+n+' / '+limit(k)
- const raw=await build(design({k,n,hd:detail}),'glb')
- files[types[k]+'-'+String(n).padStart(2,'0')+'.glb']=detail?await textured(raw,k):raw
+ const opt={k,n,hd:detail}
+ const raw=build?await build(design(opt),'glb'):glb(buildCar(opt))
+ const file=new ZipDeflate(types[k]+'-'+String(n).padStart(2,'0')+'.glb',{level:1})
+ zip.add(file);file.push(build&&detail?await textured(raw,k):raw,true)
  if(n%3===0)await new Promise(r=>setTimeout(r,10))
  }
- save(zipSync(files,{level:1}),types[k]+'-'+limit(k)+'.zip');p.textContent=types[k]+' '+limit(k)+'개 압축 완료'
+ zip.end();save(new Blob(chunks),types[k]+'-'+limit(k)+'.zip');p.textContent=types[k]+' '+limit(k)+'개 압축 완료'
  }catch(e){p.textContent='압축 실패 · '+e.message}finally{$('zip').disabled=false}
 }
+list(20,1)
 quality()
 q.value=new URLSearchParams(location.search).get('q')?.slice(0,140)||q.value
 make()
