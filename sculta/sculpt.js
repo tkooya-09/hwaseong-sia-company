@@ -1,6 +1,6 @@
 import * as T from '../src/game/three.module.js'
 import {paints} from './models.js?v=hd2'
-export const sculpted=k=>k<10||k>=40&&k<90
+export const sculpted=k=>k<10||k>=110||k>=40&&k<90
 // Merge parts of the same surface in local coordinates for the viewer, exports and drive.
 export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  if(k>=65&&k<78)return tree(k,n,paints[color],hd)
@@ -132,21 +132,123 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    rod(silver,[0,H+.8,1],[0,H+4.9,1],.057)
    box(trim,.99,H+4.22,1,2,1.23,.062)
   }
+ }else if(k>=110){
+  // Modular surfaces. Separate aggregate, vegetation, joints and markings for GLB/STL.
+  const paved=k>=116,earth=k<=112,stone=['c2b8aa','baab9b','aaa69e','c7c4bb','b18b75']
+  scale=[.88+.026*a,1,.88+.026*b]
+  const base=earth?'815435':paved?'44484e':'766d66'
+  box(base,0,-.067,0,2,.134,2)
+  if(earth||paved){
+   for(let i=0;i<(hd?890:176);i++){
+    const x=rand()*1.96-.98,z=rand()*1.96-.98,r=(.004+rand()**3*.023)*(earth?1.46:.63)
+    const palette=earth?['745034','91623d','a9754c','b58e69','60432f']:['3c3f44','54575b','35393f','67696c']
+    egg(palette[i%palette.length],x,0,z,r,r*.38,r*.73,0,rand()*6,0,5)
+   }
+  }
+  if(k===111){
+   box('557333',0,.006,0,2,.018,2)
+   for(let i=0;i<(hd?3200:750);i++){
+    const x=rand()*1.97-.985,z=rand()*1.97-.985,h=.044+rand()*.128
+    const c=['729438','879e45','526c2a','98b74d','477035'][i%5]
+    box(c,x,h*.45,z,.015,h,.005,rand()-.5,rand()*6,rand()-.5)
+   }
+  }
+  if(k===112)for(let i=0;i<(hd?123:48);i++){
+   const x=rand()*1.7-.85,z=rand()*1.7-.85,t=rand()*6.28,l=.067+rand()*.087,h=.024+rand()*.04
+   const c=['c47227','87431d','aeac31','df9a27','b44c23','667431'][i%6]
+   const at=(u,v)=>[x+l*(u*Math.cos(t)-v*Math.sin(t)),h+l*(u*u*.139+Math.abs(v)*.16),z+l*(u*Math.sin(t)+v*Math.cos(t))]
+   const pos=[],idx=[]
+   for(let j=0;j<=8;j++){
+    const u=j/4-1,w=.43*(1-u*u)
+    for(const v of [-w,0,w])pos.push(...at(u,v))
+    if(j<8)for(let m=j*3;m<j*3+2;m++)idx.push(m,m+1,m+3,m+3,m+1,m+4)
+   }
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();add(c,g)
+   if(hd)curve('e3b659',.002,at(-1.26,0),at(-.5,0),at(0,0),at(.66,0))
+  }
+  if(k===113||k===114){
+   for(let i=0;i<10;i++)for(let j=0;j<5+i%2;j++){
+    const half=i%2&&(j===0||j===5),x=i%2?Math.max(-.9,Math.min(.9,j*.4-1)):j*.4-.8
+    const c=stone[(i%4===0?4:Math.floor(rand()*4))]
+    box(c,x,.03,i*.2-.9,half?.193:.393,.06,.193)
+    box(c,x,.061,i*.2-.9,half?.184:.384,.004,.184)
+   }
+   if(k===114)for(let j=0;j<5;j++){
+    const z=j*.4-.8
+    box('edab21',0,.072,z,.396,.02,.396)
+    if(j<3)for(let m=-1;m<=1;m++)box('ffca3c',m*.116,.095,z,.058,.026,.346)
+    else for(let m=-2;m<=2;m++)for(let f=-2;f<=2;f++)egg('ffca3c',m*.074,.081,z+f*.074,.024,.022,.024)
+   }
+  }
+  if(k===115)for(let j=0;j<4;j++){
+   box(stone[j],0,.12,j*.5-.75,.35,.24,.495)
+   box('bcbab2',-.59,.06,j*.5-.75,.812,.12,.494)
+   box('52555a',.59,.02,j*.5-.75,.82,.04,.498)
+  }
+  if(k===117){
+   for(const d of sides)box('ffc443',d*.083,.01,0,.111,.012,2)
+   for(const d of sides)box('faf6ea',d*.81,.01,0,.093,.013,1.13)
+  }
+  if(k===118)for(let j=0;j<5;j++)box('faf6ea',j*.4-.8,.01,0,.216,.012,1.65)
+  if(k===119){
+   box('232729',0,.012,0,.83,.024,1.28)
+   for(const d of sides){
+    box('7c8081',d*.404,.042,0,.065,.057,1.36)
+    box('7c8081',0,.042,d*.65,.85,.057,.061)
+    box('545b60',0,.032,d*.24,.77,.027,.042)
+   }
+   for(let j=-5;j<=5;j++)box('646c71',j*.068,.052,0,.029,.037,1.26)
+  }
  }else{
   const ix=k-40
   const coat=paint||'bc7840 96948c eae1d4 714934 f7f2e2 cc6226 c78a45 e17b23 e9a095 ece7d7 f5efe3 885132 e9b65c 858992 b77b4b f9f6ea 83747a 86827e 212933 82523c f7d15a 88634a 64834c 6c9f37 a35129'.split(' ')[ix]
   const mark='54321f',horn='ede1bd',black='282526'
   const unit=[.29,.19,.17,.87,.74,.29,.69,.68,.52,.49,.78,.83,1.26,1.15,.72,.75,.91,.92,.39,.23,.076,.26,.21,.083,.137][ix]*(.91+a*.02)
   scale=[unit*(.95+b*.012),unit,unit*(1.05-b*.01)]
+  const shade=(c,amt)=>new T.Color('#'+c).multiplyScalar(amt).getHexString()
+  const deep=shade(coat,.55),sunlit=shade(coat,1.32),brown='603823'
+  function focus(y,z,w){root.userData.face=[0,y*unit,z*scale[2],w*unit]}
+  // Tubes with varying radii, including the joints and tapered toes.
+  function taper(c,points){
+   const path=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)))
+   const N=(points.length-1)*(hd?5:3),M=hd?14:8
+   const geo=new T.TubeGeometry(path,N,1,M,false),pos=geo.attributes.position
+   for(let j=0;j<=N;j++){
+    const t=j/N,mid=path.getPointAt(t),u=path.getUtoTmapping(t)*(points.length-1)
+    const i=Math.min(points.length-2,Math.max(0,Math.floor(u)))
+    const r=T.MathUtils.lerp(points[i][3],points[i+1][3],u-i)
+    for(let l=j*(M+1);l<(j+1)*(M+1);l++){
+     const v=new T.Vector3().fromBufferAttribute(pos,l).sub(mid).multiplyScalar(r).add(mid)
+     pos.setXYZ(l,v.x,v.y,v.z)
+    }
+   }
+   geo.computeVertexNormals();add(c,geo)
+  }
+  function patch(c,N,M,point){
+   const p=[],indices=[]
+   for(let i=0;i<=N;i++)for(let j=0;j<=M;j++){
+    p.push(...point(i/N,j/M))
+    const l=i*(M+1)+j,q=l+M+1
+    if(i<N&&j<M)indices.push(l,q,l+1,l+1,q,q+1)
+   }
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(indices);g.computeVertexNormals();add(c,g)
+  }
   const dot=(x,y,z,r)=>{
-   egg(eye,x,y,z,r,r*1.11,r*.83)
-   egg('ffffff',x-r*.24,y+r*.42,z+r*.73,r*.26,r*.26,r*.2,0,0,0,8)
+   const iris=[41,63].includes(k)?'72b891':k===61?'edab33':'a2642e'
+   egg(dark,x,y,z,r*1.16,r*1.235,r*.78)
+   egg(iris,x,y,z+r*.34,r*1.01,r*1.061,r*.65)
+   egg(eye,x,y+r*.059,z+r*.594,r*(k===41?.59:.82),r*.928,r*.55)
+   egg('ffffff',x-r*.322,y+r*.44,z+r*1.028,r*.261,r*.269,r*.17,0,0,0,10)
+   if(hd)egg('ffffff',x+r*.394,y-r*.369,z+r*1.062,r*.11,r*.11,r*.08,0,0,0,8)
   }
   if(k>=58&&k<=61){
    const duck=k===59,owl=k===61,chick=k===60
    const y=duck?1.43:1.74,z=duck?.72:.18
+   focus(y,z,owl?.84:.6)
    egg(coat,0,.94,0,.56,duck?.51:.81,duck?.9:.54)
-   egg(k===58?milk:chick?'ffe695':'c49665',0,.93,.25,.461,.65,.365)
+   egg(k===58?milk:duck?'967050':chick?'ffe695':'c49665',0,.93,.25,.461,duck?.39:.65,.365)
    egg(duck?'18594c':coat,0,y,z,owl?.68:.48,owl?.56:.47,.485)
    if(duck)rod(milk,[0,1.13,.6],[0,1.2,.6],.365)
    for(const d of sides){
@@ -156,15 +258,41 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
      egg('edab33',d*.267,y,z+.471,.17,.17,.061)
      rod(coat,[d*.41,y+.28,z],[d*.64,y+.74,z],.2,.01)
     }
-    dot(d*(owl?.267:.226),y+.024,z+(owl?.53:.407),owl?.112:.071)
+    dot(d*(owl?.267:.226),y+.024,z+(owl?.53:.407),owl?.123:.092)
+    if(owl){
+     curve('56371e',.033,[d*.045,y+.119,z+.48],[d*.239,y+.227,z+.511],[d*.547,y+.337,z+.346])
+     for(let j=0;j<10;j++){
+      const t=j*.57
+      egg('dec597',d*(.273+.217*Math.cos(t)),y+.238*Math.sin(t),z+.456,.025,.053,.019,0,0,-d*t,8)
+     }
+    }
+    if(k===58){
+     egg(milk,d*.251,y-.082,z+.344,.192,.223,.081,0,d*.46)
+     egg('e9ad3c',d*.415,y-.246,z+.069,.061,.147,.16,0,0,-d*.25)
+    }
+    if(duck||k===58)patch('ed8b25',3,5,(u,v)=>[d*.21+(v-.5)*.268*u,.078-.036*u,.036+.296*u])
+    if(chick)egg('f9a358',d*.304,y-.131,z+.342,.091,.052,.027,0,d*.62)
+    if(duck||owl){
+     for(let l=0;l<3;l++)for(let j=0;j<6-l;j++){
+      const z0=-.36+j*.095+l*.025
+      egg(duck?(l===1?'244873':l===0?'f3eddb':'5d4735'):(j+l)%2?deep:sunlit,d*(.607-l*.014),.9+l*.113,z0,.058,.207,.081,duck?1.13:-.34,0,d*.11,10)
+     }
+    }
     rod('dc8422',[d*.21,.1,0],[d*.21,.57,0],.058)
     for(let j=-1;j<=1;j++)rod('eb9024',[d*.21,.07,.02],[d*.21+j*.134,.045,.34],.074,.037)
     if(hd)for(let j=0;j<5;j++)egg(k===58?'354050':coat,d*.62,.77+j*.057,-.28+j*.09,.045,.32,.069,duck?1.29:-.2)
    }
+   if(chick)for(let j=-1;j<=1;j++)taper('f5bb32',[[j*.06,y+.38,z,.07],[j*.092,y+.483,z,.048],[j*.103,y+.554,z-.115,.002]])
+   if(owl)for(let i=0;i<4;i++)for(let j=-2;j<=2;j++){
+    const X=j*.137,H=.615+i*.166,Z=.25+.367*Math.sqrt(1-(X/.461)**2-((H-.93)/.65)**2)
+    curve(deep,.012,[X-.045,H+.036,Z-.004],[X,H,Z+.01],[X+.045,H+.036,Z-.004])
+   }
+   if(duck)for(const d of sides)egg('784221',d*.084,y-.045,z+.693,.022,.013,.048)
    egg('eda332',0,y-.094,z+.545,duck?.244:.129,.089,duck?.35:.171,.24)
    egg('b95e17',0,y-.162,z+.515,duck?.218:.105,.058,duck?.32:.143,.23)
   }else if(k===62||k===63){
    const frog=k===63
+   focus(.719,.829,frog?.8:.52)
    egg(coat,0,.51,0,.71,.47,.92)
    egg(frog?'d5df92':'dfa55e',0,.302,0,.677,.27,.87)
    egg(coat,0,.67,.82,frog?.675:.328,.329,.414)
@@ -172,20 +300,38 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
     const x=d*(frog?.41:.194)
     egg(coat,x,.88,.98,.162,.17,.153)
     egg('e1ac39',x,.912,1.07,.117,.12,.086)
-    dot(x,.916,1.133,.077)
+    dot(x,.916,1.133,.089)
+    egg(deep,d*.092,.771,1.204,.023,.015,.022)
+    for(let j=0;j<5;j++)egg(frog?'dbdc7e':'eed588',d*(frog?.479:.243),.69-j*.036,1.067-j*.024,.042,.018,.028,0,d*.6)
+    if(frog){
+     for(let j=0;j<6;j++){
+      const z=-.592+j*.218
+      egg(deep,d*.317,.51+.465*Math.sqrt(1-(.317/.71)**2-(z/.92)**2),z,.077,.038,.095)
+     }
+     curve('ccdf68',.024,[d*.36,.72,-.624],[d*.504,.856,0],[d*.473,.825,.551],[d*.447,.954,.91])
+    }
     egg(coat,d*.625,.366,-.43,.264,.305,frog?.66:.34)
     for(const j of sides){
      rod(coat,[d*.48,.47,j*.4],[d*.76,.12,j*.69],.165,.104)
-     for(let l=-1;l<=1;l++)rod(coat,[d*.76,.12,j*.69],[d*.93+l*.113,.064,j*.69+.207],.052,.028)
+     for(let l=-1;l<=1;l++){
+      const x=d*.93+l*.113,z=j*.69+.207
+      rod(coat,[d*.76,.12,j*.69],[x,.064,z],.052,.028)
+      egg(frog?'abcb56':horn,x,.049,z,.046,.041,.058)
+     }
     }
    }
    curve(mark,.012,[-.28,.594,1.017],[0,.56,1.218],[.28,.594,1.017])
    if(!frog){
     egg('66442b',0,.54,-.09,.804,.628,1.04)
-    for(let l=-2;l<=2;l++)for(let j=-2;j<=2;j++){
-     const x=l*.295,z=j*.36,t=x*x/.64+z*z/1.08
-     if(t<.94)egg((l+j)%2?'82603a':'91733e',x,.54+.628*Math.sqrt(1-t),z-.09,.186,.054,.23,z*.8,0,-x*1.26,8)
+    function shell(t,u,r){return [.804*Math.cos(t)*Math.sin(u)*r,.54+.628*Math.cos(u)*r,-.09+1.04*Math.sin(t)*Math.sin(u)*r]}
+    for(let ring=0;ring<4;ring++){
+     const N=[1,7,11,16][ring],start=[0,.345,.815,1.3][ring],end=[.345,.815,1.3,1.76][ring]
+     for(let j=0;j<N;j++)patch((j+ring)%2?'917135':'777039',hd?12:6,7,(u,v)=>{
+      const t=(j+.5*ring+.018+u*.964)*2*Math.PI/N
+      return shell(t,start+.012+v*(end-start-.024),1.011+.052*Math.sin(Math.PI*u)*Math.sin(Math.PI*v))
+     })
     }
+    curve('ccaa5a',.044,...Array.from({length:29},(_,j)=>shell(j*Math.PI/14,1.67,1.021)))
    }
   }else{
    const giraffe=k===52,ele=k===53,deer=k===54,zebra=k===55,horse=k===51||zebra
@@ -194,32 +340,42 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    const leg=[.85,.83,.48,.76,.59,.83,.86,.86,.54,.82,1.04,1.32,1.46,.88,1.23,1.26,.46,.62][ix]??.56
    const r=heavy?.747:small?.456:hoof?.485:k===43||panda?.637:.435
    const y=leg+r*.82,L=small?.673:heavy?1.18:1.01
-   const head=heavy?.62:small?.39:hoof?.343:.43
+   const head=heavy?.62:small?.418:hoof?.367:panda?.528:k===40?.489:.454
    const Y=y+(giraffe?1.98:horse||deer?.908:small?.56:k===56?.083:.445)
    const Z=L+(giraffe?.45:horse||deer?.32:small?.015:.132)
    const snout=horse?.568:heavy?.612:hoof?.414:cat||small?.381:.368
-   egg(coat,0,y,0,r,r*1.11,L)
-   egg(coat,0,y+.035,L*.512,r*.924,r*1.09,L*.56)
-   rod(coat,[0,y,L*.51],[0,Y,Z],r*.885,head*.705)
+   focus(Y,Z,head*(k===46||ele?1.99:giraffe||deer?1.85:1.49))
+   // One continuous torso with a narrower waist and fuller shoulder and rump.
+   const contour=(z,t,lift=0)=>{
+    const u=z/L,s=Math.sqrt(Math.max(0,1-Math.abs(u)**3.1))
+    const rho=r*s*(1-.092*Math.exp(-((u+.19)**2)/.072)+.057*Math.sin(u*3)) + lift
+    return [rho*Math.cos(t),y+rho*1.106*Math.sin(t)+.043*u,z]
+   }
+   patch(coat,hd?48:28,hd?46:24,(u,v)=>contour(L*(2*v-1),Math.PI*2*u))
+   const neckBase=[0,y,L*.49],neckEnd=[0,Y,Z]
+   taper(coat,[[...neckBase,r*.801],[0,y+(Y-y)*.45,L*.49+(Z-L*.49)*.45,giraffe?.266:head*.892],[...neckEnd,head*.689]])
+   if(!heavy&&!panda&&!horse)egg(k===44?black:milk,0,y-.122,L*.762,r*.628,r*.704,.285,.24)
+   if(panda)egg(black,0,y,L*.567,r*.966,r*1.055,.294)
    egg(coat,0,Y,Z,head,head*.984,head*1.072)
    if(k===47||k===41){
     for(const d of sides){
      for(let j=0;j<3;j++){
-      const v=.31-j*.087
-      curve(black,.019,[d*.047,Y+v,Z+Math.sqrt(.43**2-v*v)*1.06],[d*.184,Y+v+.027,Z+Math.sqrt(.43**2-(v+.027)**2-.184**2)*1.067],[d*.277,Y+v+.049,Z+.113+j*.075])
+      for(const cheek of [true,false])patch(black,14,3,(u,v)=>{
+       const X=d*(cheek?.305+.124*u:.01+.279*u)
+       const h=(cheek?-.015-.064*j+.06*u:.34-j*.067+.03*Math.sin(Math.PI*u))+(v-.5)*.037*(1-u*.9)
+       return [X,Y+h,Z+1.072*Math.sqrt(Math.max(.0001,head**2-X**2-(h/.984)**2))+.007]
+      })
      }
-     curve(milk,.026,[d*.143,Y+.139,Z+.414],[d*.233,Y+.152,Z+.342],[d*.311,Y+.116,Z+.297])
-     for(let j=0;j<3;j++)curve(black,.016,[d*.417,Y-.016-j*.056,Z+.048],[d*(.39-j*.018),Y-.036-j*.048,Z+.178],[d*(.32-j*.021),Y-.034-j*.038,Z+.287])
     }
    }
    if(hd&&!heavy&&k!==48){
     // Short tapered guard hairs around the back, flanks and cheeks.
     const vertices=[],indices=[]
-    for(let i=0;i<2600;i++){
-     const face=i<840,t=rand()*6.283,u=rand()*1.94-.97,w=Math.sqrt(1-u*u)
+    for(let i=0;i<3400;i++){
+     const face=i<1140,t=rand()*6.283,u=rand()*1.94-.97,w=Math.sqrt(1-u*u)
      if(face&&u>.67)continue
      const nx=w*Math.cos(t),ny=w*Math.sin(t)
-     const x=nx*(face?head:r),h=(face?Y:y)+ny*(face?head*.984:r*1.11)
+     const [x,h]=face?[nx*head,Y+ny*head*.984]:contour(L*u,t)
      const z=face?Z+head*1.072*u:L*u,len=(k===49||panda||k===64?.062:.034)*(.55+rand()*.66)
      const j=vertices.length/3
      vertices.push(x-.012*Math.sin(t),h+.012*Math.cos(t),z,x+.012*Math.sin(t),h-.012*Math.cos(t),z,x+nx*len,h+(ny-.66)*len,z+(u-.82)*len)
@@ -229,9 +385,9 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
     fur.setAttribute('position',new T.Float32BufferAttribute(vertices,3));fur.setIndex(indices);fur.computeVertexNormals()
     add(coat,fur)
    }
-   if(k===46)for(let j=0;j<20;j++){
-    const t=j*Math.PI/10
-    egg(j%3?mark:'764322',.458*Math.cos(t),Y+.46*Math.sin(t),Z-.141,.208,.22,.315)
+   if(k===46)for(let j=0;j<34;j++){
+    const t=j*2.4,v=.606+rand()*.145,X=Math.cos(t),H=Math.sin(t)
+    taper(j%3?mark:'8d4920',[[X*.274,Y+H*.275,Z-.24,.157],[X*.497,Y+H*.5,Z-.167,.17],[X*v,Y+H*v-.12,Z-.145,.009]])
    }
    if(k===49)for(let j=0;j<58;j++){
     const t=rand()*6.28,q=rand()*1.75-.87,w=Math.sqrt(1-q*q)
@@ -242,18 +398,33 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
      const x=d*r*.675,z=l*L*.626+.052*d
      const thick=heavy?.248:hoof?.116:small?.111:.146
      const c=panda?black:coat,foot=hoof?dark:k===45?black:c
-     const knee=[x,leg*.51,z+(l<0?-.157:.029)],ankle=[x,.157,z+.014]
-     egg(c,x,y-.16,z,thick*1.43,r*.94,thick*1.95)
-     rod(c,[x,y-.137,z],knee,thick*1.28,thick*.84)
-     egg(c,...knee,thick*.87,thick*.88,thick*.87)
-     rod(k===45?foot:c,knee,ankle,thick*.784,thick*.677)
-     egg(foot,x,.116,z+.094,thick*1.04,.117,thick*1.45)
-     if(!hoof)for(let j=-1;j<=1;j++)egg(heavy?horn:foot,x+j*thick*.51,.075,z+thick*1.59,.04,.065,.061,0,0,0,8)
+     const back=l<0,K=leg*(back?.462:.475),z0=z+(back?-.124:.012)
+     const pad=heavy?.235:hoof?.137:.142
+     taper(c,[[x*.81,y+.078,z,thick*1.37],[x,y-.189,z+(back?.058:0),thick*(back?1.58:1.27)],[x,leg*.738,z+(back?.116:-.043),thick*1.075],[x,K,z0,thick*.879],[x,.139,z+.025,thick*.73]])
+     if(k===45||panda)taper(foot,[[x,K,z0,thick*.895],[x,.144,z+.025,thick*.755]])
+     if(hoof){
+      rod(foot,[x,.01,z+.06],[x,.147,z+.02],pad,pad*.772)
+      if(!horse)curve('96745c',.008,[x,.012,z+.194],[x,.074,z+.17],[x,.125,z+.14])
+     }else{
+      egg(foot,x,.114,z+.092,pad*1.16,.115,pad*1.38)
+      for(let j=-1;j<=1;j++){
+       const toeX=x+j*pad*.637,toeZ=z+pad*1.625-.026*Math.abs(j)
+       egg(heavy?horn:foot,toeX,.073,toeZ,pad*.423,.073,pad*.594,0,0,0,12)
+       if(hd&&!heavy)egg(deep,toeX,.065,toeZ+pad*.542,.021,.02,.025,0,0,0,8)
+      }
+     }
     }
     // Ear pinnae, inner ear, brow, iris, reflected pin light.
     const ear=panda?black:coat,ex=d*head*.734
-    if(ele)egg(coat,d*.68,Y-.066,Z-.06,.481,.68,.17,0,d*.27,d*.23)
-    else if(k===40)egg(mark,d*.394,Y-.006,Z+.084,.106,.35,.195,0,0,d*.18)
+    if(ele){
+     egg(coat,d*.68,Y-.066,Z-.06,.481,.68,.17,0,d*.27,d*.23)
+     egg('ad8582',d*.746,Y-.037,Z+.056,.345,.505,.084,0,d*.27,d*.23)
+     for(let j=0;j<4;j++)curve(deep,.009,[d*.531,Y-.138,Z+.186],[d*.775,Y-.32+j*.158,Z+.15],[d*.973,Y-.328+j*.216,Z+.052])
+    }
+    else if(k===40){
+     egg(mark,d*.448,Y-.017,Z+.07,.144,.388,.217,.07,0,d*.167)
+     egg('784121',d*.471,Y-.045,Z+.18,.109,.291,.143,.07,0,d*.165)
+    }
     else if([41,45,64].includes(k)){
      const top=[d*head*.959,Y+head*1.565,Z]
      rod(ear,[ex,Y+head*.49,Z],top,.18,.012)
@@ -271,18 +442,26 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
      curve(mark,.036,[d*.131,Y+.217,Z],[d*.303,Y+.592,Z-.112],[d*.495,Y+.97,Z-.3])
      for(let j=0;j<3;j++)rod(mark,[d*(.243+j*.075),Y+.47+j*.151,Z-.069-j*.069],[d*(.291+j*.07),Y+.744+j*.153,Z+.129],.033,.006)
     }
-    const xx=d*head*.523,yy=Y+head*.107,zz=Z+head*.899
+    const xx=d*head*.505,yy=Y+head*.116,zz=Z+head*.88
     if(panda)egg(black,xx,yy,zz-.056,.146,.189,.081,0,d*.49,-d*.49)
-    egg(cat?'b89b56':mark,xx,yy,zz,head*.16,head*.173,head*.115)
-    dot(xx,yy,zz+.036,head*.121)
+    const er=head*(heavy?.136:hoof?.166:.192)
+    if(!panda)egg(k===45||k===40||deer?milk:deep,xx,yy+er*1.32,zz-er*.56,er*.939,er*.33,er*.492,0,d*.417,d*.22)
+    dot(xx,yy,zz-.008,er)
+    if(hd)curve(dark,.009,[xx-er*.96,yy+.015,zz+.026],[xx,yy+er*1.21,zz+.031],[xx+er*.96,yy+.015,zz+.026])
     if(cat||k===42||k===40){
-     egg(milk,d*head*.207,Y-.121,Z+snout,.124,.116,.109)
-     if(hd)for(let j=0;j<3;j++)rod(milk,[d*.125,Y-.12-j*.028,Z+snout+.086],[d*.517,Y-.096-j*.074,Z+snout+.129],.004,.001)
+     egg(milk,d*head*.207,Y-.121,Z+snout+.038,.14,.123,.133)
+     if(hd)for(let j=0;j<3;j++)rod(milk,[d*.125,Y-.12-j*.028,Z+snout+.158],[d*.517,Y-.096-j*.074,Z+snout+.129],.004,.001)
     }
-    if(ele)curve(horn,.065,[d*.29,Y-.29,Z+.364],[d*.32,Y-.539,Z+.781],[d*.39,Y-.433,Z+1.093])
+    if(ele)taper(horn,[[d*.29,Y-.29,Z+.364,.084],[d*.32,Y-.539,Z+.781,.066],[d*.39,Y-.433,Z+1.093,.002]])
    }
    if(ele){
-    curve(coat,.152,[0,Y+.07,Z+.431],[0,Y-.427,Z+.757],[0,.463,Z+.922],[0,.336,Z+1.21],[0,.603,Z+1.345])
+    taper(coat,[[0,Y+.037,Z+.456,.238],[0,Y-.427,Z+.757,.174],[0,.463,Z+.922,.131],[0,.336,Z+1.21,.116],[0,.603,Z+1.345,.097]])
+    for(let j=0;j<8;j++){
+     const t=j/7
+     curve(deep,.008,[-.097,Y-.376-.681*t,Z+.851+t*.081],[0,Y-.396-.681*t,Z+.926+t*.054],[.097,Y-.376-.681*t,Z+.851+t*.081])
+    }
+    egg(coat,0,.607,Z+1.345,.099,.045,.099)
+    for(const d of sides)egg(dark,d*.041,.648,Z+1.345,.021,.01,.029)
    }else{
     const muzzle=k===56?.594:heavy?.434:hoof?.216:cat||small?.143:.192
     egg(k===56||heavy?coat:horse?mark:milk,0,Y-(horse?.264:.16),Z+snout*.834,muzzle,muzzle*.794,snout*.684,horse?.548:.12)
@@ -290,39 +469,69 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
      const tip=Z+snout*1.35
      egg(k===48||k===50?pink:heavy?coat:mark,0,Y-(horse?.383:.18),tip,muzzle*.833,muzzle*.553,.132)
      for(const d of sides)egg(dark,d*muzzle*.393,Y-(horse?.366:.153),tip+.114,muzzle*.148,.036,.028)
-    }else egg(k===42||k===41?pink:dark,0,Y-.073,Z+snout*1.496,.092,.062,.068)
+    }else{
+     const nose=Z+snout*1.477
+     egg(k===42||k===41?pink:dark,0,Y-.092,nose,.104,.068,.067)
+     egg('ddcebf',-.025,Y-.061,nose+.054,.026,.011,.009)
+     curve(mark,.009,[0,Y-.119,nose+.048],[0,Y-.181,nose-.021],[0,Y-.217,nose-.057])
+     for(const d of sides){
+      curve(mark,.009,[0,Y-.215,nose-.057],[d*.083,Y-.236,nose-.096],[d*.16,Y-.198,nose-.13])
+      if(hd&&(cat||k===40))for(let i=0;i<3;i++)egg(mark,d*(.092+.039*i),Y-.122-i*.014,Z+snout+.171-.012*i,.009,.009,.009,0,0,0,6)
+     }
+     if(k===40)egg('d96473',0,Y-.254,nose-.121,.077,.084,.034,.29)
+    }
     if(k===57)rod(horn,[0,Y+.048,Z+.698],[0,Y+.716,Z+.937],.18,.014)
    }
    if(k===42)egg(milk,0,y,-L,.204,.201,.175)
    else if(k===64||k===45){
-    const path=k===64?[[0,y,-.52],[.04,y+.139,-1.057],[.09,y+.895,-1.09],[.032,y+1.09,-.633]]:[[0,y,-.72],[0,y-.408,-1.243],[.15,y-.594,-1.706],[.45,y-.572,-2.077]]
-    curve(coat,.201,...path);egg(milk,...path[3],.168,.183,.218)
-   }else if(!panda&&!heavy){
-    curve(horse?mark:coat,horse?.106:.055,[0,y+.168,-L*.81],[0,y+.057,-L-.127],[.15,k===41?y+.58:.423,-L-.389],[.33,k===41?y+.889:.272,-L-.513])
+    const path=k===64?[[0,y,-.52,.085],[.05,y+.139,-1.052,.227],[.09,y+.891,-1.09,.294],[.052,y+1.326,-.633,.203],[.021,y+1.184,-.356,.023]]:[[0,y,-.72,.092],[0,y-.408,-1.243,.232],[.15,y-.594,-1.706,.229],[.45,y-.572,-2.077,.022]]
+    taper(coat,path)
+    if(k===45)taper(milk,[[.19,y-.599,-1.768,.213],[.338,y-.59,-1.966,.125],[.464,y-.556,-2.093,.005]])
+   }else if(k===48){
+    curve(coat,.034,...Array.from({length:12},(_,j)=>[.095*Math.cos(j),y+.129+.1*Math.sin(j),-L+.05-j*.029]))
+   }else if(!panda){
+    taper(horse?mark:coat,[[0,y+.168,-L*.81,.088],[0,y+.057,-L-.127,horse?.137:.068],[.15,k===41?y+.58:.423,-L-.389,horse?.126:.056],[.33,k===41?y+.889:.272,-L-.513,.021]])
     if(hoof||k===46)egg(mark,.332,.248,-L-.512,.083,.132,.098)
    }
    if(horse||giraffe)for(let j=0;j<14;j++){
     const t=j/14
     egg(mark,0,y+(Y-y)*t+.293,L*.48+(Z-L*.48)*t-.163,.102,.173,.196)
    }
-   // Follow the coat contour so markings remain attached in every view.
+   // Tapered ribbons and irregular patches follow the curved flank.
    for(const d of sides){
-    if(giraffe)for(let i=1;i<=8;i++){
-     const t=i/10
-     egg('96522a',d*(.42-.185*t),y+1.98*t,L*.51+(Z-L*.51)*t,.038,.087,.119,0,-d*.27,-d*.137,9)
+    const flank=(z,t)=>{
+     const p=contour(Math.max(-.979*L,Math.min(.979*L,z)),t,hd?.009:.018)
+     p[0]*=d
+     return p
     }
-    if([50,52,54].includes(k))for(let i=0;i<(k===50?6:23);i++){
-     const z=(rand()-.5)*1.71,t=(rand()-.39)*1.698,rho=Math.sqrt(1-z*z/L/L)
-     const radius=deer?.037:k===50?.209:.086
-     egg(deer?milk:k===50?black:'96522a',d*r*rho*Math.cos(t),y+r*1.11*rho*Math.sin(t),z,radius*.323,radius,radius*1.22,0,-d*z*.52,d*t,9)
-    }
-    if(zebra||k===47||k===41)for(let j=0;j<10;j++){
-     const z=-.86+j*.174,rho=Math.sqrt(1-z*z/L/L)
-     const pts=Array.from({length:9},(_,l)=>{
-      const t=1.576-l*(j%2?.208:.284)
-      return [d*r*rho*Math.cos(t),y+r*1.11*rho*Math.sin(t),z+.033*Math.sin(l*.74)]
+    if(giraffe)for(let j=0;j<13;j++){
+     patch('935128',12,4,(u,v)=>{
+      const phi=2*Math.PI*u,t=.15+j*.057+.042*Math.sin(phi)*v,theta=(j%2?.4:-.4)+.37*Math.cos(phi)*v
+      const w=(t<.45?.388+(.266-.388)*t/.45:.266+(.253-.266)*(t-.45)/.55)+.007
+      return [d*w*Math.cos(theta),y+1.98*t-w*.44*Math.sin(theta),L*.49+(Z-L*.49)*t+w*.9*Math.sin(theta)]
      })
-     curve(k===41?'605954':black,zebra?.048:.026,...pts)
+    }
+    if([50,52,54].includes(k)){
+     const cols=k===50?4:8,rows=deer?3:k===50?2:5
+     for(let j=0;j<cols;j++)for(let i=0;i<rows;i++){
+      const z=L*(-.858+(j+.37+(i%2)*.31)*1.685/cols)
+      const t=(deer?.08:-.917)+(i+rand()*.37)*(deer?1.05:2.558)/rows
+      const size=(deer?.037:k===50?.22:.099)*(.83+.29*rand())
+      patch(deer?milk:k===50?black:'995524',hd?14:8,3,(u,v)=>{
+       const phi=u*Math.PI*2,R=v*size*(1+.127*Math.cos(phi*5+i))
+       return flank(z+R*Math.cos(phi),t+R/r*Math.sin(phi))
+      })
+     }
+    }
+    if(zebra||k===47||k===41){
+     const count=zebra?14:9
+     for(let j=0;j<count;j++){
+      const z=L*(-.875+j*1.75/(count-1)),end=(j%2?-.91:-.245)+rand()*.138
+      patch(k===41?'605954':black,hd?22:12,4,(u,v)=>{
+       const w=(zebra?.052:.047)*(1-u**3)*(.8+.19*Math.cos(9*u+j))
+       return flank(z+(2*v-1)*w+.044*Math.sin(6*u+j)*u,1.58+(end-1.58)*u)
+      })
+     }
     }
    }
   }
@@ -333,7 +542,7 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
   g.setAttribute('normal',new T.Float32BufferAttribute(q,3))
   g.setIndex(i);g.scale(...scale)
   const window=['39677d','49798e','82b7c9','183f68'].includes(c)
-  const m=new T.MeshStandardMaterial({color:'#'+c,metalness:window?.48:c==='36434e'?.65:.025,roughness:window?.115:c===eye?.14:.79})
+  const m=new T.MeshStandardMaterial({color:'#'+c,side:T.DoubleSide,metalness:window?.48:c==='36434e'?.65:.025,roughness:window?.115:c===eye?.14:.79})
   if(c==='ffdf9e')m.emissive.setHex(0x563914)
   const mesh=new T.Mesh(g,m)
   mesh.name=m.name='#'+c

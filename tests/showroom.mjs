@@ -2,15 +2,15 @@ import assert from 'node:assert/strict'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
 import {types,read} from '../sculta/models.js'
 import {families,limit} from '../sculta/catalog.js'
-import {roadCar,buildCar} from '../sculta/coupe.js'
+import {vehicle,buildCar} from '../sculta/coupe.js'
 import {glb,stl} from '../sculta/car-files.js'
 
 const ids=Object.values(families).flatMap(f=>Object.values(f).flat())
 assert.deepEqual([...ids].sort((a,b)=>a-b),types.map((_,i)=>i))
-assert.equal(ids.reduce((sum,k)=>sum+limit(k),0),10000)
+assert.equal(ids.reduce((sum,k)=>sum+limit(k),0),11000)
 for(const k of ids){
  assert.equal(read(types[k]+' '+limit(k)+'번').k,k)
- if(!roadCar(k))continue
+ if(!vehicle(k))continue
  for(const hd of [false,true]){
   const car=buildCar({k,n:hd?100:1,hd})
   const raw=glb(car)

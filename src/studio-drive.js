@@ -1,15 +1,15 @@
 import * as T from './game/three.module.js'
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js'
-import {types,read,design} from '../sculta/models.js?v=hd2'
-import {buildCar,roadCar} from '../sculta/coupe.js?v=live2'
-import {sculpted,sculpt} from '../sculta/sculpt.js?v=bloom1'
+import {types,read,design} from '../sculta/models.js?v=wild1'
+import {buildCar,roadCar,vehicle} from '../sculta/coupe.js?v=wild1'
+import {sculpted,sculpt} from '../sculta/sculpt.js?v=wild1'
 import {glb} from '../sculta/car-files.js'
-import {textured} from '../sculta/photo.js?v=bloom1'
+import {textured} from '../sculta/photo.js?v=wild1'
 import {init} from '../sculta/engine.js'
 
 // Only model parameters cross between pages. Source text and remote asset URLs are never executed.
 export async function model(opt){
- if(roadCar(opt.k))return buildCar({...opt,rolling:true})
+ if(vehicle(opt.k))return buildCar({...opt,rolling:roadCar(opt.k)||!!opt.haul})
  let bytes=sculpted(opt.k)?glb(sculpt(opt)):await (await init())(design(opt),'glb')
  if(opt.hd)try{bytes=await textured(bytes,opt.k)}catch(error){console.warn(error)}
  return (await new GLTFLoader().parseAsync(bytes.slice().buffer,'')).scene
@@ -34,8 +34,8 @@ export async function useStudio(car,params){
  const query=params.get('studio').slice(0,140),hd=params.get('quality')!=='lite'
  const back=()=>{const u=new URL('./sculta/',location.href);u.searchParams.set('q',query);if(!hd)u.searchParams.set('quality','lite');location.assign(u)}
  try{
-  const opt={...read(query),hd},driving=roadCar(opt.k),obj=await model(opt)
-  obj.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;if(m.material.map&&sculpted(opt.k)){m.material.bumpMap=m.material.map;m.material.bumpScale=opt.k<10?.018:opt.k>=78?.0004:.004}}})
+  const opt={...read(query),hd,haul:params.get('haul')==='1'},driving=roadCar(opt.k)||vehicle(opt.k)&&opt.haul,obj=await model(opt)
+  obj.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;if(m.material.map&&sculpted(opt.k)){m.material.bumpMap=m.material.map;m.material.bumpScale=opt.k<10?.018:opt.k>=78?.0004:opt.k<65?.001:.004}}})
   const caption=types[opt.k]+' '+opt.n+'번'
   const bounds=new T.Box3().setFromObject(obj),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3())
   obj.position.set(-center.x,-bounds.min.y,-center.z)
@@ -48,7 +48,7 @@ export async function useStudio(car,params){
    title.textContent=caption+(enabled?driving?' · 운전 중':' · 배치됨':' · 꺼짐')
   }
   if(driving){
-   wrapper.scale.x=1/car.scale.x;car.add(wrapper)
+   const factor=Math.min(1,5.3/size.z);wrapper.scale.set(factor/car.scale.x,factor,factor);car.add(wrapper)
   }else{
    button('여기에 배치',()=>{place=true;enabled=true;toggle();panel.open=false})
    button('좌우 변경',()=>{side*=-1;place=true})
@@ -64,7 +64,7 @@ export async function useStudio(car,params){
    if(driving){
     for(const wheel of wheels){
      wheel.rotation.order='YXZ'
-     wheel.rotation.x=(wheel.rotation.x+travel/.356)%(Math.PI*2)
+     wheel.rotation.x=(wheel.rotation.x+travel/((wheel.userData.radius||.356)*wrapper.scale.z))%(Math.PI*2)
      if(wheel.position.z>0)wheel.rotation.y=-steer
     }
     if(rear)rear.material.emissiveIntensity=braking?3:.65
@@ -75,7 +75,7 @@ export async function useStudio(car,params){
     wrapper.scale.setScalar(scale)
     const extent=wrapper.scale.x*Math.max(size.x,size.z)
     const ahead=6+extent*1.35,lateral=side*(2.25+extent*.5)
-    wrapper.position.set(x+dx*ahead-dz*lateral,surface+.2,z+dz*ahead+dx*lateral)
+    wrapper.position.set(x+dx*ahead-dz*lateral,surface+(opt.k>=110?.3:.2),z+dz*ahead+dx*lateral)
     wrapper.rotation.y=Math.atan2(-dx,-dz)+turn
     scene.add(wrapper)
    }

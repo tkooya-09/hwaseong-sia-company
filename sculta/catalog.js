@@ -1,10 +1,11 @@
-import {types} from './models.js?v=hd2'
+import {types} from './models.js?v=wild1'
 export const families={
  건축물:{공공기관:[0,1,2],교육문화:[3,5],주거숙박:[4,8],의료상업:[6,7,9]},
  도시시설물:{교통:[10,12,16,19],가로시설:[11,14,15],공원:[13,17,18]},
  자동차:{'스포츠·경주':[20,35],승용차:[22,23,24,32,33,34],대중교통:[21,25,36],긴급차량:[26,27,28],화물작업:[29,30,37,38,39],레저:[31]},
  동물:{반려동물:[40,41,42],야생동물:[43,44,45,46,47,52,53,54,55,56,57,64],가축:[48,49,50,51],조류:[58,59,60,61],'파충·양서류':[62,63]},
  식물:{침엽수:[65,66,67],활엽수:[68,69,70,74,75,76],과일나무:[71,72],꽃:[79,80,81,82,83,84,85,86,87],기타식물:[73,77,78,88,89]},
+ 거리재료:{자연지면:[110,111,112],보행공간:[113,114,115],도로:[116,117,118,119]},
  가구:{의자소파:[90,94,95,104],책상테이블:[91,92,93,98,105],침대:[96,97],수납:[99,100,101,102,103,108,109],인테리어:[106,107]}
 }
 export const limit=k=>k<20?50:100
@@ -17,7 +18,7 @@ export function catalog(select){
   return el
  }
  function render(){
-  const term=search.value.toLowerCase().trim()
+  const term=search.value.toLowerCase().trim().replace(/블럭/g,'블록').replace(/낙엽|나무잎/g,'나뭇잎')
   for(const id of ['families','sub','grid'])$(id).replaceChildren()
   for(const name of names){
    const ids=Object.values(families[name]).flat()
@@ -40,7 +41,7 @@ export function catalog(select){
     })
     el.dataset.k=k
     const thumb=document.createElement('span');thumb.className='thumb'
-    thumb.style.backgroundPosition=(k%10*100/9)+'% '+Math.floor(k/10)*10+'%';el.prepend(thumb)
+    thumb.style.backgroundPosition=(k%10*100/9)+'% '+Math.floor(k/10)*100/11+'%';el.prepend(thumb)
    }
   }
   grid.scrollTop=0
