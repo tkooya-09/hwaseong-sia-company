@@ -43,7 +43,155 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  }
  const dark='211d20',milk='fff4dc',eye='101215',pink='e59285'
  let scale=[1,1,1]
- if(k>=320&&k<330){
+ if(k===4&&n>50){
+  // Index is independent of palette: 20 plans × 10 elevations × 5 crowns.
+  const v=n-51,plan=v%20,style=Math.floor(v/20)%10,roof=Math.floor(v/200)
+  const primary=Object.values(paints)[(v*7+Math.floor(v/24)*3)%24]
+  const tone=paint||primary,ink='263746',fog='f3efe5',steel='a9b2b4',clear='82b7c9'
+  const mix=(a,b,t)=>new T.Color('#'+a).lerp(new T.Color('#'+b),t).getHexString()
+  const wall=mix(tone,fog,.51+.07*(style%4)),shadow=mix(tone,ink,.57)
+  const trim=mix(tone,'e9d7b2',.28),glass='39677d'
+  const F=f||[15,21,10,14,12,18,16,12,16,21,17,13,15,23,11,20,14,12,19,18][plan]+style%4
+  const levels=t=>Math.max(1,Math.round(F*t))
+  // x,z, width, depth, fraction of maximum height, rotation in degrees.
+  const plans=[
+   [[0,0,28,12,1]],
+   [[-9,0,14,13,1],[9,0,14,13,.83]],
+   [[0,-7,30,10,1],[-10,5,10,14,.73],[10,5,10,14,.73]],
+   [[-7,-4,21,11,1],[9,2,11,23,.68]],
+   [[-10,0,10,12,.44],[0,0,10,12,.72],[10,0,10,12,1]],
+   [[0,0,15,15,1],[-12,1,9,10,.62],[12,1,9,10,.62]],
+   [[-10,0,15,12,1,-23],[10,0,15,12,1,23]],
+   [[-12,3,10,13,.7,-26],[0,-1,12,12,1],[12,3,10,13,.7,26]],
+   [[0,-7,28,12,.76],[0,5,12,12,1]],
+   [[0,0,16,16,1,45]],
+   [[-11,-4,13,12,.76],[5,1,15,13,1]],
+   [[-12,0,10,14,1],[0,0,10,14,.64],[12,0,10,14,.84]],
+   [[0,0,12,12,1],[-11,0,10,10,.79],[11,0,10,10,.79],[0,11,10,10,.53],[0,-11,10,10,.53]],
+   [[-10,0,14,14,1],[10,0,14,14,1]],
+   [[-9,-7,18,11,.55],[9,-7,18,11,1],[-9,7,18,11,.85],[9,7,18,11,.43]],
+   [[0,0,20,13,1],[-13,0,6,9,.84],[13,0,6,9,.84]],
+   [[-12,1,10,12,.63,-12],[0,0,12,14,1],[12,-1,10,12,.63,-12]],
+   [[-12,-5,11,12,1],[0,0,13,12,.8],[12,5,11,12,.6]],
+   [[-10,4,12,11,.84],[10,4,12,11,1],[0,-10,13,11,.66]],
+   [[-9,-3,14,14,.83,-15],[9,3,14,14,1,15]]
+  ]
+  // Reuse one unit box. Bake the rotated panels directly into each material batch.
+  const unit=new T.BoxGeometry(),pos=unit.attributes.position.array,nrm=unit.attributes.normal.array
+  let X=0,Z=0,angle=0,cs=1,sn=0
+  const pivot=(x,z,t)=>{X=x;Z=z;angle=t;cs=Math.cos(t);sn=Math.sin(t)}
+  function B(c,x,y,z,w,h,d){
+   let batch=bins.get(c)
+   if(!batch)bins.set(c,batch={p:[],q:[],i:[]})
+   const {p,q,i}=batch,start=p.length/3
+   for(let j=0;j<pos.length;j+=3){
+    const u=x+pos[j]*w,t=z+pos[j+2]*d
+    p.push(X+u*cs+t*sn,y+pos[j+1]*h,Z+t*cs-u*sn)
+    q.push(nrm[j]*cs+nrm[j+2]*sn,nrm[j+1],nrm[j+2]*cs-nrm[j]*sn)
+   }
+   for(const index of unit.index.array)i.push(start+index)
+  }
+  function part(key,c,x,y,z,w,h,d){
+   P(key,c,X+x*cs+z*sn,y,Z+z*cs-x*sn,w,h,d,0,angle)
+  }
+  let edge=0,front=0
+  for(const [x,z,w,d,t,deg=0] of plans[plan]){
+   pivot(x,z,deg*Math.PI/180)
+   edge=Math.max(edge,Math.abs(x)+(Math.abs(cs)*w+Math.abs(sn)*d)/2)
+   front=Math.max(front,Math.abs(z)+(Math.abs(cs)*d+Math.abs(sn)*w)/2)
+   const floors=levels(t),H=3.1*floors,D=d/2,W=w/2
+   const bays=Math.max(2,Math.round(w/3.7)),bw=w/bays
+   B(wall,0,H/2,0,w,H,d)
+   B(shadow,0,1.49,0,w+.23,2.98,d+.22)
+   for(const side of sides){
+    const end=side*(W+.13)
+    B(tone,end,H/2,-d*.18,.31,H,d*.43)
+    B(shadow,end,H/2,d*.24,.29,H,d*.22)
+    for(let j=0;j<floors;j++){
+     const y=3.1*j+1.55
+     B(j%4===0?clear:glass,end+side*.17,y,d*.24,.09,1.89,d*.17)
+     B(j%5===1?trim:fog,end+side*.19,y+1.33,0,.16,.19,d+.17)
+    }
+   }
+   for(const side of sides){
+    const z=side*D
+    for(let b=0;b<bays;b++){
+     const u=(b+.5)*bw-W
+     const frame=style===1||style===5&&b%2===0||style===7&&b===0
+     if(frame)B(tone,u,H/2,z+side*.16,bw-.08,H,.35)
+     for(let j=0;j<floors;j++){
+      const y=3.1*j+1.59
+      const alt=(j+b)%2
+      const rail=balcony||[true,b%2===0,alt===0,j%3===0,b===0||b===bays-1,alt===1,j%2===0,b%3===1,(b+Math.floor(j/2))%3!==0,j%4!==0][style]
+      const offset=frame?.38:.17
+      B((j*11+b*5+v)%19===0?'ffdf9e':alt?glass:'49798e',u,y,z+side*offset,bw-.52,2.19,.14)
+      if(hd){
+       B(steel,u,y,z+side*(offset+.08),.071,2.23,.064)
+       B(clear,u,y+.799,z+side*(offset+.08),bw-.51,.42,.047)
+      }
+      if(j&&rail){
+       const depth=style===8?1.72:style===3?1.53:1.09
+       B(style===6?tone:fog,u,y-1.54,z+side*depth*.5,bw-.039,.156,depth+.28)
+       B(style%3===0?clear:style===8?trim:tone,u,y-.978,z+side*(depth+.091),bw-.096,1,.088)
+       if(hd)B(ink,u,y-.463,z+side*(depth+.091),bw-.076,.066,.127)
+      }
+     }
+    }
+    for(let b=0;b<=bays;b++){
+     const rib=style===4||style===1||style===9&&b%2===0
+     B(b%3===0?tone:fog,b*bw-W,H/2,z+side*.32,rib?.323:.161,H,rib?1.14:.72)
+    }
+    if([3,6,9].includes(style))for(let j=1;j<floors;j+=style===6?2:3)
+     B(style===9?shadow:tone,0,3.1*j,z+side*.74,w+.69,.37,1.68)
+   }
+   if(style===7||style===5)for(const s of sides)
+    B(tone,s*(W-.52),H/2,D+.79,1.08,H+1.2,1.8)
+   // Street entrance, canopy and rooftop equipment.
+   B(ink,0,1.43,D+.49,4.17,2.86,.86)
+   for(const s of sides){
+    B(clear,s*.794,1.37,D+.956,1.45,2.57,.09)
+    B(fog,s*1.89,1.394,D+1.71,.226,2.785,.23)
+   }
+   B(tone,0,2.904,D+1.093,4.61,.25,2.3)
+   B('ffdf9e',0,2.76,D+1.925,3.76,.09,.118)
+   B(fog,0,H+.16,0,w+.87,.32,d+.88)
+   B(shadow,0,H+.36,0,w,.11,d)
+   if(roof===0){
+    part('panel',tone,0,H+1.52,-.34,w*.58,2.25,d*.61)
+    B(fog,0,H+2.68,-.34,w*.62,.216,d*.66)
+   }else if(roof===1){
+    part('hip',shadow,0,H+2,0,w+1.34,3.22,d+1.35)
+    B(tone,0,H+3.63,0,w*.556,.32,d*.12)
+   }else if(roof===2){
+    for(let u=-1;u<=1;u++)part('peak',u===0?tone:shadow,u*w/3,H+1.78,0,w/3,2.79,d+.51)
+   }else if(roof===3){
+    for(const a of sides)for(const b of sides)B(tone,a*W*.87,H+1.96,b*D*.83,.52,3.22,.54)
+    B(tone,0,H+3.61,0,w+.79,.47,d+.74)
+    B(fog,0,H+3.86,0,w+.32,.09,d+.29)
+    part('panel',glass,0,H+1.72,0,w*.61,2.74,d*.68)
+   }else{
+    for(let j=0;j<3;j++)B(j===1?tone:wall,0,H+1.09+j*1.39,0,w*(.81-j*.18),1.4,d*(.78-j*.17))
+   }
+   if(solar){
+    const y=H+[2.84,3.84,3.21,3.93,4.6][roof]
+    for(let j=-1;j<=1;j++)B('183f68',j*w*.15,y,0,w*.14,.158,1.26)
+   }
+  }
+  pivot(0,0,0)
+  if(plan===13&&F>=4){
+   const y=levels(.72)*3.1
+   B(ink,0,y,0,6.5,3.14,5)
+   for(const s of sides)B(clear,0,y,s*2.51,6.5,2.54,.093)
+   B(tone,0,y+1.6,0,6.77,.23,5.43)
+  }
+  part('panel','c7c5bb',0,-.208,0,2*edge+6,.416,2*front+7.2)
+  for(const s of sides){
+   B('79966e',s*(edge*.5+1.48),.085,front+2.53,edge-1.98,.17,1.44)
+   if(hd)for(let j=0;j<5;j++)egg(j%2?'65915e':'487759',s*(2.92+j*(edge-2.55)/5),.566,front+2.55,.67,.76,.55,0,0,0,9)
+  }
+  unit.dispose()
+ }else if(k>=320&&k<330){
+
   // Toy figures. Metres are design dimensions, including the shoes.
   const role=k-320,kid=role<2,senior=role===3,formal=role===4||role===5
   const skin=['ffccaa','efb48c','c68560','ffd8bb','975c42'][(a+role)%5]
