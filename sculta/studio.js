@@ -2,7 +2,7 @@ import {finishModel,renderCPU} from './depth.js?v=relief1'
 const studioModel=opt=>finishModel(vehicle(opt.k)?buildCar(opt):sculpt(opt),opt)
 import {sculpted,sculpt,catalog,limit,buildCar,vehicle,roadCar,glb,stl,textured,types,paints,read,design} from './live.js'
 import {current} from './revision.js'
-import {browser,recipe} from './browse.js?v=apt1000'
+import {browser,recipe} from './browse.js?v=river1'
 import {init} from './engine.js'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
@@ -64,7 +64,7 @@ function draw(){
  }else cam.lookAt(0,0,0)
  renderer.render(scene,cam)
 }
-function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=40&&active.k<65?.43:active?.k>=220?.41:.57;pitch=active?.k>=320?.095:active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
+function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=40&&active.k<65?.43:active?.k>=220?.41:.57;pitch=active?.k>=330?.56:active?.k>=320?.095:active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -155,7 +155,7 @@ for(const color of ['빨강','주황','노랑','초록','파랑','흰색','회�
  el.onclick=()=>{q.value=color+' '+types[active.k]+' '+active.n+'번';make()}
  $('colors').append(el)
 }
-const examples=['편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
+const examples=['하천 4번','폭포 8번','바위섬 17번','편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
 let ex=0
 $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();make()}
@@ -179,7 +179,7 @@ function display(obj,opt,bytes,code,s){
  fill.intensity=car?.54:herb?1.42:1.98;sun.intensity=car?1.62:herb?1.7:2.15
  const animal=k>=40&&k<65
  $('options').hidden=false
- $('colors').hidden=!car&&k<320
+ $('colors').hidden=!car&&(k<320||k>=330)
  faceButton.hidden=!renderer||!obj.userData.face||(!animal&&k<320)
  if(animal){fill.intensity=1.42;sun.intensity=1.73}
  for(const el of $('colors').children)el.setAttribute('aria-pressed',opt.color===el.title)
@@ -251,7 +251,7 @@ async function make(record=true){
  if(face)obj.userData.face=face
  if(id!==token)return
  display(obj,opt,bytes,code,s)
- if(renderer&&opt.k>=320)pose(obj,animations)
+ if(renderer&&opt.k>=320&&opt.k<330)pose(obj,animations)
  updateBrowse(opt,record);status.textContent='';lock(false)
  }catch(e){if(id===token){if(active?.bytes)lock(false);status.textContent=active?.s===s?'':active?'이전 모형을 표시하고 있어요.':'입력과 네트워크를 확인하세요.';$('feedback').textContent=e.message}}
 }
