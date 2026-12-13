@@ -1,3 +1,11 @@
+import {assignModels,drawModels} from './sculta-overlay.js';
+const siaURL=new URL(location.href);
+const siaEnabled=siaURL.searchParams.get('models')!=='off';
+const siaButton=document.getElementById('sia-models');
+if(siaButton){
+ siaButton.textContent=siaEnabled?'가상 모형 끄기':'가상 모형 켜기';
+ siaButton.onclick=()=>{const u=new URL(location.href);u.searchParams.set('models',siaEnabled?'off':'on');location.assign(u)};
+}
 import {lowBeam} from './night-drive.js?v=light8';
 import {halls,buildHall} from './hall-models.js?v=civic3';
 import {openView as showOffice} from './sight-view.js?v=campus2';
@@ -333,6 +341,7 @@ function renderPaths(paths,flat,tiled,pavers){
  }
 }
 function city(scene,data,texture){
+ drawModels(scene,data.siaModels);
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
@@ -344,6 +353,7 @@ function city(scene,data,texture){
  for(const corners of data.streamQuads)quad(flat,new T.Color('#6fa7b9'),...corners);
  for(const ring of data.water)if(ring!==shore)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
+  if(data.buildings[i].siaShape)continue;
   const [kind,name]=detail||[];
   const civicSite=civicBuilding(ring);
   // The old cadastral address is just outside the L-shaped Bongdam building.
@@ -720,7 +730,7 @@ function city(scene,data,texture){
 
 }
 // Keep only nearby blocks on the GPU, sharing one facade atlas across the district.
-function streamCity(scene,data,texture){
+function streamCity(scene,data,texture,area){
  const clear=roadClearance(data),join=streetJoins(data.points,data.roads);
  const blocks=new Map(),loaded=new Map(),size=440;
  const degree=new Map(),widthAt=new Map(),junctions=new Map();
@@ -735,6 +745,7 @@ function streamCity(scene,data,texture){
   if(!blocks.has(key))blocks.set(key,{clear,join,junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],boarding:[],streamQuads:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
   return blocks.get(key);
  }
+ if(siaEnabled)scene.userData.siaModels=assignModels(data,area,block);
  for(const stream of data.streams||[])for(const line of stream.missing){
   const margins=line.map(([x,z],i)=>{
    const prev=line[Math.max(0,i-1)],next=line[Math.min(line.length-1,i+1)];
@@ -778,7 +789,7 @@ function streamCity(scene,data,texture){
    }
    queue.sort((a,b)=>b.d-a.d);
    for(const [id,group] of loaded)if(!wanted.has(id)){
-    group.traverse(m=>{if(m.material?.map?.userData.owned)m.material.map.dispose();m.geometry?.dispose();m.material?.dispose();});scene.remove(group);loaded.delete(id);
+    group.traverse(m=>{if(m.isInstancedMesh)m.dispose();if(m.material?.map?.userData.owned)m.material.map.dispose();m.geometry?.dispose();m.material?.dispose();});scene.remove(group);loaded.delete(id);
    }
   }
   if(queue.length){const {id}=queue.pop(),group=new T.Group();city(group,blocks.get(id),texture);group.visible=visible;loaded.set(id,group);scene.add(group);}
@@ -958,7 +969,7 @@ async function start(){
  texture.gradePatch=drawGrades.patch;
  data.water.push(shore);
  texture.groundHeight=imagery?terrain(scene,imagery,data):()=>0;
- const stream=streamCity(scene,data,texture);
+ const stream=streamCity(scene,data,texture,district);
  // The two district exports share the same metre coordinates. Only render
  // the western part of Byeongjeom to avoid duplicate streets in the overlap.
  let westStream,westLoading=false;
@@ -978,7 +989,7 @@ async function start(){
    westernGround.rotation.x=-Math.PI/2;
    westernGround.position.set(-8200,-.04,-1100);westernGround.renderOrder=-11;
    group.add(westernGround);
-   const draw=streamCity(group,west,texture);
+   const draw=streamCity(group,west,texture,'byeongjeom');
    scene.add(group);
    westStream=(x,z,visible)=>{group.visible=visible;draw(x,z);};
   }catch(e){console.warn('병점 상세 지도 대신 광역 도로를 사용합니다.',e);}

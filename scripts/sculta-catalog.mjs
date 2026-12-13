@@ -6,9 +6,10 @@ import {createHash} from 'node:crypto'
 const dir=process.argv[2]
 if(!dir) throw Error('Supply an output directory')
 const seen=new Set(),rows=['유형,번호,파일,부품수']
-for(const type of types.slice(0,20)){
+for(const type of types){
+ console.log(type,seen.size)
  mkdirSync(dir+'/'+type,{recursive:true})
- for(let n=1;n<=50;n++){
+ for(let n=1;n<=(types.indexOf(type)<20?50:100);n++){
  const code=design(read(type+' '+n+'번'))
  const bin=Buffer.from(await exportMesh(code,'glb',{scene:true,strict:true}))
  const g=JSON.parse(bin.toString('utf8',20,20+bin.readUInt32LE(12)))
