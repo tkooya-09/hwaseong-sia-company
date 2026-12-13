@@ -2,7 +2,7 @@
 export function surface(k,c){
  if(k<10)return ['39677d','49798e','82b7c9','183f68','36434e','a9b2b4','ffdf9e','427588','76a7b8','86bdca','254875','233849','a8bec5','f6da97','ffbe48','dc4040'].includes(c)?null:'wall'
  if(k>=40&&k<65)return ['101215','211d20','ffffff','e59285','eda332','b95e17','dc8422','eb9024','ede1bd','202d42','ffbc3e','efac9e','edb49c','e45042','d56f87'].includes(c)?null:'pile'
- if(k>=65&&k<90)return ['ac7448','e1ddd0','716d64'].includes(c)?'wood':'leaf'
+ if(k>=65&&k<90)return ['915331','745039','413932','ac7448','e1ddd0','716d64'].includes(c)?'wood':'leaf'
  return null
 }
 const cache=new Map()

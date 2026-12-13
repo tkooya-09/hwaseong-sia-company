@@ -1,0 +1,65 @@
+import {types,read} from './models.js?v=hd2'
+import {limit} from './catalog.js'
+export function recipe({k,n,color,f,solar,balcony}){
+ return [color,types[k],n+'번',f?f+'층':'',solar&&k<10?'태양광':'',balcony&&k<10?'발코니':''].filter(Boolean).join(' ')
+}
+export function advance(opt,step,mode){
+ let {k,n}=opt
+ if(mode==='kind')return recipe({k:(k+step+types.length)%types.length,n:1})
+ n+=step
+ if(n>limit(k))return recipe({k:(k+1)%types.length,n:1})
+ if(n<1){k=(k+types.length-1)%types.length;return recipe({k,n:limit(k)})}
+ return recipe({...opt,n})
+}
+export function browser(open,current){
+ const key='sia.studio.made.v1',modes=document.querySelectorAll('#browse button')
+ let mode='number',recent=[],local=true
+ try{
+  const saved=JSON.parse(localStorage.getItem(key)||'[]')
+  if(Array.isArray(saved))recent=saved.filter(s=>{
+   try{return typeof s==='string'&&s.length<=140&&recipe(read(s))===s}catch{return false}
+  }).slice(-200)
+ }catch{local=false}
+ const info=document.getElementById('position')
+ const index=()=>current()?recent.indexOf(recipe(current())):-1
+ function refresh(){
+  for(const m of modes)m.setAttribute('aria-pressed',String(m.dataset.mode===mode))
+  const made=modes[2]
+  made.textContent='만든 모형 '+recent.length
+  made.disabled=!recent.length
+  const opt=current()
+  if(mode==='recent'){
+   info.textContent=index()<0?'불러오는 중…':(index()+1)+' / '+recent.length+(local?' · 이 브라우저':' · 현재 화면')
+  }else if(opt){
+   const next=read(advance(opt,1,mode))
+   info.textContent='다음 · '+types[next.k]+(mode==='kind'?'':' '+next.n+'번')
+  }else info.textContent=''
+ }
+ for(const m of modes)m.onclick=()=>{
+  mode=m.dataset.mode
+  if(mode==='recent'&&index()<0&&recent.length)open(recent.at(-1))
+  refresh()
+ }
+ function move(step){
+  const opt=current()
+  if(!opt)return
+  if(mode==='recent'&&recent.length){
+   const i=index()
+   open(recent[(i<0?(step>0?0:recent.length-1):(i+step+recent.length)%recent.length)])
+  }else open(advance(opt,step,mode))
+ }
+ document.getElementById('prev').onclick=()=>move(-1)
+ document.getElementById('next').onclick=()=>move(1)
+ refresh()
+ return function update(opt,record){
+  if(record){
+   const text=recipe(opt)
+   if(!recent.includes(text)){
+    recent.push(text)
+    if(recent.length>200)recent.shift()
+    try{localStorage.setItem(key,JSON.stringify(recent))}catch{local=false}
+   }
+  }
+  refresh()
+ }
+}

@@ -1,8 +1,9 @@
 import * as T from '../src/game/three.module.js'
 import {paints} from './models.js?v=hd2'
-export const sculpted=k=>k<10||k>=40&&k<65
+export const sculpted=k=>k<10||k>=40&&k<78
 // Merge parts of the same surface in local coordinates for the viewer, exports and drive.
 export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
+ if(k>=65&&k<78)return tree(k,n,paints[color],hd)
  const bins=new Map(),root=new T.Group(),steps=hd?18:10
  const paint=paints[color],a=(n-1)%10,b=Math.floor((n-1)/10),sides=[-1,1]
  let seed=n*311+k
@@ -335,6 +336,207 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
   if(c==='ffdf9e')m.emissive.setHex(0x563914)
   const mesh=new T.Mesh(g,m)
   mesh.name=m.name='#'+c
+  root.add(mesh)
+ }
+ return root
+}
+
+// Branch points are in metres. A separate leaf seed keeps the branches identical in both modes.
+function tree(k,n,paint,hd){
+ const root=new T.Group(),bins=new Map(),pi=Math.PI,tau=pi*2
+ const pine=k===65,fir=k===66,cedar=k===67,conifer=k<=67,palm=k===73,willow=k===74,birch=k===75,bamboo=k===77
+ const fruit=k===71||k===72,blossom=k===70
+ const a=(n-1)%10,b=Math.floor((n-1)/10)
+ const H=[7.3,10,13,10,6.1,5.4,3.9,3.1,9.6,7.2,11,10,6.8][k-65]*(.8+.043*a)
+ const seed=initial=>()=>((initial=Math.imul(initial,1664525)+1013904223>>>0)/4294967296)
+ const rand=seed(317*k+n*7381),leaf=seed(8191*k+n*71)
+ const V=(...v)=>new T.Vector3(...v)
+ const shift=(p,t,r,h)=>V(p.x+Math.cos(t)*r,p.y+h,p.z+Math.sin(t)*r)
+ const bark=birch?'e1ddd0':bamboo?'608438':pine?'915331':palm?'ac7448':'745039'
+ const base=paint||['336f42','24584b','295a35','edbf2f','c33c19','ffaac3','58912d','357a31','38883c','82a83a','7fa73c','537e31','4d892b'][k-65]
+ const colors=[.41,.68,1,1.39,1.81].map(m=>{
+  const c=new T.Color('#'+base).multiplyScalar(m)
+  if(m>1){c.r+=.033*(m-1);c.g+=.019*(m-1)}
+  return c.getHexString()
+ })
+ function batch(c){
+  if(!bins.has(c))bins.set(c,{v:[],i:[]})
+  return bins.get(c)
+ }
+ function strip(c,vertices,indices){
+  const {v,i}=batch(c),start=v.length/3
+  for(const p of vertices)v.push(p.x,p.y,p.z)
+  for(const j of indices)i.push(start+j)
+ }
+ // Tapered woody limbs, with fluting around older bark.
+ function limb(A,B,r,R,c=bark){
+  const Y=B.clone().sub(A).normalize(),X=V(0,0,1).cross(Y)
+  if(X.lengthSq()<.01)X.set(1,0,0).cross(Y)
+  X.normalize()
+  const Z=Y.clone().cross(X),steps=r>.1?12:hd?7:5,vs=[],ix=[]
+  for(let j=0;j<steps;j++){
+   const t=tau*j/steps,p=X.clone().multiplyScalar(Math.cos(t)).addScaledVector(Z,Math.sin(t))
+   if(r>.09&&j%2)p.multiplyScalar(.89)
+   vs.push(A.clone().addScaledVector(p,r),B.clone().addScaledVector(p,R))
+   const u=j*2,w=(u+2)%(steps*2)
+   ix.push(u,w,u+1,w,w+1,u+1)
+   if(j>0&&j<steps-1)ix.push(0,w,u,1,u+1,w+1)
+  }
+  strip(c,vs,ix)
+ }
+ function bead(c,p,r,h=r){
+  const g=new T.SphereGeometry(1,hd?8:5,hd?6:4).scale(r,h,r).translate(p.x,p.y,p.z)
+  const o=batch(c),start=o.v.length/3
+  for(const x of g.attributes.position.array)o.v.push(x)
+  for(const i of g.index.array)o.i.push(start+i)
+  g.dispose()
+ }
+ // Folded leaves and tapered fans catch light from either side.
+ function blade(c,p,t,len,w,h){
+  const end=shift(p,t,len,h),mid=shift(p,t,len*.49,h*.57+len*.074)
+  const left=shift(mid,t+pi/2,w,-w*.37),right=shift(mid,t-pi/2,w,-w*.37)
+  strip(c,[p,left,mid,right,end],[0,1,2,2,1,4,0,2,3,2,4,3])
+ }
+ function tuft(p,r,tier){
+  const flat=pine?.49:conifer?.68:willow?.7:.92
+  // Uneven interior leaf whorls under a more porous outer canopy.
+  for(let j=0;j<(hd?8:5);j++){
+   const t=j*2.4+leaf(),L=r*(.57+.48*leaf())
+   blade(colors[tier],shift(p,t,-.13*r,-r*.19),t,L,r*.44,r*flat*(.12+leaf()*.57))
+  }
+  const count=hd?(pine?53:conifer?22:32):(pine?21:conifer?9:14)
+  for(let j=0;j<count;j++){
+   const t=leaf()*tau,q=leaf()*.98,w=r*Math.sqrt(1-q*q)
+   const pt=shift(p,t,w*.64,(q-.28)*flat*r*.85)
+   const tone=Math.max(0,Math.min(4,tier+Math.floor(q*2+leaf()*.98-.72)))
+   const L=r*(.34+.53*leaf()),angle=t+leaf()-.5
+   if(conifer){
+    const tip=shift(pt,angle,L,flat*r*(q-.13))
+    const flank=shift(pt,angle,L*.43,flat*r*(q-.18)*.53)
+    const width=r*(hd?.16:.25)
+    const l=shift(flank,angle+pi/2,width,0),s=shift(flank,angle-pi/2,width,0)
+    strip(colors[tone],[pt,l,tip,s,shift(l,angle+.27,L*.44,r*.14),shift(s,angle-.23,L*.41,r*.17),flank],[0,1,6,0,6,3,1,4,6,6,2,3,1,2,6,6,5,3])
+   }else{
+    blade(colors[tone],pt,angle,L,L*(blossom?.48:.33),r*(q-.43))
+    if(hd&&k===69)blade(colors[tone],pt,angle+.77,L*.8,L*.2,r*(q-.4))
+   }
+  }
+ }
+ const wind=(rand()-.5)*.75,lean=(pine?.155:palm?.09:.037)*(b%2?1:-1)
+ function axis(t){
+  const sway=pine?.059:birch?.014:.008
+  return V(H*(lean*t+sway*(Math.sin(t*8+wind)-Math.sin(wind))),H*t,H*(.036*Math.sin(t*5)*t))
+ }
+ const R=H*(pine?.038:fruit?.034:palm?.022:birch?.014:.026)
+ if(!bamboo){
+  for(let j=0;j<9;j++){
+   const angle=j*2.4+rand()
+   limb(V(0,R*.58,0),shift(V(),angle,R*(1.4+rand()*1.15),.013),R*.57,.014)
+  }
+  const rings=palm?36:20
+  const radius=t=>R*(palm?1-.2*t:1-.93*t)*(t===0?1.61:1)
+  for(let j=0;j<rings;j++){
+   const u=j/rings,v=(j+1)/rings
+   limb(axis(u),axis(v),radius(u)*1.045,radius(v))
+   if(palm)limb(axis(u),axis(u+.005),radius(u)*1.08,radius(u)*1.08,'716d64')
+   if(birch&&j<16){
+    const p=axis(v),t=rand()*tau
+    limb(shift(p,t,R*(1-v),0),shift(p,t+.82,R*(1-v),.035),.031,.017,'413932')
+   }
+  }
+ }
+ if(bamboo){
+  for(let m=0;m<8;m++){
+   const t=m*2.4,h=H*(1-rand()*.37),p=shift(V(),t,rand()*.86,0)
+   const node=j=>shift(p,t,(j/15)**2*h*.164,j*h/15)
+   for(let j=0;j<15;j++){
+    const r=.052-j*.0018
+    limb(node(j),node(j+1),r,r-.0018)
+    limb(node(j),node(j+.075),r*1.19,r*1.22,'aac061')
+    if(j<6)continue
+    const angle=t+j*2.4,end=shift(node(j),angle,.34+rand()*.49,.39)
+    limb(node(j),end,.021,.004)
+    for(let l=0;l<13;l++)blade(colors[l%4],end,angle+leaf()*3-1.5,.23+leaf()*.43,.052,leaf()*.61-.34)
+   }
+  }
+ }else if(palm){
+  const tip=axis(1)
+  for(let j=0;j<22;j++){
+   const t=j*2.4,d=j/22,len=H*(.36-.15*d)
+   let prev=tip
+   for(let i=1;i<=14;i++){
+    const u=i/14,p=shift(tip,t,len*u,len*(u*(.85+d)-1.31*u*u))
+    limb(prev,p,.058*(1-u)+.009,.054*(1-u)+.005,colors[1])
+    for(const side of [-1,1])blade(colors[1+j%3],p,t+side*.94,len*(.12+.19*Math.sin(u*pi)),len*.042,-len*(.08+.11*u))
+    prev=p
+   }
+   if(j<7)bead('8a6535',shift(tip,t,R*1.36,-R*1.13),R*.56,R*.72)
+  }
+ }else if(conifer){
+  const count=pine?15:fir?37:43
+  for(let j=0;j<count;j++){
+   const u=j/count,t=(pine?.29:.125)+u*(pine?.691:.866)
+   const angle=j*2.4+wind+rand()*.47,L=H*(pine?.343:fir?.244:.163)*(1-u*.84)*(.76+rand()*.38)
+   const p=axis(t),q=shift(p,angle-.19,L*.47,L*(pine?.21:-.13))
+   const end=shift(q,angle+.12,L*.55,L*(pine?.123:.094))
+   const r=R*(1-u*.79)*(pine?.46:.29)
+   limb(p,q,r,r*.62);limb(q,end,r*.64,r*.14)
+   const forks=pine?8:6
+   for(let l=0;l<forks;l++){
+    const v=l/forks,B=l<3?p.clone().lerp(q,.47+v):q.clone().lerp(end,v)
+    const dir=angle+(l%2?1:-1)*(1.2-v*.56)
+    const tip=shift(B,dir,L*(.18+rand()*.25),L*(.063+rand()*.148))
+    limb(B,tip,r*.323,.006)
+    const size=H*(pine?.102:fir?.061:.052)*(1-u*.64)*(.76+.46*rand())
+    tuft(tip,size,Math.min(3,Math.floor(1.2+u*1.42+rand())))
+    if(pine){
+     const branch=shift(tip,dir+1.33,size*.76,size*.37)
+     limb(tip,branch,.014,.004)
+     tuft(branch,size*.77,1+l%3)
+    }
+   }
+   tuft(end,H*(pine?.108:.064)*(1-u*.62),2)
+  }
+  tuft(axis(1),H*(pine?.077:.035),3)
+ }else{
+  const count=birch?22:17
+  for(let j=0;j<count;j++){
+   const u=j/count,t=.23+.707*u,angle=j*2.4+rand()*.72
+   const L=H*(birch?.15:fruit?.42:willow?.39:k===68?.245:.366)*Math.sqrt(1-u)*(.77+.39*rand())
+   const p=axis(t),q=shift(p,angle,L*.52,H*(1-u)*.217)
+   const tip=shift(q,angle+.26,L*.49,H*(1-u)*(willow?-.012:.113))
+   const r=R*(1-u*.72)*.49
+   limb(p,q,r,r*.62);limb(q,tip,r*.66,r*.25)
+   for(let l=0;l<8;l++){
+    const dir=angle+2.4*l,v=rand()
+    const base=l<3?q.clone().lerp(p,v*.43):tip.clone().lerp(q,v*.7)
+    const radius=H*(birch?.071:fruit?.111:.094)*(.81+rand()*.36)*(1-u*.37)
+    const end=shift(base,dir,radius*(.7+rand()*.91),radius*(.27+rand()*1.24))
+    limb(base,end,r*.36,.009)
+    tuft(end,radius,Math.min(3,Math.floor(1+u*1.31+rand()*1.17)))
+    tuft(shift(end,dir+.7,radius*.72,radius*.33),radius*.81,2+l%2)
+    if(fruit&&rand()<.59)bead(k===71?'da2924':'ff8612',shift(end,angle,radius*.52,-radius*.29),H*.02)
+    if(willow&&l>=4)for(let j=0;j<3;j++){
+     let start=end
+     const length=Math.min(end.y*.92,H*(.16+.38*rand()))
+     for(let m=1;m<=10;m++){
+      const pos=shift(end,dir+j,length*(.086*Math.sin(m*.35)+.045),-length*m/10)
+      limb(start,pos,.009,.006,colors[1])
+      blade(colors[j+1],pos,dir+m*2.4,.11,.039,-.32)
+      start=pos
+     }
+    }
+   }
+  }
+  tuft(axis(1),H*.078,3)
+ }
+ for(const [c,{v,i}] of bins){
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(v,3))
+  geo.setIndex(i);geo.computeVertexNormals()
+  const mat=new T.MeshStandardMaterial({color:'#'+c,side:T.DoubleSide,roughness:.84})
+  const mesh=new T.Mesh(geo,mat)
+  mesh.name=mat.name='#'+c
   root.add(mesh)
  }
  return root

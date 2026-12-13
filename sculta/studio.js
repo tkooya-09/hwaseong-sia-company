@@ -1,9 +1,10 @@
-import {sculpted,sculpt} from './sculpt.js'
+import {browser,recipe} from './browse.js'
+import {sculpted,sculpt} from './sculpt.js?v=tree3'
 import {init} from './engine.js'
 import {catalog,limit} from './catalog.js'
 import {buildCar,roadCar} from './coupe.js?v=live2'
 import {glb,stl} from './car-files.js'
-import {textured} from './photo.js?v=live2'
+import {textured} from './photo.js?v=tree3'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
 import {types,paints,read,design} from './models.js?v=hd2'
@@ -31,10 +32,10 @@ function quality(){
 $('quality').onclick=()=>{hd=!hd;quality();make()}
 function draw(){
  if(!renderer)return
- cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((active?.car?Math.max(2.4,3.39/cam.aspect):(active?.shape?(stage.clientHeight<450?Math.max(3.78,active.tall*5.84):3.82):stage.clientHeight<440?4.58:3.9)/Math.min(1,cam.aspect))/zoom)
+ cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((active?.car?Math.max(2.4,3.39/cam.aspect):(active?.tree?Math.max(3.68,active.tall*(stage.clientHeight<450?5.52:4.75)):active?.shape?(stage.clientHeight<450?Math.max(3.78,active.tall*5.84):3.82):stage.clientHeight<440?4.58:3.9)/Math.min(1,cam.aspect))/zoom)
  cam.lookAt(0,0,0);renderer.render(scene,cam)
 }
-function reset(){if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:.57;pitch=active?.car?.235:active?.k>=40&&active.k<65?.14:.34;draw()}
+function reset(){if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:.57;pitch=active?.car?.235:active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -68,8 +69,7 @@ $('words').textContent=types.join(' · ')+' / '+Object.keys(paints).join(' · ')
 const list=catalog(select)
 function select(n,k=active?.k??20){q.value=types[k]+' '+n+'번';make()}
 $('variant').onchange=e=>select(+e.target.value)
-$('next').onclick=()=>select((active?.n||1)%limit(active?.k??20)+1)
-$('prev').onclick=()=>select(((active?.n||1)+limit(active?.k??20)-2)%limit(active?.k??20)+1)
+const updateBrowse=browser(s=>{q.value=s;make(false)},()=>active)
 for(const [label,angle] of [['정면',0],['측면',Math.PI/2],['후면',Math.PI]]){
  const el=document.createElement('button');el.textContent=label
  el.onclick=()=>{if(spin)$('spin').click();yaw=angle;pitch=.12;zoom=angle===Math.PI/2?.95:Math.min(1.37,Math.max(1,1.48/cam.aspect));draw()}
@@ -105,12 +105,13 @@ function display(obj,opt,bytes,code,s){
  $('meta').textContent='폭 '+size.x.toFixed(1)+' × 깊이 '+size.z.toFixed(1)+' × 높이 '+size.y.toFixed(1)+' m'
  if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=40&&k<90))$('meta').textContent+=' · 사진 재질 1K'
  const changed=active?.k!==k
- active={...opt,tall:size.y/size.length(),bytes,code,name,s,car:car?obj:null,shape:sculpted(k)?obj:null}
+ active={...opt,tree:k>=65&&k<78,tall:size.y/size.length(),bytes,code,name,s,car:car?obj:null,shape:sculpted(k)?obj:null}
  const visit=$('visit')
  visit.hidden=k<40||k>=90
  if(!visit.hidden)visit.href='/games/friends/?island='+((n-1)*5+(k-40+(k>=65?3:0))%5+1)
  if(opt.hd&&bytes&&sculpted(k))obj.traverse(m=>{if(m.material?.map){m.material.bumpMap=m.material.map;m.material.bumpScale=k<10?.018:.004;m.material.needsUpdate=true}})
  if(changed||!renderer)reset();else draw()
+ if(!bytes)updateBrowse(opt,false)
 }
 // Display the same dimensions while the external exporter is starting.
 function preview(opt){
@@ -129,7 +130,7 @@ function preview(opt){
  })
  return root
 }
-async function make(){
+async function make(record=true){
  const id=++token,s=q.value.trim()
 
  lock(true);$('feedback').textContent='';status.textContent='모형 제작 중…'
@@ -141,11 +142,11 @@ async function make(){
   if(!renderer){
    document.querySelector('.controls').hidden=true
    $('views').hidden=true
-   stage.style.background='center / 1000% 1100% url(./catalog.webp?v=live2)'
+   stage.style.background='center / 1000% 1100% url(./catalog.webp?v=tree3)'
    stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*10+'%'
    $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
   }
-  status.textContent='';lock(false);return
+  updateBrowse(opt,record);status.textContent='';lock(false);return
  }
  const native=sculpted(opt.k)
  const code=native?null:design(opt)
@@ -165,11 +166,11 @@ async function make(){
  display(obj,opt,bytes,code,s)
  if(!renderer&&native){
    document.querySelector('.controls').hidden=true
-   stage.style.background='center / 1000% 1100% url(./catalog.webp?v=live2)'
+   stage.style.background='center / 1000% 1100% url(./catalog.webp?v=tree3)'
    stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*10+'%'
    $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
  }else if(!renderer){const png=await build(code,'png');if(id!==token)return;const u=URL.createObjectURL(new Blob([png]));stage.style.background='center / contain no-repeat url('+u+')';document.querySelector('.controls').hidden=true}
- status.textContent='';lock(false)
+ updateBrowse(opt,record);status.textContent='';lock(false)
  }catch(e){if(id===token){if(active?.bytes)lock(false);status.textContent=active?.s===s?'':active?'이전 모형을 표시하고 있어요.':'입력과 네트워크를 확인하세요.';$('feedback').textContent=e.message}}
 }
 function save(bytes,name){const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
@@ -178,7 +179,7 @@ $('src').onclick=async()=>{
  const a=active
  if(!a.car&&!a.shape)return save(a.code,a.name+'.sculta')
  try{
-  const url=new URL(a.shape?'./sculpt.js':'./coupe.js?v=live2',import.meta.url)
+  const url=new URL(a.shape?'./sculpt.js?v=tree3':'./coupe.js?v=live2',import.meta.url)
   const res=await fetch(url);if(!res.ok)throw Error('코드를 불러오지 못했습니다.')
   const source=(await res.text()).replace('../src/game/three.module.js',new URL('../src/game/three.module.js',url).href)
    .replace(/import .paints. from .+/, 'const paints='+JSON.stringify(paints))
@@ -188,9 +189,9 @@ $('src').onclick=async()=>{
 $('stl').onclick=async()=>{const a=active;try{save(a.car||a.shape?stl(a.car||a.shape):await (await get())(a.code,'stl'),a.name+'.stl')}catch(e){$('feedback').textContent=e.message}}
 $('drive').onclick=()=>{
  const {k,n,color,f,solar,balcony,hd}=active
- const recipe=[color,types[k],n+'번',f?f+'층':'',solar&&k<10?'태양광':'',balcony&&k<10?'발코니':''].filter(Boolean).join(' ')
+ const text=recipe(active)
  const url=new URL('../dongtan.html',location.href)
- url.searchParams.set('studio',recipe)
+ url.searchParams.set('studio',text)
  if(!hd)url.searchParams.set('quality','lite')
  location.assign(url)
 }
@@ -214,5 +215,6 @@ $('zip').onclick=async()=>{
 }
 list(20,1)
 quality()
-q.value=new URLSearchParams(location.search).get('q')?.slice(0,140)||q.value
-make()
+const initial=new URLSearchParams(location.search).get('q')?.slice(0,140)
+q.value=initial||q.value
+make(!!initial)
