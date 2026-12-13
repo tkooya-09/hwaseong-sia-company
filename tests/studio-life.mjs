@@ -27,13 +27,14 @@ for(const [k,name] of types.entries()){
   assert.equal(stl(doc.scene).byteLength,84+triangles*50)
   const packed=await textured(bytes,k,key=>key+'.jpg')
   const json=JSON.parse(new TextDecoder().decode(packed.slice(20,20+new DataView(packed.buffer).getUint32(12,true))))
+  if(k>=110){assert.equal(packed,bytes);continue}
   assert.ok(json.images.length)
   assert.ok(json.meshes.some(m=>m.primitives[0].attributes.TEXCOORD_0!==undefined))
  }
 }
-assert.equal(count,60)
-for(const k of [20,22,23,24,25,26,32,33,34,35]){
- const car=await model({k,n:83,hd:false})
+assert.equal(count,70)
+for(const k of Array.from({length:20},(_,i)=>20+i)){
+ const car=await model({k,n:83,hd:false,haul:true})
  assert.equal(car.children.filter(o=>o.name.startsWith('axle')).length,4)
 }
-console.log('60 model families, both quality levels, UVs, GLB, STL, 10 drive vehicles passed')
+console.log('70 model families, both quality levels, UVs, GLB, STL, 20 drive vehicles passed')

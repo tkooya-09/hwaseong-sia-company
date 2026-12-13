@@ -1,5 +1,5 @@
-import {types,read} from './models.js?v=hd2'
-import {limit} from './catalog.js'
+import {types,read} from './models.js?v=wild1'
+import {limit} from './catalog.js?v=wild1'
 export function recipe({k,n,color,f,solar,balcony}){
  return [color,types[k],n+'번',f?f+'층':'',solar&&k<10?'태양광':'',balcony&&k<10?'발코니':''].filter(Boolean).join(' ')
 }

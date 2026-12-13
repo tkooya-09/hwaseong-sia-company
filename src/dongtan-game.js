@@ -246,6 +246,42 @@ function mesh(scene,b,options={},casts=false,glow=false){
  else if(options.normalMap)finish(obj.material,'road');
  obj.castShadow=casts;obj.receiveShadow=true;scene.add(obj);
 }
+// Shared repeating maps keep surface detail independent of the number of road segments.
+function streetMap(kind,renderer){
+ const el=document.createElement('canvas');el.width=el.height=512;
+ const g=el.getContext('2d');
+ let seed=557;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const turf=kind==='turf';
+ if(kind==='guidance'){
+  g.fillStyle='#af8947';g.fillRect(0,0,512,512);
+  for(let i=0;i<4;i++){
+   g.fillStyle='#e8b43c';g.fillRect(i*128+2,0,124,512);
+   for(let j=0;j<3;j++){
+    g.fillStyle='#ae7d2e';g.fillRect(i*128+10,j*158+74,110,63);
+    g.fillStyle='#ffda68';g.fillRect(i*128+8,j*158+63,110,61);
+   }
+  }
+ }else{
+  g.fillStyle=turf?'#98b876':'#ece1cd';g.fillRect(0,0,512,512);
+  for(let i=0;i<23500;i++){
+   const x=rand()*512,y=rand()*512;
+   g.fillStyle=(turf?['#708f4c','#bad689','#8fab68','#769b55']:['#b09778','#fff8dd','#decdb2','#c8ae8e'])[i%4];
+   if(turf){
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+2,y+1);g.lineTo(x+rand()*7-3,y-3-rand()*7);g.fill();
+   }else g.fillRect(x,y,rand()*4,rand()*3);
+  }
+  for(let i=0;i<(turf?74:28);i++){
+   g.save();g.translate(8+rand()*496,8+rand()*496);g.rotate(rand()*6.28);
+   g.fillStyle=['#a67b39','#bb954c','#c4aa5c','#855936'][i%4];
+   g.beginPath();g.moveTo(-7,0);g.quadraticCurveTo(0,-6,7,0);g.quadraticCurveTo(0,6,-7,0);g.fill();
+   g.fillStyle='#775730';g.fillRect(-8,0,12,.8);g.restore();
+  }
+ }
+ const map=new T.CanvasTexture(el);map.colorSpace=T.SRGBColorSpace;
+ map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ map.wrapS=map.wrapT=T.RepeatWrapping;return map;
+}
 async function photoMaterials(renderer){
  const loader=new T.TextureLoader(), maps={};
  await Promise.all(['road','grain','concrete','facade','window-roughness','tree','tree-ginkgo','sky','station-pavers','station-lobby'].map(async name=>{
@@ -257,6 +293,7 @@ async function photoMaterials(renderer){
   maps[name]=texture;
  }));
  for(const type of ['residence','office','paver'])maps[type]=makeSurfaceAtlas(T,renderer,type);
+ for(const name of ['turf','soil','guidance'])maps[name]=streetMap(name,renderer);
  return maps;
 }
 // Model the station mall on its mapped perimeter. Dimensions of facade details are estimates.
@@ -318,7 +355,7 @@ function stationMall(scene,ring,texture){
 const frontageGlass=new Set(['#263e46','#496972','#526e78','#546e76']);
 const pathWidths={cycleway:3,footway:1.8,path:1.4,pedestrian:4,steps:2};
 const surfaceColors={asphalt:'#777a78',concrete:'#c4c0b4',wood:'#9e805d',dirt:'#ac9774',clay:'#b38a67',unpaved:'#b39775',paved:'#bbb6a8',paving_stones:'#c1ac95','보도블록21':'#c1ac95'};
-function renderPaths(paths,flat,tiled,pavers){
+function renderPaths(paths,flat,tiled,pavers,soil,pavement){
  for(const [a,b,kind,surface,width,layout] of paths){
   const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
   const radius=(width||pathWidths[kind])/2;
@@ -332,7 +369,10 @@ function renderPaths(paths,flat,tiled,pavers){
   if(layout){
    const [cols,rows]=layout;
    quad(pavers,new T.Color('white'),at(0,-radius,.092),at(length,-radius,.092),at(length,radius,.092),at(0,radius,.092),[[0,0],[cols/4,0],[cols/4,rows/4],[0,rows/4]]);
-  }else panel(blocks?tiled:flat,color,0,length,-radius,radius,.092);
+  }else if(['dirt','clay','unpaved','earth','ground','sand','gravel'].includes(surface)||(!surface&&kind==='path')){
+   panel(soil,color,0,length,-radius,radius,.092);
+  }else if(surface==='asphalt')panel(pavement,kind==='cycleway'?'#dfaf94':'#cdcdcd',0,length,-radius,radius,.092);
+  else panel(blocks?tiled:flat,color,0,length,-radius,radius,.092);
   if(kind==='steps'){
    for(let t=.25;t<length;t+=.42)panel(flat,'#827e74',t,Math.min(t+.065,length),-radius,radius,.098);
   }else if(kind==='cycleway'){
@@ -347,9 +387,10 @@ function city(scene,data,texture){
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
  const homes=batch(),lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch(),trims=batch(),generic=batch(),crosses=batch();let signBudget=3000,realBudget=320;SIGNS??=signAtlas(T);
  boardingSigns(scene,data.boarding);
- renderPaths(data.paths,flat,tiled,pavers);
+ const soil=batch(),turf=batch(),guidance=batch();
+ renderPaths(data.paths,flat,tiled,pavers,soil,pavement);
  for(const ring of data.fields||[])surface(flat,ring,.012,new T.Color('#b5b477'));
- for(const ring of data.parks)if(!texture.imagery||!covered(ring,texture.imagery.bounds))surface(flat,ring,.015,new T.Color('#86a875'));
+ for(const ring of data.parks)if(!texture.imagery||!covered(ring,texture.imagery.bounds))surface(turf,ring,.015,new T.Color('#f2f7ef'));
  for(const corners of data.streamQuads)quad(flat,new T.Color('#6fa7b9'),...corners);
  for(const ring of data.water)if(ring!==shore)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
@@ -599,7 +640,19 @@ function city(scene,data,texture){
       const corner=(t,w)=>frame(t,w,.28);
       const near=side*width/2,far=near+side*depth;
       quad(tiled,new T.Color('#f4f0e8'),corner(pathStart,near),corner(pathStart,far),corner(pathEnd,far),corner(pathEnd,near),[[0,0],[0,depth/3],[ (pathEnd-pathStart)/3,depth/3],[(pathEnd-pathStart)/3,0]]);
+      const span=pathEnd-pathStart;
+      if(!bridge&&span>5&&depth>2){
+       const offset=near+side*1.23,edge=offset+side*.34;
+       const point=(t,w)=>frame(t,w,.292);
+       quad(guidance,white,point(pathStart,offset),point(pathStart,edge),point(pathEnd,edge),point(pathEnd,offset),
+        [[0,0],[0,1],[span/1.36,1],[span/1.36,0]]);
+      }
      }else strip(depth/2,.28,pave,pathStart,pathEnd,side*(width/2+depth/2));
+     if(!bridge&&pathEnd-pathStart>16&&width>=7){
+      const t=pathStart+3.1,offset=side*(width/2-.53);
+      strip(.198,.168,new T.Color('#30373a'),t,t+.72,offset);
+      for(let j=0;j<8;j++)strip(.181,.175,new T.Color('#787e7c'),t+.044+j*.087,t+.076+j*.087,offset);
+     }
      strip(.14,.285,new T.Color('#c6c7bf'),pathStart,pathEnd,side*(width/2-.14));
      const w=side*width/2;
      const curb=(t,y)=>frame(t,w,y);
@@ -679,6 +732,9 @@ function city(scene,data,texture){
  mesh(scene,bands,{polygonOffset:true,polygonOffsetFactor:-2});
  mesh(scene,trims,{roughness:.88},true);
  mesh(scene,flat);mesh(scene,wall,{map:texture.facade,roughnessMap:texture['window-roughness'],roughness:1,metalness:.18},true,true);
+ mesh(scene,turf,{map:texture.turf});
+ mesh(scene,soil,{map:texture.soil});
+ mesh(scene,guidance,{map:texture.guidance});
  mesh(scene,sidewalk,{map:texture.concrete});
  mesh(scene,pavement,{map:texture.road,roughness:.79,normalMap:texture.grain,normalScale:new T.Vector2(.64,.64)});mesh(scene,road);
  const obj=new T.Object3D();
@@ -1083,7 +1139,7 @@ async function start(){
  const animateCar=animateSportsCar(car),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
  let studioFrame
  if(!racing&&siaURL.searchParams.has('studio')){
-  import('./studio-drive.js?v=bloom1').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
+  import('./studio-drive.js?v=wild1').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
  }
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;

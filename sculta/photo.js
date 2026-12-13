@@ -1,7 +1,7 @@
 // UVs for the non-interleaved, Y-up, single-buffer meshes exported by Sculta 0.4.6.
 export function surface(k,c){
  if(k<10)return ['39677d','49798e','82b7c9','183f68','36434e','a9b2b4','ffdf9e','427588','76a7b8','86bdca','254875','233849','a8bec5','f6da97','ffbe48','dc4040'].includes(c)?null:'wall'
- if(k>=40&&k<65)return ['101215','211d20','ffffff','e59285','eda332','b95e17','dc8422','eb9024','ede1bd','202d42','ffbc3e','efac9e','edb49c','e45042','d56f87'].includes(c)?null:'pile'
+ if(k>=40&&k<65)return ['72b891','a2642e','edab33','ddcebf','d96473','101215','211d20','ffffff','e59285','eda332','b95e17','dc8422','eb9024','ede1bd','202d42','ffbc3e','efac9e','edb49c','e45042','d56f87'].includes(c)?null:'pile'
  if(k>=78&&k<90)return ["245431","427835","639641","8cab52","315c32","65914a","436f51","215f4a","548531","9cbc72"].includes(c)?"leaf":null
  if(k>=65&&k<90)return ['915331','745039','413932','ac7448','e1ddd0','716d64'].includes(c)?'wood':'leaf'
  return null
@@ -26,7 +26,7 @@ export async function detailMap(key){
  const mean=sum*4/data.length,sigma=Math.sqrt(Math.max(1,sq*4/data.length-mean*mean))
  for(let i=0;i<data.length;i+=4){
   const y=.299*data[i]+.587*data[i+1]+.114*data[i+2]
-  data[i]=data[i+1]=data[i+2]=Math.max(133,226+(y-mean)/sigma*(key==='wall'?19:26))
+  data[i]=data[i+1]=data[i+2]=Math.max(133,226+(y-mean)/sigma*(key==='wall'?19:key==='pile'?10:26))
  }
  ctx.putImageData(pixels,0,0)
  const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.84))
@@ -79,7 +79,7 @@ export async function textured(bytes,k,get=load){
     uv[j++]=pos[i+u]/4;uv[j++]=-pos[i+t]/4
    }else{
     // Continuous oblique projection prevents a hard seam across the face.
-    const repeat=k<65?3.8:1
+    const repeat=k<65?2.4:1
     uv[j++]=repeat*(.87*x+.42*z);uv[j++]=repeat*(1-y+.35*z)
    }
   }

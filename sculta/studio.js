@@ -1,13 +1,13 @@
-import {browser,recipe} from './browse.js'
-import {sculpted,sculpt} from './sculpt.js?v=bloom1'
+import {browser,recipe} from './browse.js?v=wild1'
+import {sculpted,sculpt} from './sculpt.js?v=wild1'
 import {init} from './engine.js'
-import {catalog,limit} from './catalog.js'
-import {buildCar,roadCar} from './coupe.js?v=live2'
+import {catalog,limit} from './catalog.js?v=wild1'
+import {buildCar,vehicle,roadCar} from './coupe.js?v=wild1'
 import {glb,stl} from './car-files.js'
-import {textured} from './photo.js?v=bloom1'
+import {textured} from './photo.js?v=wild1'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
-import {types,paints,read,design} from './models.js?v=hd2'
+import {types,paints,read,design} from './models.js?v=wild1'
 const $=id=>document.getElementById(id),stage=$('stage'),q=$('q'),status=$('status')
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.01,120),group=new T.Group(),sun=new T.DirectionalLight(0xfff1de,2.15)
 const fill=new T.HemisphereLight(0xf9fdff,0xb6c1cf,1.98)
@@ -30,12 +30,17 @@ function quality(){
  if(renderer){renderer.shadowMap.enabled=hd;renderer.shadowMap.needsUpdate=true}
 }
 $('quality').onclick=()=>{hd=!hd;quality();make()}
+let portrait=false
 function draw(){
  if(!renderer)return
- cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((active?.car?Math.max(2.4,3.39/cam.aspect):(active?.tree?Math.max(3.68,active.tall*(stage.clientHeight<450?5.52:4.75)):active?.shape?(stage.clientHeight<450?Math.max(3.78,active.tall*5.84):3.82):stage.clientHeight<440?4.58:3.9)/Math.min(1,cam.aspect))/zoom)
- cam.lookAt(0,0,0);renderer.render(scene,cam)
+ cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((active?.car?Math.max(roadCar(active.k)?2.4:active.k===37?4.44:3.67,3.48/cam.aspect):(active?.tree?Math.max(3.68,active.tall*(stage.clientHeight<450?5.52:4.75)):active?.shape?(stage.clientHeight<450?Math.max(3.78,active.tall*5.84):3.82):stage.clientHeight<440?4.58:3.9)/Math.min(1,cam.aspect))/zoom)
+ if(portrait&&active?.face){
+  cam.position.setLength(active.face.radius*5.55/zoom/Math.min(1,cam.aspect)).add(active.face.target)
+  cam.lookAt(active.face.target)
+ }else cam.lookAt(0,0,0)
+ renderer.render(scene,cam)
 }
-function reset(){if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:.57;pitch=active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
+function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:.57;pitch=active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -72,47 +77,58 @@ $('variant').onchange=e=>select(+e.target.value)
 const updateBrowse=browser(s=>{q.value=s;make(false)},()=>active)
 for(const [label,angle] of [['정면',0],['측면',Math.PI/2],['후면',Math.PI]]){
  const el=document.createElement('button');el.textContent=label
- el.onclick=()=>{if(spin)$('spin').click();yaw=angle;pitch=.12;zoom=angle===Math.PI/2?.95:Math.min(1.37,Math.max(1,1.48/cam.aspect));draw()}
+ el.onclick=()=>{if(spin)$('spin').click();portrait=false;yaw=angle;pitch=.12;zoom=active?.face?1:angle===Math.PI/2?.95:Math.min(1.37,Math.max(1,1.48/cam.aspect));draw()}
  $('views').append(el)
 }
+const faceButton=document.createElement('button')
+faceButton.textContent='얼굴 확대'
+faceButton.onclick=()=>{if(spin)$('spin').click();portrait=true;yaw=.25;pitch=.075;zoom=1;draw()}
+$('views').append(faceButton)
 for(const color of ['빨강','주황','노랑','초록','파랑','흰색','회색','검정']){
  const el=document.createElement('button');el.title=color;el.setAttribute('aria-label',color)
  el.style.setProperty('--paint','#'+paints[color])
  el.onclick=()=>{q.value=color+' '+types[active.k]+' '+active.n+'번';make()}
  $('colors').append(el)
 }
-const examples=['해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
+const examples=['호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
 let ex=0
 $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();make()}
-function lock(flag){$('drive').disabled=flag;for(const b of $('bar').children)if(b.id!=='quality')b.disabled=flag}
+function lock(flag){$('haul').disabled=flag;$('drive').disabled=flag;for(const b of $('bar').children)if(b.id!=='quality')b.disabled=flag}
 function display(obj,opt,bytes,code,s){
  const box=new T.Box3().setFromObject(obj),size=box.getSize(new T.Vector3())
  obj.position.sub(box.getCenter(new T.Vector3()))
- obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.material.envMapIntensity=roadCar(opt.k)?.92:.52}})
+ obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.material.envMapIntensity=vehicle(opt.k)?.92:.52}})
  shadow.position.y=-size.y/size.length()-.005
  if(renderer)renderer.shadowMap.needsUpdate=true
  group.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});group.clear();group.add(obj);group.scale.setScalar(2/size.length())
  const {k,n}=opt,name=types[k]+' '+String(n).padStart(2,'0')+'번'
  list(k,n)
- const car=roadCar(k)
- $('drive').textContent=car?'시아 드라이브에서 운전하기':'시아 드라이브에 배치하기'
+ const car=vehicle(k)
+ $('haul').hidden=!car||roadCar(k)
+ $('drive').textContent=roadCar(k)?'시아 드라이브에서 운전하기':'시아 드라이브에 배치하기'
  contact.visible=car;contact.position.y=shadow.position.y+.001
  const herb=k>=78&&k<90
  fill.intensity=car?.54:herb?1.42:1.98;sun.intensity=car?1.62:herb?1.7:2.15
- $('options').hidden=!car
+ const animal=k>=40&&k<65
+ $('options').hidden=!car&&!animal
+ $('colors').hidden=!car
+ faceButton.hidden=!animal
+ if(animal){fill.intensity=1.42;sun.intensity=1.73}
  for(const el of $('colors').children)el.setAttribute('aria-pressed',opt.color===el.title)
  $('title').textContent=[name,opt.f?opt.f+'층':'',opt.color,opt.solar&&k<10?'태양광':'',opt.balcony&&k<10?'발코니':''].filter(Boolean).join(' ')
- const cm=herb&&size.y<1
+ const cm=(herb||animal)&&size.y<1
  const dim=x=>cm?Math.round(x*100):x.toFixed(1)
  $('meta').textContent='폭 '+dim(size.x)+' × 깊이 '+dim(size.z)+' × 높이 '+dim(size.y)+(cm?' cm':' m')
  if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=40&&k<90))$('meta').textContent+=' · 사진 재질 1K'
  const changed=active?.k!==k
- active={...opt,tree:k>=65&&k<90,tall:size.y/size.length(),bytes,code,name,s,car:car?obj:null,shape:sculpted(k)?obj:null}
+ const fp=obj.userData.face
+ const face=fp?{target:new T.Vector3(...fp).add(obj.position).multiplyScalar(2/size.length()),radius:2*fp[3]/size.length()}:null
+ active={...opt,face,tree:k>=65&&k<90,tall:size.y/size.length(),bytes,code,name,s,car:car?obj:null,shape:sculpted(k)?obj:null}
  const visit=$('visit')
  visit.hidden=k<40||k>=90
  if(!visit.hidden)visit.href='/games/friends/?island='+((n-1)*5+(k-40+(k>=65?3:0))%5+1)
- if(opt.hd&&bytes&&sculpted(k))obj.traverse(m=>{if(m.material?.map){m.material.bumpMap=m.material.map;m.material.bumpScale=k<10?.018:k>=78?.0004:.004;m.material.needsUpdate=true}})
+ if(opt.hd&&bytes&&sculpted(k))obj.traverse(m=>{if(m.material?.map){m.material.bumpMap=m.material.map;m.material.bumpScale=k<10?.018:k>=78?.0004:k<65?.001:.004;m.material.needsUpdate=true}})
  if(changed||!renderer)reset();else draw()
  if(!bytes)updateBrowse(opt,false)
 }
@@ -139,14 +155,14 @@ async function make(record=true){
  lock(true);$('feedback').textContent='';status.textContent='모형 제작 중…'
  try{
  const opt={...read(s),hd}
- if(roadCar(opt.k)){
+ if(vehicle(opt.k)){
   const obj=buildCar(opt)
   display(obj,opt,glb(obj),null,s)
   if(!renderer){
    document.querySelector('.controls').hidden=true
    $('views').hidden=true
-   stage.style.background='center / 1000% 1100% url(./catalog.webp?v=bloom1)'
-   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*10+'%'
+   stage.style.background='center / 1000% 1200% url(./catalog.webp?v=wild1)'
+   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*100/11+'%'
    $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
   }
   updateBrowse(opt,record);status.textContent='';lock(false);return
@@ -164,13 +180,15 @@ async function make(record=true){
  let bytes=native?glb(renderer?active.shape:sculpt(opt)):await build(code,'glb')
  if(opt.hd)try{bytes=await textured(bytes,opt.k)}catch(e){if(id===token)$('feedback').textContent='사진을 불러오지 못해 기본 재질로 표시합니다.'}
  if(id!==token)return
+ const face=renderer&&native?active.shape.userData.face:null
  const obj=(await new GLTFLoader().parseAsync(bytes.slice().buffer,'')).scene
+ if(face)obj.userData.face=face
  if(id!==token)return
  display(obj,opt,bytes,code,s)
  if(!renderer&&native){
    document.querySelector('.controls').hidden=true
-   stage.style.background='center / 1000% 1100% url(./catalog.webp?v=bloom1)'
-   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*10+'%'
+   stage.style.background='center / 1000% 1200% url(./catalog.webp?v=wild1)'
+   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*100/11+'%'
    $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
  }else if(!renderer){const png=await build(code,'png');if(id!==token)return;const u=URL.createObjectURL(new Blob([png]));stage.style.background='center / contain no-repeat url('+u+')';document.querySelector('.controls').hidden=true}
  updateBrowse(opt,record);status.textContent='';lock(false)
@@ -182,7 +200,7 @@ $('src').onclick=async()=>{
  const a=active
  if(!a.car&&!a.shape)return save(a.code,a.name+'.sculta')
  try{
-  const url=new URL(a.shape?'./sculpt.js?v=bloom1':'./coupe.js?v=live2',import.meta.url)
+  const url=new URL(a.shape?'./sculpt.js?v=wild1':'./coupe.js?v=wild1',import.meta.url)
   const res=await fetch(url);if(!res.ok)throw Error('코드를 불러오지 못했습니다.')
   const source=(await res.text()).replace('../src/game/three.module.js',new URL('../src/game/three.module.js',url).href)
    .replace(/import .paints. from .+/, 'const paints='+JSON.stringify(paints))
@@ -190,11 +208,15 @@ $('src').onclick=async()=>{
  }catch(e){$('feedback').textContent=e.message}
 }
 $('stl').onclick=async()=>{const a=active;try{save(a.car||a.shape?stl(a.car||a.shape):await (await get())(a.code,'stl'),a.name+'.stl')}catch(e){$('feedback').textContent=e.message}}
-$('drive').onclick=()=>{
+$('drive').onclick=()=>launch(false)
+$('haul').onclick=()=>launch(true)
+function launch(haul){
+ if(!active||$('drive').disabled)return
  const {k,n,color,f,solar,balcony,hd}=active
  const text=recipe(active)
  const url=new URL('../dongtan.html',location.href)
  url.searchParams.set('studio',text)
+ if(haul)url.searchParams.set('haul','1')
  if(!hd)url.searchParams.set('quality','lite')
  location.assign(url)
 }
@@ -203,7 +225,7 @@ $('zip').onclick=async()=>{
  const k=active?.k??20,p=$('progress'),detail=hd;$('zip').disabled=true
  try{
  p.textContent='묶음 준비 중…'
- const {Zip,ZipDeflate}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=roadCar(k)||sculpted(k)?null:await get(),chunks=[]
+ const {Zip,ZipDeflate}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=vehicle(k)||sculpted(k)?null:await get(),chunks=[]
  const zip=new Zip((error,chunk)=>{if(error)throw error;chunks.push(chunk)})
  for(let n=1;n<=limit(k);n++){
  p.textContent=types[k]+' · '+n+' / '+limit(k)
