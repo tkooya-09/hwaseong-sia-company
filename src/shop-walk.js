@@ -1,3 +1,4 @@
+import {dayClock,selector,register,hours,times} from './daily.js'
 import * as T from './game/three.module.js'
 import {shops,shopType,groups,palette} from './shop-map.js?v=life1'
 import {readMappedNames} from './mapped-names.js?v=life1'
@@ -33,7 +34,8 @@ async function start(){
  sun.position.set(9,16,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
  Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:.5,far:55})
  sun.shadow.normalBias=.021;sun.shadow.bias=-.00035
- scene.add(sun,new T.HemisphereLight(0xfff8ec,0xe9e3dc,1.84))
+ const sky=new T.HemisphereLight(0xfff8ec,0xe9e3dc,1.84),lamp=new T.PointLight(0xffdc95,0,12,1.4)
+ lamp.position.set(0,3,-3);scene.add(sun,sky,lamp)
  const materials=new Map(),cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,16),orb=new T.SphereGeometry(.5,14,10)
  const ink='#183139',cream='#fff6de',oak='#bd8050',brown='#77472e',silver='#96a8aa',light='#ffefc0',green='#407756'
  function piece(c,x,y,z,w,h,d,g=cube){
@@ -89,7 +91,7 @@ async function start(){
   }
  }
  B(hue,0,3.51,0,11.36,1.17,.43)
- sign(name,0,3.532,.23,7.3,.944)
+ const board=sign(name,0,3.532,.23,7.3,.944)
  for(let i=-8;i<=8;i++)B(i%2||!dining?hue:cream,i*.664,2.922,.683,.669,.094,1.166).rotation.x=.169
  B(ink,0,4.142,0,11.55,.115,.651)
  // Neighboring offices, cross-street blocks, bus shelter.
@@ -169,6 +171,29 @@ async function start(){
  const activity=$('activity'),hint=$('hint'),action=$('action'),watch=$('watch')
  const held=new Set(),pos=new T.Vector3(0,1.62,6.08)
  let yaw=0,pitch=.033,auto=null,t=0,tracking=false,door=0,last=performance.now(),visitor=false
+ const day=dayClock(),picker=selector(day)
+ if(embedded)day.listen(()=>parent.postMessage({siaTime:day.mode},location.origin))
+ document.querySelector('.line').prepend(picker)
+ let phase=-1,open=true
+ const shopping=register(id,name,()=>hours(id,day.phase()).open)
+ function updateDay(){
+  const i=day.phase()
+  if(i===phase)return
+  phase=i
+  const h=hours(id,i);open=h.open
+  picker.options[0].text='자동 · '+times[i]
+  $('note').textContent='가상 영업 '+h.label+' · '+(open?'영업 중':'영업 종료')
+  scene.background.set([0xffdfb8,0xbddaef,0xd4877a,0x122441][i])
+  scene.fog.color.copy(scene.background)
+  sky.intensity=[1.54,1.97,.79,.29][i]
+  sun.position.set([17,8,-14,-8][i],[9,20,6,12][i],9)
+  sun.color.set([0xffdda8,0xfff5ed,0xff994e,0x89b6ff][i])
+  sun.intensity=[1.84,2.17,1.51,.32][i]
+  lamp.intensity=open?[6,4,19,25][i]:0
+  materials.get(light).emissiveIntensity=open?(i>=2?2:.6):0
+  board.material.color.setScalar(open?(i>=2?1.6:1):.19)
+  if(!open&&visitor&&auto)stop()
+ }
  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
  // Coordinates are on the pedestrian side of the curb. The bus pauses twice per cycle.
  function citizens(time){
@@ -178,7 +203,7 @@ async function start(){
   bus.visible=Math.abs(bus.position.x)<34
   people.reset()
   const person=(x,z,angle,seed,moving)=>people.person(x,.024,z,angle,seed,time*6.66+seed,moving?1:0,true)
-  person(0,-7.94,0,6,false)
+  if(open)person(0,-7.94,0,6,false)
   function route(path,seed){
    for(let j=1;j<path.length;j++){
     const [a,x,z]=path[j-1],[b,X,Z]=path[j]
@@ -189,19 +214,19 @@ async function start(){
     return {x:px,z:pz,angle}
    }
   }
-  route([[6.6,-1.73,9.62],[9,-1.73,6.16],[17.8,9.56,5.08],[21.3,9.56,0]],3)
-  route([[23,9.58,.02],[26.5,9.58,4.62],[35.3,-1.71,5.916],[37.7,-1.71,8.64],[39,-1.71,8.64],[40,-1.71,9.66]],7)
-  const shopper=route([[0,-11.8,3.31],[9,-.61,3.31],[16,-.61,-5.84],[20,-.61,-5.84],[27,.53,3.73],[34,-3.01,7.93],[37,-3.01,7.93],[39,-1.73,9.66]],4)
+  if(phase===0)route([[6.6,-1.73,9.62],[9,-1.73,6.16],[17.8,9.56,5.08],[21.3,9.56,0]],3)
+  if(phase===2)route([[23,9.58,.02],[26.5,9.58,4.62],[35.3,-1.71,5.916],[37.7,-1.71,8.64],[39,-1.71,8.64],[40,-1.71,9.66]],7)
+  const shopper=open&&route([[0,-11.8,3.31],[9,-.61,3.31],[16,-.61,-5.84],[20,-.61,-5.84],[27,.53,3.73],[34,-3.01,7.93],[37,-3.01,7.93],[39,-1.73,9.66]],4)
   bag.visible=!!shopper&&u>=19
   if(bag.visible)bag.position.set(shopper.x+.336*Math.cos(shopper.angle),.484,shopper.z-.336*Math.sin(shopper.angle))
   for(const s of S)person(s*((time*(s>0?1.13:1.29)+12)%39-19.5),s>0?2.28:5.95,s*Math.PI/2,s+3,true)
   people.finish()
-  activity.textContent=u<6?'아침 · 출근 버스 도착 중':u<10?'출근 · 승객 하차':u<16?'시민이 매장에 들어갑니다':u<20?'쇼핑 · 계산 중':u<30?'점심 · 쇼핑을 마치고 정류장으로':u<36?'퇴근 · 정류장 대기':u<41?'퇴근 · 버스 승차':u<50?'버스가 출발했습니다':'다음 순환버스 · '+Math.ceil(66-u)+'초'
+  activity.textContent=!open?'영업 종료 · 시간 변경 가능':u<6?times[phase]+' · 버스 도착 중':u<10&&phase===0?'출근 · 승객 하차':u<16?'시민이 매장에 들어갑니다':u<20?'쇼핑 · 계산 중':u<30?'쇼핑을 마치고 정류장으로':u<36?'정류장 대기':u<41?'버스 승차':u<50?'버스가 출발했습니다':'다음 순환버스 · '+Math.ceil(66-u)+'초'
   return !!shopper&&Math.abs(shopper.z)<2.25
  }
  function stop(){auto=null;tracking=false;watch.textContent='거리 생활 보기'}
  const key=k=>({ArrowUp:'w',ArrowLeft:'a',ArrowRight:'d',ArrowDown:'s'})[k]||k.toLowerCase()
- onkeydown=e=>{const k=key(e.key);if('wasd'.includes(k)&&k.length===1){e.preventDefault();stop();held.add(k)}}
+ onkeydown=e=>{if(e.target.matches('select,dialog *'))return;const k=key(e.key);if('wasd'.includes(k)&&k.length===1){e.preventDefault();stop();held.add(k)}}
  onkeyup=e=>held.delete(key(e.key))
  onblur=()=>held.clear()
  for(const button of document.querySelectorAll('[data-k]')){
@@ -222,18 +247,22 @@ async function start(){
  }
  action.onclick=()=>{
   if(auto){stop();return}
+  if(!open&&pos.z>=0){day.set("1");updateDay()}
   stop();visitor=pos.z>=0
   // A clear aisle between the two furniture rows connects the street to the counter.
   auto=visitor?[[0,4],[0,-2.51]]:[[0,-3.3],[0,5.71]]
   if(Math.abs(pos.x)<2.68)auto.shift()
  }
  function valid(x,z){
+  if(!open&&pos.z>=0&&z<0)return false
   if(z< -6.08||z>8.55||Math.abs(x)>15||z<.41&&Math.abs(x)>5.17)return false
   if(Math.abs(z)<.345&&Math.abs(x)>.88)return false
   return !blockers.some(([l,r,a,b])=>x>l&&x<r&&z>a&&z<b)
  }
  function frame(now){
   const dt=Math.min(.09,(now-last)/1000);last=now;t+=dt
+  updateDay()
+  if(shopping(pos.z<-.35&&!tracking&&!auto,open)){held.clear();requestAnimationFrame(frame);return}
   const near=citizens(t)
   let dx=0,dz=0
   if(auto){
@@ -251,8 +280,8 @@ async function start(){
   if(valid(pos.x+dx*step,pos.z))pos.x+=dx*step
   if(valid(pos.x,pos.z+dz*step))pos.z+=dz*step
   if(auto&&dx*dx+dz*dz>.1&&pos.distanceTo(old)<.00001)stop()
-  const open=near||Math.abs(pos.z)<2.41&&Math.abs(pos.x)<2.44
-  door=clamp(door+dt*(open?2.9:-1.82),0,1)
+  const sliding=near||(open||pos.z<0)&&Math.abs(pos.z)<2.41&&Math.abs(pos.x)<2.44
+  door=clamp(door+dt*(sliding?2.9:-1.82),0,1)
   doors.forEach((o,i)=>o.position.set((i?1:-1)*(.599+door*1.146),0,.13))
   if(tracking){
    camera.position.set(13.5,8.01,15.94)
@@ -262,8 +291,8 @@ async function start(){
    camera.rotation.set(-pitch,-yaw,0,'YXZ')
   }
   const inside=pos.z<0
-  action.textContent=auto?'멈추기':inside?'밖으로 걷기':'매장 안으로 걷기'
-  hint.textContent=tracking?'1분 순환 · 출근, 쇼핑, 버스 승하차':auto?'걷는 중 · 화면을 밀면 직접 조작':inside?counter+' · 화면을 밀어 둘러보세요':'↑ 앞으로 걷기 · 화면을 밀어 둘러보기'
+  action.textContent=auto?'멈추기':inside?'밖으로 걷기':open?'매장 안으로 걷기':'낮으로 바꿔 입장'
+  hint.textContent=tracking?times[phase]+' · 가상 거리 생활':auto?'걷는 중 · 화면을 밀면 직접 조작':inside?counter+' · 화면을 밀어 둘러보세요':'↑ 앞으로 걷기 · 화면을 밀어 둘러보기'
   canvas.dataset.location=tracking?'street':inside?'inside':'outside'
   renderer.render(scene,camera);requestAnimationFrame(frame)
  }

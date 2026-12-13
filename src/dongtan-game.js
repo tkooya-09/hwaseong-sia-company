@@ -1,5 +1,7 @@
+import {commuters} from './commute.js'
+import {dayClock} from './daily.js'
 import {assignShops,shopFront} from './shop-map.js?v=life1'
-import {shopPicker} from './shop-picker.js?v=life1'
+import {shopPicker} from './shop-picker.js?v=day1'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=town1'
 import {assignModels,drawModels} from './sculta-overlay.js?v=photo3';
 const siaURL=new URL(location.href);
@@ -1094,7 +1096,8 @@ async function start(){
  // A shared ?at= link may point off the drivable network: start at the station instead of failing.
  if(!driver.position&&atStart)driver=new DongtanCar(officeStart,null,network,0);
  if(!driver.position)throw Error('출발 차도');
- if(!racing)shopPicker(recordsForWalk,()=>local(driver.point));
+ const day=dayClock(),workers=racing?null:commuters(scene,data,day)
+ if(!racing)shopPicker(recordsForWalk,()=>local(driver.point),day,workers);
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const moveTraffic=cityTraffic(local,data.boarding);
  const eastTraffic=stationTraffic(scene,network,data.points,records,racing||westStart||approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
@@ -1152,13 +1155,24 @@ async function start(){
  }
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;
- $('night').onclick=()=>{
-  night=!night;document.body.classList.toggle("night-mode",night);skyLight.intensity=night?.46:1.22;renderer.toneMappingExposure=night?1.08:1.27;
+ let lastPhase=-1
+ $('night').onclick=()=>day.set(night?'1':'3')
+ function lighting(){
+  const phase=day.phase()
+  if(phase===lastPhase)return
+  lastPhase=phase
+  night=phase===3;document.body.classList.toggle("night-mode",night);skyLight.intensity=night?.46:1.22;renderer.toneMappingExposure=night?1.08:1.27;
   if(night)camera.layers.enable(1);else camera.layers.disable(1);
   scene.backgroundIntensity=night?.047:1;
   scene.environmentIntensity=night?.25:1;
   NIGHT.value=night?1:0;scene.fog.density=night?.00078:(imagery?.00049:.00083);
   scene.fog.color.set(night?'#253448':'#c2cfda');sun.color.set(night?0xa6caff:0xffeccf);sun.intensity=night?.29:2.42;
+  if(phase===0||phase===2){
+   sun.color.set(phase===0?0xffe3b6:0xffad72)
+   scene.fog.color.set(phase===0?'#e3dace':'#d99e8e')
+   scene.backgroundIntensity=phase===0?.92:.54
+   skyLight.intensity=phase===0?1.13:.87
+  }
   $('night').setAttribute('aria-pressed',String(night));$('night').textContent=night?'낮 보기':'야간 보기';
  };
  function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
@@ -1399,6 +1413,7 @@ async function start(){
  const padButtons=[...document.querySelectorAll('[data-key]')];
  function frame(t){
   if(document.querySelector('#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));
@@ -1489,6 +1504,7 @@ async function start(){
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
   if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,clock-frameClock,clock);
   if(!wideScene)stream(focusX,focusZ, !westActive);
+  workers?.render(focusX,focusZ,clock)
   cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
