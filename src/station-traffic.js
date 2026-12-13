@@ -1,4 +1,4 @@
-import {crossingPeople} from './crossing-people.js?v=live7';
+import {crossingPeople} from './crossing-people.js?v=town1';
 import * as T from './game/three.module.js';
 
 // Alternating axes with a clearance interval. Timings are for the game.

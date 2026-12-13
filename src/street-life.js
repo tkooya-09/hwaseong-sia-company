@@ -1,0 +1,164 @@
+import * as T from './game/three.module.js'
+import {sculpt} from '../sculta/sculpt.js?v=town1'
+import {types} from '../sculta/models.js?v=town1'
+import {crowd} from './crossing-people.js?v=town1'
+
+// Synthetic scenery, never used by routing, traffic or destination search.
+const alley=[10,13,14,16,18,26,27,30,39,46,47,60,61,62,63,64,66,68,70,71,72,73,79,82,83,84,90,92,93,96,98]
+const avenue=[10,13,14,20,22,25,28,29,30,31,32,33,34,35,36,37,38,40,41,42,43,44,46,47,48,50,51,52,53,54,55,56,57,58,59,61,62,67,68,69,70,72,80,81,82,83,90,91,92,95,96,97,99]
+const work=[9,11,12,15,17,19,20,21,22,23,24,25,27,28,29,36,45,49,73,74,75,76,77,78,79,94]
+const garden=[16,30,31,32,37,39,56,57,61,62,65,66,67,68,69,72,80,81,82,83,84,85,86,87,88,89,90,92,93,95,96,97,98]
+const flush=[0,1,2,3,4,5,6,7,8]
+const hash=(a,b)=>((Math.imul(a,73856093)^Math.imul(b,19349663))>>>0)
+const dist=(p,x,z)=>(p.x-x)**2+(p.z-z)**2
+
+// Called only for uninterrupted pavement already clipped against neighboring roads.
+export function sidewalkRun(block,frame,side,width,depth,lo,hi){
+ if(hi-lo<9)return
+ const offset=side*(width/2+depth*.61)
+ const start=frame(lo+1.4,offset,.3),end=frame(hi-1.4,offset,.3)
+ const dx=end[0]-start[0],dz=end[2]-start[2],length=Math.hypot(dx,dz)
+ if(length<6)return
+ const seed=hash(Math.round(start[0]*10),Math.round(start[2]*10))
+ const a=dx/length,b=dz/length
+ const route={x:start[0]+dx*.5,z:start[2]+dz*.5,a,b,side,depth,width,length,seed}
+ ;(block.userData.walkways??=[]).push(route)
+}
+const rect=ring=>{
+ let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
+ for(const [x,z] of ring){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
+ return [l,r,t,b]
+}
+export function finishWalkways(group,data,trees,lamps){
+ if(!group.userData.walkways)return
+ const bounds=[...data.buildings.map(row=>rect(row[0])),...data.water.map(rect)]
+ const parks=data.parks.map(rect)
+ for(const [x,z] of [...trees,...lamps,...data.canopy])bounds.push([x-.32,x+.32,z-.32,z+.32])
+ group.userData.streetArea={bounds,parks,clear:data.clear,open:data.open}
+}
+const contains=([l,r,t,b],x,z,m)=>x>l-m&&x<r+m&&z>t-m&&z<b+m
+const templates=new Map()
+// Collapse per-material pieces into one vertex-coloured geometry per fixture.
+function fixture(i){
+ if(templates.has(i))return templates.get(i)
+ const obj=sculpt({k:120+i,n:45,hd:false})
+ const pos=[],norm=[],colors=[],idx=[]
+ for(const {geometry:g,material:m} of obj.children){
+  const start=pos.length/3
+  for(const v of g.attributes.position.array)pos.push(v)
+  for(const v of g.attributes.normal.array)norm.push(v)
+  for(let k=0;k<g.attributes.position.count;k++)colors.push(m.color.r,m.color.g,m.color.b)
+  for(const n of g.index.array)idx.push(n+start)
+  g.dispose();m.dispose()
+ }
+ const geo=new T.BufferGeometry()
+ for(const [key,attr] of [['position',pos],['normal',norm],['color',colors]])geo.setAttribute(key,new T.Float32BufferAttribute(attr,3))
+ geo.setIndex(idx);geo.computeBoundingBox()
+ const size=geo.boundingBox.getSize(new T.Vector3()),center=geo.boundingBox.getCenter(new T.Vector3())
+ geo.translate(-center.x,-geo.boundingBox.min.y,-center.z)
+ const spec={geo,size}
+ templates.set(i,spec)
+ return spec
+}
+export function streetLife(){
+ const group=new T.Group(),props=new T.Group(),walkers=crowd(group,18,'보도 산책자')
+ group.name='거리 풍경 · 가상 배치';group.add(props)
+ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide})
+ let routes=[],previous='',time=-1,serial=0
+ function refresh(scene,x,z){
+  const paths=[],areas=[]
+  function visit(o){
+   if(!o.visible||o===group)return
+   if(o.userData.walkways){
+    const area=o.userData.streetArea
+    if(!area)return
+    areas.push(area)
+    for(const path of o.userData.walkways){
+     if(dist(path,x,z)<(128+path.length*.5)**2)paths.push({path,area})
+    }
+   }else if(o.isGroup||o.isScene)for(const child of o.children)visit(child)
+  }
+  visit(scene)
+  paths.sort((m,n)=>dist(m.path,x,z)-dist(n.path,x,z))
+  const boxes=[],parks=[]
+  for(const area of areas){
+   for(const box of area.bounds)if(contains(box,x,z,153))boxes.push(box)
+   for(const box of area.parks)if(contains(box,x,z,153))parks.push(box)
+  }
+  const locations=[],jobs=[],walk=[]
+  for(const {path:p,area} of paths){
+   const {a,b,side,depth,width,length,seed}=p
+   const at=(t,d)=>({x:p.x+a*t-b*d*side,z:p.z+b*t+a*d*side})
+   const open=(q,r)=>area.clear(q.x,q.z,r)&&area.open?.(q.x,q.z)!==false&&!boxes.some(box=>contains(box,q.x,q.z,r))
+   if(walk.length<18&&length>7&&dist(p,x,z)<(74+length*.5)**2){
+    // Walk the longest unobstructed part, turning before poles and tree trunks.
+    let start=0,longest=0,center=0
+    for(let u=0;u<=length;u+=.75){
+     if(!open(at(u-length/2,0),.23))start=u+.75
+     if(u-start>longest){longest=u-start;center=(u+start-length)/2}
+    }
+    if(longest>=5.25)walk.push({...p,...at(center,0),length:longest-.5})
+   }
+   if(jobs.length>=48)continue
+   const steps=Math.max(1,Math.floor(length/16))
+   for(let j=0;j<steps&&jobs.length<48;j++){
+    const t=((j+.5)/steps-.5)*length,q=at(t,0)
+    if(dist(q,x,z)>118**2)continue
+    const key=hash(seed+j,Math.round(q.z))
+    const park=parks.some(box=>contains(box,q.x,q.z,9))
+    const bucket=key%6===0?flush:park?garden:key%11===1?work:width>=8?avenue:alley
+    for(let f=0;f<3;f++){
+     const i=bucket[((key>>>4)+f*7)%bucket.length]
+     const {geo,size}=fixture(i),flat=i<9||i===35||i===93
+     const r=Math.hypot(size.x,size.z)/2
+     if(size.x>length-1||r>length*.48)continue
+     // Leave the walking line free. Larger items need a vacant verge behind the curb.
+     const curb=flat||size.z<.64&&size.x<3.9
+     const d=curb?-depth*.61+size.z*.5+.12:depth*.39+size.z*.5+.29
+     const location=at(t,d),yaw=Math.atan2(b*side,-a*side)
+     if(![0,-.49,.49].every(u=>open(at(t+u*size.x,d),size.z*.5+.04)))continue
+     if(locations.some(s=>dist(s,location.x,location.z)<(s.r+r+.65)**2))continue
+     locations.push({...location,r})
+     jobs.push({i,geo,yaw,...location,y:flat?.295-size.y+.012:curb?.29:.035})
+     break
+    }
+   }
+  }
+  routes=walk
+  while(props.children.length>jobs.length)props.remove(props.children.at(-1))
+  jobs.forEach(({geo,x,z,y,yaw,i},j)=>{
+   let mesh=props.children[j]
+   if(!mesh){mesh=new T.Mesh(geo,material);props.add(mesh)}
+   mesh.geometry=geo;mesh.name=types[120+i];mesh.rotation.y=yaw;mesh.position.set(x,y,z)
+   mesh.receiveShadow=true
+  })
+  group.userData.count=jobs.length
+  group.userData.routes=walk.length
+  const toggle=globalThis.document?.getElementById('sia-models')
+  if(toggle){
+   toggle.dataset.props=String(jobs.length);toggle.dataset.walkers=String(walk.length)
+   toggle.title='주변 가상 시설물 '+jobs.length+'개 · 보도 산책자 '+walk.length+'명. 누르면 가상 모형을 끄고 주행을 다시 시작합니다.'
+  }
+ }
+ return (scene,x,z,clock,hidden=false)=>{
+  if(group.parent!==scene){scene.add(group);previous='';time=-1}
+  group.visible=!hidden
+  if(hidden)return
+  const tile=Math.floor(x/12)+','+Math.floor(z/12)
+  if(tile!==previous||clock>time){
+   previous=tile;time=clock+(serial++<4?.38:3)
+   refresh(scene,x,z)
+  }
+  walkers.reset()
+  for(const p of routes){
+   const rate=1.06+p.seed%7*.071,L=p.length,one=L/rate,period=one+.86
+   const u=(clock+(p.seed%431)*.29)%(2*period),dir=u<period?1:-1,step=u%period
+   const position=dir*(Math.min(step,one)*rate-L*.5)
+   const X=p.x+p.a*position,Z=p.z+p.b*position
+   const turn=Math.max(0,(step-one)/.86)
+   const yaw=Math.atan2(p.a*dir,p.b*dir)+Math.PI*turn
+   walkers.person(X,.295,Z,yaw,p.seed,step*rate*5.23,Math.max(0,Math.min(1,step*4,(one-step)*4)),(X-x)**2+(Z-z)**2<35**2)
+  }
+  walkers.finish()
+ }
+}

@@ -1,13 +1,13 @@
-import {browser,recipe} from './browse.js?v=street100'
-import {sculpted,sculpt} from './sculpt.js?v=street100'
+import {browser,recipe} from './browse.js?v=town1'
+import {sculpted,sculpt} from './sculpt.js?v=town1'
 import {init} from './engine.js'
-import {catalog,limit} from './catalog.js?v=street100'
-import {buildCar,vehicle,roadCar} from './coupe.js?v=street100'
+import {catalog,limit} from './catalog.js?v=town1'
+import {buildCar,vehicle,roadCar} from './coupe.js?v=town1'
 import {glb,stl} from './car-files.js'
-import {textured} from './photo.js?v=street100'
+import {textured} from './photo.js?v=town1'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
-import {types,paints,read,design} from './models.js?v=street100'
+import {types,paints,read,design} from './models.js?v=town1'
 const $=id=>document.getElementById(id),stage=$('stage'),q=$('q'),status=$('status')
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.01,120),group=new T.Group(),sun=new T.DirectionalLight(0xfff1de,2.15)
 const fill=new T.HemisphereLight(0xf9fdff,0xb6c1cf,1.98)
@@ -40,7 +40,7 @@ function draw(){
  }else cam.lookAt(0,0,0)
  renderer.render(scene,cam)
 }
-function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:.57;pitch=active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
+function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=220?.41:.57;pitch=active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -90,7 +90,7 @@ for(const color of ['빨강','주황','노랑','초록','파랑','흰색','회�
  el.onclick=()=>{q.value=color+' '+types[active.k]+' '+active.n+'번';make()}
  $('colors').append(el)
 }
-const examples=['맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
+const examples=['편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
 let ex=0
 $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();make()}
@@ -161,8 +161,8 @@ async function make(record=true){
   if(!renderer){
    document.querySelector('.controls').hidden=true
    $('views').hidden=true
-   stage.style.background='center / 1000% 2200% url(./catalog.webp?v=street100)'
-   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*100/21+'%'
+   stage.style.background='center / 1000% 3200% url(./catalog.webp?v=town1)'
+   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*100/31+'%'
    $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
   }
   updateBrowse(opt,record);status.textContent='';lock(false);return
@@ -187,8 +187,8 @@ async function make(record=true){
  display(obj,opt,bytes,code,s)
  if(!renderer&&native){
    document.querySelector('.controls').hidden=true
-   stage.style.background='center / 1000% 2200% url(./catalog.webp?v=street100)'
-   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*100/21+'%'
+   stage.style.background='center / 1000% 3200% url(./catalog.webp?v=town1)'
+   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*100/31+'%'
    $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
  }else if(!renderer){const png=await build(code,'png');if(id!==token)return;const u=URL.createObjectURL(new Blob([png]));stage.style.background='center / contain no-repeat url('+u+')';document.querySelector('.controls').hidden=true}
  updateBrowse(opt,record);status.textContent='';lock(false)
@@ -200,7 +200,7 @@ $('src').onclick=async()=>{
  const a=active
  if(!a.car&&!a.shape)return save(a.code,a.name+'.sculta')
  try{
-  const url=new URL(a.shape?'./sculpt.js?v=street100':'./coupe.js?v=street100',import.meta.url)
+  const url=new URL(a.shape?'./sculpt.js?v=town1':'./coupe.js?v=town1',import.meta.url)
   const res=await fetch(url);if(!res.ok)throw Error('코드를 불러오지 못했습니다.')
   const source=(await res.text()).replace('../src/game/three.module.js',new URL('../src/game/three.module.js',url).href)
    .replace(/import .paints. from .+/, 'const paints='+JSON.stringify(paints))
