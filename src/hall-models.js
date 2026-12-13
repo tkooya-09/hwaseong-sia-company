@@ -1,5 +1,6 @@
 // World coordinates use Dongtan metres. The plaza viewer uses the same geometry at display scale.
 // Front elevations are interpretations. See data/public-architecture.md for sources.
+import {details} from './sculta-detail.js';
 import * as T from './game/three.module.js';
 export const halls=new Map([
  ['ai-center',[-23657,-15,-.83,32,25,'AI혁신센터','남양읍 · 4층']],
@@ -94,6 +95,7 @@ export function buildHall(id,street=false){
    box(steel,x+i*3,h+1.62,z-d*.53,2.32,.09,2.06);
   }
  }
+ for(const part of details[id]||[])box(...part);
  const Z=D/2;
  if(id==='ai-center'){
   const navy='#193574',tile='#f0efe9',glass='#244655';
