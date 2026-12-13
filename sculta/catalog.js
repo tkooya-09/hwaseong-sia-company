@@ -12,7 +12,7 @@ export const families={
  거리재료:{자연지면:[110,111,112],보행공간:[113,114,115],도로:[116,117,118,119]},
  가구:{의자소파:[90,94,95,104],책상테이블:[91,92,93,98,105],침대:[96,97],수납:[99,100,101,102,103,108,109],인테리어:[106,107]}
 }
-export const limit=k=>k<20?50:100
+export const limit=k=>k===4?1050:k<20?50:100
 export function catalog(select){
  const $=id=>document.getElementById(id),search=$('search'),grid=$('grid'),names=Object.keys(families)
  let family,sub='',current
@@ -40,7 +40,7 @@ export function catalog(select){
    const h=document.createElement('h3');h.textContent=(term?name+' / ':'')+key;grid.append(h)
    for(const k of matches){
     const el=button(grid,types[k],k===current,()=>{
-     select(1,k)
+     select(k===4?51:1,k)
      if(matchMedia('(max-width:790px)').matches)$('stage').scrollIntoView({block:'start'})
     })
     el.dataset.k=k
@@ -66,5 +66,9 @@ export function catalog(select){
    $('zip').textContent=types[k]+' '+limit(k)+'개 받기 · ZIP'
   }
   $('variant').value=n
+  if(k===4){
+   const start=1+Math.floor((n-1)/10)*10
+   $('zip').textContent='아파트 '+start+'~'+(start+9)+'번 받기 · ZIP'
+  }
  }
 }
