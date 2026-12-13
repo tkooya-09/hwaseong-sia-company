@@ -6,11 +6,16 @@ export function advance(opt,step,mode){
  let {k,n}=opt
  if(mode==='kind'){
   const to=(k+step+types.length)%types.length
-  return recipe({k:to,n:to>=408&&k>=408?n:to>=220&&to<320?(k>=220&&k<320&&n>100?n:101):1})
+  return recipe({k:to,n:to>=408&&k>=408?(1+((n-1)%(limit(k)/2))%(limit(to)/2)+(n>limit(k)/2?limit(to)/2:0)):to>=220&&to<320?(k>=220&&k<320&&n>100?n:101):1})
  }
  if(k>=220&&k<320&&n>100){
   const start=n>=156?156:101,i=((k-220)*55+n-start+step+5500)%5500
   return recipe({k:220+Math.floor(i/55),n:start+i%55})
+ }
+ if(k>=428){
+  const m=limit(k)/2,first=n>m?m+1:1,base=k>=448?448:428,total=k>=448?100:5000
+  const i=((k-base)*m+n-first+step+total)%total
+  return recipe({k:base+Math.floor(i/m),n:first+i%m})
  }
  if(k>=408){
   const first=n>250?251:1,i=((k-408)*250+n-first+step+5000)%5000
