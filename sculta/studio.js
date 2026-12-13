@@ -2,7 +2,7 @@ import {finishModel,renderCPU} from './depth.js?v=relief1'
 const studioModel=opt=>finishModel(vehicle(opt.k)?buildCar(opt):sculpt(opt),opt)
 import {sculpted,sculpt,catalog,limit,buildCar,vehicle,roadCar,glb,stl,textured,types,paints,read,design} from './live.js'
 import {current} from './revision.js'
-import {browser,recipe} from './browse.js?v=sync1'
+import {browser,recipe} from './browse.js?v=apt1000'
 import {init} from './engine.js'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
@@ -96,7 +96,47 @@ reset()
 const get=()=>engine??=init().catch(e=>{engine=null;throw e})
 $('words').textContent=types.join(' · ')+' / '+Object.keys(paints).join(' · ')
 const list=catalog(select)
-function select(n,k=active?.k??20){q.value=types[k]+' '+n+'번';make()}
+const panel=document.createElement('div')
+panel.id='aptPanel'
+panel.hidden=true
+$('browse-info').after(panel)
+panel.innerHTML='<div id="aptTypes"></div><div id="aptTone"><strong></strong><button>자동 배색</button></div><div id="aptPaint"></div>'
+const aptFields=[
+ ['배치','판상형 쌍둥이형 중정형 ㄱ자형 계단형 중앙타워 V자형 부채형 T자형 마름모형 엇갈림형 삼동형 십자형 연결다리형 네동형 날개형 사선형 대각선형 삼각배치 나비형'],
+ ['외벽','전면발코니 수직프레임 교차형 수평띠 모서리형 투톤형 격층형 편측형 깊은테라스 격자형'],
+ ['지붕','평지붕 우진각 삼연봉 캐노피 계단지붕']
+].map(([name,items],i)=>{
+ const field=document.createElement('select')
+ field.setAttribute('aria-label',name)
+ field.add(new Option(name+' 선택',''))
+ field.options[0].disabled=true
+ items.split(' ').forEach((label,index)=>field.add(new Option(label,index)))
+ field.onchange=()=>{
+  const v=Math.max(0,active.n-51),step=[1,20,200][i],count=[20,10,5][i]
+  select(51+v+(Number(field.value)-Math.floor(v/step)%count)*step)
+ }
+ const label=document.createElement('label');label.append(document.createElement('span'),field);$('aptTypes').append(label)
+ return field
+})
+function repaint(color){q.value=recipe({...active,color});make()}
+$('aptTone').querySelector('button').onclick=()=>repaint(undefined)
+for(const [name,hex] of Object.entries(paints)){
+ const b=document.createElement('button')
+ b.title=name;b.setAttribute('aria-label',name);b.style.background='#'+hex
+ b.onclick=()=>repaint(name)
+ $('aptPaint').append(b)
+}
+function apartmentPanel({k,n,color}){
+ panel.hidden=k!==4
+ if(k!==4)return
+ const v=n-51
+ aptFields.forEach((field,i)=>field.selectedIndex=v<0?0:1+Math.floor(v/[1,20,200][i])%[20,10,5][i])
+ for(const field of aptFields)field.previousSibling.textContent=field.selectedOptions[0].text+' ▾'
+ const tone=color||(v>=0?Object.keys(paints)[(v*7+Math.floor(v/24)*3)%24]:'기본')
+ $('aptTone').querySelector('strong').textContent='외벽 · '+tone+(color?'':' (자동)')
+ for(const b of $('aptPaint').children)b.setAttribute('aria-pressed',b.title===tone)
+}
+function select(n,k=active?.k??20){q.value=k===4&&active?.k===4?recipe({...active,n}):types[k]+' '+n+'번';make()}
 $('variant').onchange=e=>select(+e.target.value)
 const updateBrowse=browser(s=>{q.value=s;make(false)},()=>active)
 document.querySelector('#browse [data-mode="kind"]').click()
@@ -130,6 +170,7 @@ function display(obj,opt,bytes,code,s){
  group.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});group.clear();group.add(obj);group.scale.setScalar(2/size.length())
  const {k,n}=opt,name=types[k]+' '+String(n).padStart(2,'0')+'번'
  list(k,n)
+ apartmentPanel(opt)
  const car=vehicle(k)
  $('haul').hidden=!car||roadCar(k)
  $('drive').textContent=roadCar(k)?'시아 드라이브에서 운전하기':'시아 드라이브에 배치하기'
@@ -249,20 +290,20 @@ function launch(haul){
 }
 $('link').onclick=async()=>{const url=location.origin+location.pathname+'?q='+encodeURIComponent(active.s)+(active.hd?'':'&quality=lite');try{await navigator.clipboard.writeText(url);$('feedback').textContent='링크를 복사했습니다.'}catch{prompt('링크 복사',url)}}
 $('zip').onclick=async()=>{
- const k=active?.k??20,p=$('progress'),detail=hd;$('zip').disabled=true
+ const k=active?.k??20,p=$('progress'),detail=hd,start=k===4?1+Math.floor((active.n-1)/10)*10:1,end=k===4?start+9:limit(k);$('zip').disabled=true
  try{
  p.textContent='묶음 준비 중…'
  const {Zip,ZipDeflate}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=vehicle(k)||sculpted(k)?null:await get(),chunks=[]
  const zip=new Zip((error,chunk)=>{if(error)throw error;chunks.push(chunk)})
- for(let n=1;n<=limit(k);n++){
- p.textContent=types[k]+' · '+n+' / '+limit(k)
+ for(let n=start;n<=end;n++){
+ p.textContent=types[k]+' · '+n+' / '+end
  const opt={k,n,hd:detail}
  const raw=build?await build(design(opt),'glb'):glb(studioModel(opt))
  const file=new ZipDeflate(types[k]+'-'+String(n).padStart(2,'0')+'.glb',{level:1})
  zip.add(file);file.push(detail&&k<320?await textured(raw,k):raw,true)
  if(n%3===0)await new Promise(r=>setTimeout(r,10))
  }
- zip.end();save(new Blob(chunks),types[k]+'-'+limit(k)+'.zip');p.textContent=types[k]+' '+limit(k)+'개 압축 완료'
+ zip.end();save(new Blob(chunks),types[k]+'-'+(k===4?start+'-'+end:end)+'.zip');p.textContent=types[k]+' '+(end-start+1)+'개 압축 완료'
  }catch(e){p.textContent='압축 실패 · '+e.message}finally{$('zip').disabled=false}
 }
 list(20,1)
