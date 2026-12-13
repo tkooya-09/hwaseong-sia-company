@@ -2,7 +2,7 @@ import {finishModel,renderCPU} from './depth.js?v=relief1'
 const studioModel=opt=>finishModel(vehicle(opt.k)?buildCar(opt):sculpt(opt),opt)
 import {sculpted,sculpt,catalog,limit,buildCar,vehicle,roadCar,glb,stl,textured,types,paints,read,design} from './live.js'
 import {current} from './revision.js'
-import {browser,recipe} from './browse.js?v=hs109'
+import {browser,recipe} from './browse.js?v=shops11k'
 import {init} from './engine.js'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
@@ -136,6 +136,29 @@ function apartmentPanel({k,n,color}){
  $('aptTone').querySelector('strong').textContent='외벽 · '+tone+(color?'':' (자동)')
  for(const b of $('aptPaint').children)b.setAttribute('aria-pressed',b.title===tone)
 }
+const shopPanel=document.createElement('div')
+shopPanel.id='shops'
+shopPanel.hidden=true
+$('browse-info').after(shopPanel)
+shopPanel.innerHTML='<div><button>만세구형</button><button>효행구형</button></div><div><select aria-label="상점 업종"></select><select aria-label="건물 배치"></select><select aria-label="외벽 구성"></select></div><small></small>'
+const districtButtons=shopPanel.querySelectorAll('button')
+const [tenant,plan,finish]=shopPanel.querySelectorAll('select')
+const plans='전면차양 짧은별동 ㄱ자점포 상층후퇴 후면증축 돌출상가 열주거리 계단테라스 쌍동상가 코너타워 옥상정원'.split(' ')
+for(let i=220;i<320;i++)tenant.add(new Option(types[i],i))
+plans.forEach((s,i)=>plan.add(new Option(s,i)))
+;['수평차양','전면유리','벽돌발코니','목재루버','수직프레임'].forEach((s,i)=>finish.add(new Option(s,i)))
+const shopBase=()=>active.n>=156?156:101
+districtButtons.forEach((btn,i)=>btn.onclick=()=>select(101+i*55+(active.n<=100?0:(active.n-101)%55)))
+tenant.onchange=()=>select(active.n>100?active.n:101,+tenant.value)
+plan.onchange=finish.onchange=()=>select(shopBase()+Number(plan.value)+11*Number(finish.value))
+function shopView(k,n){
+ shopPanel.hidden=k<220||k>=320
+ if(shopPanel.hidden)return
+ const offset=Math.max(0,n-101)%55
+ districtButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(n>100&&i===Number(n>=156))))
+ tenant.value=k;plan.value=offset%11;finish.value=Math.floor(offset/11)
+ shopPanel.querySelector('small').textContent=n<=100?'기존 모형 · 지역을 선택하면 새 건물을 볼 수 있어요':(n>=156?'효행구':'만세구')+'형 · '+((k-220)*55+offset+1).toLocaleString('ko')+' / 5,500 · 지역 특성을 참고한 설계안'
+}
 function select(n,k=active?.k??20){q.value=k===4&&active?.k===4?recipe({...active,n}):types[k]+' '+n+'번';make()}
 $('variant').onchange=e=>active?.k>=335&&active.k<385?select(1,+e.target.value):select(+e.target.value)
 const updateBrowse=browser(s=>{q.value=s;make(false)},()=>active)
@@ -155,7 +178,7 @@ for(const color of ['빨강','주황','노랑','초록','파랑','흰색','회�
  el.onclick=()=>{q.value=color+' '+types[active.k]+' '+active.n+'번';make()}
  $('colors').append(el)
 }
-const examples=['논 3번','송산포도밭 3번','제부도매바위 2번','비봉습지공원 3번','벼','보리','포도','사과','배','하천 4번','폭포 8번','바위섬 17번','편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
+const examples=['만세구 카페 113번','효행구 약국 203번','논 3번','송산포도밭 3번','제부도매바위 2번','비봉습지공원 3번','벼','보리','포도','사과','배','하천 4번','폭포 8번','바위섬 17번','편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
 let ex=0
 $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();make()}
@@ -171,6 +194,7 @@ function display(obj,opt,bytes,code,s){
  const {k,n}=opt,name=k>=335&&k<385?types[k]:types[k]+' '+String(n).padStart(2,'0')+'번'
  list(k,n)
  apartmentPanel(opt)
+ shopView(k,n)
  const car=vehicle(k)
  $('haul').hidden=!car||roadCar(k)
  $('drive').textContent=roadCar(k)?'시아 드라이브에서 운전하기':'시아 드라이브에 배치하기'
@@ -290,7 +314,7 @@ function launch(haul){
 }
 $('link').onclick=async()=>{const url=location.origin+location.pathname+'?q='+encodeURIComponent(active.s)+(active.hd?'':'&quality=lite');try{await navigator.clipboard.writeText(url);$('feedback').textContent='링크를 복사했습니다.'}catch{prompt('링크 복사',url)}}
 $('zip').onclick=async()=>{
- const k=active?.k??20,p=$('progress'),detail=hd,start=k===4?1+Math.floor((active.n-1)/10)*10:1,end=k===4?start+9:limit(k);$('zip').disabled=true
+ const k=active?.k??20,p=$('progress'),detail=hd,shop=k>=220&&k<320,start=shop?1+Math.floor((active.n-1)/5)*5:k===4?1+Math.floor((active.n-1)/10)*10:1,end=shop?start+4:k===4?start+9:limit(k);$('zip').disabled=true
  try{
  p.textContent='묶음 준비 중…'
  const {Zip,ZipDeflate}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=vehicle(k)||sculpted(k)?null:await get(),chunks=[]
@@ -303,7 +327,7 @@ $('zip').onclick=async()=>{
  zip.add(file);file.push(detail&&k<320?await textured(raw,k):raw,true)
  if(n%3===0)await new Promise(r=>setTimeout(r,10))
  }
- zip.end();save(new Blob(chunks),types[k]+'-'+(k===4?start+'-'+end:end)+'.zip');p.textContent=types[k]+' '+(end-start+1)+'개 압축 완료'
+ zip.end();save(new Blob(chunks),types[k]+'-'+(k===4||shop?start+'-'+end:end)+'.zip');p.textContent=types[k]+' '+(end-start+1)+'개 압축 완료'
  }catch(e){p.textContent='압축 실패 · '+e.message}finally{$('zip').disabled=false}
 }
 list(20,1)
