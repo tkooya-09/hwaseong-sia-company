@@ -1,0 +1,139 @@
+import {crowd} from './crossing-people.js?v=town1'
+// Homes and workplaces are fictional pairings. Endpoints are nearby road junctions.
+export function routes({points,roads,buildings}){
+ const graph=new Map(),cells=new Map(),jobs=new Map(),homes=[]
+ const cell=x=>Math.floor(x/100)
+ for(const [,nodes,w,,,,,bridge] of roads){
+  if(bridge||w>24)continue
+  for(let i=1;i<nodes.length;i++){
+   const a=nodes[i-1],b=nodes[i]
+   for(const [from,to] of [[a,b],[b,a]]){
+    if(!graph.has(from)){
+     graph.set(from,[])
+     const [x,z]=points[from],key=cell(x)+','+cell(z)
+     if(!cells.has(key))cells.set(key,[])
+     cells.get(key).push(from)
+    }
+    graph.get(from).push([to,w])
+   }
+  }
+ }
+ for(const b of buildings){
+  const home=b.apartmentSign?.filter(Boolean).join(' '),job=b.tenants?.[0]?.name
+  if(!home&&!job)continue
+  const [x,z]=b[0][0]
+  let best=10000,node
+  for(let i=cell(x)-1;i<=cell(x)+1;i++)for(let j=cell(z)-1;j<=cell(z)+1;j++){
+   for(const k of cells.get(i+','+j)||[]){
+    const [u,v]=points[k],d=(x-u)**2+(z-v)**2
+    if(d<best){best=d;node=k}
+   }
+  }
+  if(node===undefined)continue
+  if(home)homes.push([node,home])
+  if(job)jobs.set(node,job)
+ }
+ // Interleave neighbourhoods so that adjacent apartment blocks don't fill the roster.
+ homes.sort((a,b)=>Math.imul(a[0],2654435761)-Math.imul(b[0],2654435761))
+ const results=[]
+ for(let i=0;i<homes.length&&results.length<80;i++){
+  const [start,home]=homes[i]
+  const queue=[start],parent=new Map([[start,null]])
+  for(let j=0;j<queue.length&&j<700;j++){
+   const k=queue[j],[x,z]=points[k],[a,b]=points[start]
+   if(jobs.has(k)&&Math.hypot(x-a,z-b)>165+i%6*35){
+    const path=[]
+    for(let n=k;n!==null;n=parent.get(n))path.push(n)
+    path.reverse()
+    let length=0
+    const edges=[]
+    for(let l=1;l<path.length;l++){
+     const p=path[l-1],q=path[l],[x,z]=points[p],[u,v]=points[q]
+     const d=Math.hypot(u-x,v-z)
+     if(!d)continue
+     const width=graph.get(p).find(([id])=>id===q)[1]
+     edges.push({x,z,dx:(u-x)/d,dz:(v-z)/d,d,start:length,offset:width/2+.78})
+     length+=d
+    }
+    results.push({home,job:jobs.get(k),edges,length,path})
+    break
+   }
+   for(const [n] of graph.get(k))if(!parent.has(n)){parent.set(n,k);queue.push(n)}
+  }
+ }
+ return results
+}
+export function locate(r,f){
+ const dist=r.length*f,e=r.edges.find(e=>dist<=e.start+e.d)||r.edges.at(-1)
+ return {x:e.x+e.dx*(dist-e.start),z:e.z+e.dz*(dist-e.start),e}
+}
+export function commuters(scene,data,day){
+ const all=routes(data),people=crowd(scene,24,'출퇴근 시민')
+ let last=-1,start=0,index=0,canvas,info,base
+ function state(i){
+  const phase=day.phase()
+  if(last!==phase){start=performance.now();last=phase}
+  const u=Math.max(0,Math.min(1,((performance.now()-start)/1000-i%8)/50))
+  const f=[u,1,1-u,0][phase]
+  return {...locate(all[i],f),f,phase,label:phase===1?'근무 중':phase===3?'집에서 휴식':f===1?'직장 도착':f===0?'집에 있음':phase===0?'출근 중':'퇴근 중'}
+ }
+ function render(x,z,t){
+  people.reset()
+  let count=0
+  for(let i=0;i<all.length&&count<24;i++){
+   const s=state(i),e=s.e
+   if(s.f===0||s.f===1||(s.x-x)**2+(s.z-z)**2>175**2)continue
+   const sign=s.phase===0?1:-1
+   people.person(s.x-e.dz*e.offset,.28,s.z+e.dx*e.offset,Math.atan2(sign*e.dx,sign*e.dz),i,t*7,1,true)
+   count++
+  }
+  people.finish()
+ }
+ function draw(){
+  if(!canvas||!canvas.isConnected||!canvas.offsetWidth)return
+  const r=all[index],s=state(index),ctx=canvas.getContext('2d')
+  if(!base){
+   const path=r.path.map(n=>data.points[n])
+   const xs=path.map(p=>p[0]),zs=path.map(p=>p[1])
+   const l=Math.min(...xs),h=Math.min(...zs),w=Math.max(...xs)-l,d=Math.max(...zs)-h
+   const scale=Math.min(635/(w||1),262/(d||1))
+   const xy=(x,z)=>[360+(x-l-w/2)*scale,175+(z-h-d/2)*scale]
+   const bg=document.createElement('canvas');bg.width=720;bg.height=350
+   const c=bg.getContext('2d');c.lineJoin=c.lineCap='round'
+   c.strokeStyle='#fff';c.lineWidth=6;c.beginPath()
+   for(const [,nodes] of data.roads){
+    let first=true
+    for(const n of nodes){
+     const [a,b]=xy(...data.points[n])
+     if(a< -150||a>870||b< -150||b>500){first=true;continue}
+     if(first)c.moveTo(a,b);else c.lineTo(a,b)
+     first=false
+    }
+   }
+   c.stroke();c.strokeStyle='#137664';c.lineWidth=9;c.beginPath()
+   for(const p of path)c.lineTo(...xy(...p))
+   c.stroke();c.font='bold 24px sans-serif';c.fillStyle='#113841';c.textAlign='center'
+   for(const [label,p] of [['집',path[0]],['직장',path.at(-1)]]){
+    const [a,b]=xy(...p);c.fillText(label,a,b-17)
+   }
+   base={bg,xy}
+  }
+  ctx.clearRect(0,0,720,350);ctx.drawImage(base.bg,0,0)
+  ctx.beginPath();ctx.arc(...base.xy(s.x,s.z),13,0,Math.PI*2);ctx.fillStyle='#fa7332';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke()
+  info.textContent='시민 '+(index+1)+' / '+all.length+' · '+s.label+' · '+Math.round(r.length)+'m\n집  '+r.home+'\n직장  '+r.job
+ }
+ function mount(bar){
+  if(!all.length)return
+  const button=document.createElement('button'),next=document.createElement('button')
+  button.textContent='시민 출퇴근';next.textContent='다음 시민'
+  const panel=document.createElement('div')
+  panel.hidden=true;panel.innerHTML='<canvas id="journey" width="720" height="350"></canvas><div id="tripInfo" style="white-space:pre-line"></div>'
+  canvas=panel.firstChild;info=panel.lastChild
+  button.onclick=()=>{panel.hidden=!panel.hidden;next.hidden=panel.hidden;button.textContent=panel.hidden?'시민 출퇴근':'지도 닫기';draw()}
+  next.hidden=true;next.onclick=()=>{index=(index+1)%all.length;base=null;draw()}
+  bar.append(button,next);bar.after(panel)
+  day.listen(draw)
+  setInterval(draw,160)
+ }
+ return {mount,render}
+}

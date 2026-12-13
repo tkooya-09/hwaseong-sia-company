@@ -11,3 +11,9 @@ body:is(.toolsOn,.mapOn) #nearStores{display:none}
 #market.visiting{width:100vw;height:100dvh;max-height:none;border-radius:0}
 #market iframe{display:block;width:100%;height:calc(100dvh - 53px);border:0}
 #market.visiting #marketMode{display:none}#market .shopHead{gap:4px;padding-inline:9px}#market .shopHead button{padding:7px 10px;font-size:14px}
+#market select,.line select{font:600 14px system-ui;padding:6px;border:1px solid #abc6c6;border-radius:10px;background:white;color:#12443e;min-height:37px;pointer-events:auto}
+#market .daybar{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+#market .daybar button{background:#146c5c;color:white;padding:7px}
+#market #journey{width:100%;height:173px;background:#e1eeea;border-radius:12px}
+#market #tripInfo{line-height:1.6;margin:6px 0 12px}
+#market [hidden]{display:none!important}
