@@ -43,7 +43,232 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  }
  const dark='211d20',milk='fff4dc',eye='101215',pink='e59285'
  let scale=[1,1,1]
- if(k>=335&&k<385){
+ if(k>=385&&k<408){
+  const id=k-388,{sin,cos,PI,abs,exp,max,min}=Math,v=n-1
+  const sea=['277e9a','159caa','357fa8','537896','226f80'][v],ivory='fff1cc',wood='956044'
+  const greens=['38794c','629949','94b84e','d48c36','316e5b']
+  const stones=['70665e','97847a','625963','b38f72']
+  const ground=['82aa53','9bbe5b','749843','b79b4b','608857'][v]
+  function pine(x,y,z,h,broad=false){
+   rod('654733',[x,y-.08,z],[x,y+h*.84,z],h*.056,h*.03)
+   if(broad){
+    for(let j=0;j<4;j++){
+     const dx=.21*h*cos(j*2.4),dz=.21*h*sin(j*2.4)
+     rod(wood,[x,y+h*.35,z],[x+dx,y+h*.65,z+dz],h*.033)
+     add(greens[(j+v)%4],new T.DodecahedronGeometry(h*.28,0),x+dx,y+h*(.68+.07*j),z+dz)
+    }
+   }else for(let j=0;j<3;j++)add(['205749','2b7655','549354'][j],new T.ConeGeometry(h*(.31-j*.065),h*.47,8),x,y+h*(.44+.17*j),z)
+  }
+  function rock(x,y,z,w,h,c){
+   const g=new T.DodecahedronGeometry(1,0),p=g.attributes.position
+   const slope=.35*rand()
+   for(let j=0;j<p.count;j++){
+    const u=p.getX(j),t=p.getY(j)
+    p.setXYZ(j,w*(u+t*slope),h*(t+.13*u),w*p.getZ(j)*.84)
+   }
+   g.computeVertexNormals()
+   add(c||stones[Math.floor(rand()*4)],g,x,y,z,0,rand()*6)
+  }
+  function grid(c,points,idx){
+   if(!idx.length)return
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(idx);g.computeVertexNormals();add(c,g)
+  }
+  function jetty(ax,az,bx,bz,y,rails=true,width=.8){
+   const dist=Math.hypot(bx-ax,bz-az),count=Math.ceil(dist/.27),a=Math.atan2(bx-ax,bz-az)
+   for(let i=0;i<count;i++){
+    const t=(i+.5)/count
+    box(i%2?'bc8754':'d6a579',ax+t*(bx-ax),y,az+t*(bz-az),width,.12,dist/count-.012,0,a)
+   }
+   for(const s of sides){
+    const dx=s*cos(a)*width*.44,dz=-s*sin(a)*width*.44
+    if(rails)rod(wood,[ax+dx,y+.42,az+dz],[bx+dx,y+.42,bz+dz],.037)
+    for(let j=0;j<=Math.ceil(dist);j++){
+     const t=j/Math.ceil(dist)
+     box(wood,ax+dx+(bx-ax)*t,(y+(rails?.42:0))/2,az+dz+(bz-az)*t,.093,y+(rails?.42:0),.093)
+    }
+   }
+  }
+  if(id<0){
+   const grape=id===-1,rice=id===-3
+   box('835b3b',0,-.29,0,12,.58,10)
+   box(rice?['79b4af','63988b','a49848'][v]:'a57349',0,.016,0,11.8,.05,9.8)
+   for(const s of sides){
+    box('92a64d',s*5.75,.08,0,.5,.18,10)
+    box('8ca451',0,.08,s*4.77,11.6,.18,.46)
+   }
+   box('c4a06b',0,.12,0,.8,.24,9.6)
+   if(grape){
+    for(const x of [-4.5,-1.65,1.65,4.5]){
+     for(let j=-4;j<=4;j+=2){
+      box('9e876c',x,1,j,.115,2,.115)
+      box(wood,x,1.91,j,1.57,.1,.1)
+     }
+     for(const t of [-.67,0,.67])rod('665955',[x+t,1.93,-4],[x+t,1.93,4],.024)
+     for(let j=0;j<8;j++){
+      const z=j-3.5
+      curve('6a4833',.054,[x,0,z],[x+.15,1,z],[x,1.68,z],[x+.55,1.91,z])
+      for(const s of sides){
+       rod(wood,[x,1.61,z],[x+s*.65,1.91,z],.038)
+       for(let t=0;t<3;t++)add(t%2?'50883b':'7eae41',new T.DodecahedronGeometry(.52).scale(1,.55,1.31),x+s*t*.31,2+rand()*.14,z,0,rand(),0)
+       if(v)for(let b=0;b<10;b++){
+        const r=b===9?0:.14-b*.008
+        egg(v===1?'a8c846':b%2?'502468':'763b88',x+s*.62+r*cos(b*2.4),1.76-b*.048,z+r*sin(b*2.4),.113,.123,.113,0,0,0,6)
+       }
+      }
+     }
+    }
+   }else{
+    const count=hd?10:7
+    const pts=[],idx=[]
+    for(const s of sides)for(let i=0;i<count;i++){
+     const x=s*(.78+4.49*i/(count-1))
+     if(!rice)box('92603b',x,.065,0,.38,.12,8.63)
+     for(let j=0;j<16;j++){
+      const z=-4.1+j*.54,h=(.45+.34*v)*(.88+rand()*.25)
+      for(let t=0;t<7;t++){
+       const a=t*2.4+j,dx=.27*cos(a),dz=.27*sin(a),p=pts.length/3
+       pts.push(x,.04,z,x+dx*.4-.049,h*.73,z+dz*.4,x+dx,h*.91,z+dz,x+dx*.4+.049,h*.73,z+dz)
+       idx.push(p,p+1,p+2,p,p+2,p+3)
+      }
+      if(v){
+       const c=v===2?'e8ae36':'cad453'
+       rod('a19e35',[x,.06,z],[x,h,z],.019)
+       if(rice){
+        rod(c,[x,h,z],[x+.21,h+.13,z],.023)
+        for(let b=0;b<4;b++)egg(b%2?c:'efd269',x+.16+.054*b,h+.13-.025*b*b,z,.05,.091,.052,0,0,.64,6)
+       }else{
+        egg(c,x,h+.13,z,.071,.24,.076,0,0,.12,6)
+        for(const u of sides)rod(ivory,[x,h+.22,z],[x+u*.064,h+.51,z],.013,.002)
+       }
+      }
+     }
+    }
+    grid(['69a942','7fac38','c2ad38'][v],pts,idx)
+   }
+  }else{
+   const hill=id>=17,tidal=[4,9,11,12].includes(id),coast=id<10,wet=[8,10,11,12,13,14].includes(id)
+   const phase=v*1.37+id*.72,off=(v-2)*.52
+   const bump=(x,z,a,b,w,d)=>exp(-(((x-a)/w)**2+((z-b)/d)**2))
+   function land(x,z){
+    const wave=.26*cos(x*.63+v*z*.28)+.38*sin(x*1.31+phase)+.24*cos(z*1.72-x)+.15*sin(x*3+z)
+    if(hill){
+     const a=id===17?3.8:id===18?5.2:3.1
+     return .38+a*bump(x,z,off,-1,3.4,3.7)+2.4*bump(x,z,-4,off,2.2,3)+2*bump(x,z,4,-3,2.5,2.4)+wave*.52
+    }
+    if(id===9)return .31+.09*x-.93*exp(-((x+2*sin(z+phase))**2)/2.4)+wave*.24
+    if(id===8)return .19*(abs(z-.39*x+off)-3.8)+wave*.29
+    if(id===13)return .24*(x+1.15*sin(z+phase)-1.6)+wave*.28
+    if(id===5)return .25*(max(-x-3,-z-3)+.7*wave)+.2*bump(x,z,4,0,2,2)
+    if(id===0)return .45*bump(x,z,0,0,5,2.8)-.31+wave*.16
+    if(id===1)return .96*bump(x,z,0,-5.4,3.68,2.54)-.5+wave*.17
+    if(id===6||id===7)return (id===6?2.9:4)*bump(x,z,off,-1,3.5,2.3)+1.6*bump(x,z,-3,2,2,1.88)-.73+wave*.51
+    if(id===16||id===10||id===4||id===9){
+     const axis=sin(z*(id===16?.56:.8)+phase)*1.73
+     return min(.62,(abs(x-axis)-(id===16?1.8:1.2+v*.14))*.39)+wave*.39
+    }
+    if(id===15||id===14)return .21*(Math.hypot(x*1.06,z*1.32)-4.95)+wave*.31+.73*bump(x,z,-2,0,1,1.3)
+    if(id===11||id===12)return .18+.17*z+.55*wave+(id===11?2.25:.91)*bump(x,z,-2+off,0,2.7,2)
+    return .29*(-z-1+off+wave*1.8)+.72*bump(x,z,-4,0,2.4,2)
+   }
+   box(sea,0,-.46,0,14.012,.88,12.012)
+   const batches=new Map(),N=hd?52:28
+   function face(c,A,B,C){
+    if(!batches.has(c))batches.set(c,[])
+    batches.get(c).push(...A,...B,...C)
+   }
+   const pt=(i,j)=>{const x=14*i/N-7,z=12*j/N-6;return [x, max(-.84,land(x,z)),z]}
+   for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+    const A=pt(i,j),B=pt(i,j+1),C=pt(i+1,j+1),D=pt(i+1,j)
+    const h=(A[1]+B[1]+C[1]+D[1])/4
+    const col=h<.07?'d6c39e':tidal&&h<.61?'ad9376':h<.32&&coast?'e7cd92':h>3.75?'91877a':ground
+    face(col,A,B,C);face(col,A,C,D)
+    for(const [edge,U,V] of [[!i,A,B],[j===N-1,B,C],[i===N-1,C,D],[!j,D,A]])if(edge){
+     const E=[U[0],-.89,U[2]],F=[V[0],-.89,V[2]]
+     face('937355',U,E,F);face('937355',U,F,V)
+    }
+   }
+   for(const [c,pts] of batches)grid(c,pts,Array.from({length:pts.length/3},(_,i)=>i))
+   for(let j=0;j<95;j++){
+    const x=rand()*13-6.5,z=rand()*11.4-5.7,y=land(x,z)
+    if(y<-.13){
+     if(j%2===0)egg(j%4?'89d2d3':'60b7be',x,-.016,z,.14+rand()*.34,.015,.038,0,0,0,6)
+    }else if(y>.22&&id!==0&&id!==12){
+     if((wet||tidal)&&y<.84){
+      for(let m=0;m<6;m++){
+       const X=x+.18*cos(m),Z=z+.18*sin(m),Y=land(X,Z),h=.32+rand()*.47
+       rod(m%2?'b59e40':'838c39',[X,Y-.05,Z],[X+.09,Y+h,Z],.026,.013)
+       if(m%2)egg('f0d48e',X+.1,Y+h,Z,.044,.15,.044,0,0,-.31,6)
+      }
+     }else if((hill||j%2===0)&&abs(x-off)>.68)pine(x,y,z,.69+rand()*1.13,id===15||id===19||id===16)
+    }
+   }
+   if(id===0||id===7||id===12){
+    const count=id===0?3:id===7?9:13
+    for(let j=0;j<count;j++){
+     const x=id===0?(j-1)*2.9:rand()*10-5,z=id===7?rand()*2:rand()*2-1
+     const h=id===0?[1.12,2.44,1.54][j]*(1+v*.055):id===7?1.21:.45
+     rock(x,max(0,land(x,z))+h*.67,z,id===0?1.48:.85,h,id===7?'ab5340':id===12?'bb7954':'786358')
+    }
+   }
+   if(id===2)for(let j=0;j<24;j++){
+    const x=rand()*12-6,z=-3-rand()*2.6,y=land(x,z)
+    if(y>.11)pine(x,y,z,1.3+rand())
+   }
+   if(id===10||id===9||id===14){
+    for(let j=0;j<7;j++){
+     const x=rand()*9-4.5,z=rand()*4-2,y=2.1+rand()
+     for(const s of sides)rod('f8f4df',[x,y,z],[x+s*.32,y+.16,z-.11],.055,.009)
+    }
+   }
+   if(id===11){
+    const x=-2+off,y=land(x,0)
+    rod(ivory,[x,y,0],[x,y+1.48,0],.33,.41)
+    rod('345469',[x,y+1.48,0],[x,y+1.91,0],.71)
+    rod(ivory,[x,y+1.92,0],[x,y+2,0],.86)
+   }
+   if(id===1){
+    box('575f64',0,.12,0,1.38,.24,12)
+    for(let j=-5;j<=5;j++){box('f7cc56',0,.25,j,.044,.023,.52);for(const s of sides)box(ivory,s*.65,.35,j,.086,.28,.086)}
+   }
+   if(id===3||id===5||id===8||id===13){
+    const x=(id===13?-.8:-3)+off
+    jetty(x,-4,x,3,.89);jetty(x,3,x+5,3,.89)
+    if(id===3){
+     rod(ivory,[x+5,.9,3],[x+5,2.9,3],.37,.25)
+     rod('da4a37',[x+5,2.89,3],[x+5,3.36,3],.31)
+     add('bd4834',new T.ConeGeometry(.48,.35,8),x+5,3.52,3)
+    }
+   }
+   if([3,5,6,13,14].includes(id))for(let i=0;i<(id===5?5:2);i++){
+    const x=-4+i*2+off,z=4.35+.41*sin(i+phase)
+    if(land(x,z)>0)continue
+    egg(ivory,x,.08,z,.67,.2,.29,0,0,0,10)
+    rod(wood,[x,.1,z],[x,1.51,z],.026)
+    grid(i%2?'ef7454':'fff9eb',[x,1.47,z,x,.42,z,x+.57,.42,z],[0,1,2])
+   }
+   if([2,4,9,10,11,12,15,16].includes(id)){
+    const y=id===11||id===12?1.33:1.04
+    if(id===9){jetty(3.7,-4,3.7,4,y)}else if(id===2||id===11||id===12){jetty(4.4,-3,4.4,2,y);jetty(4.4,2,1,3,y)}
+    else {jetty(-5.6,off,1,off,y);jetty(1,off,4.6,off+2,y)}
+   }
+   if(id===15)for(let j=0;j<8;j++){
+    const a=j*PI/4
+    curve('b8f2fb',.035,[0,0,-2],[cos(a)*.45,1.57,-2+sin(a)*.45],[cos(a)*1.04,0,-2+sin(a)*1.04])
+   }
+   if(hill){
+    for(let j=0;j<52;j++){
+     const z=j*.109,x=off+1.63*sin(z*1.41+phase)
+     box('dec294',x,land(x,z)+.045,z,.64,.131,.3)
+    }
+    for(let j=0;j<9;j++){
+     const x=off+rand()*2-1,z=-1+rand()-.5
+     rock(x,land(x,z),z,.52,.67)
+    }
+   }
+  }
+ }else if(k>=335&&k<385){
+
   const id=k-335,{cos,sin,PI,pow}=Math,tau=PI*2
   const leaf='39844a',lime='8cb943',stem='62923b',wood='724928',ivory='f6ebcb'
   scale=[.115,.115,.115]
