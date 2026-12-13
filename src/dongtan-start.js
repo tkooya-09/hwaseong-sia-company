@@ -1,4 +1,4 @@
-import {finish} from './surface-light.js';
+import {finish} from './surface-light.js?v=hd3';
 export function startDetail(T,scene,car,buildings){
  const box=new T.BoxGeometry(),Attr=box.attributes.position.constructor
  function solid(parent,geo,material,x=0,y=0,z=0){
@@ -67,6 +67,7 @@ export function startDetail(T,scene,car,buildings){
   const m=new T.InstancedMesh(box,new T.MeshStandardMaterial({color,roughness:.55}),matrices.length)
   matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.receiveShadow=true;m.castShadow=true;scene.add(m)
  }
+ if(car.userData.studioKind===20)return
  // Keep animated wheels, mirrors and lighting. Build curved body sections in vehicle metres.
  for(const o of car.children)o.visible=/wheel|mirror|headlight|rear.?light|rear.?diffuser/i.test(o.name)
  const paint=new T.MeshPhysicalMaterial({color:'#cb1128',metalness:.48,roughness:.28,clearcoat:1,clearcoatRoughness:.12})

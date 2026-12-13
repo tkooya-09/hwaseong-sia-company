@@ -1,13 +1,13 @@
-import {browser,recipe} from './browse.js?v=town1'
-import {sculpted,sculpt} from './sculpt.js?v=town1'
+import {browser,recipe} from './browse.js?v=people2'
+import {sculpted,sculpt} from './sculpt.js?v=people2'
 import {init} from './engine.js'
-import {catalog,limit} from './catalog.js?v=town1'
+import {catalog,limit} from './catalog.js?v=people2'
 import {buildCar,vehicle,roadCar} from './coupe.js?v=town1'
-import {glb,stl} from './car-files.js'
+import {glb,stl} from './car-files.js?v=people2'
 import {textured} from './photo.js?v=town1'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
-import {types,paints,read,design} from './models.js?v=town1'
+import {types,paints,read,design} from './models.js?v=people2'
 const $=id=>document.getElementById(id),stage=$('stage'),q=$('q'),status=$('status')
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.01,120),group=new T.Group(),sun=new T.DirectionalLight(0xfff1de,2.15)
 const fill=new T.HemisphereLight(0xf9fdff,0xb6c1cf,1.98)
@@ -30,6 +30,8 @@ function quality(){
  if(renderer){renderer.shadowMap.enabled=hd;renderer.shadowMap.needsUpdate=true}
 }
 $('quality').onclick=()=>{hd=!hd;quality();make()}
+import {gestures} from './gestures.js?v=2'
+const pose=gestures($('gestures'),()=>{if(renderer)renderer.shadowMap.needsUpdate=true;draw()})
 let portrait=false
 function draw(){
  if(!renderer)return
@@ -40,7 +42,7 @@ function draw(){
  }else cam.lookAt(0,0,0)
  renderer.render(scene,cam)
 }
-function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=220?.41:.57;pitch=active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
+function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=220?.41:.57;pitch=active?.k>=320?.095:active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -96,6 +98,7 @@ $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();make()}
 function lock(flag){$('haul').disabled=flag;$('drive').disabled=flag;for(const b of $('bar').children)if(b.id!=='quality')b.disabled=flag}
 function display(obj,opt,bytes,code,s){
+ pose(null,null)
  const box=new T.Box3().setFromObject(obj),size=box.getSize(new T.Vector3())
  obj.position.sub(box.getCenter(new T.Vector3()))
  obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.material.envMapIntensity=vehicle(opt.k)?.92:.52}})
@@ -112,8 +115,8 @@ function display(obj,opt,bytes,code,s){
  fill.intensity=car?.54:herb?1.42:1.98;sun.intensity=car?1.62:herb?1.7:2.15
  const animal=k>=40&&k<65
  $('options').hidden=!car&&!animal&&k<120
- $('colors').hidden=!car
- faceButton.hidden=!animal
+ $('colors').hidden=!car&&k<320
+ faceButton.hidden=!animal&&k<320
  if(animal){fill.intensity=1.42;sun.intensity=1.73}
  for(const el of $('colors').children)el.setAttribute('aria-pressed',opt.color===el.title)
  $('title').textContent=[name,opt.f?opt.f+'층':'',opt.color,opt.solar&&k<10?'태양광':'',opt.balcony&&k<10?'발코니':''].filter(Boolean).join(' ')
@@ -126,7 +129,7 @@ function display(obj,opt,bytes,code,s){
  const face=fp?{target:new T.Vector3(...fp).add(obj.position).multiplyScalar(2/size.length()),radius:2*fp[3]/size.length()}:null
  active={...opt,face,tree:k>=65&&k<90,tall:size.y/size.length(),bytes,code,name,s,car:car?obj:null,shape:sculpted(k)?obj:null}
  const visit=$('visit')
- visit.hidden=k<40||k>=90&&k<220
+ visit.hidden=k>=320||k<40||k>=90&&k<220
  visit.textContent=k>=220?'상점 안으로 걸어보기':'이 섬에서 만나기'
  if(k>=220)visit.href='../shop.html?type='+(k-220)
  else
@@ -181,18 +184,20 @@ async function make(record=true){
  const build=native?null:await get()
  if(id!==token)return
  let bytes=native?glb(renderer?active.shape:sculpt(opt)):await build(code,'glb')
- if(opt.hd)try{bytes=await textured(bytes,opt.k)}catch(e){if(id===token)$('feedback').textContent='사진을 불러오지 못해 기본 재질로 표시합니다.'}
+ if(opt.hd&&opt.k<320)try{bytes=await textured(bytes,opt.k)}catch(e){if(id===token)$('feedback').textContent='사진을 불러오지 못해 기본 재질로 표시합니다.'}
  if(id!==token)return
  const face=renderer&&native?active.shape.userData.face:null
- const obj=(await new GLTFLoader().parseAsync(bytes.slice().buffer,'')).scene
+ const {scene:obj,animations}=await new GLTFLoader().parseAsync(bytes.slice().buffer,'')
  if(face)obj.userData.face=face
  if(id!==token)return
  display(obj,opt,bytes,code,s)
+ if(renderer&&opt.k>=320)pose(obj,animations)
  if(!renderer&&native){
    document.querySelector('.controls').hidden=true
    stage.style.background='center / 1000% 3200% url(./catalog.webp?v=town1)'
    stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*100/31+'%'
    $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
+    if(opt.k>=320)stage.style.background='center / 1000% auto url(./people.webp)',stage.style.backgroundPosition=((opt.k-320)*100/9)+'% center'
  }else if(!renderer){const png=await build(code,'png');if(id!==token)return;const u=URL.createObjectURL(new Blob([png]));stage.style.background='center / contain no-repeat url('+u+')';document.querySelector('.controls').hidden=true}
  updateBrowse(opt,record);status.textContent='';lock(false)
  }catch(e){if(id===token){if(active?.bytes)lock(false);status.textContent=active?.s===s?'':active?'이전 모형을 표시하고 있어요.':'입력과 네트워크를 확인하세요.';$('feedback').textContent=e.message}}
@@ -203,14 +208,14 @@ $('src').onclick=async()=>{
  const a=active
  if(!a.car&&!a.shape)return save(a.code,a.name+'.sculta')
  try{
-  const url=new URL(a.shape?'./sculpt.js?v=town1':'./coupe.js?v=town1',import.meta.url)
+  const url=new URL(a.shape?'./sculpt.js?v=people2':'./coupe.js?v=town1',import.meta.url)
   const res=await fetch(url);if(!res.ok)throw Error('코드를 불러오지 못했습니다.')
   const source=(await res.text()).replace('../src/game/three.module.js',new URL('../src/game/three.module.js',url).href)
    .replace(/import .paints. from .+/, 'const paints='+JSON.stringify(paints))
   save(source+'\nexport default '+(a.shape?'sculpt':'buildCar')+'('+JSON.stringify(read(a.s)).slice(0,-1)+',"hd":'+a.hd+'})',a.name+'.mjs')
  }catch(e){$('feedback').textContent=e.message}
 }
-$('stl').onclick=async()=>{const a=active;try{save(a.car||a.shape?stl(a.car||a.shape):await (await get())(a.code,'stl'),a.name+'.stl')}catch(e){$('feedback').textContent=e.message}}
+$('stl').onclick=async()=>{const a=active;try{save(a.car||a.shape?stl(a.k>=320?sculpt(a):a.car||a.shape):await (await get())(a.code,'stl'),a.name+'.stl')}catch(e){$('feedback').textContent=e.message}}
 $('drive').onclick=()=>launch(false)
 $('haul').onclick=()=>launch(true)
 function launch(haul){
@@ -220,7 +225,7 @@ function launch(haul){
  const url=new URL('../dongtan.html',location.href)
  url.searchParams.set('studio',text)
  if(haul)url.searchParams.set('haul','1')
- if(!hd)url.searchParams.set('quality','lite')
+ // Drive always receives the detailed version of a studio model.
  location.assign(url)
 }
 $('link').onclick=async()=>{const url=location.origin+location.pathname+'?q='+encodeURIComponent(active.s)+(active.hd?'':'&quality=lite');try{await navigator.clipboard.writeText(url);$('feedback').textContent='링크를 복사했습니다.'}catch{prompt('링크 복사',url)}}
@@ -235,7 +240,7 @@ $('zip').onclick=async()=>{
  const opt={k,n,hd:detail}
  const raw=build?await build(design(opt),'glb'):glb(sculpted(k)?sculpt(opt):buildCar(opt))
  const file=new ZipDeflate(types[k]+'-'+String(n).padStart(2,'0')+'.glb',{level:1})
- zip.add(file);file.push(detail?await textured(raw,k):raw,true)
+ zip.add(file);file.push(detail&&k<320?await textured(raw,k):raw,true)
  if(n%3===0)await new Promise(r=>setTimeout(r,10))
  }
  zip.end();save(new Blob(chunks),types[k]+'-'+limit(k)+'.zip');p.textContent=types[k]+' '+limit(k)+'개 압축 완료'

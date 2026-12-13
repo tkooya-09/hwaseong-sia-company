@@ -1,3 +1,4 @@
+import {actors,enabled} from './drive-hd.js?v=3'
 import * as T from './game/three.module.js';
 
 // Vehicle green/amber ends at second 11 of the intersection's 26 s cycle.
@@ -8,6 +9,7 @@ export function walkState(clock,rule,index){
 }
 // Shared articulated pedestrians, +Z forward. Two batches regardless of crowd size.
 export function crowd(scene,max,name){
+ const detailed=enabled?actors(scene,5):null
  const mat=new T.MeshLambertMaterial()
  const cloth=new T.InstancedMesh(new T.SphereGeometry(.5,10,8),mat,max*42)
  const trim=new T.InstancedMesh(new T.BoxGeometry(),mat,max*10)
@@ -21,6 +23,7 @@ export function crowd(scene,max,name){
   m.setMatrixAt(m.count,matrix.multiplyMatrices(root.matrix,piece.matrix));m.setColorAt(m.count++,color.setHex(c))
  }
  function person(x,y,z,yaw,seed,phase,effort,detail){
+  if(detail&&detailed?.person(x,y,z,yaw,seed,phase,effort))return
   const coat=jackets[seed%8],hair=[0x332720,0x1e1c20,0x633f2b,0x514948][seed%4]
   const skin=[0xe9b392,0xc48a64,0xffce9c][seed%3],pants=[0x243750,0x384149,0x645444][seed%3]
   const height=.88+.031*(seed%6),bob=.026*Math.cos(phase*2)*effort,hip=.852-.041*effort-bob
@@ -68,7 +71,7 @@ export function crowd(scene,max,name){
    part(skin,side*.256,elbow-.291*Math.cos(fore),ez-.291*Math.sin(fore),.103,.148,.108,fore)
   }
  }
- return {person,reset(){cloth.count=trim.count=0},finish(){
+ return {person,reset(){detailed?.reset();cloth.count=trim.count=0},finish(){
   for(const m of [cloth,trim])if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
  }}
 }

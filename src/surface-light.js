@@ -85,7 +85,7 @@ export function carLight(car){
   kit.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
   kit.setColorAt(i,new T.Color(c));
  });
- car.add(kit);
+ if(car.userData.studioKind!==20)car.add(kit);
  const map=softSpot(),pool=new T.Group();
  const plane=new T.PlaneGeometry();
  function patch(parent,x,y,z,w,d,color,opacity,blend=T.NormalBlending){

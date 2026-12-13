@@ -1,8 +1,9 @@
-import {types,streetGroups,shopGroups} from './models.js?v=town1'
+import {types,streetGroups,shopGroups} from './models.js?v=people1'
 export const families={
  건축물:{공공기관:[0,1,2],교육문화:[3,5],주거숙박:[4,8],의료상업:[6,7,9]},
  도시시설물:{교통:[10,12,16,19],가로시설:[11,14,15],공원:[13,17,18]},
  자동차:{'스포츠·경주':[20,35],승용차:[22,23,24,32,33,34],대중교통:[21,25,36],긴급차량:[26,27,28],화물작업:[29,30,37,38,39],레저:[31]},
+ 사람:{일상:[320,321,322,323,329],직업:[324,325,326,327,328]},
  동물:{반려동물:[40,41,42],야생동물:[43,44,45,46,47,52,53,54,55,56,57,64],가축:[48,49,50,51],조류:[58,59,60,61],'파충·양서류':[62,63]},
  식물:{침엽수:[65,66,67],활엽수:[68,69,70,74,75,76],과일나무:[71,72],꽃:[79,80,81,82,83,84,85,86,87],기타식물:[73,77,78,88,89]},
  상업시설:Object.fromEntries(Object.entries(shopGroups).map(([key,names])=>[key,names.map(name=>types.indexOf(name))])),
@@ -20,7 +21,7 @@ export function catalog(select){
   return el
  }
  function render(){
-  const term=search.value.toLowerCase().replace(/\s/g,'').replace(/빵집/g,'베이커리').replace(/커피숍/g,'카페').replace(/전신주/g,'전봇대').replace(/라바콘/g,'안전콘').replace(/블럭/g,'블록').replace(/낙엽|나무잎/g,'나뭇잎')
+  const term=search.value.replace(/인물/g,'사람').toLowerCase().replace(/\s/g,'').replace(/빵집/g,'베이커리').replace(/커피숍/g,'카페').replace(/전신주/g,'전봇대').replace(/라바콘/g,'안전콘').replace(/블럭/g,'블록').replace(/낙엽|나무잎/g,'나뭇잎')
   for(const id of ['families','sub','grid'])$(id).replaceChildren()
   for(const name of names){
    const ids=Object.values(families[name]).flat()
@@ -43,7 +44,8 @@ export function catalog(select){
     })
     el.dataset.k=k
     const thumb=document.createElement('span');thumb.className='thumb'
-    thumb.style.backgroundPosition=(k%10*100/9)+'% '+Math.floor(k/10)*100/31+'%';el.prepend(thumb)
+    if(k>=320)thumb.style.background='url(./people.webp) '+((k-320)*100/9)+'% center / 1000% 100%'
+    else thumb.style.backgroundPosition=(k%10*100/9)+'% '+Math.floor(k/10)*100/31+'%';el.prepend(thumb)
    }
   }
   grid.scrollTop=0

@@ -17,6 +17,12 @@ for(const [k,name] of types.entries()){
   const doc=await new GLTFLoader().parseAsync(bytes.buffer,'')
   const size=new T.Box3().setFromObject(doc.scene).getSize(new T.Vector3())
   assert.ok(size.toArray().every(x=>Number.isFinite(x)&&x>0),name)
+  if(k>=320){
+   assert.deepEqual(doc.animations.map(a=>a.name),['Idle','Walk','Wave'])
+   assert.ok(doc.scene.getObjectByName('ShoulderR'))
+   assert.ok(stl(raw).byteLength>84)
+   continue
+  }
   let triangles=0
   for(const m of doc.scene.children){
    const g=m.geometry
@@ -32,12 +38,12 @@ for(const [k,name] of types.entries()){
   assert.ok(json.meshes.some(m=>m.primitives[0].attributes.TEXCOORD_0!==undefined))
  }
 }
-assert.equal(count,270)
+assert.equal(count,280)
 for(const k of Array.from({length:20},(_,i)=>20+i)){
  const car=await model({k,n:83,hd:false,haul:true})
  assert.equal(car.children.filter(o=>o.name.startsWith('axle')).length,4)
 }
-console.log('270 model families, both quality levels, UVs, GLB, STL, 20 drive vehicles passed')
+console.log('280 model families, both quality levels, UVs, GLB, STL, 20 drive vehicles passed')
 
 const fixtures=types.slice(120,220)
 assert.equal(new Set(fixtures).size,100)

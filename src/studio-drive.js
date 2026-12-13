@@ -1,9 +1,9 @@
 import * as T from './game/three.module.js'
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js'
-import {types,read,design} from '../sculta/models.js?v=town1'
+import {types,read,design} from '../sculta/models.js?v=people2'
 import {buildCar,roadCar,vehicle} from '../sculta/coupe.js?v=town1'
-import {sculpted,sculpt} from '../sculta/sculpt.js?v=town1'
-import {glb} from '../sculta/car-files.js'
+import {sculpted,sculpt} from '../sculta/sculpt.js?v=people2'
+import {glb} from '../sculta/car-files.js?v=people2'
 import {textured} from '../sculta/photo.js?v=town1'
 import {init} from '../sculta/engine.js'
 
@@ -11,8 +11,10 @@ import {init} from '../sculta/engine.js'
 export async function model(opt){
  if(vehicle(opt.k))return buildCar({...opt,rolling:roadCar(opt.k)||!!opt.haul})
  let bytes=sculpted(opt.k)?glb(sculpt(opt)):await (await init())(design(opt),'glb')
- if(opt.hd)try{bytes=await textured(bytes,opt.k)}catch(error){console.warn(error)}
- return (await new GLTFLoader().parseAsync(bytes.slice().buffer,'')).scene
+ if(opt.hd&&opt.k<320)try{bytes=await textured(bytes,opt.k)}catch(error){console.warn(error)}
+ const {scene,animations}=await new GLTFLoader().parseAsync(bytes.slice().buffer,'')
+ scene.animations=animations
+ return scene
 }
 export async function useStudio(car,params){
  const panel=document.createElement('details')
@@ -31,11 +33,17 @@ export async function useStudio(car,params){
   b.style.cssText='font:inherit;color:#092844;background:#e2f2ff;border-radius:9px;padding:7px 10px;min-height:39px;flex:auto;border:0'
   actions.append(b);return b
  }
- const query=params.get('studio').slice(0,140),hd=params.get('quality')!=='lite'
+ const query=params.get('studio').slice(0,140),hd=true
  const back=()=>{const u=new URL('./sculta/',location.href);u.searchParams.set('q',query);if(!hd)u.searchParams.set('quality','lite');location.assign(u)}
  try{
   const opt={...read(query),hd,haul:params.get('haul')==='1'},driving=roadCar(opt.k)||vehicle(opt.k)&&opt.haul,obj=await model(opt)
   obj.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;if(m.material.map&&sculpted(opt.k)){m.material.bumpMap=m.material.map;m.material.bumpScale=opt.k<10?.018:opt.k>=78?.0004:opt.k<65?.001:.004}}})
+  let mixer,last=performance.now()
+  if(opt.k>=320&&obj.animations.length){
+   mixer=new T.AnimationMixer(obj)
+   mixer.clipAction(obj.animations[0]).play()
+   for(const [i,label] of ['숨쉬기','걷기','손 인사'].entries())button(label,()=>{mixer.stopAllAction();mixer.clipAction(obj.animations[i]).play()})
+  }
   const caption=types[opt.k]+' '+opt.n+'번'
   const bounds=new T.Box3().setFromObject(obj),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3())
   obj.position.set(-center.x,-bounds.min.y,-center.z)
@@ -53,7 +61,7 @@ export async function useStudio(car,params){
    button('여기에 배치',()=>{place=true;enabled=true;toggle();panel.open=false})
    button('좌우 변경',()=>{side*=-1;place=true})
    button('90° 회전',()=>{turn+=Math.PI/2;wrapper.rotation.y+=Math.PI/2})
-   const sizeBtn=button('원래 크기',()=>{actual=!actual;sizeBtn.textContent=actual?'전시 크기':'원래 크기';place=true})
+   if(opt.k<320){const sizeBtn=button('원래 크기',()=>{actual=!actual;sizeBtn.textContent=actual?'전시 크기':'원래 크기';place=true})}
   }
   button(driving?'차량 전환':'표시 전환',()=>{enabled=!enabled;toggle()})
   button('제작소로',back)
@@ -61,6 +69,7 @@ export async function useStudio(car,params){
   const wheels=obj.children.filter(o=>o.name.startsWith('axle'))
   const rear=obj.getObjectByName('Tail lens')
   return (scene,x,z,dx,dz,surface,travel,steer,braking)=>{
+   if(mixer&&enabled){const now=performance.now();mixer.update(Math.min(.1,(now-last)/1000));last=now}
    if(driving){
     for(const wheel of wheels){
      wheel.rotation.order='YXZ'
@@ -71,7 +80,7 @@ export async function useStudio(car,params){
    }else if(place){
     place=false
     const span=Math.max(size.x,size.y,size.z)
-    const scale=actual?1:Math.min(1.75,4.5/span)
+    const scale=actual||opt.k>=320?1:Math.min(1.75,4.5/span)
     wrapper.scale.setScalar(scale)
     const extent=wrapper.scale.x*Math.max(size.x,size.z)
     const ahead=6+extent*1.35,lateral=side*(2.25+extent*.5)

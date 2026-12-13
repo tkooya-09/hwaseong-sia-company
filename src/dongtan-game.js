@@ -1,9 +1,10 @@
+import {buildCar} from '../sculta/coupe.js?v=town1'
 import {skyView,tintTrees} from './sky.js'
-import {commuters} from './commute.js'
+import {commuters} from './commute.js?v=hd3'
 import {dayClock} from './daily.js'
 import {assignShops,shopFront} from './shop-map.js?v=life1'
 import {shopPicker} from './shop-picker.js?v=sky7'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=town1'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=hd3'
 import {assignModels,drawModels} from './sculta-overlay.js?v=photo3';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
@@ -17,19 +18,19 @@ import {halls,buildHall} from './hall-models.js?v=civic3';
 import {openView as showOffice} from './sight-view.js?v=campus2';
 import {windshield as createWindshield} from './windshield.js?v=live7';
 import {travelConditions} from './travel-conditions.js?v=sky7';
-import {finish,carLight} from './surface-light.js?v=sky6';
+import {finish,carLight} from './surface-light.js?v=hd3';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
 import {gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=sky6';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=life1';
+import {cityTraffic} from './city-traffic.js?v=hd3';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
-import {startDetail} from './dongtan-start.js?v=campus2';
+import {startDetail} from './dongtan-start.js?v=hd3';
 import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
 import {applyMappedNames,businessPanels} from './mapped-names.js?v=life1';
 import {applyDistrictSurvey} from './district-survey.js';
@@ -53,7 +54,7 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=sky6';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=town1';
+import {stationTraffic} from './station-traffic.js?v=hd3';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=grade4';
 
 const $=id=>document.getElementById(id);
@@ -62,10 +63,11 @@ const local=([lng,lat])=>[(lng-127.097)*88600,(37.2-lat)*111195];
 const keys=new Set(), touches=new Map();
 let cockpit=false,overview=false;
 function animateSportsCar(car){
+ const studioWheels=car.children.filter(o=>o.name.startsWith('axle'))
  const parts=car.children.filter(part=>/wheel/i.test(part.name));
  const tyres=parts.filter(part=>/^Wheel(?:[._]?\d+)?$/i.test(part.name));
  const lights=new Set();
- car.traverse(part=>{if(part.isMesh&&/rear.?light/i.test(part.name))lights.add(part.material);});
+ car.traverse(part=>{if(part.isMesh&&/rear.?light|Tail lens/i.test(part.name))lights.add(part.material);});
  const wheels=tyres.map(tyre=>{
   const pivot=new T.Group(),axle=new T.Group();
   pivot.position.copy(tyre.position);
@@ -78,6 +80,11 @@ function animateSportsCar(car){
  let steering=0;
  return (travel,angle,braking,dt)=>{
   steering+=(angle-steering)*(1-Math.exp(-10*dt));
+  for(const w of studioWheels){
+   w.rotation.order='YXZ'
+   w.rotation.x=(w.rotation.x+travel/w.userData.radius)%(2*Math.PI)
+   if(w.position.z>0)w.rotation.y=-steering
+  }
   for(const {pivot,axle,front} of wheels){
    if(front)pivot.rotation.y=-steering;
    axle.rotation.x=(axle.rotation.x+travel/.39)%(Math.PI*2);
@@ -757,13 +764,16 @@ function city(scene,data,texture){
   group.castShadow=true;group.receiveShadow=true;scene.add(group);return group;
  }
  drawGreen(T,data,texture,instances);
+ const canopy=[{k:76,planes:[]},{k:68,planes:[]}]
+ if(siaEnabled)scene.userData.studioTrees=canopy
  for(const angle of [0,Math.PI/3,Math.PI*2/3]){
   // Korean streets are usually planted with one species per street: ginkgo or zelkova.
   for(const ginkgo of [false,true]){
    const list=trees.filter(([x,z])=>((Math.floor(x/260)*7+Math.floor(z/260)*3)&1)===Number(ginkgo));
-   instances(list,new T.PlaneGeometry(1,1),0xffffff,([x,z],i,o)=>{
+   const sheet=instances(list,new T.PlaneGeometry(1,1),0xffffff,([x,z],i,o)=>{
     const h=(ginkgo?8.6:7.2)+Math.abs((x*13.7+z*7.1)%3)*.55;o.position.set(x,h/2,z);o.scale.set(h*(ginkgo?.56:.86),h,1);o.rotation.y=angle+Math.sin(z);
    },{map:ginkgo?texture['tree-ginkgo']:texture.tree,alphaTest:.44,side:T.DoubleSide});
+   if(sheet)canopy[Number(ginkgo)].planes.push(sheet)
   }
  }
  instances(lamps,new T.CylinderGeometry(.08,.14,7,6),0x66747a,([x,z],i,o)=>o.position.set(x,3.5,z));
@@ -1146,14 +1156,16 @@ async function start(){
   $('next-block').disabled=true;
  }
  let clock=0;
- const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
+ const custom=siaEnabled&&!racing
+ const car=custom?buildCar({k:20,n:1,color:'빨강',hd:true,rolling:true}):(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
+ if(custom){car.userData.studioKind=20;car.name='SIA HD 20'}
  if(!byeongjeom||racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
  const raceModel=racing?car.clone(true):null;
  const animateCar=animateSportsCar(car),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
  const cityLife=siaEnabled?streetLife():null
  let studioFrame
  if(!racing&&siaURL.searchParams.has('studio')){
-  import('./studio-drive.js?v=town1').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
+  import('./studio-drive.js?v=hd3').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
  }
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;

@@ -8,6 +8,7 @@ import {loadDistrictBuildings} from '../src/byeongjeom-buildings.js'
 import {applyDistrictSurvey} from '../src/district-survey.js'
 import {applyMappedNames} from '../src/mapped-names.js'
 import {extraSigns,attachSign} from '../src/extra-signs.js'
+import {sculpt} from '../sculta/sculpt.js'
 import {types,read,design} from '../sculta/models.js'
 globalThis.fetch=async path=>new Response(readFileSync(path))
 const json=file=>JSON.parse(readFileSync('./data/'+file))
@@ -38,5 +39,6 @@ for(const [k,t] of types.entries()){
  const n=k<20?50:100
  const parsed=read(t+' '+n+'번')
  assert.equal(parsed.k,k);assert.equal(parsed.n,n)
- assert(design(parsed).length>0)
+ if(k>=320)assert(sculpt(parsed).userData.joints.Head)
+ else assert(design(parsed).length>0)
 }

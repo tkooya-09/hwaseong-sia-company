@@ -25,10 +25,10 @@ export const shopGroups={
  운동여가:'헬스장 요가원 태권도장 당구장 볼링장 탁구장 실내골프장 키즈카페 만화카페 노래연습장'.split(' '),
  업무교육:'은행 우편취급국 공유오피스 스터디카페 미술학원 음악학원 영어학원 독서실 인쇄소 공방'.split(' '),
 }
-export const types='시청 구청 혁신센터 학교 아파트 도서관 병원 상가 호텔 사무실 버스정류장 가로등 신호등 벤치 울타리 안내판 자전거거치대 화단 정자 주차차단기'.split(' ').concat(extra.flat(),'흙 잔디 나뭇잎 보도블록 점자블록 경계석 아스팔트 차선 횡단보도 배수구'.split(' '),Object.values(streetGroups).flat(),Object.values(shopGroups).flat())
+export const types='시청 구청 혁신센터 학교 아파트 도서관 병원 상가 호텔 사무실 버스정류장 가로등 신호등 벤치 울타리 안내판 자전거거치대 화단 정자 주차차단기'.split(' ').concat(extra.flat(),'흙 잔디 나뭇잎 보도블록 점자블록 경계석 아스팔트 차선 횡단보도 배수구'.split(' '),Object.values(streetGroups).flat(),Object.values(shopGroups).flat(),'어린이 학생 시민 어르신 회사원 의사 요리사 소방관 건설작업자 등산객'.split(' '))
 export const paints={파랑:'2761bc',빨강:'ce4035',초록:'268562',노랑:'edb832',주황:'eb7538',보라:'8663bf',흰색:'fffaf2',검정:'242e3e',분홍:'e98899',회색:'8794a4'}
 export function read(s){
- const t=s.replace(/커피숍|커피전문점/g,'카페').replace(/빵집/g,'베이커리').replace(/자동차정비소/g,'정비소').replace(/자동차전시장/g,'차량전시장').replace(/전신주/g,'전봇대').replace(/맨홀뚜껑/g,'맨홀').replace(/라바콘/g,'안전콘').replace(/블럭/g,'블록').replace(/나무잎|낙엽/g,'나뭇잎').replace(/^(도로|차도)(?=\s*([0-9]|$))/,'아스팔트').replace(/\s/g,'').replace(/버스승강장|버스정류소|정류장(?!버스)/,m=>m==='정류장'?m:'버스정류장').replace(/자동차|승용차/,'스포츠카').replace(/빌딩|(?<!공유)오피스/,'사무실').replace(/아파트단지/,'아파트')
+ const t=s.replace(/사람|인물/,"시민").replace(/커피숍|커피전문점/g,'카페').replace(/빵집/g,'베이커리').replace(/자동차정비소/g,'정비소').replace(/자동차전시장/g,'차량전시장').replace(/전신주/g,'전봇대').replace(/맨홀뚜껑/g,'맨홀').replace(/라바콘/g,'안전콘').replace(/블럭/g,'블록').replace(/나무잎|낙엽/g,'나뭇잎').replace(/^(도로|차도)(?=\s*([0-9]|$))/,'아스팔트').replace(/\s/g,'').replace(/버스승강장|버스정류소|정류장(?!버스)/,m=>m==='정류장'?m:'버스정류장').replace(/자동차|승용차/,'스포츠카').replace(/빌딩|(?<!공유)오피스/,'사무실').replace(/아파트단지/,'아파트')
  const k=types.reduce((best,x,i)=>t.toUpperCase().includes(x)&&x.length>(types[best]?.length||0)?i:best,t.includes('정류장')?10:-1)
  if(k<0)throw Error('아래 목록의 종류를 한 가지 입력하세요. 예) 파란색 8층 아파트')
  const c=t.replace(/파란색?|청색/,'파랑').replace(/빨간색?|붉은/,'빨강').replace(/하얀|화이트/,'흰색').replace(/노란색?/,'노랑').replace(/검은색?|검정색/,'검정').replace(/녹색/,'초록')

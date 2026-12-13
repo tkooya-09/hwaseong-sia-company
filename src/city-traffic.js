@@ -1,8 +1,9 @@
-import {crowd} from './crossing-people.js?v=town1'
+import {actors,enabled} from './drive-hd.js?v=3'
+import {crowd} from './crossing-people.js?v=hd3'
 import {modelPool,vehicleParts} from './traffic-models.js';
 import {elevation,slope} from './road-levels.js?v=grade4';
 import * as T from './game/three.module.js';
-import {phase} from './station-traffic.js?v=ride2';
+import {phase} from './station-traffic.js?v=hd3';
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const heading=(e,s)=>e.heading+(s<0?Math.PI:0);
 const length=v=>v.bus?10.4:v.bike?2.08:4.45;
@@ -285,6 +286,7 @@ export function cityTraffic(local,stops=[]){
   piece.position.set(x,y,z);piece.scale.set(w,h,l);piece.rotation.set(tilt,0,wheel?Math.PI/2:0);piece.updateMatrix();
   m.setMatrixAt(m.count,matrix.multiplyMatrices(root.matrix,piece.matrix));m.setColorAt(m.count++,color.setHex(c));
  }
+ const detailed=enabled?actors(group,5):null
  const riders=crowd(group,8,'정류장 승객')
  let network,step,fleet=[];
  function draw(scene,driver,x,z,h,dt,clock){
@@ -292,7 +294,7 @@ export function cityTraffic(local,stops=[]){
   if(group.parent!==scene)scene.add(group);
   bodies.count=tires.count=hull.count=lamps.count=windows.count=0;
   fleet=step(x,z,h,dt,clock,driver.conditions);
-  riders.reset()
+  riders.reset();detailed?.reset()
   for(const v of fleet){
    const a=v.x-x,b=v.z-z;
    // Non-blocking ambient traffic never obscures the cockpit or chase camera.
@@ -310,7 +312,7 @@ export function cityTraffic(local,stops=[]){
      const X=v.x+dx*door-dz*1.23,Z=v.z+dz*door+dx*1.23
      const off=boarding?.61:-4.14
      const px=sx+dx*off,pz=sz+dz*off
-     riders.person(px+(X-px)*f,.298,pz+(Z-pz)*f,Math.atan2(X-px,Z-pz)+(boarding?0:Math.PI),boarding?4:9,age*6,boarding&&age<1.12?0:1,true)
+     riders.person(px+(X-px)*f,.298,pz+(Z-pz)*f,Math.atan2(X-px,Z-pz)+(boarding?0:Math.PI),boarding?4:9,age*6,boarding&&age<1.12?0:1,a*a+b*b<42**2)
     }
    }
    if(v.bike){
@@ -340,6 +342,10 @@ export function cityTraffic(local,stops=[]){
    if(!v.parts||v.high!==hd){v.high=hd;v.parts=vehicleParts(v.model,hd)}
    const braking=v.speed<.2||clock<v.brakeUntil
    v.roll=(v.roll||0)+dt*v.speed
+   if(a*a+b*b<46**2&&detailed?.vehicle(v,root)){
+    if(braking)part(0xff3829,0,v.bus?1.01:.89,v.bus?5.18:2.22,.43,.058,.033,0,false,lamps)
+    continue
+   }
    for(const p of v.parts){
     let y=p.y,z=p.z,c=p.color
     if(p.bolt){

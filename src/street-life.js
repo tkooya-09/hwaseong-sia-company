@@ -1,7 +1,8 @@
 import * as T from './game/three.module.js'
-import {sculpt} from '../sculta/sculpt.js?v=town1'
-import {types} from '../sculta/models.js?v=town1'
-import {crowd} from './crossing-people.js?v=town1'
+import {sculpt} from '../sculta/sculpt.js?v=hd3'
+import {types} from '../sculta/models.js?v=people2'
+import {roadsideTrees} from './drive-hd.js?v=3'
+import {crowd} from './crossing-people.js?v=hd3'
 
 // Synthetic scenery, never used by routing, traffic or destination search.
 const alley=[10,13,14,16,18,26,27,30,39,46,47,60,61,62,63,64,66,68,70,71,72,73,79,82,83,84,90,92,93,96,98]
@@ -41,7 +42,7 @@ const templates=new Map()
 // Collapse per-material pieces into one vertex-coloured geometry per fixture.
 function fixture(i){
  if(templates.has(i))return templates.get(i)
- const obj=sculpt({k:120+i,n:45,hd:false})
+ const obj=sculpt({k:120+i,n:45,hd:true})
  const pos=[],norm=[],colors=[],idx=[]
  for(const {geometry:g,material:m} of obj.children){
   const start=pos.length/3
@@ -64,11 +65,13 @@ export function streetLife(){
  const group=new T.Group(),props=new T.Group(),walkers=crowd(group,18,'보도 산책자')
  group.name='거리 풍경 · 가상 배치';group.add(props)
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide})
+ const trees=roadsideTrees(group)
  let routes=[],previous='',time=-1,serial=0
  function refresh(scene,x,z){
-  const paths=[],areas=[]
+  const paths=[],areas=[],canopies=[]
   function visit(o){
    if(!o.visible||o===group)return
+   if(o.userData.studioTrees)canopies.push(...o.userData.studioTrees)
    if(o.userData.walkways){
     const area=o.userData.streetArea
     if(!area)return
@@ -79,6 +82,7 @@ export function streetLife(){
    }else if(o.isGroup||o.isScene)for(const child of o.children)visit(child)
   }
   visit(scene)
+  trees.update(canopies,x,z)
   paths.sort((m,n)=>dist(m.path,x,z)-dist(n.path,x,z))
   const boxes=[],parks=[]
   for(const area of areas){
@@ -129,7 +133,7 @@ export function streetLife(){
   jobs.forEach(({geo,x,z,y,yaw,i},j)=>{
    let mesh=props.children[j]
    if(!mesh){mesh=new T.Mesh(geo,material);props.add(mesh)}
-   mesh.geometry=geo;mesh.name=types[120+i];mesh.rotation.y=yaw;mesh.position.set(x,y,z)
+   mesh.userData.studioKind=120+i;mesh.geometry=geo;mesh.name=types[120+i];mesh.rotation.y=yaw;mesh.position.set(x,y,z)
    mesh.receiveShadow=true
   })
   group.userData.count=jobs.length
@@ -143,7 +147,7 @@ export function streetLife(){
  return (scene,x,z,clock,hidden=false)=>{
   if(group.parent!==scene){scene.add(group);previous='';time=-1}
   group.visible=!hidden
-  if(hidden)return
+  if(hidden){trees.clear();previous="";return}
   const tile=Math.floor(x/12)+','+Math.floor(z/12)
   if(tile!==previous||clock>time){
    previous=tile;time=clock+(serial++<4?.38:3)

@@ -1,4 +1,4 @@
-import {crowd} from './crossing-people.js?v=town1'
+import {crowd} from './crossing-people.js?v=hd3'
 // Homes and workplaces are fictional pairings. Endpoints are nearby road junctions.
 export function routes({points,roads,buildings}){
  const graph=new Map(),cells=new Map(),jobs=new Map(),homes=[]
@@ -84,7 +84,7 @@ export function commuters(scene,data,day){
    const s=state(i),e=s.e
    if(s.f===0||s.f===1||(s.x-x)**2+(s.z-z)**2>175**2)continue
    const sign=s.phase===0?1:-1
-   people.person(s.x-e.dz*e.offset,.28,s.z+e.dx*e.offset,Math.atan2(sign*e.dx,sign*e.dz),i,t*7,1,true)
+   people.person(s.x-e.dz*e.offset,.28,s.z+e.dx*e.offset,Math.atan2(sign*e.dx,sign*e.dz),i,t*7,1,(s.x-x)**2+(s.z-z)**2<36**2)
    count++
   }
   people.finish()

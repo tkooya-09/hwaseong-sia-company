@@ -7,16 +7,19 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  if(k>=78&&k<90)return botanical(k,n,paints[color],hd)
  const bins=new Map(),root=new T.Group(),steps=hd?18:10
  const paint=paints[color],a=(n-1)%10,b=Math.floor((n-1)/10),sides=[-1,1]
+ let joint=""
  let seed=n*311+k
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  function add(c,g,x=0,y=0,z=0,rx=0,ry=0,rz=0){
+  if(joint)c+=":"+joint
   if(!bins.has(c))bins.set(c,{p:[],q:[],i:[]})
   const {p,q,i}=bins.get(c),base=p.length/3
   if(rx||ry||rz)g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz)))
   const v=g.attributes.position.array
   for(let l=0;l<v.length;l+=3)p.push(v[l]+x,v[l+1]+y,v[l+2]+z)
   for(const num of g.attributes.normal.array)q.push(num)
-  for(const j of g.index.array)i.push(base+j)
+  if(g.index)for(const j of g.index.array)i.push(base+j)
+  else for(let j=0;j<v.length/3;j++)i.push(base+j)
   g.dispose()
  }
  const box=(c,x,y,z,w,h,d,...r)=>add(c,new T.BoxGeometry(w,h,d),x,y,z,...r)
@@ -33,7 +36,174 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  }
  const dark='211d20',milk='fff4dc',eye='101215',pink='e59285'
  let scale=[1,1,1]
- if(k<10){
+ if(k>=320&&k<330){
+  // Toy figures. Metres are design dimensions, including the shoes.
+  const role=k-320,kid=role<2,senior=role===3,formal=role===4||role===5
+  const skin=['ffccaa','efb48c','c68560','ffd8bb','975c42'][(a+role)%5]
+  const hair=senior?'bdbbc1':['402a29','292435','78422e','4e3230'][(a+role)%4]
+  const navy='283954',gold='ffc454',white='fff9ed',sole='e6e4dc'
+  const accent=paint||['ec685d','3877b8','25998f','916aa2','34537d','56bcbc','41886e','df5936','f0a037','397fa9'][role]
+  const coat=role===5||role===6?white:accent
+  const pants=b%2?'384760':role===7?'453d50':'354f71'
+  const h=(kid?.95+role*.30:1.56)+b*.021,unit=h/1.69
+  scale=[unit,unit,unit]
+  const H=1.39,glasses=senior||a%4===2,cap=role>=6&&role<=8
+  const headSize=kid?1.17-role*.065:senior?1.04:1+(a%3)*.021
+  const width=senior?1.09:role===7?1.12:kid?.96:1+.025*(b%4)
+  const lift=(headSize-1)*.25,headY=H+lift
+  const joints=root.userData.joints={}
+  function attach(name,parent,x,y,z){
+   joint=name
+   joints[name]={parent,p:[x*unit,y*unit,z*unit]}
+  }
+  attach('Body',null,0,.56,0)
+  root.userData.face=[0,headY*unit,.09*unit,.34*unit*headSize]
+  root.userData.figure={unit,width,H,headSize,lift}
+  function star(x,y,z,r){
+   const shape=new T.Shape()
+   for(let i=0;i<10;i++){
+    const t=i*Math.PI/5,d=i%2?.51*r:r
+    shape[i?'lineTo':'moveTo'](d*Math.sin(t),d*Math.cos(t))
+   }
+   shape.closePath()
+   add(gold,new T.ExtrudeGeometry(shape,{depth:.006,bevelSize:.002,bevelThickness:.002,bevelSegments:2}),x,y,z)
+  }
+  function ring(c,x,y,z,r,t,rx=0){
+   add(c,new T.TorusGeometry(r,t,hd?9:5,hd?36:18),x,y,z,rx)
+  }
+  // Rounded jacket with a tailored profile
+  function fabric(c,profile,depth){
+   const g=new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),hd?36:18)
+   add(c,g.scale(1,1,depth))
+  }
+  fabric(coat,[[0,.54],[.136,.54],[.178,.56],[.186,.59],[.178,.78],[.195,.91],[.17,.986],[.104,1.02],[0,1.025]],.77)
+  rod(skin,[0,.97,0],[0,1.2,0],.091)
+  ring(accent,0,1.033,0,.102,.037,Math.PI/2)
+  if(formal||role===6){
+   egg(role===4?white:accent,0,.919,.135,.058,.082,.012)
+   for(const s of sides)egg(coat,s*.073,.936,.14,.032,.078,.014,0,0,-s*.46)
+   if(role===4){egg('b83f54',0,.9,.157,.022,.077,.011);egg('b83f54',0,.97,.157,.026,.023,.014)}
+   for(let j=0;j<3;j++)egg(navy,0,.775-j*.079,.142,.011,.011,.007)
+   box(white,.105,.845,.13,.084,.058,.012)
+   box(accent,.105,.86,.138,.08,.015,.004)
+   box(navy,.105,.835,.138,.047,.005,.004)
+  }else{
+   box(white,0,.778,.141,.009,.428,.009)
+   egg(gold,0,.936,.153,.014,.024,.008)
+   for(const s of sides)curve(white,.005,[s*.142,.717,.095],[s*.11,.68,.114],[s*.075,.649,.132])
+  }
+  if(role===5){
+   for(const s of sides)curve(navy,.009,[s*.09,1.04,.04],[s*.13,.94,.131],[s*.112,.78,.162],[0,.746,.16])
+   egg(navy,0,.746,.169,.044,.044,.017);egg(sole,0,.746,.185,.032,.032,.008)
+  }
+  if(role===7||role===8)add(gold,new T.CylinderGeometry(.181,.182,.046,32).scale(1,1,.78),0,.733,0)
+  if(role===9||role===2){
+   ring(gold,0,1.032,0,.123,.043,Math.PI/2)
+   egg(gold,-.115,.913,.155,.052,.136,.026,0,0,-.28)
+  }
+  if(role===0||role===2||role===9){
+   star(.092,.863,.13,.042)
+   if(role===0){
+    ring('389ab1',0,1.021,0,.129,.041,Math.PI/2)
+    egg('389ab1',-.112,.914,.14,.046,.138,.03,0,0,-.23)
+    egg('8de7d8',-.132,.82,.151,.046,.018,.03,0,0,-.23)
+   }
+  }
+  if(role===1){
+   for(const s of sides)egg(gold,s*.034,.967,.154,.039,.026,.014,0,0,s*.27)
+   egg(navy,0,.966,.164,.015,.018,.014)
+  }
+  if(kid||role===9){
+   egg(accent,0,.796,-.181,.203,.235,.106)
+   egg(gold,0,.742,-.254,.16,.113,.054)
+   for(const s of sides)curve(navy,.024,[s*.13,.94,-.18],[s*.14,1,.02],[s*.145,.83,.102],[s*.173,.68,0],[s*.14,.68,-.17])
+  }
+  for(const s of sides){
+   const x=s*.096,z=0
+   const side=s<0?'R':'L'
+   attach('Hip'+side,'Body',x*width,.56,0)
+   const knee=[x*1.08,.34,z*.57+.018]
+   rod(pants,[x,.588,0],knee,.094,.078);egg(pants,...knee,.078,.078,.078)
+   attach('Knee'+side,'Hip'+side,x*1.08*width,.34,.018)
+   rod(pants,knee,[x*1.14,.118,z],.078,.067)
+   rod(white,[x*1.14,.102,z],[x*1.14,.157,z],.069)
+   attach("Foot"+side,"Knee"+side,x*1.14*width,.104,0)
+   egg(sole,x*1.14,.033,z+.036,.092,.033,.149)
+   egg(formal?navy:accent,x*1.14,.079,z+.033,.09,.068,.142)
+   for(let j=0;j<3;j++)egg(white,x*1.14,.143-j*.007,z+.059+j*.022,.04,.005,.006)
+   attach('Shoulder'+side,'Body',s*.184*width,.913,0)
+   const elbow=[s*.255,.721,0],wrist=[s*.275,.535,.06]
+   egg(coat,s*.184,.913,0,.086,.087,.086)
+   rod(coat,[s*.184,.913,0],elbow,.086,.07);egg(coat,...elbow,.07,.07,.07)
+   attach('Elbow'+side,'Shoulder'+side,s*.255*width,.721,0)
+   rod(coat,elbow,wrist,.07,.059)
+   egg(formal?white:navy,...wrist,.061,.035,.061)
+   if(role===7||role===8)egg(gold,s*.269,.603,.039,.067,.023,.068)
+   const u=wrist[0],y=.469
+   egg(skin,u,y,.06,.054,.071,.046)
+   egg(skin,u-s*.041,y+.005,.09,.024,.043,.023,0,0,-s*.41)
+   for(let j=-1;j<=2;j++)egg(skin,u+(j-.5)*.023,y-.045+Math.abs(j-.5)*.009,.063,.015,.049,.023,0,0,(j-.5)*.09)
+  }
+  attach('Head','Body',0,1.115,0)
+  // Face
+  egg(skin,0,H,0,.283,.275,.256,0,0,0,hd?48:24)
+  egg(hair,0,H+.058,-.062,.296,.251,.246,0,0,0,hd?40:20)
+  for(const s of sides){
+   egg(skin,s*.277,H-.026,0,.049,.068,.045)
+   egg(pink,s*.294,H-.026,.035,.021,.036,.011)
+   egg(hair,s*.25,H+.084,.076,.04,.123,.079,0,0,s*.18)
+   attach(s<0?'EyeR':'EyeL','Head',s*.105*headSize,headY-.021*headSize,.238*headSize)
+   egg('fff8e9',s*.105,H-.021,.236,.045,.058,.021,0,s*.4)
+   egg('593729',s*.104,H-.021,.247,.038,.052,.022,0,s*.4)
+   egg(eye,s*.102,H-.014,.255,.032,.043,.02,0,s*.4)
+   egg('ffffff',s*.102-.011,H+.003,.275,.011,.012,.006)
+   egg('fff6d6',s*.102+.012,H-.034,.273,.005,.005,.004)
+   joint='Head'
+   egg(pink,s*.158,H-.077,.201,.042,.018,.008,0,s*.61)
+   curve(hair,.009,[s*.069,H+.058,.243],[s*.103,H+.072,.232],[s*.14,H+.06,.215])
+   if(glasses){
+    ring(navy,s*.105,H-.023,.266,.078,.008)
+    rod(navy,[s*.18,H-.018,.266],[s*.274,H+.008,0],.007)
+   }
+   if(!cap&&(a%3===1||role===0)){
+    egg(hair,s*.252,H+.143,-.127,.114,.119,.115)
+    egg(accent,s*.246,H+.139,-.04,.078,.047,.052)
+    star(s*.264,H+.151,.025,.039)
+   }
+  }
+  if(!cap&&[1,5,9].includes(role)){
+   egg(hair,0,H-.033,-.175,.282,.286,.132)
+   for(const s of sides)egg(hair,s*.245,H-.078,-.08,.06,.16,.095,0,0,s*.08)
+   if(role!==1){
+    egg(accent,0,H+.053,-.275,.09,.086,.08)
+    egg(hair,0,H-.084,-.33,.112,.19,.094,-.26)
+   }
+  }
+  if(senior)for(const s of sides)curve('ba8068',.003,[s*.17,H-.05,.198],[s*.189,H-.058,.18],[s*.194,H-.063,.172])
+  if(glasses)rod(navy,[-.028,H-.011,.266],[.028,H-.011,.266],.007)
+  egg(skin,0,H-.06,.252,.024,.018,.017)
+  if(!kid&&!(a%2))curve('873e41',.007,[-.048,H-.106,.235],[0,H-.125,.231],[.048,H-.106,.235])
+  if(kid||a%2){
+   egg('833940',0,H-.118,.232,.043,.027,.009,.4)
+   egg('f28b8c',0,H-.131,.228,.028,.012,.009,.4)
+  }
+  for(let j=-2;j<=2;j++){
+   const tilt=(role%3-1)*.6
+   egg(hair,j*.085,H+.195+.018*Math.sin(j+a+role),.168-.016*j*j,.082,.103,.069,0,0,tilt-j*.13)
+   if(hd&&!cap)egg(senior?'e4e1d9':'835b45',j*.085,H+.215+.018*Math.sin(j+a+role),.234-.016*j*j,.012,.021,.004,0,0,tilt-j*.13)
+  }
+  if(cap){
+   egg(role===6?white:accent,0,H+.216,0,.322,.16,.301)
+   egg(role===6?white:accent,0,H+.17,.069,.346,.026,.34)
+   if(role===6)for(let j=-1;j<=1;j++)egg(white,j*.14,H+.349,0,.16,.133,.21)
+   else {
+    ring(navy,0,H+.192,0,.305,.018,Math.PI/2)
+    egg(navy,0,H+.255,.299,.055,.057,.014)
+    star(0,H+.255,.317,.038)
+    for(const s of [-1,0,1])egg(accent,s*.079,H+.325,0,.026,.06,.181)
+   }
+  }
+ }else if(k<10){
   const floors=f||[5,3,4,4,12,3,6,2,9,7][k]+a
   const bays=[9,7,7,11,5,7,9,5,7,7][k]+2*Math.floor(b/2)
   const W=bays*3.45,D=10+a*.36+k*.28,H=3.4*floors,Z=D/2
@@ -542,15 +712,23 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    }
   }
  }
- for(const [c,{p,q,i}] of bins){
+ for(const [key,{p,q,i}] of bins){
+  const [c,part]=key.split(':')
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
   g.setAttribute('normal',new T.Float32BufferAttribute(q,3))
-  g.setIndex(i);g.scale(...scale)
+  g.setIndex(i)
+  if(part){
+   const {width,H,headSize,lift}=root.userData.figure
+   if(/^(Head|Eye)/.test(part))g.translate(0,-H,0).scale(headSize,headSize,headSize).translate(0,H+lift,0)
+   else g.scale(width,1,1)
+  }
+  g.scale(...scale)
   const window=['39677d','49798e','82b7c9','183f68'].includes(c)
   const m=new T.MeshStandardMaterial({color:'#'+c,side:T.DoubleSide,metalness:window?.48:c==='36434e'?.65:.025,roughness:window?.115:c===eye?.14:.79})
   if(c==='ffdf9e')m.emissive.setHex(0x563914)
   const mesh=new T.Mesh(g,m)
+  if(part)mesh.userData.joint=part
   mesh.name=m.name='#'+c
   root.add(mesh)
  }
