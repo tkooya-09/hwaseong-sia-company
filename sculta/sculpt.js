@@ -43,7 +43,199 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  }
  const dark='211d20',milk='fff4dc',eye='101215',pink='e59285'
  let scale=[1,1,1]
- if(k>=330&&k<335){
+ if(k>=335&&k<385){
+  const id=k-335,{cos,sin,PI,pow}=Math,tau=PI*2
+  const leaf='39844a',lime='8cb943',stem='62923b',wood='724928',ivory='f6ebcb'
+  scale=[.115,.115,.115]
+  const ring=(a,r,y)=>[r*cos(a),y,r*sin(a)]
+  // A curved blade with a raised midrib, tapered outline and rippled margin.
+  function blade(c,o,a,len,rise,w,bow=.18,ripple=0){
+   const pts=[],idx=[],mid=[],N=hd?14:8
+   for(let i=0;i<=N;i++){
+    const t=i/N,u=sin(t*PI),r=len*t,y=rise*t+bow*u
+    const width=w*pow(Math.max(0,u),.71)*(1+ripple*sin(27*t))
+    const x=o[0]+r*cos(a),z=o[2]+r*sin(a)
+    mid.push([x,o[1]+y+.025*w*u,z])
+    for(let j=-1;j<=1;j++)pts.push(x-j*width*sin(a),o[1]+y-j*j*width*.25,z+j*width*cos(a))
+    if(i)for(let j=0;j<2;j++){const p=(i-1)*3+j;idx.push(p,p+1,p+3,p+3,p+1,p+4)}
+   }
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals()
+   add(c,g)
+   if(hd&&w>.18)curve('b3cf65',.016,...mid.filter((_,i)=>i%2===0))
+  }
+  function crown(y,count,r,h,w,x=0,z=0){
+   for(let j=0;j<count;j++)blade([leaf,lime,stem][j%3],[x,y,z],j*2.4+.6,r*(.7+.4*rand()),h*(.55+rand()*.65),w,.16)
+  }
+  // Sculpt longitudinal lobes, taper, stalk cavity and shoulder.
+  function fruit(c,x,y,z,w,h,taper=0,lobes=0,dip=.12,depth=w){
+   const g=new T.SphereGeometry(1,hd?48:24,hd?32:16),p=g.attributes.position
+   for(let i=0;i<p.count;i++){
+    const a=p.getX(i),b=p.getY(i),d=p.getZ(i)
+    const r=(1+taper*b)*(1+(lobes?.075*cos(lobes*Math.atan2(d,a)):0))
+    p.setXYZ(i,w*a*r,h*(b-dip*pow(Math.max(0,b),16)+dip*.45*pow(Math.max(0,-b),14)),depth*d*r)
+   }
+   g.computeVertexNormals();add(c,g,x,y,z)
+  }
+  if(id<6){
+   const grain=['dfaa39','dca644','d59339','cf9653','a34825','e0ae34'][id]
+   for(let j=0;j<7;j++){
+    const a=j*2.4,x=.52*cos(a),z=.48*sin(a),h=2.55+rand()*1.17
+    rod(stem,[x*.4,0,z*.4],[x,h,z],.034,.021)
+    for(let i=0;i<3;i++)blade(i===0?leaf:lime,[x*.7,h*(.18+i*.21),z*.7],a+i*2.1,1.18,.56,.084,.48)
+    const droop=id===0||id===3,steps=id===4?10:14
+    let prev=[x,h,z]
+    for(let i=0;i<steps;i++){
+     const t=(i+1)/steps,r=droop?t*1.16:.29*t
+     const X=x+r*cos(a),Z=z+r*sin(a),Y=h+(droop?1.29*t-1.64*t*t:t*1.23)
+     rod('b29936',prev,[X,Y,Z],.02);prev=[X,Y,Z]
+     const count=id>=4?6:id===1?3:2
+     for(let b=0;b<count;b++){
+      const ang=i*2.4+b*tau/count,spread=(id>=4?.16:.07)*(1-.41*t)
+      const u=X+spread*cos(ang),v=Z+spread*sin(ang)
+      const T=droop?Y-.13-rand()*(id===3?.41:.17):Y
+      if(droop)rod('bb9d39',[X,Y,Z],[u,T,v],.011)
+      egg((i+b)%5?grain:'f6cc6e',u,T,v,.059,id>=4?.072:.121,.056,0,ang,.32,7)
+      if(id===1||id===2)rod('eec471',[u,T,v],[u+.14*cos(ang),T+(id===1?.63:.24),v+.14*sin(ang)],.011,.002)
+     }
+    }
+   }
+  }else if(id===6){
+   egg('e9a132',0,0,0,.52,1.48,.52)
+   for(let i=0;i<15;i++)for(let j=0;j<13;j++){
+    const a=j*tau/13,y=(i-7)*.173,r=.52*Math.sqrt(1-(y/1.55)**2)
+    egg(rand()>.44?'ffcc35':'f5b420',...ring(a,r,y),.132,.108,.128,0,0,0,8)
+   }
+   crown(-1.35,6,1.13,1.57,.43)
+   for(let j=0;j<9;j++)curve('dfab47',.013,[0,1.32,0],[.23*rand(),1.77,.13],[.45*rand(),1.74,rand()*.22])
+  }else if(id<=9){
+   const peanut=id===9
+   for(let j=-1;j<=1;j++){
+    const x=.61*j,y=-.22*j*j
+    if(peanut){
+     fruit('c48847',x,y+.26,0,.31,.47,.1,7,0);fruit('dcaa6a',x,y-.32,0,.32,.49,-.1,7,0)
+    }else{
+     const count=id===7?3:6
+     egg(id===7?'729e38':'46932e',x+.08,y,-.083,.246,1.16,.18)
+     if(id===7)for(let b=-1;b<=1;b++)egg('8cb744',x+.085,y+.72*b,.02,.27,.426,.238)
+     for(let i=0;i<count;i++)egg(id===7?'8eb53a':'7fc83d',x+.18*sin(i*PI/count),y+.86-i*1.76/(count-1),0,.224,.23,.217)
+     curve('458630',.12,[x,1.2+y,-.1],[x+.18,y,-.1],[x-.06,y-1.16,-.1])
+    }
+    rod(stem,[x,y+(peanut?.66:1.04),0],[0,1.49,0],.045)
+   }
+   crown(1.48,4,.93,.27,.34)
+  }else if(id===10||id===16){
+   const grape=id===10
+   for(let i=0;i<(grape?6:3);i++){
+    const m=grape?Math.max(1,8-i):6-i
+    for(let j=0;j<m;j++){
+     const a=j*tau/m+i*2.4
+     const [x,y,z]=ring(a,.092*(m-1),.82-.409*i)
+     egg((grape?['612f89','492567','824793']:['374f8d','556ea1','304074'])[j%3],x,y,z,.283,.305,.283)
+     if(!grape)egg('243454',x*1.48,y+.09,z*1.48,.086,.074,.086)
+    }
+   }
+   rod(wood,[0,.51,0],[.13,1.53,0],.057)
+   crown(1.44,4,1.19,.11,.45)
+   curve(stem,.024,[.13,1.46,0],[.48,1.72,0],[.69,1.58,0],[.53,1.47,0],[.49,1.57,0])
+  }else if(id===18){
+   for(const s of sides){
+    fruit('af1840',s*.61,0,0,.6,.57,.13,0,.22)
+    curve(stem,.038,[s*.61,.43,0],[s*.34,1.28,0],[0,1.85,0])
+   }
+   crown(1.84,2,1,.18,.38)
+  }else if(id<30){
+   const [c,w,h,taper,lobes,dip]={
+    11:['d42d30',1,.96,.16,5,.27],12:['d9aa52',1,.93,-.06,0,.22],
+    13:['fa926b',.94,.93,-.1,2,.16],14:['ee741f',1,.76,.12,4,.14],
+    15:['e43136',.75,1,.44,0,.08],17:['ff971f',1,.84,0,10,.12],
+    19:['80345d',.77,.87,0,2,.13],20:['217545',1.18,1.29,0,0,.02],
+    21:['9fbc68',1,1.04,0,0,.04],22:['fac71c',.77,1.14,0,9,.08],
+    23:['ed7821',1.15,.82,0,10,.22],24:['357638',.29,1.51,0,6,.01],
+    25:['8cb345',.51,1.34,-.13,8,.04],26:['512668',.59,1.2,-.27,0,.04],
+    27:['e03e2d',1,.86,.05,6,.13],28:['d72720',.245,1.34,.64,0,0],29:['edaa1c',.72,.89,.13,4,.2]
+   }[id]
+   fruit(c,0,0,0,w,h,taper,lobes,dip)
+   if(id===15||id===12||id===24||id===17)for(let j=0;j<115;j++){
+    const a=j*2.4,b=j/65-.87,r=w*Math.sqrt(1-b*b)*(1+taper*b)
+    egg(id===15?'ffd06d':id===12?'f2d88f':id===24?'86ae49':'ed8112',...ring(a,r,b*h),id===15?.029:.016,id===15?.047:.019,id===15?.029:.016,0,0,0,6)
+   }
+   if([20,21,22].includes(id)){
+    const count=id===22?9:id===21?18:12
+    for(let j=0;j<count;j++){
+     const a=tau*(j+(id===22?.5:0))/count
+     curve(id===20?'74a745':ivory,id===20?.057:id===21?.012:.033,...Array.from({length:19},(_,i)=>{
+      const t=.19+i*.154
+      return ring(a+(id===20?.029*sin(i*2):0),w*(id===22?.93:1)*sin(t),h*cos(t))
+     }))
+    }
+    if(id===21)for(let j=-5;j<=5;j++)add(ivory,new T.TorusGeometry(w*Math.sqrt(1-(j/6)**2),.011,5,48),0,j*h/6,0,PI/2)
+   }
+   if(id===29)for(let i=0;i<4;i++)egg(c,...ring(i*PI/2,.38,0),.41,.84,.41)
+   const tip=h*(1-dip)
+   rod(id<14||id===19?wood:stem,[0,tip-.04,0],[.12,h+.27,0],id===23?.15:.065,.047)
+   if([14,15,17,26,27,28,29].includes(id))crown(h*.96,6,w*.88,-.31,w*.18)
+   else if(id<20)blade(leaf,[.08,h+.19,0],.1,.89,.12,.29,.21)
+  }else if(id<=39){
+   if(id===30||id===31||id===34||id===35){
+    const h=[1.44,1.26,0,0,.84,.87][id-30],w=id===30?.42:id===31?.61:.79
+    fruit(['ef731d','f5f2de','','','9e2551','dc9b46'][id-30],0,0,0,w,h,id===30?.75:id===35?-.19:.29,id===35?12:0,.035)
+    for(let i=-2;i<=2;i++)rod('d4b87d',[0,-h+.07,0],[i*.073,-h-.17-rand()*.29,.1*rand()],.019,.002)
+    crown(h*.91,9,id===35?.38:.94,id===35?.51:1.29,id===30?.11:.27)
+   }else if(id===36){
+    for(let j=0;j<9;j++)fruit(j%2?ivory:'f0ddc6',...ring(j*tau/9,.45,0),.31,.65,-.4,0,0)
+    rod(ivory,[0,.15,0],[0,1.25,0],.38,.093)
+   }else if(id===37){
+    for(let i=-1;i<=1;i++){
+     rod(ivory,[i*.23,-1.78,0],[i*.26,-.26,0],.129,.109)
+     for(let j=-1;j<=1;j++)rod(j?leaf:stem,[i*.26,-.32,0],[i*.59+j*.21,1.54+rand()*.63,j*.26],.084,.027)
+    }
+   }else if(id===39){
+    for(const s of sides){
+     add('cba575',new T.CylinderGeometry(.6,.6,1.34,32),s*.72,0,0,PI/2)
+     egg(ivory,s*.72,0,.672,.6,.6,.018)
+     for(let j=0;j<8;j++)egg('927153',s*.72+.38*cos(j*PI/4),.38*sin(j*PI/4),.69,.093,.093,.012)
+    }
+   }else{
+    for(let i=-1;i<=1;i++){
+     const x=i*.78,y=i===0?.43:-.37
+     egg(id===32?'a94b57':id===33?'c99859':'c09257',x,y,0,.55,id===32?1.02:.68,.55,.2,0,i*.55)
+     if(id===38)for(let j=0;j<2+i;j++)egg('e1b477',x+.31*j,y+.38*j,.2*j,.34,.39,.34)
+     else for(let j=0;j<8;j++)egg('88552d',x+.35*cos(j*2.4),y+.34*sin(j*2.4),.42,.04,.025,.027)
+    }
+   }
+  }else if(id===45||id===46){
+   rod('93b955',[0,-1,0],[0,.27,0],.22,.31)
+   crown(-.81,7,1.02,.85,.31)
+   for(let i=0;i<23;i++){
+    const r=.81*Math.sqrt(i/23),[x,y,z]=ring(i*2.4,r,.81-.62*r)
+    rod('7fa141',[0,-.37,0],[x,y,z],.11)
+    egg(id===45?'287143':ivory,x,y,z,.34,.33,.34)
+    for(let j=0;j<15;j++)egg(id===45?j%2?'387937':'528d38':'fff6dc',x+.24*cos(j*2.4),y+rand()*.23,z+.24*sin(j*2.4),.104,.133,.104,0,0,0,7)
+   }
+  }else if(id===47||id===48||id===49){
+   for(let j=0;j<13;j++){
+    const [x,,z]=ring(2.4*j,.44*Math.sqrt(j/13),0),h=1.19+rand()*.55
+    if(id===48)blade(j%2?leaf:lime,[x,-1.57,z],j*2.4,.86,3.2,.09)
+    else{
+     rod(id===49?'a2c75c':'87aa41',[x,-1.47,z],[x*1.61,h,z*1.61],.12,.085)
+     if(id===49)crown(h,4,.42,.36,.17,x*1.61,z*1.61)
+     else for(let i=0;i<8;i++)egg('567b39',x*1.61+.06*cos(i*2.4),h+i*.046,z*1.61+.06*sin(i*2.4),.082,.14,.071,0,0,0,8)
+    }
+   }
+  }else{
+   const head=id<=42
+   if(head)egg(id===40?'d5dc81':id===41?'98be64':'aacc51',0,.68,0,.71,id===40?1.29:.85,.71)
+   for(let j=0;j<(head?24:12);j++){
+    const a=j*2.4,r=.29+(j%6)*.091,h=id===40?2.58:id===41?1.24:id===42?1.21:1.64
+    const base=ring(a,r*.44,-.54)
+    const origin=ring(a,r,head?.08:.49)
+    rod(id===40?ivory:'97bb55',base,origin,head?.113:.043,.056)
+    blade((id===44?['225537','397143','2a633c']:id===43?['176c43','39834d','448b59']:['659739','83ad42','acd45e'])[j%3],origin,a,id===41?.75:head?.42:r*1.42,h*(.56+rand()*.39),id===44?.48:.39,.23,id===42?.32:id===44?.11:.052)
+   }
+  }
+ }else if(k>=330&&k<335){
+
   const {sin,cos,PI,abs}=Math,variant=(n-1)%5
   const rockColors=['6e7980 959d9f 4f5963','958173 b9a593 73655e','505566 797f91 373f4c','b37d5a dba67e 885543','828477 a6ac9b 585f57'][variant].split(' ')
   const blue=['167fa3','0b8893','287aa4','278f89','166c93'][n%5],foam='e0ffff',aqua='59c9cb'
