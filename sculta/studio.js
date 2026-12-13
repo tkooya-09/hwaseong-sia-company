@@ -2,7 +2,7 @@ import {finishModel,renderCPU} from './depth.js?v=relief1'
 const studioModel=opt=>finishModel(vehicle(opt.k)?buildCar(opt):sculpt(opt),opt)
 import {sculpted,sculpt,catalog,limit,buildCar,vehicle,roadCar,glb,stl,textured,types,paints,read,design} from './live.js'
 import {current} from './revision.js'
-import {browser,recipe} from './browse.js?v=industry10'
+import {browser,recipe} from './browse.js?v=homes102'
 import {init} from './engine.js'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
@@ -174,12 +174,39 @@ for(const [el,labels] of [[layout,'단일동 사무동연결 후면별동 전면
 industry.onchange=()=>select(active.n,Number(industry.value))
 dBtns.forEach((b,i)=>b.onclick=()=>select(1+i*250+(active.n-1)%250))
 function plantView(k,n){
- plantPanel.hidden=k<408
+ plantPanel.hidden=k<408||k>=428
  if(plantPanel.hidden)return
  const offset=(n-1)%250
  dBtns.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(n>250))))
  industry.value=k;layout.value=offset%10;roof.value=Math.floor(offset/10)%5;grade.value=Math.floor(offset/50)
  plantPanel.querySelector('small').textContent=(n>250?'효행구':'만세구')+'형 · '+((k-408)*250+offset+1).toLocaleString('ko')+' / 5,000 · 지역별 설계안'
+}
+const homesPanel=document.createElement('div')
+homesPanel.id='homes'
+homesPanel.hidden=true
+$('browse-info').after(homesPanel)
+homesPanel.innerHTML='<div><button>만세구형</button><button>효행구형</button></div><div><select aria-label="주택과 시설 유형"></select><select aria-label="건물 배치"></select></div><div><select aria-label="외관 구성"></select><select aria-label="건물 규모"></select></div><small></small>'
+const homeButtons=homesPanel.querySelectorAll('button')
+const [house,scheme,facade,area]=homesPanel.querySelectorAll('select')
+for(let j=428;j<452;j++)house.add(new Option(types[j],j))
+for(const [el,labels] of [[scheme,'독립동 짧은날개 ㄱ자형 앞마당 후퇴형 연결동 측면확장 긴날개 분리형 상층테라스'],[facade,'외관Ⅰ 외관Ⅱ 외관Ⅲ 외관Ⅳ 외관Ⅴ'],[area,'규모Ⅰ 규모Ⅱ 규모Ⅲ 규모Ⅳ 규모Ⅴ']]){
+ labels.split(' ').forEach((s,i)=>el.add(new Option(s,i)))
+ el.onchange=()=>select((active.n>250?251:1)+Number(scheme.value)+Number(facade.value)*10+Number(area.value)*50)
+}
+const halfCount=k=>k>=448?25:250
+house.onchange=()=>{
+ const k=Number(house.value),size=halfCount(k),prev=halfCount(active.k)
+ select(1+(active.n>prev?size:0)+(active.n-1)%size,k)
+}
+homeButtons.forEach((b,i)=>b.onclick=()=>{const m=halfCount(active.k);select(1+i*m+(active.n-1)%m)})
+function homesView(k,n){
+ homesPanel.hidden=k<428
+ if(k<428)return
+ const count=halfCount(k),i=(n-1)%count,site=k>=448
+ homeButtons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===Number(n>count))))
+ house.value=k;scheme.value=i%10;facade.value=Math.floor(i/10)%5;area.value=Math.floor(i/50)
+ scheme.hidden=facade.parentElement.hidden=site
+ homesPanel.querySelector('small').textContent=(n>count?'효행구':'만세구')+'형 · '+((k-(site?448:428))*count+i+1).toLocaleString('ko')+' / '+(site?'100':'5,000')+' · 지역별 설계안'
 }
 function select(n,k=active?.k??20){q.value=k===4&&active?.k===4?recipe({...active,n}):types[k]+' '+n+'번';make()}
 $('variant').onchange=e=>active?.k>=335&&active.k<385?select(1,+e.target.value):select(+e.target.value)
@@ -200,7 +227,7 @@ for(const color of ['빨강','주황','노랑','초록','파랑','흰색','회�
  el.onclick=()=>{q.value=color+' '+types[active.k]+' '+active.n+'번';make()}
  $('colors').append(el)
 }
-const examples=['만세구 금속가공공장 51번','효행구 물류창고 311번','만세구 카페 113번','효행구 약국 203번','논 3번','송산포도밭 3번','제부도매바위 2번','비봉습지공원 3번','벼','보리','포도','사과','배','하천 4번','폭포 8번','바위섬 17번','편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
+const examples=['만세구 단독주택 51번','효행구 빌라 331번','비닐하우스 17번','공사장 39번','만세구 금속가공공장 51번','효행구 물류창고 311번','만세구 카페 113번','효행구 약국 203번','논 3번','송산포도밭 3번','제부도매바위 2번','비봉습지공원 3번','벼','보리','포도','사과','배','하천 4번','폭포 8번','바위섬 17번','편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
 let ex=0
 $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();make()}
@@ -218,6 +245,7 @@ function display(obj,opt,bytes,code,s){
  apartmentPanel(opt)
  shopView(k,n)
  plantView(k,n)
+ homesView(k,n)
  const car=vehicle(k)
  $('haul').hidden=!car||roadCar(k)
  $('drive').textContent=roadCar(k)?'시아 드라이브에서 운전하기':'시아 드라이브에 배치하기'
