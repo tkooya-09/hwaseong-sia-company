@@ -43,7 +43,187 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  }
  const dark='211d20',milk='fff4dc',eye='101215',pink='e59285'
  let scale=[1,1,1]
- if(k>=385&&k<408){
+ if(k>=408&&k<428){
+  const kind=k-408,warehouse=kind>=10,trade=kind%10,district=n>250?1:0,t=(n-1)%250
+  const plan=t%10,roof=Math.floor(t/10)%5,grade=Math.floor(t/50)
+  const {PI,sin,cos,min,max,hypot}=Math
+  const metal='334450',steel='8e9fa7',white='eef0e6',glass='39677d',yellow='f4ae17',light='ffdf9e'
+  const tint=paint||['286788','176f77','b7643c','495c78','bf862a','358370','545989','a14b41','407697','596868'][trade]
+  const skin=['c2cdd1','d0d4d0','d7d4cd','93a3ab','d6d9d8'][(grade+trade)%5]
+  const form=new T.BoxGeometry(),p=form.attributes.position.array,q=form.attributes.normal.array
+  function B(c,x,y,z,w,h,d,turn=0,tilt=0){
+   let group=bins.get(c)
+   if(!group)bins.set(c,group={p:[],q:[],i:[]})
+   const base=group.p.length/3,cs=cos(turn),sn=sin(turn),ct=cos(tilt),st=sin(tilt)
+   for(let i=0;i<p.length;i+=3){
+    const a=p[i]*w,b=p[i+1]*h,u=p[i+2]*d,r=a*ct-b*st
+    group.p.push(x+r*cs+u*sn,y+b*ct+a*st,z+u*cs-r*sn)
+    const m=q[i]*ct-q[i+1]*st
+    group.q.push(m*cs+q[i+2]*sn,q[i+1]*ct+q[i]*st,q[i+2]*cs-m*sn)
+   }
+   for(const i of form.index.array)group.i.push(base+i)
+  }
+  const W=(warehouse?31:23)+trade*1.37+grade*2.45+district*1.8
+  const D=(district?19:25)+grade*2.13+trade*.72+plan*.41
+  const H=(warehouse?9.5:7.1)+grade*1.13+roof*.39+trade*.086
+  const F=D/2,office=(district?3:2)+grade%2
+  const extra=[0,.42,.5,.33,.56,.45,.32,.6,.39,.52][plan]*W
+  const cx=-extra/2,L=cx-W/2,R=cx+W/2
+  const siteW=W+extra+6,yard=warehouse?19:14,front=F+yard
+  const flat=plan===0?1:plan===6?3:2
+  const dock=warehouse?1.13:.14
+  B('6a7174',0,-.22,yard/2,siteW,.42,D+yard+5)
+  B('bec0b8',0,.018,front+.45,siteW,.084,1.14)
+  B('4f5a60',0,.016,front+1.83,siteW,.06,1.34)
+  for(let j=0;j<siteW/3-1;j++)B(white,1.7-siteW/2+j*3,.056,front+1.85,1.61,.018,.085)
+  function pane(x,y,z,w,h,side=0){
+   const frame=(c,dx,dy,dz,a,b,d)=>B(c,x+(side?side*dz:dx),y+dy,z+(side?-side*dx:dz),a,b,d,side*PI/2)
+   frame(metal,0,0,.054,w,h,.12)
+   frame(glass,0,0,.126,w-.17,h-.17,.04)
+   frame('80adbc',0,h*.28,.155,w-.19,h*.19,.023)
+   frame(steel,0,0,.179,.065,h,.06)
+   if(hd)frame(white,0,-h/2,.17,w+.1,.08,.33)
+  }
+  function hall(x,z,w,d,h,count,main){
+   const f=z+d/2,r=x+w/2,l=x-w/2
+   B(skin,x,h/2,z,w,h,d)
+   B('8b9190',x,dock/2,z,w+.21,dock,d+.26)
+   B(tint,x,h-.72,z,w+.23,.89,d+.25)
+   B(metal,x,h-.12,z,w+.44,.28,d+.46)
+   const bays=max(2,Math.floor(w/5.6))
+   for(const s of sides){
+    for(let j=0;j<=Math.floor(d/1.28);j++)B('8b9ba2',x+s*(w/2+.017),h*.46,z-d/2+j*1.28,.058,h*.91,.048)
+    for(let j=0;j<Math.floor(d/4);j++){
+     const Z=z-d/2+2+j*4
+     pane(x+s*w/2,h-2.31,Z,3.48,1.24,s)
+     if(!warehouse&&h>8)pane(x+s*w/2,2.53,Z,3.33,1.55,s)
+    }
+    for(let j=0;j<=bays;j++){
+     const X=l+w*j/bays
+     B(steel,X,h*.47,z+s*(d/2+.133),.126,h*.95,.235)
+     if(j<bays&&s===1)pane(X+w/bays*.5,h-2.21,z+d/2,w/bays*.68,1.23)
+     if(j<bays&&s===-1)B(glass,X+w/bays*.5,h-2.21,z-d/2-.07,w/bays*.67,1.13,.15)
+    }
+    for(let j=0;j<3;j++){
+     const Z=z+(j-1)*d*.47
+     B(white,x+s*(w/2+.22),h*.5,Z,.18,h,.18)
+     B(metal,x+s*(w/2+.23),.67,Z,.24,1.34,.24)
+    }
+   }
+   if(hd)for(let j=1;j<h-1.2;j++)B('8396a1',x,j,f+.025,w,.034,.062)
+   const doors=main?min(bays,warehouse?3+(trade+grade)%5:1+(trade+grade)%3):1
+   const span=w/doors
+   for(let j=0;j<doors;j++){
+    const X=x+(j+.5)*span-w/2
+    const dw=min(span-.84,warehouse?3.53:4.74),dh=min(4.4,h-3.25-dock)
+    B(metal,X,dock+dh/2,f+.22,dw+.51,dh+.43,.49)
+    B('a5b0b5',X,dock+dh/2,f+.49,dw,dh,.094)
+    for(let u=1;u<14;u++)B('73858f',X,dock+dh*u/14,f+.55,dw,.045,.039)
+    B(tint,X,dock+dh+.29,f+.283,dw+.56,.39,.66)
+    if(warehouse){
+     B('515b61',X,.53,f+1.01,dw+.69,1.1,1.96)
+     B('8b9394',X,1.12,f+1.12,dw+.71,.13,2.22)
+     for(const s of sides)B(metal,X+s*(dw/2+.13),dock+dh*.5,f+.61,.32,dh,.63)
+    }
+    for(const s of sides){
+     const u=X+s*(dw/2+.27)
+     B(yellow,u,.61,f+2.48,.17,1.26,.17)
+     B(metal,u,.87,f+2.48,.18,.23,.18)
+     if(main)B('eae7d3',u,.013,f+6.94,.082,.022,8.64)
+    }
+    for(let u=-1;u<=1;u++)B('405963',X+u*dw*.263,dock+dh*.65,f+.578,dw*.213,.48,.04)
+    if(main&&hd){
+     B(light,X,dock+dh+.29,f+.632,1.04,.094,.07)
+     const bits=[63,6,91,79,102,109,125,7,127,111][j+1]
+     for(let b=0;b<7;b++)if(bits&(1<<b))B(white,X-.91+[0,.09,.09,0,-.09,-.09,0][b],dock+dh+.29+[.14,.07,-.07,-.14,-.07,.07,0][b],f+.628,b%3===0?.175:.026,b%3===0?.026:.133,.04)
+    }
+   }
+   if(warehouse||plan%2){
+    B(tint,x,h-2.98,f+1.97,w+.34,.22,4.27)
+    for(let j=0;j<=bays;j++)B(metal,l+j*w/bays,h-3.17,f+1.9,.11,.18,4.06)
+   }
+   const run=w/count
+   for(let j=0;j<count;j++){
+    const X=l+run*(j+.5),rise=roof===4?0:run*[.16,.08,.19,.12,0][roof]
+    if(roof===1||roof===4){
+     B('94a6af',X,h+.14,z,run,.21,d+.4)
+     for(let u=0;u<3;u++){
+      const Z=z+(u-1)*d*.29
+      if(roof===1)B('375c77',X,h+.36,Z,run*.77,.16,d*.22)
+      else{
+       B(steel,X,h+.59,Z,run*.49,.97,d*.12)
+       B('89c9d3',X,h+1.14,Z,run*.52,.15,d*.14)
+      }
+     }
+    }else{
+     P('peak',skin,X,h+rise/2,z,run,rise,d)
+     for(const s of sides){
+      const angle=-s*Math.atan2(rise,run/2)
+      B(roof===2?tint:'627988',X+s*run/4,h+rise/2+.09,z,hypot(run/2,rise)+.26,.2,d+.52,0,angle)
+      if(hd)for(let l=1;l<12;l++)B('a0b2bb',X+s*run/4,h+rise/2+.205,z-d/2+l*d/12,hypot(run/2,rise),.052,.093,0,angle)
+      if(roof===3)B('82b7c9',X+s*run/4,h+rise/2+.29,z,run*.17,.16,d*.8,0,angle)
+     }
+    }
+   }
+   if(main){
+    const w0=min(13,w*.45)
+    B('203b50',x,h-.71,f+.36,w0,1.58,.32)
+    lettering(industryBits[k-408],B,x,h-.71,f+.56,w0-.58,1.49,white)
+   }
+  }
+  hall(cx,0,W,D,H,flat,true)
+  if(plan){
+   const w=extra-.52,d=D*[1,.8,.63,.95,.92,.66,1,.87,.77,.96][plan]
+   const x=R+extra/2,z=(d-D)/2+(plan===3||plan===7?3:0)
+   if([1,3,5,8].includes(plan)){
+    const h=office*3.58,f=z+d/2
+    B('e2e2db',x,h/2,z,w,h,d)
+    for(let i=0;i<office;i++){
+     B(tint,x,3.58*i+3.44,z,w+.26,.27,d+.27)
+     const bays=max(2,Math.floor(w/2.77))
+     for(let u=0;u<bays;u++)pane(x-w/2+(u+.5)*w/bays,1.89+i*3.58,f,w/bays-.27,2.34)
+     for(let j=0;j<Math.floor(d/3);j++)pane(x+w/2,1.86+i*3.58,z-d/2+1.6+3*j,2.44,2.02,1)
+    }
+    B(metal,x,1.44,f+.36,2.47,2.89,.41)
+    for(const s of sides)B(glass,x+.53*s,1.41,f+.6,.97,2.68,.085)
+    B(tint,x,3.04,f+1,4.86,.19,2.24)
+    B('929fa6',x,h+.98,z-d*.21,w*.5,1.96,4.14)
+   }else hall(x,z,w,d,H*(plan===7?1.27:.82),plan===4?2:1,false)
+  }
+  if(warehouse&&[2,3,8].includes(trade)){
+   for(let j=0;j<4;j++){
+    const Z=-D*.34+j*D*.21
+    B(white,L-1.08,1.47,Z,1.97,2.93,3.65)
+    for(const s of sides){
+     add('536369',new T.CylinderGeometry(.74,.74,.12,16),L-2.09,1.71,Z+s*.86,0,0,PI/2)
+     for(let u=-3;u<=3;u++)B(steel,L-2.17,1.71+u*.16,Z+s*.86,.066,.045,1.33)
+    }
+   }
+  }
+  const X=L-1.27
+  if([0,2,6,8].includes(trade)&&!warehouse){
+   for(let j=0;j<3;j++){
+    const z=-D*.31+3.08*j
+    add('cdd6d7',new T.CylinderGeometry(1.07,1.07,H*.84,18),X,H*.42,z)
+    add(steel,new T.ConeGeometry(1.1,.84,18),X,H*.84+.42,z)
+    for(const l of [.12,.48,.81])add(tint,new T.CylinderGeometry(1.1,1.1,.18,18),X,H*l,z)
+   }
+  }
+  for(let j=0;j<(warehouse?4:2);j++){
+   const z=F+2.17+j*2.46
+   B('a7b5b8',X,.12,z,1.8,.24,1.86)
+   for(let u=0;u<=j%3;u++)B(j%2?'b6834f':'cb9a64',X,.78+1.14*u,z,1.67,1.1,1.73)
+   for(const s of sides)B('efdcac',X+s*.42,.81+.57*(j%3),z+.886,.087,1.11*(1+j%3),.037)
+  }
+  for(const s of sides){
+   const x=s*(siteW/2-.28)
+   for(let j=0;j<10;j++)B(steel,x,.92,-F-1+j*(D+yard)/9,.13,1.84,.13)
+   for(const h of [.37,1,1.7])B('8e9995',x,h,yard/2-1,.11,.083,D+yard)
+  }
+  for(let j=0;j<9;j++)B(white,R+extra-2.52,.017,front-2.84+j*.32,3.77,.027,.19)
+  form.dispose()
+ }else if(k>=385&&k<408){
+
   const id=k-388,{sin,cos,PI,abs,exp,max,min}=Math,v=n-1
   const sea=['277e9a','159caa','357fa8','537896','226f80'][v],ivory='fff1cc',wood='956044'
   const greens=['38794c','629949','94b84e','d48c36','316e5b']
@@ -1222,6 +1402,10 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    frame(shade%5===1?'547887':shade%7===2?'71909a':glass,0,0,.104,w-.16,h-.15,.04)
    frame(silver,0,h*.264,.14,w-.1,.061,.05)
    if(hd){
+    if(district&&y>4){
+     frame('aec6cb',0,-h*.294,.17,w-.16,.071,.07)
+     for(const s of sides)frame('b1bdbd',s*w*.24,-h*.38,.17,.052,h*.17,.072)
+    }
     frame('8eafb6',0,h*.355,.135,w-.17,h*.115,.017)
     if(w>1.9)frame(metal,0,0,.15,.061,h-.1,.068)
     frame(light,0,-h*.5,.115,w+.08,.081,.24)
@@ -1284,7 +1468,42 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    B(main?accent:metal,x,sy,f+.28,w-.11,1.12,.42)
    B(silver,x,sy+.607,f+.32,w+.15,.098,.68)
    if(main)sign(x,sy,f+.52,w*.83,1.06)
-   else for(let j=0;j<5;j++)B(wood,x+(j-2)*w*.17,sy,f+.51,w*.11,.43,.061)
+   else {
+    lettering(signs[(id+11)%100],B,x,sy,f+.53,w-.46,.91,'f8e7bb')
+    if(district&&!auto)B('90435c',x,2.92,f+.81,w-.07,.17,1.6)
+   }
+   if(hd&&main){
+    // Projecting illuminated trade sign on a bracket. Split the glyphs into a vertical stack.
+    const sx=l+.73,sz=f+1.78
+    for(const h of [sy+.26,sy+1.49])B(metal,sx,h,f+1,.1,.112,1.76)
+    B(metal,sx,sy+.84,sz,1.19,3.12,.35)
+    B(district?'253f50':accent,sx,sy+.84,sz+.196,1.08,3,.058)
+    lettering(signs[id],B,sx,sy+.84,sz+.244,.94,2.88,light,true)
+    // Canopy lamps, tiled entry threshold and shop-window transom decals.
+    for(let j=0;j<bays;j++){
+     const u=l+(j+.5)*span
+     B(metal,u,sy+.63,f+.77,.076,.068,.61)
+     if(!district&&j%2===0)egg('ffebae',u,sy+.71,f+1.02,.164,.164,.164,0,0,0,9)
+     else B(metal,u,sy+.58,f+1.05,.41,.135,.25)
+     B(amber,u,sy+.499,f+1.05,.34,.052,.19)
+     if(j!==door&&!auto){
+      B('9cc6d0',u,1.13,f+.204,span-.38,.12,.02)
+      if(j%2===0){
+       B('e8dfc9',u+.18,2.04,f+.223,.51,.82,.03)
+       B(accent,u+.18,2.26,f+.25,.43,.22,.025)
+       for(let b=0;b<3;b++)B(metal,u+.18,2.05-b*.09,f+.25,.36,.036,.019)
+      }
+     }
+    }
+    if(!district&&market){
+     const px=x+(style===0?1:-1)*w*.29
+     B(silver,px,1.08,f+1.76,.071,2.16,.071)
+     for(let j=0;j<8;j++){
+      const g=new T.ConeGeometry(1.26,.54,1,1,true,j*PI/4,PI/4)
+      add(j%2?'f8e5b3':id%2?'d74a37':'2d8962',g,px,2.27,f+1.76)
+     }
+    }
+   }
    if(dining||market||plan===6){
     const gap=w/(bays*3)
     for(let j=0;j<bays*3;j++){
@@ -1306,8 +1525,22 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
     if(plan===10&&level===count-1){A*=.69;Dp*=.77}
     if(plan===8&&level===1){A*=.64;X+=w*.18}
     const face=Z+Dp/2
-    B(style===2?brick:base,X,y+story/2,Z,A,story,Dp)
+    B(district&&level<=2?'465463':style===2?brick:base,X,y+story/2,Z,A,story,Dp)
     B(style===1?metal:light,X,y+.084,Z,A+.34,.17,Dp+.38)
+    if(hd){
+     const seam=district&&level<=2?'334250':'818687'
+     for(let u=0;u<4;u++)B(seam,X,y+.46+u*.78,face+.014,A,.031,.029)
+     for(let i=1;i<Math.floor(A/1.32);i++)B(seam,X-A/2+i*1.32,y+1.71,face+.012,.023,3.17,.035)
+     for(const s of sides){
+      for(let j=1;j<Math.floor(Dp/1.22);j++)B(seam,X+s*(A/2+.016),y+1.71,Z-Dp/2+j*1.22,.035,3.13,.026)
+      for(let j=0;j<3;j++)B(seam,X+s*(A/2+.011),y+.42+j*1.22,Z,.032,.029,Dp)
+     }
+     if(main&&level<=2&&style!==2&&plan!==7){
+      const idx=(id+level*17)%100
+      B(district?'444f57':level===1?'b33c29':'205576',X,y+.25,face+.257,A*.76,.82,.21)
+      lettering(signs[idx],B,X,y+.25,face+.39,A*.69,.77,light)
+     }
+    }
     const m=max(2,Math.round(A/(style===4?1.72:2.94))),a=A/m
     for(let b=0;b<m;b++){
      const u=X-A/2+a*(b+.5)
@@ -2856,6 +3089,25 @@ function streetFixture(i,{box:B,egg:E,rod:R,curve:C,add,hd}){
  }
 }
 // Packed 1-bit Korean shop signs, rasterized with Noto Sans CJK KR Bold.
+const industryBits=["AAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAHAAAAAAAAAAAHAB//AADgAAAHAB//AB//AAAHAB//AAHwAAAHAB//AB//AH/3AAADAAH4AD/nAAADAAADAH/3AAADAAe8AD/nAAADAAADAAcHAAADAD8fgADnAAAHAAAHAAcH4AAHADwHgADnAAHHAAHHAAeH4AAHAADgAAHHAAHHAAHHAA+HAH//wADgAAHH4AHBAAHBAB3HAH//wH//wAHH4AHAAAHAADz3AAAAAH//wAOHAH//wH//wHj3AAAAAAAAAAeHAH//wH//wHAnAB//AAAAAA8HAAAAAAAAACAHAB//AB//AB4HAAP4AAP4AAP4ABwDAB//AHwHAA/+AA/+AA/+ABwDAAADAHgHAB4PAB4PAA4PABwDAAADACAHABwDABwDABwDAB//AAADAAAHABwDABwDABwDAB//AAADAAAHAB4PAB4PAA4PAAAAAAADAAAHAA/+AA/+AA/+AAAAAAAAAAAHAAP4AAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAHAAAAAAAAAAAAAAAHAAAHAB//AAcHABwDAD//gB//AAAHAH/3AB//AAcHABwDAD//gB//AH/3AH/3ABwAAAcHAB//AAcMAAADAH/3AAcHABwAAH/3AB//AAcMAAADAAcHAAcHABwAAH/3ABwDAAcMAAAHAAcH4AcHAB//AAcHABwDAAcMAAHHAAeH4AcH4B//AAcHAB//AB//gAHHAA+HAAeH4ADgAAcHAB//AB//gAHBAB3HAA+HAADgAAcH4AAAAAAAAAHAADz3AA3HAH//wA+H4AAAAH//wH//wHj3AB3nAH//wA+HAH//wH//wH//wHAnADj3AAAAAB3HAH//wADgAAAAACAHAPh3AAP4AB3nAADgAADgAAP4AAP4AHA3AA/+AHj3AADgAB//AA/+AA/+ACAHAB4PAHB3AADgAB//AB4PAA4PAAAHABwHACAnAADgABwDABwDABwDAAAHABwHAAAHAADgABwDABwDABwDAAAHAB4PAAAHAADgAB//AB4PAA4PAAAHAA/+AAAHAADgAB//AA/+AA/+AAAAAAP4AAAHAAAAAAAAAAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAADgAAHAAAAAAAAAAAAAAAHAAADgAAHABwDAD//gB//AAAHAH/zgH/3ABwDAD//gB//AH/3AH/zgH/3AB//AAcMAAADAH/3AAcDgAcHAB//AAcMAAADAAcHAAcDgAcHABwDAAcMAAAHAAcH4AefgAcHABwDAAcMAAHHAAeH4AefgAcH4B//AB//gAHHAA+HAA/DgAeH4B//AB//gAHBAB3HAB3jgA+HAAAAAAAAAAHAADz3AHzzgA3HAAAAAH//wH//wHj3AHhzgB3nAH//wH//wH//wHAnACADgDj3AH//wADgAAAAACAHAAADgPh3AADgAADgAAP4AAP4AA4DgHA3AADgAB//AA/+AA/+AA4AACAHAADgAB//AB4PAA4PAA4AAAAHAADgABwDABwDABwDAA4AAAAHAADgABwDABwDABwDAA//wAAHAADgAB//AB4PAA4PAA//wAAHAADgAB//AA/+AA/+AAAAAAAAAAAAAAAAAAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAADgAADgAADgAABwAAAAAAHAAADgD/jgAADgAAdwB//AAAHAH/zgD/jgAADgAAdwB//AH/3AH/zgDhjgD/jgD+dwAADAH/3AAcDgDhjgD/jgD+dwAADAAcHAAcDgDhjgADjgAOdwAAHAAcH4AefgDhjgADjgAP9wAHHAAeH4A+fgD/jgADjgAP9wAHHAA+HAA/DgD/jgADDgAMdwAHBAB3HABzzgAADgAHDgAcdwAHAADz3AHjzgAAAAAHDgAcdwH//wHj3AHAzgA//gAODgA79wH//wHAnAAADgA//gAcDgB79wAAAACAHAAH8AAADgA8DgDwdwAP4AAP4AAf/AA//gD4DgHgdwA/+AA/+AA8HgA//gHgDgHAdwB4PAA4PAA4DgA4AADADgAAdwBwDABwDAA4DgA4AAAADgAAdwBwDABwDAA8HgA//gAADgAAdwB4PAA4PAAf/AA//gAADgAAdwA/+AA/+AAH8AAAAAAADgAABwAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAADgAAAAAAAAAAHAAcDgD//gB//AAAHAAcDgD//gB//AH/3AAcDgAcMAAADAH/3AAcDgAcMAAADAAcHAAeDgAcMAAAHAAcH4AeDgAcMAAHHAAeH4A/DgB//gAHHAA+HAB/jgB//gAHBAB3HADz7gAAAAAHAADz3AHhzgH//wH//wHj3ADAzgH//wH//wHAnAAADgADgAAAAACAHAAAAAADgAAP4AAP4AA//gB//AA/+AA/+AA//gB//AB4PAA4PAAADgBwDABwDABwDAAADgBwDABwDABwDAAADgB//AB4PAA4PAAADgB//AA/+AA/+AAADgAAAAAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAAHAAAZwAAAAAAHAAAAAAAHAAAZwB//AAAHAD//gH/3AH/ZwB//AH/3AD//gH/3AH/ZwAADAH/3AAcMAAcHAA4ZwAADAAcHAAcMAAcH4A4ZwAAHAAcH4AcMAAeH4A4ZwAHHAAeH4AcMAA+HAA4fwAHHAA+HAAcMAB3HAA8fwAHBAB3HAAcMADz3AA8ZwAHAADz3AD//gHj3AB+ZwH//wHj3AD//gHAnABuZwH//wHAnAADgACAHADn5wAAAACAHAADgAAP4APHZwAP4AAP4AADgAA/+AHBZwA/+AA/+AADgAA4PACAZwB4PAA4PAH//wBwDAAAZwBwDABwDAH//wBwDAAAZwBwDABwDAAAAAA4PAAAZwB4PAA4PAAAAAA/+AAABwA/+AA/+AAAAAAP4AAAAAAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAADgAAAAAAHAD//gAAHAADgAAADgB//AAAHAD//gD/nAADgAD/jgB//AH/3AAcMAD/nAADgAD/jgAADAH/3AAcMAADnAADwADgDgAADAAcHAAcMAADnAAHwADgDgAAHAAcH4B//gADnAAO4AD/jgAHHAAeH4B//gADnAAe8AD/jgAHHAA+HAAAAAD/n4B8fADgDgAHBAB3HAH//wD/n4H4PwDgbgAHAADz3AH//wDAHADgDgD/7gH//wHj3AAAAADAHACAAAD/7gH//wHAnAB//ADAHAAAAAAADgAAAACAHAB//ADB3AAAAAAAAAAP4AAP4AAADAD/3AAAAAA//gA/+AA/+AB//AD/nAH//wA//gB4PAA4PAB//AAAHAH//wAADgBwDABwDABwAAAAHAAAAAAADgBwDABwDABwAAAAHAAAAAAADgB4PAA4PAB//gAAHAAAAAAADgA/+AA/+AB//gAAHAAAAAAADgAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAHAAAAAAAAAAAHAAAHAB//AB//AAAHAAAHAB//AB//AH/3AD/nAAADAAADAH/3AD/nAAADAAADAAcHAADnAAADAAAHAAcH4ADnAAAHAAHHAAeH4AHHAAAHAAHHAA+HAAHH4AAHAAHBAB3HAAHH4H//wAHAADz3AAOHAH//wH//wHj3AAeHAADgAH//wHAnAA8HAADgAAAAACAHAB4HAADgAAP4AAP4AHwHAADgAA/+AA/+AHgHAADgAB4PAA4PACAHAADgABwDABwDAAAHAADgABwDABwDAAAHAADgAB4PAA4PAAAHAADgAA/+AA/+AAAHAAAAAAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAADgAABwAAAAAAHAAADgAAdwB//AAAHAB/DgA4dwB//AH/3AD/jgA4dwAADAH/3ADjjgA4dwAADAAcHAHBzgA4dwAAHAAcH4HBzgA8dwAHHAAeH4HBzgB8dwAHHAA+HAHBjgDvdwAHBAB3HAD3jgHnfwAHAADz3AB/DgHDfwH//wHj3AA+DgA4dwH//wHAnAAADgA4dwAAAACAHAAADgA4dwAP4AAP4AA4DgH/dwA/+AA/+AA4AAH/dwB4PAA4PAA4AAAAdwBwDABwDAA4AAAAdwBwDABwDAA//wAAdwB4PAA4PAA//wAAdwA/+AA/+AAAAAAABwAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAADgAAAAAAHAAAAAD/jgB//AAAHAD//gD/jgB//AH/3AD//gADjgAADAH/3AADgAD/jgAADAAcHAADgAD/jgAAHAAcH4AHwADgDgAHHAAeH4AH4ADgLgAHHAA+HAAO8AD/7gAHBAB3HAA8fAD/7gAHAADz3AD4PwAADgH//wHj3ADjjgA4DgH//wHAnAADgAA4DgAAAACAHAADgAA//gAP4AAP4AADgAA//gA/+AA/+AADgAA4DgB4PAA4PAH//wA4DgBwDABwDAH//wA//gBwDABwDAAAAAA//gB4PAA4PAAAAAAAAAA/+AA/+AAAAAAAAAAP4AAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAB//AB//AAcHAAAAAB//AB//AAcHAB//gBwHAAADAH/3AB//gBwHAAADAH/3AAADgB//AB//AAcHAAADgB//AB//AAcH4AADgAAAABwAAAeH4AADgAAAABwAAA/HAAADgH//wB//gB3nAAHDgH//wB//gHj3AAHDAADgAAAAAHA3AAHDAB//AAAAAAAHAAHHAB//AH//wAP4AAHHAAADAH//wA/+AAHAAB//AAcMAA4PAAHAAB//AAcMABwDAH//wBwAAAcMABwDAH//wBwAAAcMAA4PAAAAAB//gAcMAA/+AAAAAB//gAcMAAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAABgAABwAADgAADgAADgAAZgAAZwAADgAADgDgDgH+ZgHOZwD/jgD/jgDgDgH+ZgHOZwD/jgD/jgDg/gHAZgHOZwDgDgDjjgDg/gHAZgHOZwDgDgDjjgDgDgH+fgHOZwDgDgDjjgDgDgH+fgH+ZwDgDgDjjgDgzgHAZgH+fwD/fgDjjgD/zgHDZgHOfwD/fgDjjgD/zgH/ZgHOZwDgDgDjjgAADgH/ZgHOZwDgDgDjjgAAAAAAZgHOZwDgDgDjjgA//gAAAAHOZwDgDgDjjgA//gA//gH+ZwD/zgD/jgAADgA//gH+ZwD/zgD/jgA//gAABgAAZwAADgAADgA//gAABgAAZwAADgAADgA4AAAABgAAZwAADgAADgA//wAABgAAZwAADgAADgA//wAABgAABwAADgAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAADgAAAAAcAAAAAAAADgAP4AAcHAAAAAH/zgA/+AAcHAB//gH/zgB4PAH/3AB//gAcDgBwDgH/3AAADgAcDgBwDgAcHAAADgAcDgB4HAAcH4AADgAcfgA//AAeH4AADgAefgAf8AA/HAAADgA+DgADgAB3nAAHDgA/DgADgAHj3AAHDAB3DgH//wHA3AAHDADzjgH//wAAHAAHHAHh7gAAAAAP4AAHHAHAzgBwAAA/+AAHAACADgBwAAA4PAAHAAAADgBwAABwDAH//wAADgBwAABwDAH//wAADgB//AA4PAAAAAAADgB//AA/+AAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAABwAAAAHAAAAAAcAAAAAABwAAAAHAB//AAcHAAAAABwAAAcHAB//AAcHAB//gBwAAAcHABwHAH/3AB//gBwAAAcHABwHAH/3AAADgB//gAcHAB//AAcHAAADgB//gAcHAB//AAcH4AADgADgAA+H4AAAAAeH4AADgADgAA/H4AAAAA/HAAADgH//wB3nAH//wB3nAAHDgH//wHz3AH//wHj3AAHDAAAAAHh3AADgAHA3AAHDAAP4ACAHAB//AAAHAAHHAA/+AAAHAB//AAP4AAHHAB4PAAwHAAADAA/+AAHAABwHAAwAAB//AA4PAAHAABwHAAwAAB//ABwDAH//wB4PAAwAABwAABwDAH//wA/+AA//gBwAAA4PAAAAAAP4AA//gB//gA/+AAAAAAAAAAAAAB//gAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAABgAADgAP4AB//AAAdgAADgA/+AB//AA4dgD/jgB4PABwAAA4dgD/jgBwHAB//AA4dgDgDgBgDgB//AA59gDgDgBwDgBwAAA59gDgDgB4PABwAAA8dgDgDgA/+AB//gB8dgD/fgAf8AB//gDudgD/fgAAAAADgAHndgDgDgAAAAH//wHGdgDgDgH//wH//wCAdgDgDgH//wAAAAAAdgDgDgAcMAAP8AA4dgD/zgAcMAA//AA4BgD/zgAcMABwHAA4AAAADgAcMABwDAA4AAAADgAcMABwHAA//wAADgAcMAA//AA//wAADgAcMAAP8AAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAADAAAAAAcAAAAAAAcDAB//AAcHAAAAAAcDAB//AAcHAB//gH/zABwHAH/3AB//gH/zABwHAH/3AAADgAADAB//AAcHAAADgA+DAB//AAcH4AADgB/jAAAAAAeH4AADgDjjAAAAAA/HAAADgDhj4H//wB3nAAHDgDhj4H//wHj3AAHDAB/jAADgAHA3AAHDAA/DAB//AAAHAAHHAAcDAB//AAP4AAHHAAcLAAADAA/+AAHAAH/7AB//AA4PAAHAAH/7AB//ABwDAH//wAADABwAABwDAH//wAADABwAAA4PAAAAAAADAB//gA/+AAAAAAADAB//gAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAABwDAD//gAcHAAAAABwDAD//gAcHAB//gB//AAcMAH/3AB//gB//AAcMAH/3AAADgBwDAAcMAAcHAAADgBwDAAcMAAcH4AADgB//AB//gAeH4AADgB//AB//gA/HAAADgAAAAAAAAB3nAAHDgAAAAH//wHj3AAHDAH//wH//wHA3AAHDAH//wADgAAAHAAHHAADgAADgAAP4AAHHAADgAB//AA/+AAHAAADgAB//AA4PAAHAAADgABwDABwDAH//wADgABwDABwDAH//wADgAB//AA4PAAAAAADgAB//AA/+AAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAADgAAAAAAAAAABgAADgAP4AAAHAAADgB//AB//AAAdgAADgA/+AD/nAB/DgB//AB//AA4dgD/jgB4PAD/nAD/jgBwHAAADAA4dgD/jgBwDgADnADjjgBwHAAADAA4dgDgDgBwDgADnAHBzgB//AB//AA59gDgDgB4HAADnAHBzgB//AB//AA59gDgDgA//AADnAHBzgAAAABwAAA8dgDgDgAf8AD/n4HBjgAAAABwAAB8dgD/fgADgAD/n4D3jgH//wB//gDudgD/fgADgADAHAB/DgH//wB//gHndgDgDgH//wDAHAA+DgADgAAAAAHGdgDgDgH//wDAHAAADgB//AAAAACAdgDgDgAAAADB3AAADgB//AH//wAAdgDgDgBwAAD/3AA4DgAADAH//wA4dgD/zgBwAAD/nAA4AAB//AAcMAA4BgD/zgBwAAAAHAA4AAB//AAcMAA4AAAADgBwAAAAHAA4AABwAAAcMAA4AAAADgB//AAAHAA//wBwAAAcMAA//wAADgB//AAAHAA//wB//gAcMAA//wAADgAAAAAAHAAAAAB//gAcMAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAAAAAAAAAABgAADgAcDgD//gB//AB//AAAdgAADgAcDgD//gB//AB//AA4dgD/jgAcDgAcMABwHAAADAA4dgD/jgAcDgAcMABwHAAADAA4dgDgDgAeDgAcMAB//AB//AA59gDgDgAeDgAcMAB//AB//AA59gDgDgA/DgB//gAAAABwAAA8dgDgDgB/jgB//gAAAABwAAB8dgD/fgDz7gAAAAH//wB//gDudgD/fgHhzgH//wH//wB//gHndgDgDgDAzgH//wADgAAAAAHGdgDgDgAADgADgAB//AAAAACAdgDgDgAAAAADgAB//AH//wAAdgDgDgA//gB//AAADAH//wA4dgD/zgA//gB//AB//AAcMAA4BgD/zgAADgBwDAB//AAcMAA4AAAADgAADgBwDABwAAAcMAA4AAAADgAADgB//ABwAAAcMAA//wAADgAADgB//AB//gAcMAA//wAADgAADgAAAAB//gAcMAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAcHAAAAAAAAAAABgAADgBwHAAcHAB//AB//AAAdgAADgBwHAH/3AB//AB//AA4dgD/jgB//AH/3ABwHAAADAA4dgD/jgB//AAAHABwHAAADAA4dgDgDgBwHAA+HAB//AB//AA59gDgDgBwHAB/n4B//AB//AA59gDgDgB//ADjn4AAAABwAAA8dgDgDgB//ADBnAAAAABwAAB8dgD/fgADgADjnAH//wB//gDudgD/fgADgAB/nAH//wB//gHndgDgDgH//wA+HAADgAAAAAHGdgDgDgH//wAAHAB//AAAAACAdgDgDgAAAABwHAB//AH//wAAdgDgDgB//ABwHAAADAH//wA4dgD/zgB//AB//AB//AAcMAA4BgD/zgAADAB//AB//AAcMAA4AAAADgAADABwHABwAAAcMAA4AAAADgAADAB//ABwAAAcMAA//wAADgAADAB//AB//gAcMAA//wAADgAADAAAAAB//gAcMAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]
+function lettering(data,B,x,y,z,width,height,c,vertical=false){
+ const bits=atob(data),cols=bits.length/3
+ const size=vertical?minCell():0
+ function minCell(){return Math.min(width/25,height/cols)}
+ const step=vertical?size:Math.min(width/cols,height/25)
+ for(let j=0;j<24;j++){
+  let start=-1
+  for(let i=0;i<=cols;i++){
+   const on=i<cols&&(bits.charCodeAt(j*cols/8+(i>>3))&(128>>(i%8)))
+   if(start>=0&&(!on||vertical&&i%24===0)){
+    const offset=vertical?Math.floor(start/24)*24:0
+    B(c,x+((start+i)/2-offset-(vertical?12:cols/2))*step,y+((vertical?cols/2-offset:12)-j-.5)*step,z,(i-start)*step,step*1.02,.038)
+    start=-1
+   }
+   if(on&&start<0)start=i
+  }
+ }
+}
 const signs=[
  'AAAAAAAAAAAAAADwAAPAAA8Af/jwDwPD/88Af/jwP8PD/88Af/vwf+PD/88AHOPw8PPAOA8AHOPw4HPAPH8AHODw4HPAfH8AHODw4HPAfn8AHOPw4HPA/w8AHOPwcPPB548AHP/wf+PHx88Af/zwP8PHgc8Af/zwDwPDAI8Af/DwAAPAAAAAAADwAAPAf/8ABwDx//vAf/8ABwDx//vAf/8ABwAB/8PAcA8ABwAAAAPAcA8AB//wAAPAcA8AB//wAAPAf/8AB//wAAPAf/8AAAAAAAPAf/8A',
  'AAAAAAAAAAAAAAAAAHgAAAPAABwAA5wAAHgB//PAABwP+5wAAHgB//PD/xwP+5wAAHgB//PD/xwP+5wAAPwAccPD/xwAc5wAAf4AccPDhxwAc5wAA88AccPDhxwf/5wAD8fAccPDhxwf/5wAPwPwcd/Dhx/Y/5wAPgHwcd/Dhx/B45wAEAAgcd/Dhx/Dw5wAAAAAccPDhxwPg5wAf//4ccPDhxwfA5wAf//4ccPDhxwMABwAf//4cdPDhxwIBxwAA4eB//PD/xwADwAAA4eB//PD/xwAD4AAA4eB+APAABwAH4AAA4eAAAPAABwAPeAAA4eAAAPAABwA+fgAA4eAAAPAABwD8P4AA4eAAAPAABwD4DwAA4eAAAPAABwBAAQA',
@@ -3077,6 +3329,17 @@ function storefront(id,{P,B,E,R,C,add,hd,paint}){
   }
  }
  label(h-.666,Z+.27)
+ if(hd){
+  B(coal,0,h-.118,Z+.34,w+.16,.071,.67)
+  B(amber,0,h-.19,Z+.61,w-.15,.043,.057)
+  for(const s of S){
+   for(let i=0;i<Math.floor(d/.82);i++)B('808681',s*(L+.018),h/2,-Z+.28+i*.82,.04,h-.15,.022)
+   B(steel,s*(L-.11),1.52,Z+.221,.055,2.91,.064)
+  }
+  B(accent,L-.48,h-.36,Z+.91,.77,2.06,.25)
+  for(const l of [h-.84,h+.25])B(coal,L-.48,l,Z+.45,.09,.08,.89)
+  lettering(signs[id],(c,...v)=>add(c,new T.BoxGeometry(...v.slice(3)),...v.slice(0,3)),L-.48,h-.36,Z+1.06,.68,1.86,milk,true)
+ }
  if(upper){
   B(wall,0,h+1.447,0,w,2.81,d)
   panes(0,h+1.473,Z+.047,w-.822,1.658,4+j%3)
