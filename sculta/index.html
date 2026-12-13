@@ -10,6 +10,14 @@
 #variants button{min-width:24%;min-height:46px;touch-action:manipulation}
 #position{color:#144da3;font-weight:700}
 @media(max-width:790px){article{scroll-margin-top:4px}#stage{min-height:clamp(230px,44svh,470px)}}
+</style><style>
+#stage{background:radial-gradient(ellipse at 50% 35%,#fff 0,#f1f5f8 43%,#d7e2ed 100%)}
+#caption{padding:8px 13px;border-radius:13px;background:#ffffffcf;box-shadow:0 2px 12px #2743620a;max-width:91%}
+#caption h2{color:#132e48}
+#meta{font-variant-numeric:tabular-nums}
+#views button{min-height:42px}
+#options{flex-wrap:wrap;gap:6px}
+@media(max-width:790px){#caption{top:8px;left:10px;padding:4px 9px}#meta{font-size:11px}#caption h2{font-size:16px}#views button{font-size:12px}}
 </style></head><body>
 <header><strong><b>SIA</b> 3D 제작소</strong><nav><a href="/design/">자료실</a><a href="../dongtan.html">드라이브</a><a href="/#platform">AI작업실</a></nav></header>
 <main><section><form><h1>모형 만들기</h1>
@@ -27,7 +35,7 @@
 <div class="row" id="variants"><button id="prev" aria-label="이전 모형">‹ 이전</button><select id="variant" aria-label="모형 번호"></select><button id="next" aria-label="다음 모형">다음 ›</button></div><div id="browse-info"><small role="status" id="position"></small><a href="#library">전체 목록 보기 ↓</a></div>
 <div id="options" hidden><div id="colors"></div><div id="views"></div></div><div class="row" id="bar"><button id="quality" aria-pressed="true">정밀 모드</button><button class="main" id="glb">GLB 저장</button><button id="stl">STL 저장</button><button id="src">제작 코드</button><a id="visit" hidden>이 섬에서 만나기</a><button id="link">링크 복사</button></div><button class="main" id="drive" disabled>시아 드라이브에 적용하기</button><button id="haul" hidden>이 차량으로 운전하기</button><details id="bulk"><summary>묶음 다운로드 및 저장 안내</summary><p>GLB에는 재질과 형상, STL에는 형상만 저장됩니다. 묶음은 기본 색상으로 생성됩니다.</p><button id="zip">묶음 받기</button><p id="progress" role="status"></p></details></article></main>
 <footer>Three.js · Sculta 0.4.6 · 브라우저에서 규칙으로 만드는 개념 모형입니다. 실제 건물과 다를 수 있습니다. <a href="https://github.com/wrong-nebula/sculta">엔진 원본 · GPL</a><a href="https://github.com/tkooya-09/hwaseong-sia-company/tree/main/sculta">제작소 코드</a><a href="../dongtan.html">동탄 700곳</a><a href="../dongtan.html?district=byeongjeom">병점 300곳</a> · 지도 속 추가 모형은 가상 배치입니다.<a href="https://github.com/tkooya-09/hwaseong-sia-company/tree/main/sculta/photos">사진 출처 · Poly Haven</a></footer>
-<script type="module" src="./studio.js?v=sync1"></script><script type="module">
+<script type="module" src="./studio.js?v=relief1"></script><script type="module">
 
 document.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest('input,select,textarea,dialog,[contenteditable]')||document.body.classList.contains('open')||document.querySelector('dialog[open]'))return;
@@ -37,3 +45,4 @@ document.addEventListener('keydown',e=>{
  }
 });
 </script></body></html>
+
