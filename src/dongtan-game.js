@@ -1,3 +1,4 @@
+import {westStudio,surveyLayer} from './west-studio.js?v=west453'
 import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js'
 import {commuters} from './commute.js?v=sync1'
@@ -394,6 +395,7 @@ function renderPaths(paths,flat,tiled,pavers,soil,pavement){
  }
 }
 function city(scene,data,texture){
+ if(siaEnabled&&data.district)westStudio(scene,data);
  drawModels(scene,data.siaModels);
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
@@ -480,6 +482,21 @@ function city(scene,data,texture){
     const metal=new T.Color(glazed?'#546368':'#7f817e');
     quad(bands,metal,at(0,top,.06),at(length,top,.06),at(length,top,.84),at(0,top,.84));
     quad(bands,metal,at(0,top,.84),at(length,top,.84),at(length,top+.22,.84),at(0,top+.22,.84));
+   }
+   // Light slab edges and blue recessed ribbon windows, inspired by Namyang shops.
+   if(siaEnabled&&glazed&&!name&&!frontage&&!layout&&length>=8&&h>=7&&h<=40){
+    const at=(t,y,r)=>[x+(u-x)*t+(v-z)*winding*r/length,y,z+(v-z)*t-(u-x)*winding*r/length]
+    const pane=new T.Color('#43667b'),edge=new T.Color('#dfdfd6'),frame=new T.Color('#9aafb5')
+    const count=Math.max(1,Math.round((h-4)/3.45)),rise=(h-4)/count
+    for(let level=0;level<count;level++){
+     const y=4+level*rise,lo=y+.18,hi=y+rise*.77
+     quad(bands,pane,at(.04,lo,.068),at(.96,lo,.068),at(.96,hi,.068),at(.04,hi,.068))
+     quad(bands,edge,at(.01,hi,.13),at(.99,hi,.13),at(.99,hi+.26,.13),at(.01,hi+.26,.13))
+     for(let t=2.6;t<length-.9;t+=2.6){
+      const m=t/length
+      quad(bands,frame,at(m,lo,.09),at(m+.07/length,lo,.09),at(m+.07/length,hi,.09),at(m,hi,.09))
+     }
+    }
    }
    if(name?.startsWith('동탄역롯데캐슬오피스텔')&&length>8){
     const at=(f,y)=>[x+(u-x)*f,y,z+(v-z)*f];
@@ -697,6 +714,18 @@ function city(scene,data,texture){
       strip(.18,.172,new T.Color('#55595b'),t,t+.72,offset);
       for(let slot=0;slot<5;slot++)strip(.135,.175,new T.Color('#2d3335'),t+.08+slot*.13,t+.14+slot*.13,offset);
      }
+    }
+   }
+   if(siaEnabled&&data.district&&!direction&&!bridge&&width>=12&&pathEnd-pathStart>21&&Math.hypot(a[0]+23660,a[1])<920){
+    const steel=new T.Color('#434c4c'),reflector=new T.Color('#ffce4f')
+    const rail=(from,to,lo,hi,c)=>quad(bands,c,frame(from,0,lo),frame(to,0,lo),frame(to,0,hi),frame(from,0,hi))
+    const lo=pathStart+5,hi=pathEnd-5
+    for(const y of [.48,.83])rail(lo,hi,y,y+.062,steel)
+    for(let t=lo;t<hi;t+=2.6){
+     rail(t,t+.11,.16,.99,steel);rail(t,t+.12,.65,.76,reflector)
+    }
+    if(data.crossings.has(a.join(','))||data.crossings.has(b.join(','))){
+     for(let t=lo;t<Math.min(hi-1,lo+14);t+=4)strip(width/2-.58,.157,new T.Color('#9b5350'),t,t+.95)
     }
    }
    strip(width/2,.13,surfaceColor);
@@ -1039,6 +1068,7 @@ async function start(){
    if(mesh.parent!==parent)parent.add(mesh);
   }
  }
+ const drawSurvey=siaEnabled?surveyLayer():null;
  const drawLake=lakePark();
  const levels=levelIndex(await (await fetch('./data/road-levels.json')).json());
  texture.levels=levels;
@@ -1512,6 +1542,7 @@ async function start(){
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
+  drawSurvey?.(activeScene,focusX,focusZ);
   drawHalls(activeScene,focusX,focusZ);
   drawLake(activeScene,focusX,focusZ,clock,night);
   drawGrades(activeScene,driver.roads,focusX,focusZ,clock,night,driver.conditions?.weather);
