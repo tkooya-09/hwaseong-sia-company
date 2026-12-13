@@ -126,7 +126,10 @@ function display(obj,opt,bytes,code,s){
  const face=fp?{target:new T.Vector3(...fp).add(obj.position).multiplyScalar(2/size.length()),radius:2*fp[3]/size.length()}:null
  active={...opt,face,tree:k>=65&&k<90,tall:size.y/size.length(),bytes,code,name,s,car:car?obj:null,shape:sculpted(k)?obj:null}
  const visit=$('visit')
- visit.hidden=k<40||k>=90
+ visit.hidden=k<40||k>=90&&k<220
+ visit.textContent=k>=220?'상점 안으로 걸어보기':'이 섬에서 만나기'
+ if(k>=220)visit.href='../shop.html?type='+(k-220)
+ else
  if(!visit.hidden)visit.href='/games/friends/?island='+((n-1)*5+(k-40+(k>=65?3:0))%5+1)
  if(opt.hd&&bytes&&sculpted(k))obj.traverse(m=>{if(m.material?.map){m.material.bumpMap=m.material.map;m.material.bumpScale=k<10?.018:k>=78?.0004:k<65?.001:.004;m.material.needsUpdate=true}})
  if(changed||!renderer)reset();else draw()

@@ -1,0 +1,13 @@
+#nearStores{position:fixed;left:var(--edge,10px);top:calc(var(--top,8px) + 111px);z-index:6;background:#105748ed;color:white;font:700 13px system-ui;border:1px solid #ffffff75;border-radius:14px;min-height:39px;padding:8px 12px;box-shadow:0 3px 10px #10334425}
+body:is(.toolsOn,.mapOn) #nearStores{display:none}
+#market{width:min(490px,95vw);max-width:100vw;max-height:92dvh;background:#f5f8f9;color:#17333c;border:none;border-radius:20px;padding:0;font:15px system-ui;overflow:hidden}
+#market::backdrop{background:#081d32b0}
+#market .shopHead{display:flex;justify-content:space-between;align-items:center;background:#11353a;color:white;padding:6px 15px;height:53px}
+#market button,#market input{font:650 15px system-ui;text-align:left;color:#16333a;background:white;border:1px solid #cfdbdc;padding:10px 13px;min-height:40px;border-radius:12px}
+#market section{padding:12px;max-height:calc(92dvh - 55px);overflow:auto}
+#market input,#market .shopRows button{width:100%;margin-bottom:6px}
+#market small,#market p{display:block;font:13px/1.5 system-ui;color:#50676b;margin:3px 0 8px}
+#market .shopRows small{margin:4px 0 0}
+#market.visiting{width:100vw;height:100dvh;max-height:none;border-radius:0}
+#market iframe{display:block;width:100%;height:calc(100dvh - 53px);border:0}
+#market.visiting #marketMode{display:none}#market .shopHead{gap:4px;padding-inline:9px}#market .shopHead button{padding:7px 10px;font-size:14px}

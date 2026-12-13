@@ -1,3 +1,4 @@
+import {crowd} from './crossing-people.js?v=town1'
 import {modelPool,vehicleParts} from './traffic-models.js';
 import {elevation,slope} from './road-levels.js?v=grade4';
 import * as T from './game/three.module.js';
@@ -73,7 +74,29 @@ export function passingOffset(driver,fleet,local,base,h){
 function vehicleHeight(v){
  return elevation(v.e,v.s>0?v.d/v.e.length:1-v.d/v.e.length);
 }
-export function streetFlow(net,local){
+// Stop only when the boarding point is forward and directly on the bus's curb side.
+export function boardBus(v,stops,time){
+ if(!v.bus||v.e.level||!stops?.length)return Infinity
+ if(v.station){
+  if(time-v.arrived<5)return 0
+  v.lastStop=v.station;v.station=null;v.departed=time
+ }
+ if(time-v.departed<6)return Infinity
+ const dx=Math.sin(v.h),dz=-Math.cos(v.h)
+ let best=32,match
+ for(const stop of stops){
+  const x=stop[0]-v.x,z=stop[1]-v.z
+  if(Math.abs(x)>39||Math.abs(z)>39)continue
+  const side=-x*dz+z*dx,gap=x*dx+z*dz-3.16
+  if(side<1.34||side>4.75||gap<-.26||gap>=best||gap>v.e.length-v.d-6)continue
+  if(v.lastStop===stop&&time-v.departed<25)continue
+  best=gap;match=stop
+ }
+ if(!match)return Infinity
+ if(best>.18)return Math.sqrt(5*best)
+ v.station=match;v.arrived=time;return 0
+}
+export function streetFlow(net,local,stops=[]){
  const pts=net.streetIndex?.points||net.points.map(local);
  const cells=new Map(),fleet=[];
  for(const e of net.edges){
@@ -177,7 +200,7 @@ export function streetFlow(net,local){
   }
   for(let i=fleet.length-1;i>=0;i--){
    const v=fleet[i],dx=Math.sin(v.h),dz=-Math.cos(v.h);
-   let cap=v.limit*(conditions?.pace??1);
+   let cap=Math.min(v.limit*(conditions?.pace??1),boardBus(v,stops,time));
    const j=v.junction;
    if(j&&v.pass?.node!==j.node){
     const {rule,gap,node}=j;
@@ -239,7 +262,7 @@ export function streetFlow(net,local){
 }
 
 // All road users share one body batch and one wheel batch.
-export function cityTraffic(local){
+export function cityTraffic(local,stops=[]){
  const bodies=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.47,metalness:.22}),3200);
  const tires=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,12),new T.MeshLambertMaterial(),512);
  // Round the body corners without allocating a mesh per vehicle.
@@ -262,12 +285,14 @@ export function cityTraffic(local){
   piece.position.set(x,y,z);piece.scale.set(w,h,l);piece.rotation.set(tilt,0,wheel?Math.PI/2:0);piece.updateMatrix();
   m.setMatrixAt(m.count,matrix.multiplyMatrices(root.matrix,piece.matrix));m.setColorAt(m.count++,color.setHex(c));
  }
+ const riders=crowd(group,8,'정류장 승객')
  let network,step,fleet=[];
  function draw(scene,driver,x,z,h,dt,clock){
-  if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local);}
+  if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local,stops);}
   if(group.parent!==scene)scene.add(group);
   bodies.count=tires.count=hull.count=lamps.count=windows.count=0;
   fleet=step(x,z,h,dt,clock,driver.conditions);
+  riders.reset()
   for(const v of fleet){
    const a=v.x-x,b=v.z-z;
    // Non-blocking ambient traffic never obscures the cockpit or chase camera.
@@ -275,6 +300,19 @@ export function cityTraffic(local){
    const t=v.s>0?v.d/v.e.length:1-v.d/v.e.length;
    root.position.set(v.x,.21+elevation(v.e,t),v.z);root.rotation.set(slope(v.e,t,v.s),-v.h,0,'YXZ');root.updateMatrix();
 
+   if(v.station){
+    const [sx,sz]=v.station,age=clock-v.arrived
+    const dx=Math.sin(v.h),dz=-Math.cos(v.h)
+    for(const boarding of [false,true]){
+     if(boarding?age>4.69:age>3.43)continue
+     const f=boarding?Math.min(1,Math.max(0,(age-1.12)/3.57)):1-Math.min(1,age/3.43)
+     const door=boarding?3.16:-.72
+     const X=v.x+dx*door-dz*1.23,Z=v.z+dz*door+dx*1.23
+     const off=boarding?.61:-4.14
+     const px=sx+dx*off,pz=sz+dz*off
+     riders.person(px+(X-px)*f,.298,pz+(Z-pz)*f,Math.atan2(X-px,Z-pz)+(boarding?0:Math.PI),boarding?4:9,age*6,boarding&&age<1.12?0:1,true)
+    }
+   }
    if(v.bike){
     // Compact scooter, rear carrier, front fairing and seated rider.
     for(const end of [-1,1]){
@@ -313,6 +351,7 @@ export function cityTraffic(local){
    }
    if(braking)part(0xff3829,0,v.bus?1.01:.89,v.bus?5.18:2.22,.43,.058,.033,0,false,lamps)
   }
+  riders.finish()
   for(const m of [bodies,tires,hull,lamps,windows]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
  }
  draw.followLimit=(driver,h)=>{
