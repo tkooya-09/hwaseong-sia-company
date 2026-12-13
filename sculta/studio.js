@@ -2,7 +2,7 @@ import {finishModel,renderCPU} from './depth.js?v=relief1'
 const studioModel=opt=>finishModel(vehicle(opt.k)?buildCar(opt):sculpt(opt),opt)
 import {sculpted,sculpt,catalog,limit,buildCar,vehicle,roadCar,glb,stl,textured,types,paints,read,design} from './live.js'
 import {current} from './revision.js'
-import {browser,recipe} from './browse.js?v=harvest1'
+import {browser,recipe} from './browse.js?v=hs109'
 import {init} from './engine.js'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
@@ -64,7 +64,7 @@ function draw(){
  }else cam.lookAt(0,0,0)
  renderer.render(scene,cam)
 }
-function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=40&&active.k<65?.43:active?.k>=220?.41:.57;pitch=active?.k>=335?.26:active?.k>=330?.56:active?.k>=320?.095:active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
+function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=40&&active.k<65?.43:active?.k>=220?.41:.57;pitch=active?.k>=385?.56:active?.k>=335?.26:active?.k>=330?.56:active?.k>=320?.095:active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -137,7 +137,7 @@ function apartmentPanel({k,n,color}){
  for(const b of $('aptPaint').children)b.setAttribute('aria-pressed',b.title===tone)
 }
 function select(n,k=active?.k??20){q.value=k===4&&active?.k===4?recipe({...active,n}):types[k]+' '+n+'번';make()}
-$('variant').onchange=e=>active?.k>=335?select(1,+e.target.value):select(+e.target.value)
+$('variant').onchange=e=>active?.k>=335&&active.k<385?select(1,+e.target.value):select(+e.target.value)
 const updateBrowse=browser(s=>{q.value=s;make(false)},()=>active)
 document.querySelector('#browse [data-mode="kind"]').click()
 for(const [label,angle] of [['정면',0],['측면',Math.PI/2],['후면',Math.PI]]){
@@ -155,7 +155,7 @@ for(const color of ['빨강','주황','노랑','초록','파랑','흰색','회�
  el.onclick=()=>{q.value=color+' '+types[active.k]+' '+active.n+'번';make()}
  $('colors').append(el)
 }
-const examples=['벼','보리','포도','사과','배','하천 4번','폭포 8번','바위섬 17번','편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
+const examples=['논 3번','송산포도밭 3번','제부도매바위 2번','비봉습지공원 3번','벼','보리','포도','사과','배','하천 4번','폭포 8번','바위섬 17번','편의점 45번','주유소 12번','카페 33번','음식점 27번','맨홀 45번','전봇대 45번','가드레일 45번','호랑이 35번','스쿨버스 5번','사자 17번','해바라기 35번','장미 72번','수국 14번','연꽃 27번','몬스테라 82번','기린 72번','소나무 82번','스포츠카 56번','책장 39번','파란색 아파트 14층 발코니 22번','빨간 스포츠카','노란색 버스정류장 32번','AI혁신센터 4층 14번','초록색 정자 48번','화성시청 5층 태양광']
 let ex=0
 $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();make()}
@@ -168,7 +168,7 @@ function display(obj,opt,bytes,code,s){
  shadow.position.y=-size.y/size.length()-.005
  if(renderer)renderer.shadowMap.needsUpdate=true
  group.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});group.clear();group.add(obj);group.scale.setScalar(2/size.length())
- const {k,n}=opt,name=k>=335?types[k]:types[k]+' '+String(n).padStart(2,'0')+'번'
+ const {k,n}=opt,name=k>=335&&k<385?types[k]:types[k]+' '+String(n).padStart(2,'0')+'번'
  list(k,n)
  apartmentPanel(opt)
  const car=vehicle(k)
