@@ -1,10 +1,10 @@
 import * as T from './game/three.module.js'
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js'
-import {types,read,design} from '../sculta/models.js?v=wild1'
-import {buildCar,roadCar,vehicle} from '../sculta/coupe.js?v=wild1'
-import {sculpted,sculpt} from '../sculta/sculpt.js?v=wild1'
+import {types,read,design} from '../sculta/models.js?v=street100'
+import {buildCar,roadCar,vehicle} from '../sculta/coupe.js?v=street100'
+import {sculpted,sculpt} from '../sculta/sculpt.js?v=street100'
 import {glb} from '../sculta/car-files.js'
-import {textured} from '../sculta/photo.js?v=wild1'
+import {textured} from '../sculta/photo.js?v=street100'
 import {init} from '../sculta/engine.js'
 
 // Only model parameters cross between pages. Source text and remote asset URLs are never executed.

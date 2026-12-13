@@ -29,9 +29,9 @@ summary{color:#486078}
 #sub button{font-size:12px;min-height:35px;border-radius:22px;padding:6px 11px}
 #grid{max-height:458px;align-content:start;scrollbar-width:thin}
 #grid h3{grid-column:1/-1;font-size:14px;margin:6px 0}
-#grid button{overflow:hidden;font-size:13px;padding:0 0 6px}
+#grid button{word-break:keep-all;overflow-wrap:anywhere;overflow:hidden;font-size:13px;padding:0 0 6px}
 #grid button[aria-pressed=true]{border-color:#195bd7;background:#195bd7;color:white}
-.thumb{display:block;aspect-ratio:160/116;background-image:url(./catalog.webp?v=wild1);background-size:1000% 1200%;margin-bottom:5px}
+.thumb{display:block;aspect-ratio:160/116;background-image:url(./catalog.webp?v=street100);background-size:1000% 2200%;margin-bottom:5px}
 #options,#colors,#views{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
 #options{justify-content:space-between;padding:10px 16px;border-bottom:1px solid #e6ebf1}
 #colors button{padding:5px;width:36px;min-height:40px;border:none;background:transparent}

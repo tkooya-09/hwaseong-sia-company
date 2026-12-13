@@ -32,9 +32,21 @@ for(const [k,name] of types.entries()){
   assert.ok(json.meshes.some(m=>m.primitives[0].attributes.TEXCOORD_0!==undefined))
  }
 }
-assert.equal(count,70)
+assert.equal(count,170)
 for(const k of Array.from({length:20},(_,i)=>20+i)){
  const car=await model({k,n:83,hd:false,haul:true})
  assert.equal(car.children.filter(o=>o.name.startsWith('axle')).length,4)
 }
-console.log('70 model families, both quality levels, UVs, GLB, STL, 20 drive vehicles passed')
+console.log('170 model families, both quality levels, UVs, GLB, STL, 20 drive vehicles passed')
+
+const fixtures=types.slice(120,220)
+assert.equal(new Set(fixtures).size,100)
+assert.equal(read('전신주 7번').k,130)
+assert.equal(read('맨홀 뚜껑 1번').k,120)
+for(const [id,name] of fixtures.entries()){
+ const k=120+id,base=await model({k,n:1,hd:false}),large=await model({k,n:100,hd:true})
+ const bounds=obj=>new T.Box3().setFromObject(obj).getSize(new T.Vector3())
+ const small=bounds(base),big=bounds(large)
+ assert.ok(small.x<big.x&&small.y<big.y&&small.z<big.z,name)
+}
+console.log('100 street fixtures passed drive integration and size checks')
