@@ -43,7 +43,125 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  }
  const dark='211d20',milk='fff4dc',eye='101215',pink='e59285'
  let scale=[1,1,1]
- if(k===4&&n>50){
+ if(k>=330&&k<335){
+  const {sin,cos,PI,abs}=Math,variant=(n-1)%5
+  const rockColors=['6e7980 959d9f 4f5963','958173 b9a593 73655e','505566 797f91 373f4c','b37d5a dba67e 885543','828477 a6ac9b 585f57'][variant].split(' ')
+  const blue=['167fa3','0b8893','287aa4','278f89','166c93'][n%5],foam='e0ffff',aqua='59c9cb'
+  const grass=['769f49','94b857','709d55','b69750','729b6c'][variant]
+  function rock(x,y,z,w,h,d,i=0){
+   const g=new T.IcosahedronGeometry(1,hd&&w>.55?2:1),p=g.attributes.position
+   const phase=rand()*6,exponent=.5+rand()*.45
+   const shape=a=>Math.sign(a)*abs(a)**exponent
+   for(let j=0;j<p.count;j++){
+    const u=p.getX(j),v=p.getY(j),t=p.getZ(j)
+    const r=1+.105*sin(3*u+phase)*cos(4*v-2*t)+.05*sin(6*t+phase)
+    p.setXYZ(j,w*(shape(u)*r+.14*v*sin(phase)),h*Math.max(-.76,shape(v)*r+.12*u),d*shape(t)*r)
+   }
+   g.computeVertexNormals()
+   add(rockColors[i%3],g,x,y,z,0,phase,0)
+  }
+  function tuft(x,y,z,s){
+   for(let j=0;j<(hd?9:5);j++){
+    const a=j*2.4,r=s*(.12+rand()*.46),h=s*(.47+rand()*.65)
+    rod(['aaca5e','558641','759542'][j%3],[x,y,z],[x+r*cos(a),y+h,z+r*sin(a)],s*.068,.002)
+   }
+  }
+  function pine(x,y,z,h){
+   rod('765341',[x,y,z],[x,y+h*.8,z],h*.052,h*.02)
+   for(let j=0;j<4;j++)add(['205749','29715b','398361','579759'][j],new T.ConeGeometry(h*(.26-.04*j),h*.4,9),x,y+h*(.38+j*.145),z,0,j,0)
+  }
+  if(k===333||k===334){
+   const island=k===334
+   const count=[1,2,4,6,9][variant],high=.8+(n%4)*.47
+   if(island){
+    add(blue,new T.CylinderGeometry(5,4.8,.54,64),0,-.27,0)
+    for(let i=0;i<3;i++)add(i===0?foam:aqua,new T.TorusGeometry(3.1+i*.48,.035,5,64).scale(1,.86,1),0,.018,0,PI/2)
+    for(let i=0;i<18;i++)rock(2.9*cos(i*2.4),.02,2.3*sin(i*2.4),.24+rand()*.42,.21+rand()*.49,.5,i)
+   }
+   for(let j=0;j<count;j++){
+    const a=j*2.4+n,r=j?1.1+1.39*j/count:0
+    const h=(j?.48+rand()*.4:1)*high*(island?1.55:1)
+    const x=r*cos(a),z=r*sin(a)*.78,w=j?.68+rand()*.53:1.83
+    rock(x,h*.745,z,w,h,w*.77,j)
+    if(island||n%3===1){
+     egg(grass,x,h*1.63,z,w*.68,h*.18,w*.53,0,0,.08,10)
+     if(island&&j<3)pine(x,h*1.7,z,1.3+rand()*1.3)
+     else tuft(x,h*1.74,z,.57)
+    }
+   }
+   for(let j=0;j<12;j++){
+    const t=j*2.4,r=.09+rand()*.27
+    rock(1.9*cos(t),r*.75,1.57*sin(t),r,r,r*.81,j)
+   }
+  }else{
+   const falls=k===332,gorge=k===331,phase=n*.83,H=2.7+variant*.83
+   const center=z=>(falls?.49:gorge?1.06:1.52)*sin(z*(.36+.063*variant)+phase)
+   const width=z=>(falls?1.95+1.15*Math.tanh(z+1):gorge?1.34:2.08)+.31*cos(z*.91+phase)
+   const height=z=>falls?H*(1-Math.tanh((z+1.5)*4))*.5:gorge?.16*(6-z)+.11*sin(z*1.6):.033*(6-z)
+   const ridge=z=>falls?.55:gorge?1.2+.7*cos(z+phase):.32
+   // Sweep contiguous cross sections down the channel, including the cut ends.
+   const rows=[],N=hd?80:44
+   for(let j=0;j<=N;j++){
+    const z=12*j/N-6,x=center(z),w=width(z),y=height(z)
+    function bank(s){
+     const e=x+s*w,b=y+ridge(z)+.12*sin(z*2+s)
+     return [[e,y,z],[e+s*.36,y+.16,z],[e+s*.78,b,z],[s*5.6,b+.11,z],[s*5.6,-.85,z]]
+    }
+    rows.push([...bank(-1).reverse(),[x-w*.79,y+.006,z],[x+w*.79,y+.006,z],...bank(1)])
+   }
+   function patch(c,points,idx){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3));g.setIndex(idx);g.computeVertexNormals();add(c,g)
+   }
+   const colors=['90775c',grass,'98b962','ddc69b',aqua,blue,aqua,'ddc69b','98b962',grass,'90775c','675545']
+   for(let i=0;i<12;i++){
+    const pts=[],idx=[]
+    for(let j=0;j<=N;j++){
+     pts.push(rows[j][i],rows[j][(i+1)%12])
+     if(j){const a=j*2;idx.push(a-2,a,a-1,a-1,a,a+1)}
+    }
+    patch(colors[i],pts,idx)
+   }
+   for(const j of [0,N]){
+    const pts=rows[j].slice(0,11),idx=[]
+    for(const [x,y,z] of rows[j].slice(0,11))pts.push([x,-.85,z])
+    for(let i=1;i<10;i++)idx.push(i,i+11,i+1,i+1,i+11,i+12)
+    patch('90775c',pts,j?idx:idx.reverse())
+   }
+   for(const s of sides)for(let j=0;j<22;j++){
+    const z=-5.65+j*.53,x=center(z),y=height(z),w=width(z)
+    const r=.16+rand()*(gorge?.69:.39)
+    rock(x+s*(w+.13),y+.09,z,r,r*(gorge?1.38:.73),r*.8,j)
+    const b=y+ridge(z)+.12*sin(z*2+s)
+    if(j%2===0)tuft(x+s*(w+.84),b-.05,z,.41+rand()*.45)
+    if((j+n)%5===0&&(!falls||z< -2.4))pine(s*4.76,b,z,1.25+rand()*2.31)
+    if((falls&&z<-.65)||gorge){
+     const h=falls?1.2+rand()*.71:1+rand()*1.55
+     rock(s*4.22,b-.21,z,1.23,h,1.09,j%3)
+    }
+   }
+   for(let i=0;i<(hd?46:22);i++){
+    const z=rand()*10.9-5.7,u=rand()*1.84-.92
+    const pts=[0,.19,.39,.61].map(t=>[center(z+t)+u*width(z+t),height(z+t)+.032,z+t])
+    curve(i%3?aqua:foam,.015+rand()*.019,...pts)
+   }
+   if(falls){
+    for(let j=0;j<23;j++){
+     const u=(j-11)/12
+     const pts=Array.from({length:17},(_,i)=>{
+      const z=-2.35+i*.1
+      return [center(z)+width(z)*u,height(z)+.06,z+.04+rand()*.06]
+     })
+     curve(j%3===0?foam:'88e2ea',.039+rand()*.038,...pts)
+     egg(foam,center(-.75)+u*2.6,.12,-.74+rand()*.52,.37,.12+rand()*.26,.38,0,0,0,8)
+    }
+   }else for(let j=0;j<5;j++){
+    const z=-4+rand()*8
+    rock(center(z)+width(z)*(.86-rand()*1.72),height(z),z,.36,.14+rand()*.33,.45,j)
+   }
+  }
+ }else if(k===4&&n>50){
+
   // Index is independent of palette: 20 plans × 10 elevations × 5 crowns.
   const v=n-51,plan=v%20,style=Math.floor(v/20)%10,roof=Math.floor(v/200)
   const primary=Object.values(paints)[(v*7+Math.floor(v/24)*3)%24]
