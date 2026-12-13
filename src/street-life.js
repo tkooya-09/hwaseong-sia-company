@@ -1,8 +1,7 @@
 import * as T from './game/three.module.js'
-import {sculpt} from '../sculta/sculpt.js?v=hd3'
-import {types} from '../sculta/models.js?v=people2'
-import {roadsideTrees} from './drive-hd.js?v=3'
-import {crowd} from './crossing-people.js?v=hd3'
+import {driveModel,types} from '../sculta/live.js'
+import {roadsideTrees} from './drive-hd.js?v=sync1'
+import {crowd} from './crossing-people.js?v=sync1'
 
 // Synthetic scenery, never used by routing, traffic or destination search.
 const alley=[10,13,14,16,18,26,27,30,39,46,47,60,61,62,63,64,66,68,70,71,72,73,79,82,83,84,90,92,93,96,98]
@@ -42,7 +41,7 @@ const templates=new Map()
 // Collapse per-material pieces into one vertex-coloured geometry per fixture.
 function fixture(i){
  if(templates.has(i))return templates.get(i)
- const obj=sculpt({k:120+i,n:45,hd:true})
+ const obj=driveModel(120+i)
  const pos=[],norm=[],colors=[],idx=[]
  for(const {geometry:g,material:m} of obj.children){
   const start=pos.length/3

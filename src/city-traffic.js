@@ -1,9 +1,9 @@
-import {actors,enabled} from './drive-hd.js?v=3'
-import {crowd} from './crossing-people.js?v=hd3'
-import {modelPool,vehicleParts} from './traffic-models.js';
+import {actors,enabled} from './drive-hd.js?v=sync1'
+import {crowd} from './crossing-people.js?v=sync1'
+import {modelPool,vehicleParts} from './traffic-models.js?v=sync1';
 import {elevation,slope} from './road-levels.js?v=grade4';
 import * as T from './game/three.module.js';
-import {phase} from './station-traffic.js?v=hd3';
+import {phase} from './station-traffic.js?v=sync1';
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const heading=(e,s)=>e.heading+(s<0?Math.PI:0);
 const length=v=>v.bus?10.4:v.bike?2.08:4.45;

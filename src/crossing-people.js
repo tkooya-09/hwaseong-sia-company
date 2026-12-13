@@ -1,4 +1,4 @@
-import {actors,enabled} from './drive-hd.js?v=3'
+import {actors,enabled} from './drive-hd.js?v=sync1'
 import * as T from './game/three.module.js';
 
 // Vehicle green/amber ends at second 11 of the intersection's 26 s cycle.

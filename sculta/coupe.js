@@ -1,6 +1,7 @@
+import {current} from './revision.js'
 // Original parametric bodywork, in metres. The front of the car is +Z.
 import * as T from '../src/game/three.module.js'
-import {paints} from './models.js?v=hd2'
+const {paints}=await import(current('./models.js'))
 export const vehicle=k=>k>=20&&k<40
 export const roadCar=k=>[20,22,23,24,25,26,32,33,34,35].includes(k)
 const tau=Math.PI*2

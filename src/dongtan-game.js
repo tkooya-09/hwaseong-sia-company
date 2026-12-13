@@ -1,11 +1,11 @@
-import {buildCar} from '../sculta/coupe.js?v=town1'
+import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js'
-import {commuters} from './commute.js?v=hd3'
+import {commuters} from './commute.js?v=sync1'
 import {dayClock} from './daily.js'
-import {assignShops,shopFront} from './shop-map.js?v=life1'
+import {assignShops,shopFront} from './shop-map.js?v=sync1'
 import {shopPicker} from './shop-picker.js?v=sky7'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=hd3'
-import {assignModels,drawModels} from './sculta-overlay.js?v=photo3';
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=sync1'
+import {assignModels,drawModels} from './sculta-overlay.js?v=sync1';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
 const siaButton=document.getElementById('sia-models');
@@ -25,7 +25,7 @@ import {gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=sky6';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=hd3';
+import {cityTraffic} from './city-traffic.js?v=sync1';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -54,7 +54,7 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=sky6';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=hd3';
+import {stationTraffic} from './station-traffic.js?v=sync1';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=grade4';
 
 const $=id=>document.getElementById(id);
@@ -1157,7 +1157,7 @@ async function start(){
  }
  let clock=0;
  const custom=siaEnabled&&!racing
- const car=custom?buildCar({k:20,n:1,color:'빨강',hd:true,rolling:true}):(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
+ const car=custom?driveModel(20,{n:1,color:'빨강'}):(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  if(custom){car.userData.studioKind=20;car.name='SIA HD 20'}
  if(!byeongjeom||racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
  const raceModel=racing?car.clone(true):null;
@@ -1165,7 +1165,7 @@ async function start(){
  const cityLife=siaEnabled?streetLife():null
  let studioFrame
  if(!racing&&siaURL.searchParams.has('studio')){
-  import('./studio-drive.js?v=hd3').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
+  import('./studio-drive.js?v=sync1').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
  }
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;

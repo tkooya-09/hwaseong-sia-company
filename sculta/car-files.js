@@ -1,4 +1,12 @@
 import {Vector3,Quaternion,Euler} from '../src/game/three.module.js'
+// Shared by the studio's Walk clip and live pedestrians.
+export function legAngles(s,p,effort=1){
+ const step=Math.sin(p)*effort,z=s*.16*step,dy=.456-.032*step**2-.073*Math.max(0,s*Math.cos(p)*effort)**2
+ const a=Math.hypot(.22,.018),b=Math.hypot(.236,.018)
+ const knee=Math.acos(Math.min(1,(dy*dy+z*z-a*a-b*b)/(2*a*b)))
+ const hip=-Math.atan2(z,dy)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee))+Math.atan2(.018,.22)
+ return [hip,knee-Math.atan2(.018,.22)-Math.atan2(.018,.236)]
+}
 // buildCar bakes each material batch in the same local coordinates.
 export function glb(root){
  const chunks=[],g={asset:{version:'2.0',generator:'SIA Studio'},scene:0,scenes:[{nodes:[]}],nodes:[],meshes:[],materials:[],buffers:[],bufferViews:[],accessors:[]}
@@ -70,13 +78,7 @@ export function glb(root){
     }else turn('Shoulder'+side,p=>[walk?s*.44*Math.sin(p):.04*Math.sin(p),0,s*.035])
     if(walk){
      // Solve the two leg links for a flat supporting foot and lifted swing foot.
-     function angles(p){
-      const z=s*.16*Math.sin(p),dy=.456-.032*Math.sin(p)**2-.073*Math.max(0,s*Math.cos(p))**2
-      const a=Math.hypot(.22,.018),b=Math.hypot(.236,.018),d=Math.hypot(dy,z)
-      const knee=Math.acos(Math.min(1,(d*d-a*a-b*b)/(2*a*b)))
-      const hip=-Math.atan2(z,dy)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee))+Math.atan2(.018,.22)
-      return [hip,knee-Math.atan2(.018,.22)-Math.atan2(.018,.236)]
-     }
+     const angles=p=>legAngles(s,p)
      turn('Hip'+side,p=>[angles(p)[0],0,0])
      turn('Knee'+side,p=>[angles(p)[1],0,0])
      turn('Foot'+side,p=>[-angles(p).reduce((a,b)=>a+b),0,0])

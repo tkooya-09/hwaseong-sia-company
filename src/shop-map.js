@@ -1,4 +1,4 @@
-import {types} from '../sculta/models.js?v=town1'
+import {types} from '../sculta/live.js'
 export const shops=types.slice(220,320)
 export const groups=['생활소매','카페·제과','한식·분식','세계음식','차량서비스','생활서비스','쇼핑·문화','의료·건강','운동·여가','업무·교육']
 const rules=[

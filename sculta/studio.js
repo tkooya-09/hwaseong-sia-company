@@ -1,13 +1,9 @@
-import {browser,recipe} from './browse.js?v=people2'
-import {sculpted,sculpt} from './sculpt.js?v=people2'
+import {sculpted,sculpt,catalog,limit,buildCar,vehicle,roadCar,glb,stl,textured,types,paints,read,design} from './live.js'
+import {current} from './revision.js'
+import {browser,recipe} from './browse.js?v=sync1'
 import {init} from './engine.js'
-import {catalog,limit} from './catalog.js?v=people2'
-import {buildCar,vehicle,roadCar} from './coupe.js?v=town1'
-import {glb,stl} from './car-files.js?v=people2'
-import {textured} from './photo.js?v=town1'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
-import {types,paints,read,design} from './models.js?v=people2'
 const $=id=>document.getElementById(id),stage=$('stage'),q=$('q'),status=$('status')
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.01,120),group=new T.Group(),sun=new T.DirectionalLight(0xfff1de,2.15)
 const fill=new T.HemisphereLight(0xf9fdff,0xb6c1cf,1.98)
@@ -77,6 +73,7 @@ const list=catalog(select)
 function select(n,k=active?.k??20){q.value=types[k]+' '+n+'번';make()}
 $('variant').onchange=e=>select(+e.target.value)
 const updateBrowse=browser(s=>{q.value=s;make(false)},()=>active)
+document.querySelector('#browse [data-mode="kind"]').click()
 for(const [label,angle] of [['정면',0],['측면',Math.PI/2],['후면',Math.PI]]){
  const el=document.createElement('button');el.textContent=label
  el.onclick=()=>{if(spin)$('spin').click();portrait=false;yaw=angle;pitch=.12;zoom=active?.face||active?.k>=120?1:angle===Math.PI/2?.95:Math.min(1.37,Math.max(1,1.48/cam.aspect));draw()}
@@ -208,10 +205,11 @@ $('src').onclick=async()=>{
  const a=active
  if(!a.car&&!a.shape)return save(a.code,a.name+'.sculta')
  try{
-  const url=new URL(a.shape?'./sculpt.js?v=people2':'./coupe.js?v=town1',import.meta.url)
+  const url=current(a.shape?'./sculpt.js':'./coupe.js')
   const res=await fetch(url);if(!res.ok)throw Error('코드를 불러오지 못했습니다.')
   const source=(await res.text()).replace('../src/game/three.module.js',new URL('../src/game/three.module.js',url).href)
-   .replace(/import .paints. from .+/, 'const paints='+JSON.stringify(paints))
+   .replace("import {current} from './revision.js'",'')
+   .replace(/const \{paints\}=await import.+/, 'const paints='+JSON.stringify(paints))
   save(source+'\nexport default '+(a.shape?'sculpt':'buildCar')+'('+JSON.stringify(read(a.s)).slice(0,-1)+',"hd":'+a.hd+'})',a.name+'.mjs')
  }catch(e){$('feedback').textContent=e.message}
 }

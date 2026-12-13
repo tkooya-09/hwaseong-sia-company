@@ -1,4 +1,4 @@
-import {collection,extra} from '../sculta/collection.js?v=hd2'
+import {collection,extra} from '../sculta/live.js'
 // Different length classes keep the route planner's existing clearances.
 const classes=[[0,2,3,4,6,7,8,9,10,11,12,13,14,15,17,18,19],[1,16],[5]]
 export function modelPool(seed=0){

@@ -1,4 +1,4 @@
-import {crossingPeople} from './crossing-people.js?v=hd3';
+import {crossingPeople} from './crossing-people.js?v=sync1';
 import * as T from './game/three.module.js';
 
 // Alternating axes with a clearance interval. Timings are for the game.

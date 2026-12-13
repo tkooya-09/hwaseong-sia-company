@@ -1,7 +1,6 @@
-import {gameMap} from '../sculta/photo.js'
+import {gameMap,design} from '../sculta/live.js'
 // Authoring and the drive share identical part definitions. No WASM in the render loop.
 import * as T from './game/three.module.js'
-import {design} from '../sculta/models.js?v=hd2'
 import {sites} from './sculta-sites.js'
 export function assignModels(data,district,block){
  let count=0

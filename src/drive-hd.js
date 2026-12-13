@@ -1,3 +1,5 @@
+import {people,driveRole,legAngles} from '../sculta/live.js'
+import {current,revision} from '../sculta/revision.js'
 import * as T from './game/three.module.js'
 export const enabled=typeof location!=='undefined'&&new URLSearchParams(location.search).get('models')!=='off'&&/dongtan\.html$/.test(location.pathname)
 const cache=new Map(),pending=new Set(),queue=[]
@@ -9,19 +11,27 @@ export function unpack({k,joints,unit,arrays}){
  for(let i=0;i<weights.length;i+=4)weights[i]=255
  for(const [key,arr,n,norm] of [['position',position,3],['normal',normal,3],['color',color,3,true],['skinIndex',skinIndex,4],['skinWeight',weights,4,true]])g.setAttribute(key,new T.BufferAttribute(arr,n,norm))
  g.setIndex(new T.BufferAttribute(index,1));g.computeBoundingBox();g.computeBoundingSphere()
- const bus=k===21||k===36,b=g.boundingBox,size=b.getSize(new T.Vector3())
- const scale=k>=320?new T.Vector3(1,1,1):new T.Vector3(Math.min(1,(bus?2.68:2.13)/size.x),Math.min(1,(bus?3.35:2.48)/size.y),(bus?10.34:4.42)/size.z)
+ const person=driveRole(k)==='person',bus=k===21||k===36,b=g.boundingBox,size=b.getSize(new T.Vector3())
+ const scale=person?new T.Vector3(1,1,1):new T.Vector3(Math.min(1,(bus?2.68:2.13)/size.x),Math.min(1,(bus?3.35:2.48)/size.y),(bus?10.34:4.42)/size.z)
  const center=b.getCenter(new T.Vector3())
- const offset=k>=320?new T.Vector3():new T.Vector3(-center.x,-b.min.y,-center.z).multiply(scale)
+ const offset=person?new T.Vector3():new T.Vector3(-center.x,-b.min.y,-center.z).multiply(scale)
  cache.set(k,{k,g,joints,unit,scale,offset})
 }
 function pump(){
  if(busy||failed||!queue.length)return
  if(!worker){
   try{
-   worker=new Worker(new URL('./drive-hd-worker.js?v=3',import.meta.url),{type:'module'})
-   worker.onmessage=e=>{unpack(e.data);busy=false;pump()}
+   busy=true
+   worker=new Worker(current('./drive-hd-worker.js',import.meta.url),{type:'module'})
+   worker.onmessage=({data})=>{
+    if(data.ready){
+     if(data.revision!==revision){failed=true;worker.terminate();return}
+    }else if(data.error)console.warn('SIA HD',data.k,data.error)
+    else unpack(data)
+    busy=false;pump()
+   }
    worker.onerror=()=>{failed=true;worker.terminate()}
+   return
   }catch{failed=true;return}
  }
  busy=true;worker.postMessage(queue.shift())
@@ -74,7 +84,8 @@ export function actors(scene,limit){
    return true
   },
   person(x,y,z,yaw,seed,phase,effort){
-   const item=take(320+(seed>>>0)%10)
+   if(!people.length)return false
+   const item=take(people[(seed>>>0)%people.length])
    if(!item)return false
    const {root,bones:B,unit}=item
    root.position.set(x,y,z);root.rotation.y=yaw
@@ -85,13 +96,10 @@ export function actors(scene,limit){
     const s=side==='L'?1:-1
     B['Eye'+side].scale.y=Math.min(1,Math.max(.1,Math.abs(t%5-4.9)*10))
     B['Shoulder'+side].rotation.set(s*.44*step,0,s*.035)
-    const dz=s*.16*step,dy=.456-.032*step*step-.073*Math.max(0,s*Math.cos(p)*effort)**2
-    const a=Math.hypot(.22,.018),b=Math.hypot(.236,.018)
-    const knee=Math.acos(Math.min(1,(dy*dy+dz*dz-a*a-b*b)/(2*a*b)))
-    const hip=-Math.atan2(dz,dy)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee))+Math.atan2(.018,.22)
+    const [hip,knee]=legAngles(s,p,effort)
     B['Hip'+side].rotation.x=hip
-    B['Knee'+side].rotation.x=knee-Math.atan2(.018,.22)-Math.atan2(.018,.236)
-    B['Foot'+side].rotation.x=-hip-B['Knee'+side].rotation.x
+    B['Knee'+side].rotation.x=knee
+    B['Foot'+side].rotation.x=-hip-knee
    }
    return true
   }

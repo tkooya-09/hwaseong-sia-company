@@ -1,5 +1,6 @@
+import {current} from './revision.js'
 import * as T from '../src/game/three.module.js'
-import {paints} from './models.js?v=hd2'
+const {paints}=await import(current('./models.js'))
 export const sculpted=k=>k<10||k>=110||k>=40&&k<90
 // Merge parts of the same surface in local coordinates for the viewer, exports and drive.
 export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){

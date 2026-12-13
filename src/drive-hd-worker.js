@@ -1,12 +1,16 @@
 // Build only the studio's high-detail families. Pack each actor into one draw call.
-import {sculpt} from '../sculta/sculpt.js?v=hd3'
-import {buildCar} from '../sculta/coupe.js?v=town1'
+import {driveRole,driveModel} from '../sculta/live.js'
+import {revision} from '../sculta/revision.js'
 import * as T from './game/three.module.js'
 export function bake(k){
- const person=k>=320&&k<330
- const tree=k===68||k===76
- if(!tree&&!person&&!(k>=20&&k<40))throw Error('Unknown studio actor')
- const obj=tree?sculpt({k,n:1,hd:true}):person?sculpt({k,n:1+(k%10)*10,hd:true}):buildCar({k,n:1+(k%10)*10,hd:true,rolling:true})
+ const role=driveRole(k),person=role==='person'
+ if(!['tree','vehicle','person'].includes(role))throw Error('Unknown studio actor')
+ const obj=driveModel(k)
+ if(person){
+  for(const key of ['Body','Head','EyeR','EyeL','ShoulderR','ShoulderL','HipR','HipL','KneeR','KneeL','FootR','FootL']){
+   if(!obj.userData.joints?.[key])throw Error('Unsupported rig')
+  }
+ }
  const joints=obj.userData.joints||{Body:{p:[0,0,0]}}
  if(!person)for(const m of obj.children)if(m.name.startsWith('axle')){
   joints[m.name]={p:m.position.toArray(),parent:'Body',radius:m.userData.radius}
@@ -33,7 +37,10 @@ export function bake(k){
 }
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
  self.onmessage=({data:k})=>{
-  const data=bake(k)
-  self.postMessage(data,Object.values(data.arrays).map(a=>a.buffer))
+  try{
+   const data=bake(k)
+   self.postMessage(data,Object.values(data.arrays).map(a=>a.buffer))
+  }catch(error){self.postMessage({k,error:error.message})}
  }
+ self.postMessage({ready:true,revision})
 }

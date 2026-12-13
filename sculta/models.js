@@ -1,5 +1,6 @@
-import {finish,chamfer} from './finish.js'
-import {extra,collection} from './collection.js?v=hd2'
+import {current} from './revision.js'
+const {finish,chamfer}=await import(current('./finish.js'))
+const {extra,collection}=await import(current('./collection.js'))
 // Each series has ten sizes and five construction variants. Units are metres.
 export const streetGroups={
  지하시설:'맨홀 통신맨홀 상수도맨홀 가스밸브함 사각점검구 빗물받이 측구덮개 배수로 집수정 환기구'.split(' '),

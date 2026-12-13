@@ -1,4 +1,5 @@
-import {finish,chamfer} from './finish.js'
+import {current} from './revision.js'
+const {finish,chamfer}=await import(current('./finish.js'))
 // Parametric miniature collection. Sculta Z-up input, glTF Y-up output.
 export const families=['자동차','동물','식물','가구']
 export const extra=[

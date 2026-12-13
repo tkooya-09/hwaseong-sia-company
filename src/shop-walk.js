@@ -4,7 +4,7 @@ import * as T from './game/three.module.js'
 import {shops,shopType,groups,palette} from './shop-map.js?v=life1'
 import {readMappedNames} from './mapped-names.js?v=life1'
 import {crowd} from './crossing-people.js?v=town1'
-import {buildCar} from '../sculta/coupe.js?v=town1'
+import {buildCar} from '../sculta/live.js'
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search)
 const district=params.get('district')==='byeongjeom'?'byeongjeom':'dongtan'
 const embedded=parent!==window

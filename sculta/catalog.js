@@ -1,4 +1,5 @@
-import {types,streetGroups,shopGroups} from './models.js?v=people1'
+import {current} from './revision.js'
+const {types,streetGroups,shopGroups}=await import(current('./models.js'))
 export const families={
  건축물:{공공기관:[0,1,2],교육문화:[3,5],주거숙박:[4,8],의료상업:[6,7,9]},
  도시시설물:{교통:[10,12,16,19],가로시설:[11,14,15],공원:[13,17,18]},
