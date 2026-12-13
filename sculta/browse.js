@@ -4,7 +4,14 @@ export function recipe({k,n,color,f,solar,balcony}){
 }
 export function advance(opt,step,mode){
  let {k,n}=opt
- if(mode==='kind')return recipe({k:(k+step+types.length)%types.length,n:1})
+ if(mode==='kind'){
+  const to=(k+step+types.length)%types.length
+  return recipe({k:to,n:to>=220&&to<320?(k>=220&&k<320&&n>100?n:101):1})
+ }
+ if(k>=220&&k<320&&n>100){
+  const start=n>=156?156:101,i=((k-220)*55+n-start+step+5500)%5500
+  return recipe({k:220+Math.floor(i/55),n:start+i%55})
+ }
  if(k>=385){
   const first=k>=388?388:385,total=k>=388?100:9,size=limit(k)
   const i=((k-first)*size+n-1+step+total)%total
@@ -63,8 +70,8 @@ export function browser(open,current){
  refresh()
  let series=false
  return function update(opt,record){
-  if(mode!=='recent'&&series!==(opt.k===4||opt.k>=330)){
-   series=opt.k===4||opt.k>=330
+  if(mode!=='recent'&&series!==(opt.k===4||opt.k>=330||opt.k>=220&&opt.k<320)){
+   series=opt.k===4||opt.k>=330||opt.k>=220&&opt.k<320
    mode=series?'number':'kind'
   }
   if(record){
