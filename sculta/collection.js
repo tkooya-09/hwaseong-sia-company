@@ -180,6 +180,58 @@ export function collection(k,n,paint,emit,hd=true){
   if(is(1,2))for(let i=-2;i<=2;i++)B('dfb477',X*.157*i,H+.064,0,.006,.004,D*.95)
   if(k===0)for(const e of both)B(timber,e*X*.42,H+.29,-D*.371,.027,.54,.029)
  }
+ if(hd){
+  const trim='563d32',linen='f4dfbb'
+  if(is(0,4,5)){
+   for(const e of both){
+    B(trim,e*X*.415,H+.31,-D*.462,.038,.604,.157)
+    if(k!==0)B(linen,e*X*.46,H+.342,.02,.176,.056,D*.92)
+   }
+   if(k===0)B(linen,0,H+.084,0,X*.91,.096,D*.86)
+   else for(const e of both)O(e>0?linen:'d08a52',e*X*.32,H+.292,.015,X*.106,.15,.094,e*.19)
+  }
+  if(is(1,2,3,8,14,15)){
+   if(is(3,14))C(trim,0,H-.058,0,X*.514,.05)
+   else B(trim,0,H-.053,0,X*.976,.058,D*.979)
+   if(is(1,8,15)){
+    B(timber,0,H-.148,.022,X*.732,.158,D*.872)
+    B(c,0,H-.142,.028+D*.437,X*.691,.119,.038)
+    B(gold,0,H-.141,.06+D*.437,.154,.029,.028)
+   }
+   if(k===15){
+    B(trim,0,H+.465,-D*.45,X*.87,.92,.08)
+    B(glass,0,H+.469,-D*.45+.049,X*.799,.823,.04)
+    for(const e of both)for(let j=0;j<5;j++)O(white,e*X*.414,H+.15+j*.157,-D*.45+.049,.027)
+   }
+  }
+  if(is(6,7)){
+   B(trim,0,k===6?.54:1.14,-D*.472,X,.89,.093)
+   for(let j=-3;j<=3;j++)B(linen,X*j*.123,k===6?.634:1.14,-D*.435,X*.114,.593,.111)
+   if(k===7){
+    for(const e of both)B(trim,X*(.24+.112*e),.974,D*.483,.051,1.91,.068)
+    for(let j=0;j<6;j++)B(timber,X*.24,.209+.26*j,D*.487,X*.225,.044,.069)
+    B(trim,0,1.921,-D*.457,X,.102,.074)
+   }
+  }
+  if(is(9,10,11,12,13,19)){
+   for(const e of both)B(trim,e*.469*X,H/2,D*.5,.043,H,.061)
+   if(k===11){
+    B(trim,0,H/2,D*.5+.035,.021,H-.096,.031)
+    for(const e of both)B(gold,e*.072,H*.515,D*.5+.065,.022,.283,.03)
+   }
+   if(k===10)for(let j=0;j<5;j++)for(let i=0;i<3;i++)
+     B([linen,trim,gold][i],X*(.144+i*.074),.053+j*(H-.08)/5+.048*i,D*.182,X*.278,.044,D*.411)
+  }
+  if(k===16)for(let i=-5;i<=5;i++)B(timber,i*X*.077,H*.54,.054,.041,H*.717,.045)
+  if(k===17)for(let i=0;i<12;i++){
+   const a=i*Math.PI/6
+   C(gold,.229*s*Math.cos(a),t*1.43+.132,.229*s*Math.sin(a),.009,.144)
+  }
+  if(k===18)for(let j=-2;j<=2;j++){
+   B(trim,j*X*.16,H*.867,0,.019,.152,.024)
+   for(const e of both)B(timber,j*X*.16+e*.082,H*.804,0,.181,.027,.037,e*23)
+  }
+ }
  function legs(h){for(const e of both)for(const d of both)B(timber,e*X*.42,h/2,d*D*.39,.077,h,.077)}
  if(is(9,10,11,12,13,19)){
  B(timber,0,H/2,-D*.48,X,H,.05)
