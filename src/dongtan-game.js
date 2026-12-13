@@ -1,3 +1,4 @@
+import {lowBeam} from './night-drive.js?v=light8';
 import {halls,buildHall} from './hall-models.js?v=civic3';
 import {openView as showOffice} from './sight-view.js?v=campus2';
 import {windshield as createWindshield} from './windshield.js?v=live7';
@@ -5,7 +6,7 @@ import {travelConditions} from './travel-conditions.js?v=live7';
 import {finish,carLight} from './surface-light.js?v=sky6';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
-import {gradeScene,levelIndex,elevation,slope,headlights} from './road-levels.js?v=sky6';
+import {gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=sky6';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
@@ -163,16 +164,48 @@ function surface(b,ring,h,c,project,holes=[]){
  for(const loop of [ring,...holes])for(const [x,z] of loop){const uv=project?project(x,z):[x/4,z/4];vertex(b,x,h,z,uv[0],uv[1],c);}
  for(const [a,d,e] of T.ShapeUtils.triangulateShape(pts,holes.map(loop=>loop.map(p=>new T.Vector2(...p)))))b.index.push(start+a,start+e,start+d);
 }
-// Night: about a third of the windows light up (warm homes, a few cool offices). One shared uniform for every block.
+// One stable seed per facade, shared by all four corners of its quad.
 const NIGHT={value:0};
-function windowGlow(material){material.onBeforeCompile=s=>{s.uniforms.dtNight=NIGHT;s.fragmentShader='uniform float dtNight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+function windowGlow(material,g){
+ const pos=g.attributes.position,seed=new Float32Array(pos.count);
+ for(let i=0;i<pos.count;i+=4){
+  const n=Math.sin(pos.getX(i)*.731+pos.getZ(i)*.351)*4731;
+  seed.fill(n-Math.floor(n),i,i+4);
+ }
+ g.setAttribute('faceSeed',new T.BufferAttribute(seed,1));
+ material.onBeforeCompile=s=>{
+  s.uniforms.dtNight=NIGHT;
+  s.vertexShader='attribute float faceSeed; varying float buildingSeed;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n buildingSeed=faceSeed;');
+  s.fragmentShader='uniform float dtNight; varying float buildingSeed;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  #ifdef USE_MAP
- {vec2 q=vMapUv*4.,f=fract(q),cell=floor(q);float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
-  float w=step(.14,f.x)*step(f.x,.86)*step(.2,f.y)*step(f.y,.86);
-  totalEmissiveRadiance+=dtNight*w*step(h,.34)*mix(vec3(1.,.72,.4),vec3(.8,.9,1.),step(h,.07))*(1.1+h*1.4);}
- #endif`);};}
-// Signboards are lit at night (internally lit boxes / LED letters).
-function signGlow(material){material.onBeforeCompile=s=>{s.uniforms.dtNight=NIGHT;s.fragmentShader='uniform float dtNight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n #ifdef USE_MAP\n totalEmissiveRadiance+=dtNight*sampledDiffuseColor.rgb*.95;\n #endif');};}
+ if(dtNight>.0){
+  vec2 q=vMapUv*4.,f=fract(q),cell=floor(q);
+  float h=fract(sin(dot(cell,vec2(12.9898,78.233))+buildingSeed*93.)*43758.5453);
+  float tone=fract(h*53.4);
+  vec2 pane=smoothstep(vec2(.14,.235),vec2(.165,.27),f)*(1.-smoothstep(vec2(.835,.82),vec2(.86,.85),f));
+  float frame=.17+.83*smoothstep(.01,.025,abs(f.x-.5));
+  float curtain=mix(.27,1.,smoothstep(.02,.09,f.y-.45*tone)*step(.5,f.x)+step(f.x,.49999));
+  vec3 tint=mix(vec3(1.,.49,.19),vec3(1.,.84,.58),tone);
+  if(tone>.86)tint=vec3(.59,.81,1.);
+  float w=pane.x*pane.y*frame*curtain;
+  totalEmissiveRadiance+=w*step(h,.29+.2*buildingSeed)*tint*(.42+1.32*fract(h*17.))*(.7+.5*f.y);
+ }
+ #endif`);
+ };
+}
+function signGlow(material){
+ material.onBeforeCompile=s=>{
+  s.uniforms.dtNight=NIGHT;
+  s.fragmentShader='uniform float dtNight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+ #ifdef USE_MAP
+ if(dtNight>0.){
+  vec3 ink=sampledDiffuseColor.rgb;
+  float peak=max(max(ink.r,ink.g),ink.b);
+  totalEmissiveRadiance+=ink*(.86+.64*smoothstep(.12,.76,peak))+.14*max(ink-vec3(.24),vec3(0.));
+ }
+ #endif`);
+ };
+}
 let SIGNS=null;
 // Red neon church crosses: one of the most recognisable sights of a Korean night skyline.
 function crossGlow(material){material.onBeforeCompile=s=>{s.uniforms.dtNight=NIGHT;s.fragmentShader='uniform float dtNight;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=dtNight*vec3(1.,.16,.12)*2.2;');};}
@@ -200,7 +233,7 @@ function mesh(scene,b,options={},casts=false,glow=false){
  if(!b.index.length)return;
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setAttribute('color',new T.Float32BufferAttribute(b.color,3));g.setIndex(b.index);g.computeVertexNormals();
- const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));if(glow==='sign')signGlow(obj.material);else if(glow==='cross')crossGlow(obj.material);else if(glow)windowGlow(obj.material);
+ const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));if(glow==='sign')signGlow(obj.material);else if(glow==='cross')crossGlow(obj.material);else if(glow)windowGlow(obj.material,g);
  if(glow===true)finish(obj.material,'glass');
  else if(options.normalMap)finish(obj.material,'road');
  obj.castShadow=casts;obj.receiveShadow=true;scene.add(obj);
@@ -665,14 +698,22 @@ function city(scene,data,texture){
  const lens=instances(lamps,new T.BoxGeometry(.39,.06,1.7),0xffe6a2,([x,z,nx,nz],i,o)=>{
   o.position.set(x+nx*.85,6.88,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);
  },{emissive:0xffdf99,emissiveIntensity:1.6});
- const halo=instances(lamps,new T.PlaneGeometry(2.8,2.8),0xffe5a9,([x,z,nx,nz],i,o)=>{
+ const halo=instances(lamps,new T.PlaneGeometry(4.4,4.4),0xffebbf,([x,z,nx,nz],i,o)=>{
   o.position.set(x+nx*.85,6.81,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);
- },{map:texture.lampGlow,transparent:true,side:T.DoubleSide,depthWrite:false,opacity:.37,emissive:0xffcc8c,blending:T.AdditiveBlending});
- if(halo){halo.layers.set(1);halo.castShadow=false;halo.receiveShadow=false;}
+ },{map:texture.lampGlow,transparent:true,side:T.DoubleSide,depthWrite:false,opacity:.61,emissive:0xffd898,blending:T.AdditiveBlending});
+ if(halo){
+  // Face the viewer from every approach, including along the lamp arm.
+  halo.material.onBeforeCompile=s=>{
+   s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
+    vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+    mvPosition.xy+=position.xy;
+    gl_Position=projectionMatrix*mvPosition;`);
+  };
+  halo.layers.set(1);halo.castShadow=false;halo.receiveShadow=false;}
  if(lens){lens.layers.set(1);lens.castShadow=false;}
- const glow=instances(lamps,new T.PlaneGeometry(9,15),0xffdf91,([x,z,nx,nz],i,o)=>{
+ const glow=instances(lamps,new T.PlaneGeometry(12,19),0xffe7bf,([x,z,nx,nz],i,o)=>{
   o.rotation.x=-Math.PI/2;o.rotation.z=-Math.atan2(nx,nz);o.position.set(x+nx*2,.23,z+nz*2);
- },{map:texture.lampGlow,transparent:true,opacity:.42,depthWrite:false,emissive:0xffcc76});
+ },{map:texture.lampGlow,transparent:true,opacity:.31,depthWrite:false,emissive:0xffda9e,blending:T.AdditiveBlending});
  if(glow){glow.layers.set(1);glow.castShadow=false;glow.receiveShadow=false;}
  // Cut the newly streamed surface before its first visible frame.
  if(texture.gradePatch)scene.traverse(texture.gradePatch);
@@ -888,7 +929,7 @@ async function start(){
  data.lamps=records.lamps;
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
  const gc=glowCanvas.getContext('2d'),gradient=gc.createRadialGradient(32,32,0,32,32,32);
- gradient.addColorStop(0,'#fff');gradient.addColorStop(1,'rgba(255,255,255,0)');gc.fillStyle=gradient;gc.fillRect(0,0,64,64);
+ gradient.addColorStop(0,'#fff');gradient.addColorStop(.14,'rgba(255,255,255,.64)');gradient.addColorStop(.53,'rgba(255,255,255,.21)');gradient.addColorStop(1,'rgba(255,255,255,0)');gc.fillStyle=gradient;gc.fillRect(0,0,64,64);
  texture.lampGlow=new T.CanvasTexture(glowCanvas);
  if(!byeongjeom){stationFrontage(scene);sibeomJunction(scene);}
  if(!byeongjeom){
@@ -1028,7 +1069,7 @@ async function start(){
  const car=(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  if(!byeongjeom||racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
  const raceModel=racing?car.clone(true):null;
- const animateCar=animateSportsCar(car),lightCar=carLight(car);
+ const animateCar=animateSportsCar(car),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;
  $('night').onclick=()=>{
@@ -1372,7 +1413,8 @@ async function start(){
   car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
   const wet=climate?.(activeScene,night,overview,x,z,surface,t*.001);
   const rain=(race?.weather??driver.conditions?.weather)==='rain';
-  lightCar(activeScene,wet||driver.conditions?.weather==='fog'||headlights(night,surface,race?.weather),held('brake')||waiting||(held('s')&&!driver.reverse));
+  const power=beam(activeScene,dt,driver.position.edge,surface,night,race?.weather??driver.conditions?.weather,wet);
+  lightCar(activeScene,power>.5,held('brake')||waiting||(held('s')&&!driver.reverse));
   const travel=driver.distance-startDistance;
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
