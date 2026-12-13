@@ -13,7 +13,7 @@ export function advance(opt,step,mode){
   return recipe({k:220+Math.floor(i/55),n:start+i%55})
  }
  if(k>=428){
-  const m=limit(k)/2,first=n>m?m+1:1,base=k>=448?448:428,total=k>=448?100:5000
+  const m=limit(k)/2,first=n>m?m+1:1,base=k>=448?448:428,total=k>=448?125:5000
   const i=((k-base)*m+n-first+step+total)%total
   return recipe({k:base+Math.floor(i/m),n:first+i%m})
  }
