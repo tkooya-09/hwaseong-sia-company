@@ -1,4 +1,5 @@
-import {extra,collection} from './collection.js'
+import {finish,chamfer} from './finish.js'
+import {extra,collection} from './collection.js?v=hd2'
 // Each series has ten sizes and five construction variants. Units are metres.
 export const types='시청 구청 혁신센터 학교 아파트 도서관 병원 상가 호텔 사무실 버스정류장 가로등 신호등 벤치 울타리 안내판 자전거거치대 화단 정자 주차차단기'.split(' ').concat(extra.flat())
 export const paints={파랑:'2761bc',빨강:'ce4035',초록:'268562',노랑:'edb832',주황:'eb7538',보라:'8663bf',흰색:'fffaf2',검정:'242e3e',분홍:'e98899',회색:'8794a4'}
@@ -11,13 +12,13 @@ export function read(s){
  if(n<1||n>(k<20?50:100)||f>40||/\b0층/.test(t)||f&&k>=10)throw Error('도시 모형은 1~50번, 나머지는 1~100번, 층수는 건물만 1~40층이에요.')
  return {k,n,f,color:Object.keys(paints).find(x=>c.includes(x)),solar:t.includes('태양광'),balcony:t.includes('발코니')||t.includes('베란다')}
 }
-export function design({k,n=1,f,color,solar,balcony},emit){
- if(k>=20)return collection(k-20,n,paints[color])
+export function design({k,n=1,f,color,solar,balcony,hd=true},emit){
+ if(k>=20)return collection(k-20,n,paints[color],emit,hd)
  const i=(n-1)%10,j=Math.floor((n-1)/10),a=paints[color]||['147e87','cb623e','345db1','6e549e','54804c'][j],m='233849',g='427588',w='eaeae3',b='a8bec5',wood='c48a54',y='ffbe48',p=[]
  function B(c,x,h,z,X,H,Z,shape){
  if(emit){emit(c,x,h,z,X,H,Z,shape);return}
  const num=v=>Number(v.toFixed(5))
- p.push('p'+p.length+' = '+(shape||'box('+[X,Z,H].map(num)+')')+' | move('+[x,-z,h].map(num)+') | color('+c.match(/../g).map(t=>num(parseInt(t,16)/255))+')')
+ p.push('p'+p.length+' = '+(shape||'box('+[X,Z,H].map(num)+')'+(hd?chamfer(X,H,Z,k):''))+' | move('+[x,-z,h].map(num)+')' +finish(c,k))
  }
  const sides=[-1,1],L=1+i*.12,U=1+j*.15
  if(k<10){
@@ -48,6 +49,15 @@ export function design({k,n=1,f,color,solar,balcony},emit){
  if(k===6){B('dc4040',0,H+1.74,Z,.8,3,.5);B('dc4040',0,H+1.74,Z,3,.8,.5)}
  if(k===7)for(let l=0;l<C*2;l++)B(l%2?w:a,1.7*l-W/2+.85,2.8,Z+.68,1.7,.32,1.43)
  if(solar||k===2||j===3)for(let l=0;l<4;l++)B('254875',W*.23,H+.72,-3+l*1.84,W*.4,.18,1.68)
+ if(hd){
+  for(const side of sides){
+   B('c6d8da',side*.13,1.43,E+.36,.058,.68,.071)
+   for(let u=0;u<3;u++)B('a8bec5',side*(W*.29+u*.42),H+.84,1.82,.29,.62,.85)
+   B('233849',side*(W/2-.21),H+.71,0,.102,.43,D)
+   for(let r=0;r<F;r++)B('a8bec5',side*(W/2+.18),r*3.2+.73,0,.38,.105,D-.27)
+  }
+  for(let q=-2;q<=2;q++)B('f6da97',q*.93,3.016,E+1.53,.56,.095,.122)
+ }
  if(k===9||k===8)B(a,W*.28,H*.52,0,W*.16,H*1.1,D+.85)
  }else if(k===10||k===18){
  const X=3.1*L,Z=k===18?X:1.65,h=2.44*U
