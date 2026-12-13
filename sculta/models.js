@@ -35,7 +35,7 @@ export function read(s){
  const c=t.replace(/파란색?|청색/,'파랑').replace(/빨간색?|붉은/,'빨강').replace(/하얀|화이트/,'흰색').replace(/노란색?/,'노랑').replace(/검은색?|검정색/,'검정').replace(/녹색/,'초록')
  const n=Number(t.match(/(\d+)번/)?.[1]||1),f=Number(t.match(/(\d+)층/)?.[1]||0)
  if(n<1||n>(k===4?1050:k<20?50:100)||f>40||/\b0층/.test(t)||f&&k>=10)throw Error('아파트는 1~1050번, 다른 도시 모형은 1~50번, 나머지는 1~100번, 층수는 건물만 1~40층이에요.')
- return {k,n,f,color:Object.keys(paints).find(x=>c.includes(x)),solar:t.includes('태양광'),balcony:t.includes('발코니')||t.includes('베란다')}
+ return {k,n,f,color:Object.keys(paints).find((x,i)=>(i<10||k===4)&&c.includes(x)),solar:t.includes('태양광'),balcony:t.includes('발코니')||t.includes('베란다')}
 }
 export function design({k,n=1,f,color,solar,balcony,hd=true},emit){
  if(k>=20)return collection(k-20,n,paints[color],emit,hd)
