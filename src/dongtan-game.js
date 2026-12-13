@@ -1,4 +1,4 @@
-import {assignModels,drawModels} from './sculta-overlay.js';
+import {assignModels,drawModels} from './sculta-overlay.js?v=photo3';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
 const siaButton=document.getElementById('sia-models');

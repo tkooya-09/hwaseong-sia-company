@@ -1,3 +1,4 @@
+import {textured} from './photo.js'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
 import {types,paints,read,design} from './models.js?v=hd2'
@@ -18,7 +19,7 @@ function quality(){
 $('quality').onclick=()=>{hd=!hd;quality();make()}
 function draw(){
  if(!renderer)return
- cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(3.9/zoom/Math.min(1,cam.aspect))
+ cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((stage.clientHeight<440?4.58:3.9)/zoom/Math.min(1,cam.aspect))
  cam.lookAt(0,0,0);renderer.render(scene,cam)
 }
 function reset(){zoom=1;yaw=.57;pitch=.34;draw()}
@@ -92,6 +93,7 @@ function display(obj,opt,bytes,code,s){
  Array.from($('grid').children).forEach((b,l)=>b.classList.toggle('on',l===n-1))
  $('title').textContent=[name,opt.f?opt.f+'층':'',opt.color,opt.solar&&k<10?'태양광':'',opt.balcony&&k<10?'발코니':''].filter(Boolean).join(' ')
  $('meta').textContent='폭 '+size.x.toFixed(1)+' × 깊이 '+size.z.toFixed(1)+' × 높이 '+size.y.toFixed(1)+' m'
+ if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=40&&k<90))$('meta').textContent+=' · 사진 재질 1K'
  active={...opt,bytes,code,name,s}
  const visit=$('visit')
  visit.hidden=k<40||k>=90
@@ -128,7 +130,8 @@ async function make(){
  }
  const build=await get()
  if(id!==token)return
- const bytes=await build(code,'glb')
+ let bytes=await build(code,'glb')
+ if(opt.hd)try{bytes=await textured(bytes,opt.k)}catch(e){if(id===token)$('feedback').textContent='사진을 불러오지 못해 기본 재질로 표시합니다.'}
  if(id!==token)return
  const obj=(await new GLTFLoader().parseAsync(bytes.slice().buffer,'')).scene
  if(id!==token)return
@@ -149,7 +152,8 @@ $('zip').onclick=async()=>{
  const {zipSync}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=await get(),files={}
  for(let n=1;n<=limit(k);n++){
  p.textContent=types[k]+' · '+n+' / '+limit(k)
- files[types[k]+'-'+String(n).padStart(2,'0')+'.glb']=await build(design({k,n,hd:detail}),'glb')
+ const raw=await build(design({k,n,hd:detail}),'glb')
+ files[types[k]+'-'+String(n).padStart(2,'0')+'.glb']=detail?await textured(raw,k):raw
  if(n%3===0)await new Promise(r=>setTimeout(r,10))
  }
  save(zipSync(files,{level:1}),types[k]+'-'+limit(k)+'.zip');p.textContent=types[k]+' '+limit(k)+'개 압축 완료'

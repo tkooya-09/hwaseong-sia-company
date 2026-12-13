@@ -1,3 +1,4 @@
+import {gameMap} from '../sculta/photo.js'
 // Authoring and the drive share identical part definitions. No WASM in the render loop.
 import * as T from './game/three.module.js'
 import {design} from '../sculta/models.js?v=hd2'
@@ -18,7 +19,7 @@ export function assignModels(data,district,block){
 }
 export function drawModels(scene,models){
  if(!models?.length)return
- const boxes=[],round=[],part=new T.Object3D(),base=new T.Object3D()
+ const boxes=[],round=[],walls=[],part=new T.Object3D(),base=new T.Object3D()
  for(const {id,x,z,yaw,w,d,h} of models){
   const parts=[]
   let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity,top=0
@@ -34,13 +35,14 @@ export function drawModels(scene,models){
   for(const [c,x,y,z,W,H,D,cyl] of parts){
    part.position.set(x-(maxX+minX)/2,y,z-(maxZ+minZ)/2)
    part.scale.set(W,H,D);part.updateMatrix()
-   ;(cyl?round:boxes).push([part.matrix.clone().premultiply(base.matrix),new T.Color('#'+c)])
+   ;(cyl?round:w&&['eaeae3','a8bec5'].includes(c)?walls:boxes).push([part.matrix.clone().premultiply(base.matrix),new T.Color('#'+c)])
   }
  }
- for(const list of [boxes,round]){
+ for(const list of [boxes,round,walls]){
   if(!list.length)continue
-  const geo=list===boxes?new T.BoxGeometry():new T.CylinderGeometry(.5,.5,1,16).rotateX(Math.PI/2)
-  const mesh=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.73}),list.length)
+  const geo=list!==round?new T.BoxGeometry():new T.CylinderGeometry(.5,.5,1,16).rotateX(Math.PI/2)
+  const map=list===walls&&typeof document!=='undefined'?gameMap(T,'wall',3):null
+  const mesh=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.73,map,bumpMap:map,bumpScale:.014}),list.length)
   mesh.name='SIA Sculta';mesh.userData.siaCount=models.length;mesh.receiveShadow=true
   list.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
   scene.add(mesh)
