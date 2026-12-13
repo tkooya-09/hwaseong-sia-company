@@ -7,7 +7,7 @@ import {glb,stl} from '../sculta/car-files.js'
 
 const ids=Object.values(families).flatMap(f=>Object.values(f).flat())
 assert.deepEqual([...ids].sort((a,b)=>a-b),types.map((_,i)=>i))
-assert.equal(ids.reduce((sum,k)=>sum+limit(k),0),11000)
+assert.equal(ids.reduce((sum,k)=>sum+limit(k),0),21000)
 for(const k of ids){
  assert.equal(read(types[k]+' '+limit(k)+'번').k,k)
  if(!vehicle(k))continue

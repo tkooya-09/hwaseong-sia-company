@@ -23,7 +23,7 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  const egg=(c,x,y,z,w,h,d,rx=0,ry=0,rz=0,res=steps)=>add(c,new T.SphereGeometry(1,res,Math.max(5,Math.floor(res*.7))).scale(w,h,d),x,y,z,rx,ry,rz)
  function rod(c,A,B,r,end=r){
   const v=new T.Vector3(...B).sub(new T.Vector3(...A))
-  const g=new T.CylinderGeometry(end,r,v.length(),hd?12:7)
+  const g=new T.CylinderGeometry(end,r,v.length(),k>=120&&hd?(r>.17?40:16):hd?12:7)
   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.normalize()))
   add(c,g,...A.map((x,i)=>(x+B[i])/2))
  }
@@ -132,6 +132,9 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    rod(silver,[0,H+.8,1],[0,H+4.9,1],.057)
    box(trim,.99,H+4.22,1,2,1.23,.062)
   }
+ }else if(k>=120){
+  streetFixture(k-120,{box,egg,rod,curve,add,hd,paint})
+  scale=[.91+.02*a,.91+.02*b,.91+.02*a]
  }else if(k>=110){
   // Modular surfaces. Separate aggregate, vegetation, joints and markings for GLB/STL.
   const paved=k>=116,earth=k<=112,stone=['c2b8aa','baab9b','aaa69e','c7c4bb','b18b75']
@@ -1043,4 +1046,443 @@ function botanical(k,n,paint,hd){
   const mesh=new T.Mesh(g,m);mesh.name=m.name='#'+c;root.add(mesh)
  }
  return root
+}
+
+// Reusable street furnishings, metres, front at +Z. Part colours share mesh buckets.
+function streetFixture(i,{box:B,egg:E,rod:R,curve:C,add,hd}){
+ const S=[-1,1],pi=Math.PI,tau=pi*2
+ const metal='687886',silver='afb9bc',dark='2b3742',black='172027',chalk='f1f0e6',stone='aca89f',glass='6295a5',wood='ac693b',red='da4030',orange='f17a25',gold='ffca3b',blue='2566ac',green='228474',light='ffdf9e',ink='36434e'
+ const pole=(x,h,z=0,r=.044,c=metal,y=0,r2=r)=>R(c,[x,y,z],[x,y+h,z],r,r2)
+ const slab=(w,d,h=.1,c=stone,x=0,y=0,z=0)=>B(c,x,y+h/2,z,w,h,d)
+ const rim=(r,y,c=metal,t=.015,x=0,z=0)=>add(c,new T.TorusGeometry(r,t,hd?8:5,hd?48:20),x,y,z,pi/2)
+ const ring=(n,r,fn)=>{for(let j=0;j<n;j++)fn(Math.sin(tau*j/n)*r,Math.cos(tau*j/n)*r,tau*j/n,j)}
+ function post(x,h,z=0,c=metal,r=.047){
+  pole(x,h,z,r,c);pole(x,.14,z,r*1.6,dark);pole(x,.026,z,r*1.92,silver,.115)
+  if(hd)for(const d of S)B(ink,x+d*r*1.38,.145,z,.022,.02,.025)
+ }
+ function panel(x,y,z,w,h,c=blue){
+  B(dark,x,y,z,w+.056,h+.052,.079)
+  B(c,x,y,z+.041,w,h,.025)
+ }
+ const slats=(x,y,z,w,n=5,c=ink,step=.055)=>{for(let j=0;j<n;j++)B(c,x,y+j*step,z,w,.018,.021)}
+ function cabinet(w,h,c=metal,d=.52){
+  slab(w+.09,d+.07,.105,ink);slab(w,d,h-.1,c,0,.1);slab(w+.06,d+.05,.046,silver,0,h)
+  for(const s of S){
+   B(c,s*w*.241,h*.53,d/2+.019,w*.469,h-.19,.031)
+   B(dark,s*.044,h*.51,d/2+.047,.023,.132,.039)
+   slats(s*w*.24,.2,d/2+.044,w*.313,3)
+   for(const u of [.25,.83])B(ink,s*w*.474,h*u,d/2+.027,.032,.09,.021)
+  }
+  B(ink,0,h*.54,d/2+.028,.014,h-.19,.018)
+ }
+ function canopy(w,h,d,c,legs=4){
+  for(const s of S)for(const f of legs===2?[-1]:S)post(s*(w/2-.14),h,f*(d/2-.13),ink,.058)
+  slab(w,d,.108,c,0,h);slab(w+.04,d+.055,.044,ink,0,h-.038)
+ }
+ function rails(w,h,c,n){
+  for(let j=0;j<=n;j++)post(w*(j/n-.5),h,0,c,.055)
+  for(const y of [.21,h-.057])R(c,[-w/2,y,0],[w/2,y,0],.042)
+ }
+ if(i<10){
+  if(i<4){
+   const r=[.42,.37,.28,.19][i],c=[ink,metal,green,gold][i]
+   pole(0,.072,0,r,black);pole(0,.021,0,r*.935,metal,.071)
+   rim(r*.942,.094,c,r*.034);rim(r*.337,.099,c,r*.026)
+   ring(hd?28:16,r*.683,(x,z,a,j)=>B(c,x,.096,z,r*.066,.014,r*(j%2?.47:.59),0,a))
+   if(i===0)for(let j=1;j<=3;j++)rim(r*(.38+j*.128),.101,ink,.008)
+   if(i===1)for(const x of [-.07,0,.07])B(chalk,x,.107,0,.022,.023,.131)
+   if(i===2)E(blue,0,.106,0,.051,.017,.077)
+   if(i===3)B(gold,0,.106,0,.073,.028,.073)
+   for(const d of S)B(black,d*r*.8,.105,0,.029,.012,r*.3)
+  }else if(i===9){
+   slab(1.17,.93,.18,stone);slab(.98,.77,.83,ink,0,.16)
+   for(let j=0;j<9;j++)slab(1.08,.87,.041,silver,0,.22+j*.087)
+   slab(1.17,.96,.1,metal,0,.98)
+  }else{
+   const w=i===7?.76:i===6?.45:1,l=i===7?2.2:i===5?.55:1
+   slab(w,l,.083,black)
+   for(const s of S)slab(.083,l,i===7?.35:.13,stone,s*(w/2-.04))
+   if(i===4){
+    slab(.84,.956,.046,metal,0,.082)
+    for(let j=-4;j<=4;j++)for(let f=-3;f<=3;f++)B(ink,f*.105,.132,j*.094,.06,.014,.06,0,.785)
+   }else if(i===8){
+    for(const s of S)slab(.88,.1,.13,stone,0,0,s*.45)
+    for(const s of S)for(let j=-3;j<=3;j++)B(metal,s===1?j*.105:0,.12,s===1?0:j*.105,s===1?.029:.82,.03,s===1?.82:.029)
+   }else if(i===7)slab(.6,l,.017,glass,0,.102)
+   else for(let j=-5;j<=5;j++)B(metal,i===5?j*.071:0,.114,i===5?0:j*.088,i===5?.036:w-.082,.049,i===5?l:.045)
+  }
+ }else if(i<20){
+  if(i===10){
+   pole(0,8,0,.179,stone,0,.109)
+   for(const y of [6.46,7.54]){
+    B(ink,0,y,0,2.35,.136,.153)
+    for(const d of S)R(metal,[0,y-.75,0],[d*.88,y,0],.031)
+    for(const x of [-1,-.57,.57,1]){
+     pole(x,.37,0,.052,ink,y)
+     for(let j=0;j<4;j++)pole(x,.035,0,.101,glass,y+.085+j*.07)
+    }
+   }
+   for(let j=0;j<5;j++)pole(0,.115,0,.185,j%2?gold:ink,.8+j*.115)
+   B(metal,.22,5.57,0,1.12,.09,.65)
+   for(const x of [-.18,.57]){pole(x,.704,.24,.251,silver,5.6);pole(x,.06,.24,.28,metal,6.3)}
+  }else if(i===11){
+   slab(1.46,.96,.16,ink);slab(1.19,.8,1.13,glass,0,.16)
+   for(let j=-6;j<=6;j++)B(metal,j*.09,.68,0,.028,.96,1.06)
+   slab(1.45,1.07,.09,ink,0,1.29)
+   for(const x of [-.43,0,.43])for(let j=0;j<5;j++)pole(x,.07,0,j%2?.063:.096,wood,1.38+j*.07)
+  }else if(i===12){
+   for(const d of S)for(const f of S){
+    const pt=t=>[d*(1.65-1.41*t),12*t,f*(1.65-1.41*t)]
+    R(metal,pt(0),pt(1),.067)
+    for(let j=0;j<8;j++){
+     const a=pt(j/8),b=pt((j+1)/8)
+     R(metal,a,[-b[0],b[1],b[2]],.035);R(metal,a,[b[0],b[1],-b[2]],.035)
+    }
+   }
+   for(const y of [7,9,11])for(const s of S){
+    R(metal,[0,y,0],[s*2.65,y,0],.065);R(metal,[0,y+.8,0],[s*2.65,y,0],.052)
+    pole(s*2.48,.79,0,.104,glass,y-.79)
+   }
+  }else if(i===13||i===14){
+   cabinet(i===13?1.39:.78,i===13?1.28:1.68,i===13?green:silver)
+   if(i===13)B(gold,-.325,.91,.315,.18,.023,.18,pi/2,0,.785)
+   else slats(0,1.26,.308,.63,4)
+  }else if(i===15){
+   post(0,6,0,silver,.11)
+   ring(3,.43,(x,z,a)=>{R(metal,[0,5,0],[x,5,z],.074);B(chalk,x,5.34,z,.34,1.67,.16,0,a)})
+   E(red,0,6.24,0,.08,.13,.08)
+  }else if(i===16){
+   canopy(1.03,2.19,1.01,red)
+   B(glass,0,1.1,-.4,.81,2.12,.036)
+   for(const d of S)B(glass,d*.389,1.12,0,.034,2.08,.81)
+   B(green,0,1.29,-.204,.412,.62,.32);B(ink,-.13,1.29,0,.081,.393,.09)
+   C(black,.015,[-.13,1.14,0],[-.12,.76,.082],[.06,.74,.08],[.091,1.05,0])
+  }else if(i===17){
+   R(black,[-.36,.51,0],[.36,.51,0],.38)
+   for(const d of S){
+    R(wood,[d*.35,.51,0],[d*.407,.51,0],.51)
+    R(ink,[d*.409,.51,0],[d*.424,.51,0],.093)
+   }
+   for(let j=-5;j<=5;j++)add(ink,new T.TorusGeometry(.38,.024,6,32),j*.061,.51,0,0,pi/2)
+  }else if(i===18){slab(.16,.16,.67,stone);slab(.172,.172,.19,gold,0,.67);B(ink,0,.761,.091,.096,.031,.01)}
+  else{
+   post(0,1.39)
+   for(let j=-2;j<=2;j++)for(let f=-3;f<=3;f++)B(blue,j*.344,1.44+f*.112,f*.225,.337,.029,.243,-.462)
+   for(const d of S)R(silver,[0,.62,0],[d*.68,1.412,0],.039)
+  }
+ }else if(i<30){
+  if(i===20){
+   for(const x of [-1.44,0,1.44]){post(x,.81,0,metal,.076);B(gold,x,.711,.213,.101,.107,.023)}
+   for(let j=0;j<8;j++)B(silver,0,.48+j*.042,.135+.037*Math.cos(j*pi/2),3.36,.065,.048,Math.sin(j*pi/2)*.7)
+   for(const x of [-1.44,0,1.44])for(const y of [.516,.685])E(ink,x,y,.202,.021,.021,.015)
+  }else if(i===21||i===29){
+   const l=i===21?2.9:1.49
+   slab(l,.63,.21,stone);slab(l,.292,.68,i===21?stone:orange,0,.188)
+   for(const d of S)B(i===21?stone:chalk,0,.33,d*.201,l,.359,.152,-d*.41)
+   for(let j=-2;j<=2;j++)B(i===21?gold:chalk,j*l/5,.701,.151,.154,.207,.016,0,0,-.36)
+  }else if(i===22){
+   for(const x of [-2,0,2])post(x,3.12,0,ink,.092)
+   for(const x of [-1,1])for(let j=0;j<7;j++)B(j>3?glass:metal,x,.224+j*.44,0,1.94,.423,.109)
+  }else if(i===23){
+   for(const x of [-.48,0,.48]){pole(x,.79,0,.234,gold);for(const y of [.19,.52])pole(x,.103,0,.237,ink,y)}
+  }else if(i===24){
+   for(let j=-4;j<=4;j++)for(let f=-5;f<=5;f++)slab(.387,.134,.04+.096*Math.cos(f*.28),j%2?gold:dark,j*.391,0,f*.135)
+  }else if(i===26){
+   post(0,2.16,0,orange)
+   R(orange,[0,2.16,0],[0,2.16,.13],.46);E(silver,0,2.16,.14,.421,.421,.078);B(orange,0,2.595,.161,.612,.058,.246)
+  }else if(i===27){
+   slab(.43,.43,.058,ink)
+   pole(0,.69,0,.177,orange,.05,.032)
+   for(const y of [.28,.47])pole(0,.088,0,.193-y*.21,chalk,y,.175-y*.21)
+  }else if(i===25){
+   slab(.121,.091,.97,chalk);B(dark,0,.812,.052,.124,.236,.018);E(gold,0,.813,.07,.044,.062,.018)
+  }else{
+   pole(0,.058,0,.152,ink);pole(0,.81,0,.063,orange);for(const y of [.45,.58,.71])pole(0,.067,0,.065,chalk,y)
+  }
+ }else if(i<40){
+  if(i===30){
+   post(0,.86,0,ink,.103);pole(0,.084,0,.106,gold,.67);E(silver,0,.86,0,.105,.039,.105)
+  }else if(i===31||i===36){
+   rails(3,1.12,i===31?green:blue,2)
+   if(i===31)for(let j=-8;j<=8;j++)B(metal,j*.161,.62,0,.025,.82,.025)
+   else for(const d of S)for(const f of S)R(silver,[d*.06,.62+f*.4,0],[d*1.44,.62-f*.4,0],.032)
+  }else if(i===32){
+   post(0,2.94,0,dark,.084);pole(0,.739,0,2.02,green,2.33,.071)
+   ring(12,2,(x,z)=>R(chalk,[0,3.079,0],[x,2.331,z],.022))
+  }else if(i===33||i===34){
+   post(0,i===33?2.51:1.31,0,ink,.082)
+   if(i===33){
+    R(metal,[0,2.38,.05],[0,2.38,.38],.077,.224);R(ink,[0,2.38,.38],[0,2.38,.391],.198)
+    E(silver,0,2.38,.396,.059,.059,.072)
+   }else{
+    B(gold,0,1.043,.107,.235,.342,.153);E(blue,0,1.045,.187,.083,.083,.025)
+   }
+  }else if(i===35){
+   slab(2.51,.164,.068,ink)
+   for(let j=-9;j<=9;j++)B('47deb1',j*.128,.073,0,.111,.019,.107)
+  }else if(i===37){
+   B(stone,0,.298,0,1.8,.143,3.08,-.15)
+   for(const d of S){
+    for(let j=-1;j<=1;j++)pole(d*.842,1.154+j*.213,j*1.428,.035,metal)
+    R(silver,[d*.842,.941,-1.428],[d*.842,1.367,1.428],.039)
+   }
+  }else if(i===38){
+   for(const d of S){
+    for(const f of S)post(d*4,3.24,f*.66,stone,.195)
+    B(blue,0,3.12,d*.9,9,.38,.104)
+    R(metal,[-4.5,4.25,d*.9],[4.5,4.25,d*.9],.052)
+    for(let j=-14;j<=14;j++)pole(j*.32,1,d*.9,.031,metal,3.28)
+    for(let j=0;j<16;j++)slab(.344,1.81,.204,stone,d*(4.663+j*.34),3.095-j*.205)
+    R(metal,[d*4.5,4.25,0],[d*9.76,1,0],.046)
+   }
+   slab(9,1.82,.307,stone,0,2.99)
+  }else for(let j=-2;j<=2;j++)pole(j*.74,.18+.025*Math.cos(j),j%2*.232,.304,stone)
+ }else if(i<50){
+  if(i===49){
+   E(stone,0,.015,0,.71,.163,1.63)
+   post(0,1.1);R(blue,[0,1.22,0],[0,1.22,.062],.351)
+   B(chalk,0,1.212,.068,.085,.43,.022,0,0,.785)
+   for(const d of S)B(chalk,.077+d*.064,1.085+d*.063,.078,d>0?.21:.044,d>0?.044:.21,.022)
+  }else if(i===48){
+   for(const d of S)post(d*2,3.5)
+   panel(0,3.49,0,4.6,1.25,black)
+   for(let j=-8;j<=8;j++)for(let f=-2;f<=2;f++)if((j+f+15)%4)B(j<0?gold:green,j*.24,3.5+f*.19,.069,.163,.102,.024)
+  }else{
+   post(0,2.16)
+   if(i===40||i===41){
+    for(const [z,r,c] of [[.05,.448,chalk],[.074,.419,red]])add(c,new T.CylinderGeometry(r,r,.032,i===40?8:36),0,2.16,z,pi/2)
+    if(i===41)B(chalk,0,2.16,.095,.639,.137,.019)
+    else{
+     const glyphs=['111100111001111','111010010010010','111101101101111','111101111100100']
+     glyphs.forEach((bits,j)=>[...bits].forEach((bit,f)=>{if(+bit)B(chalk,(j-1.5)*.152+(f%3-1)*.037,2.16+(2-Math.floor(f/3))*.042,.101,.038,.043,.015)}))
+    }
+   }else if(i===42){
+    panel(0,2.18,.053,1.02,.41);B(chalk,-.05,2.18,.118,.692,.079,.018)
+    for(const d of S)B(chalk,.261,2.18+d*.071,.119,.247,.075,.018,0,0,-d*.68)
+   }else if(i===43){
+    panel(0,2.17,.051,.735,.753)
+    B(chalk,-.123,2.17,.12,.093,.52,.02)
+    for(const d of S)B(chalk,0,2.29+d*.099,.12,.251,.071,.02)
+    B(chalk,.119,2.29,.12,.084,.22,.02)
+   }else if(i===44||i===45){
+    for(const [z,r,c] of [[.046,.587,i===44?blue:red],[.07,.477,i===44?chalk:gold]])add(c,new T.CylinderGeometry(r,r,.03,3),0,2.11,z,-pi/2)
+    E(ink,0,2.29,.1,.057,.057,.018);B(ink,0,2.16,.1,.08,.176,.022,0,0,-.32)
+    for(const d of S)R(ink,[0,2.1,.103],[d*.117,1.992,.103],.024)
+    if(i===45)R(ink,[-.081,2.21,.11],[.244,1.96,.11],.014)
+    else for(let j=-2;j<=2;j++)B(ink,j*.116,1.942,.101,.078,.029,.023)
+   }else if(i===46){
+    for(let j=0;j<3;j++){
+     const d=j===1?-1:1
+     B(wood,d*.557,2.23-j*.264,0,1.16,.219,.072)
+     B(wood,d*1.132,2.23-j*.264,0,.152,.152,.072,0,0,.785)
+     B(chalk,d*.606,2.23-j*.264,.041,.76,.026,.015)
+    }
+   }else{
+    panel(.717,2.16,0,1.56,.381,blue)
+    slats(.72,2.104,.065,1.12,2,chalk,.114)
+   }
+  }
+ }else if(i<60){
+  if(i===50||i===58||i===56){
+   const w=i===56?4.56:3.31
+   canopy(w,2.49,1.65,i===50?gold:i===56?green:blue)
+   B(glass,0,1.33,-.714,w-.29,2.19,.049)
+   if(i===56){
+    for(let j=-3;j<=3;j++)C(silver,.034,[j*.563-.17,0,.529],[j*.563-.17,.546,0],[j*.563+.17,.546,0],[j*.563+.17,0,.529])
+   }else{
+    slab(2.16,.441,.092,wood,0,.481,-.22)
+    for(const d of S)post(d*.87,.48,-.22)
+    if(i===50)for(let j=-6;j<=6;j++)B(black,j*.217,2.548,.842,.12,.108,.029)
+    else panel(.96,1.57,-.641,.872,1.21,chalk)
+   }
+  }else if(i===51){
+   post(0,2.66,0,green,.069);R(green,[0,2.61,0],[0,2.61,.131],.352)
+   panel(0,1.61,.06,.54,1.067,chalk);slats(0,1.28,.129,.411,9,blue,.08)
+  }else if(i===52||i===59){
+   post(0,2.29)
+   if(i===52){
+    panel(0,2.18,.06,1.21,.777,black)
+    for(let j=0;j<3;j++){B(gold,-.142,2.421-j*.239,.129,.699,.071,.017);B(green,.386,2.421-j*.239,.129,.202,.071,.017)}
+   }else{panel(0,2.21,0,.783,.35,ink);for(const d of S)E(d>0?red:green,d*.191,2.21,.072,.124,.124,.047)}
+  }else if(i===54){
+   slab(1.54,.194,.129,ink)
+   for(const d of S)B(gold,d*.475,.092,0,.235,.085,.203)
+  }else if(i===57){
+   rails(2.6,.793,ink,2)
+   for(let j=-3;j<=3;j++){B(green,j*.337,.702,.101,.192,.112,.146);B(ink,j*.337,.051,.291,.13,.097,.633)}
+  }else{
+   const ev=i===55
+   cabinet(.682,1.64,ev?chalk:blue)
+   panel(0,1.178,.311,.526,.412,ink)
+   B(glass,0,1.192,.374,.413,.274,.012)
+   if(ev){
+    for(const d of S)C(black,.028,[d*.33,1.41,0],[d*.58,.522,0],[d*.448,.269,.172],[d*.263,.888,.376])
+    B(green,0,1.566,.278,.687,.086,.039)
+   }else{B(black,0,.793,.33,.367,.074,.07);slats(0,.571,.324,.242,3,chalk)}
+  }
+ }else if(i<70){
+  if(i===60){
+   post(0,.77,0,ink,.091);slab(.594,.469,.761,red,0,.68)
+   E(red,0,1.419,0,.301,.138,.239);B(black,0,1.311,.241,.419,.065,.014);B(chalk,0,1.08,.241,.246,.139,.012)
+  }else if(i===61||i===62){
+   for(const j of i===61?[0]:[-1,0,1]){
+    const x=j*.637
+    pole(x,.886,0,.29,i===61?metal:[blue,green,gold][j+1],0,.302)
+    pole(x,.086,0,.32,ink,.882);pole(x,.009,0,.239,black,.968)
+    for(const d of S)pole(x+d*.282,.236,0,.023,silver,.915)
+    E(ink,x,1.159,0,.353,.078,.347)
+    if(i===61)ring(18,.299,(u,v,a)=>B(wood,u,.463,v,.069,.732,.023,0,a))
+   }
+  }else if(i===63){
+   cabinet(1.22,1.59,green,.85);B(ink,0,1.218,.463,.963,.397,.136);B(green,0,1.332,.562,.94,.256,.179,-.33)
+  }else if(i===64){
+   slab(2.37,.573,2.03,ink)
+   for(let j=-2;j<=2;j++)for(let f=0;f<5;f++){
+    B(j===0&&f===3?black:f===4?blue:chalk,j*.466,.215+f*.4,.307,.449,.387,.064)
+    B(metal,j*.466+.161,.215+f*.4,.345,.051,.024,.016)
+   }
+  }else if(i===65){
+   canopy(3.61,2.62,2.43,green)
+   slab(3.31,2.17,2.61,stone)
+   for(const d of S){
+    B(ink,d*.812,1.07,1.095,.997,2.14,.077)
+    B(d<0?blue:red,d*.812,1.059,1.147,.894,2.062,.041)
+    E(chalk,d*.812,1.71,1.18,.065,.065,.029);B(chalk,d*.812,1.494,1.18,.124,.25,.022)
+    B(silver,d*.812+.314,1,1.186,.128,.038,.051)
+   }
+  }else if(i===66){
+   pole(0,.877,0,.152,silver);E(metal,0,.876,0,.391,.129,.391);rim(.352,.929,silver,.034)
+   C(silver,.028,[0,.933,-.284],[0,1.191,-.277],[0,1.183,0],[0,1.123,0])
+  }else if(i===67){
+   post(0,2.543,0,green,.087)
+   R(ink,[0,2.71,-.108],[0,2.71,.118],.603);R(chalk,[0,2.71,.119],[0,2.71,.123],.535)
+   ring(12,.469,(x,y,a)=>B(ink,x,2.71+y,.131,.031,.075,.018,0,0,-a))
+   R(ink,[0,2.71,.143],[-.23,2.898,.143],.02);R(ink,[0,2.71,.143],[.323,2.981,.143],.015)
+  }else{
+   for(const d of S)post(d*1.09,2.181,0,i===68?wood:ink)
+   panel(0,1.464,0,2.138,1.337,i===68?green:chalk)
+   if(i===68){
+    slab(2.57,.339,.093,wood,0,2.18)
+    for(let j=-1;j<=1;j++){B(chalk,j*.638,1.458,.066,.574,.942,.019);slats(j*.638,1.248,.084,.45,6,ink,.092)}
+   }else{
+    E('8bac67',-.34,1.59,.079,.588,.388,.013)
+    C(glass,.047,[-1,1.048,.096],[-.232,1.19,.096],[.43,1.804,.096],[1,1.692,.096])
+    for(let j=0;j<4;j++)E(red,-.849+j*.43,1.49+.214*Math.cos(j),.119,.054,.054,.022)
+   }
+  }
+ }else if(i<80){
+  if(i===70){
+   pole(0,.888,0,.154,red);pole(0,.107,0,.224,ink);pole(0,.072,0,.204,red,.813)
+   E(red,0,.888,0,.183,.141,.181);pole(0,.102,0,.063,metal,1)
+   for(const d of S){
+    R(red,[0,.566,0],[d*.314,.566,0],.105);R(silver,[d*.268,.566,0],[d*.311,.566,0],.133)
+    C(ink,.011,[d*.281,.461,0],[d*.219,.302,.079],[d*.14,.464,.084])
+   }
+  }else if(i===71){
+   cabinet(.567,.915,red,.416);panel(0,.546,.269,.431,.561,glass)
+   B(chalk,0,.55,.335,.069,.29,.03);B(chalk,0,.55,.336,.29,.069,.03)
+  }else if(i===72){
+   post(0,1.832,0,gold,.076);B(gold,0,1.32,0,.305,.586,.27)
+   E(red,0,1.232,.153,.078,.078,.049);slats(0,1.402,.152,.186,3,ink,.044);E(red,0,1.895,0,.112,.169,.112)
+  }else if(i===73){
+   slab(1.16,.69,.783,orange);B(gold,0,.827,0,1.238,.11,.79,.08)
+   B(ink,0,.687,.36,.245,.057,.072)
+  }else if(i===74){
+   for(let j=0;j<3;j++)for(let f=0;f<4-j;f++)E((j+f)%2?'c6a478':'d5bb8a',(f-(3-j)/2)*.489,.105+j*.18,0,.314,.134,.32,0,j*.096)
+  }else if(i===75||i===78){
+   const h=i===75?1.16:2.47
+   for(const d of S){post(d*.921,h);slab(.259,.706,.081,ink,d*.921)}
+   if(i===78){
+    slab(1.83,.076,h,metal)
+    for(let j=-7;j<=7;j++)B(silver,j*.114,1.22,.057,.041,2.44,.042)
+   }
+   for(const y of i===75?[.54,.947]:[1.28]){
+    B(chalk,0,y,.084,2.128,.263,.074)
+    for(let j=-4;j<=4;j++)B(i===75?orange:gold,j*.225,y,.126,.104,.284,.012,0,0,-.45)
+   }
+  }else if(i===76){
+   cabinet(1.121,.829,gold,.768);post(0,3.41);B(ink,0,3.21,0,1.434,.077,.082)
+   for(const x of [-.555,-.188,.188,.555])panel(x,3.438,0,.269,.287,light)
+  }else if(i===77){
+   for(const d of S)for(const f of S)post(d*1.02,3.34,f*.583,silver)
+   for(const d of S)for(const f of S)R(metal,[-f,.13,d*.58],[f,2.31,d*.58],.024)
+   for(const h of [1.18,2.32,3.29])slab(2.15,1.238,.065,h===3.29?metal:wood,0,h)
+  }else{
+   cabinet(1.39,1.351,blue,.715)
+   for(const d of S){pole(d*.78,1.719,0,.024,wood);B(ink,d*.78,.097,0,.143,.19,.293)}
+  }
+ }else if(i<90){
+  if(i===80){
+   ring(32,.585,(x,z,a)=>B(ink,x,.048,z,.054,.081,.63,0,a))
+   for(const r of [.271,.456,.71,.89])rim(r,.079,metal,.022)
+  }else if(i===81){
+   ring(3,.692,(x,z)=>R(wood,[x,0,z],[x*.128,1.56,z*.128],.057));rim(.138,1.51,ink,.047)
+  }else if(i===82||i===83){
+   if(i===82){pole(0,.643,0,.341,wood,0,.532);rim(.521,.621,'ca8855',.046);pole(0,.012,0,.483,'644732',.64)}
+   else{
+    for(let j=0;j<5;j++)slab(1.623,.753,.104,wood,0,.122*j)
+    for(const d of S)for(const f of S)B(ink,d*.728,.31,f*.369,.082,.635,.071)
+   }
+   ring(24,i===82?.32:.645,(x,z,a,j)=>{
+    z*=i===82?1:.399
+    E(j%2?'528447':'718e34',x,.692,z,.153,.221,.119,0,a,.58)
+    E([red,gold,chalk][j%3],x,.834+.07*Math.sin(j),z,.068,.064,.068)
+   })
+  }else if(i===84){
+   for(let j=0;j<5;j++)for(let l=0;l<6;l++)B([stone,'8c8882','bbb5a6'][(l+j*2)%3],(l-2.5)*.413+j%2*.148,.109+j*.209,0,.406,.205,.47)
+   slab(2.769,.553,.124,metal,.074,1.05)
+  }else if(i===85){
+   for(const d of S){
+    for(const f of S)post(d*1.56,2.38,f*1.064,wood,.095)
+    B(wood,0,2.36,d*1.064,3.731,.19,.145)
+   }
+   for(let j=-6;j<=6;j++)B(wood,j*.284,2.53,0,.113,.204,2.792)
+  }else if(i===86){
+   for(let j=-2;j<=2;j++)slab(1.92,.159,.059,wood,0,.791,j*.166)
+   for(const d of S){
+    slab(1.92,.291,.079,wood,0,.443,d*.72)
+    B(ink,d*.651,.412,0,.097,.091,1.66)
+    for(const f of S)R(ink,[d*.651,0,f*.661],[d*.651,.805,-f*.104],.054)
+   }
+  }else if(i===87||i===88){
+   const r=i===87?1.519:2.068
+   pole(0,.174,0,r,stone);pole(0,.022,0,r-.125,'4c9fb9',.175)
+   rim(r-.057,.194,stone,.091)
+   if(i===87){
+    pole(0,1.093,0,.263,stone,.192,.13);E(stone,0,1.26,0,.613,.194,.613)
+    ring(12,1.128,(x,z)=>C('8ed8e3',.022,[0,1.424,0],[x*.501,1.553,z*.501],[x,.183,z]))
+   }else ring(18,1.432,(x,z,a,j)=>E(j%2?green:'608548',x,.206,z,.213,.023,.137,0,a))
+  }else{
+   for(let j=-8;j<=8;j++)slab(1.785,.166,.086,wood,0,.13,j*.177)
+   for(const d of S)slab(.121,3,.151,ink,d*.663)
+  }
+ }else{
+  const h=[3.4,6,1.02,.07,.24,4.7,.85,2.7,3.24,.17][i-90]
+  if(i===93){pole(0,.064,0,.184,metal);pole(0,.017,0,.139,light,.064);rim(.142,.081,ink,.012)}
+  else if(i===94){slab(.632,.477,.058,metal);B(ink,0,.339,0,.587,.416,.152,-.51);B(light,0,.389,.085,.523,.343,.034,-.51)}
+  else if(i===99){
+   slab(1.326,.444,.079,metal)
+   for(const z of [-.103,.103])R(light,[-.593,.118,z],[.593,.118,z],.067)
+  }else if(i===96){
+   for(let j=-2;j<=2;j++){pole(j*.23,h+.239*Math.cos(j),0,.076,ink);pole(j*.23,.35,0,.071,light,h+.239*Math.cos(j))}
+  }else{
+   post(0,h,0,i===98?wood:ink,i===91?.112:.071)
+   if(i===90||i===91||i===95){
+    for(const d of i===91?S:[1]){
+     C(ink,.053,[0,h-.737,0],[d*.287,h-.201,0],[d*1.26,h,0])
+     E(ink,d*1.269,h,0,.436,.091,.21);E(light,d*1.269,h-.064,0,.381,.066,.178)
+    }
+    if(i===95)B(blue,0,h+.178,0,1.164,.065,.828,-.426)
+   }else if(i===97){
+    for(const x of [-.521,0,.521]){
+     C(ink,.026,[0,h-.35,0],[x,h+.177,0],[x,h,0]);E(light,x,h-.182,0,.172,.204,.172)
+    }
+   }else{
+    pole(0,.431,0,.192,light,h,.236)
+    ring(6,.212,(x,z)=>pole(x,.465,z,.017,ink,h))
+    pole(0,.236,0,i===98?.426:.301,ink,h+.429,.051)
+    if(i===98)E(gold,0,h+.693,0,.054,.085,.054)
+   }
+  }
+ }
 }

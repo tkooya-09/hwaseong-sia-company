@@ -1139,7 +1139,7 @@ async function start(){
  const animateCar=animateSportsCar(car),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
  let studioFrame
  if(!racing&&siaURL.searchParams.has('studio')){
-  import('./studio-drive.js?v=wild1').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
+  import('./studio-drive.js?v=street100').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
  }
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;

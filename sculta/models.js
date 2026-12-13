@@ -1,10 +1,22 @@
 import {finish,chamfer} from './finish.js'
 import {extra,collection} from './collection.js?v=hd2'
 // Each series has ten sizes and five construction variants. Units are metres.
-export const types='시청 구청 혁신센터 학교 아파트 도서관 병원 상가 호텔 사무실 버스정류장 가로등 신호등 벤치 울타리 안내판 자전거거치대 화단 정자 주차차단기'.split(' ').concat(extra.flat(),'흙 잔디 나뭇잎 보도블록 점자블록 경계석 아스팔트 차선 횡단보도 배수구'.split(' '))
+export const streetGroups={
+ 지하시설:'맨홀 통신맨홀 상수도맨홀 가스밸브함 사각점검구 빗물받이 측구덮개 배수로 집수정 환기구'.split(' '),
+ 전력통신:'전봇대 변압기 철탑 배전함 통신함 기지국 공중전화부스 전선릴 지중선표지주 태양광패널'.split(' '),
+ 도로안전:'가드레일 중앙분리대 방음벽 충격흡수대 과속방지턱 시선유도봉 반사경 안전콘 차선규제봉 방호블록'.split(' '),
+ 보행시설:'볼라드 보행난간 횡단보도그늘막 음향신호기 보행버튼 바닥신호등 안전펜스 경사로 보행육교 징검다리'.split(' '),
+ 교통안내:'정지표지 진입금지표지 일방통행표지 주차표지 횡단보도표지 공사표지 이정표 도로명판 전광판 교통섬'.split(' '),
+ 정류주차:'택시승강장 정류소표주 도착정보판 주차정산기 주차스토퍼 전기차충전기 자전거보관소 킥보드거치대 버스승차대 주차유도등'.split(' '),
+ 공공편의:'우체통 휴지통 분리수거함 의류수거함 무인택배함 공공화장실 음수대 공중시계 게시판 관광지도'.split(' '),
+ 소방관리:'소화전 소화기함 비상벨 제설함 모래주머니 공사바리케이드 이동식조명 작업발판 공사안전벽 도로청소함'.split(' '),
+ 공원조경:'가로수보호판 수목지주대 원형화분 목재플랜터 돌담 파고라 피크닉탁자 분수대 연못 데크길'.split(' '),
+ 거리조명:'보행등 쌍등가로등 정원등 매립등 투광등 태양광등 경관조명 장식등 전통등 터널등'.split(' '),
+}
+export const types='시청 구청 혁신센터 학교 아파트 도서관 병원 상가 호텔 사무실 버스정류장 가로등 신호등 벤치 울타리 안내판 자전거거치대 화단 정자 주차차단기'.split(' ').concat(extra.flat(),'흙 잔디 나뭇잎 보도블록 점자블록 경계석 아스팔트 차선 횡단보도 배수구'.split(' '),Object.values(streetGroups).flat())
 export const paints={파랑:'2761bc',빨강:'ce4035',초록:'268562',노랑:'edb832',주황:'eb7538',보라:'8663bf',흰색:'fffaf2',검정:'242e3e',분홍:'e98899',회색:'8794a4'}
 export function read(s){
- const t=s.replace(/블럭/g,'블록').replace(/나무잎|낙엽/g,'나뭇잎').replace(/^(도로|차도)(?=\s*([0-9]|$))/,'아스팔트').replace(/\s/g,'').replace(/버스승강장|버스정류소|정류장(?!버스)/,m=>m==='정류장'?m:'버스정류장').replace(/자동차|승용차/,'스포츠카').replace(/빌딩|오피스/,'사무실').replace(/아파트단지/,'아파트')
+ const t=s.replace(/전신주/g,'전봇대').replace(/맨홀뚜껑/g,'맨홀').replace(/라바콘/g,'안전콘').replace(/블럭/g,'블록').replace(/나무잎|낙엽/g,'나뭇잎').replace(/^(도로|차도)(?=\s*([0-9]|$))/,'아스팔트').replace(/\s/g,'').replace(/버스승강장|버스정류소|정류장(?!버스)/,m=>m==='정류장'?m:'버스정류장').replace(/자동차|승용차/,'스포츠카').replace(/빌딩|오피스/,'사무실').replace(/아파트단지/,'아파트')
  const k=types.reduce((best,x,i)=>t.toUpperCase().includes(x)&&x.length>(types[best]?.length||0)?i:best,t.includes('정류장')?10:-1)
  if(k<0)throw Error('아래 목록의 종류를 한 가지 입력하세요. 예) 파란색 8층 아파트')
  const c=t.replace(/파란색?|청색/,'파랑').replace(/빨간색?|붉은/,'빨강').replace(/하얀|화이트/,'흰색').replace(/노란색?/,'노랑').replace(/검은색?|검정색/,'검정').replace(/녹색/,'초록')
