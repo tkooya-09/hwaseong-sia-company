@@ -1,7 +1,9 @@
+import {sculpted,sculpt} from './sculpt.js'
+import {init} from './engine.js'
 import {catalog,limit} from './catalog.js'
-import {buildCar,roadCar} from './coupe.js'
+import {buildCar,roadCar} from './coupe.js?v=live2'
 import {glb,stl} from './car-files.js'
-import {textured} from './photo.js'
+import {textured} from './photo.js?v=live2'
 import * as T from '../src/game/three.module.js'
 import {GLTFLoader} from '../src/game/vendor/loaders/GLTFLoader.js'
 import {types,paints,read,design} from './models.js?v=hd2'
@@ -29,10 +31,10 @@ function quality(){
 $('quality').onclick=()=>{hd=!hd;quality();make()}
 function draw(){
  if(!renderer)return
- cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((active?.car?Math.max(2.4,3.39/cam.aspect):(stage.clientHeight<440?4.58:3.9)/Math.min(1,cam.aspect))/zoom)
+ cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar((active?.car?Math.max(2.4,3.39/cam.aspect):(active?.shape?(stage.clientHeight<450?Math.max(3.78,active.tall*5.84):3.82):stage.clientHeight<440?4.58:3.9)/Math.min(1,cam.aspect))/zoom)
  cam.lookAt(0,0,0);renderer.render(scene,cam)
 }
-function reset(){if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:.57;pitch=active?.car?.235:.34;draw()}
+function reset(){if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:.57;pitch=active?.car?.235:active?.k>=40&&active.k<65?.14:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -61,17 +63,6 @@ $('plus').onclick=()=>scale(1.18);$('minus').onclick=()=>scale(.85);$('reset').o
 function tick(){if(spin){yaw+=.007;draw();requestAnimationFrame(tick)}}
 $('spin').onclick=()=>{spin=!spin;$('spin').textContent=spin?'멈춤':'회전';if(spin)tick()}
 reset()
-async function init(){
- for(const host of ['https://cdn.jsdelivr.net/npm/','https://unpkg.com/']){
- try{
- const url=host+'sculta-3d@0.4.6/'
- const [api,bin]=await Promise.all([import(url+'lib/edge.mjs'),fetch(url+'wasm/sculta.wasm',{signal:AbortSignal.timeout(16000)}).then(r=>r.arrayBuffer())])
- const wasm=await WebAssembly.compile(bin)
- return (code,fmt)=>api.exportMesh(code,fmt,{scene:true,strict:true,wasm,size:640,view:'iso'})
- }catch(e){console.warn(e)}
- }
- throw Error('엔진을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 만들어 주세요.')
-}
 const get=()=>engine??=init().catch(e=>{engine=null;throw e})
 $('words').textContent=types.join(' · ')+' / '+Object.keys(paints).join(' · ')
 const list=catalog(select)
@@ -94,17 +85,18 @@ const examples=['기린 72번','소나무 82번','스포츠카 56번','책장 39
 let ex=0
 $('example').onclick=()=>{q.value=examples[ex++%examples.length];make()}
 document.querySelector('form').onsubmit=e=>{e.preventDefault();make()}
-function lock(flag){for(const b of $('bar').children)if(b.id!=='quality')b.disabled=flag}
+function lock(flag){$('drive').disabled=flag;for(const b of $('bar').children)if(b.id!=='quality')b.disabled=flag}
 function display(obj,opt,bytes,code,s){
  const box=new T.Box3().setFromObject(obj),size=box.getSize(new T.Vector3())
  obj.position.sub(box.getCenter(new T.Vector3()))
  obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.material.envMapIntensity=roadCar(opt.k)?.92:.52}})
  shadow.position.y=-size.y/size.length()-.005
  if(renderer)renderer.shadowMap.needsUpdate=true
- group.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});group.clear();group.add(obj);group.scale.setScalar(2/size.length())
+ group.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});group.clear();group.add(obj);group.scale.setScalar(2/size.length())
  const {k,n}=opt,name=types[k]+' '+String(n).padStart(2,'0')+'번'
  list(k,n)
  const car=roadCar(k)
+ $('drive').textContent=car?'시아 드라이브에서 운전하기':'시아 드라이브에 배치하기'
  contact.visible=car;contact.position.y=shadow.position.y+.001
  fill.intensity=car?.54:1.98;sun.intensity=car?1.62:2.15
  $('options').hidden=!car
@@ -113,10 +105,11 @@ function display(obj,opt,bytes,code,s){
  $('meta').textContent='폭 '+size.x.toFixed(1)+' × 깊이 '+size.z.toFixed(1)+' × 높이 '+size.y.toFixed(1)+' m'
  if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=40&&k<90))$('meta').textContent+=' · 사진 재질 1K'
  const changed=active?.k!==k
- active={...opt,bytes,code,name,s,car:car?obj:null}
+ active={...opt,tall:size.y/size.length(),bytes,code,name,s,car:car?obj:null,shape:sculpted(k)?obj:null}
  const visit=$('visit')
  visit.hidden=k<40||k>=90
  if(!visit.hidden)visit.href='/games/friends/?island='+((n-1)*5+(k-40+(k>=65?3:0))%5+1)
+ if(opt.hd&&bytes&&sculpted(k))obj.traverse(m=>{if(m.material?.map){m.material.bumpMap=m.material.map;m.material.bumpScale=k<10?.018:.004;m.material.needsUpdate=true}})
  if(changed||!renderer)reset();else draw()
 }
 // Display the same dimensions while the external exporter is starting.
@@ -148,28 +141,34 @@ async function make(){
   if(!renderer){
    document.querySelector('.controls').hidden=true
    $('views').hidden=true
-   stage.style.background='center / 1000% 1100% url(./catalog.webp)'
+   stage.style.background='center / 1000% 1100% url(./catalog.webp?v=live2)'
    stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*10+'%'
    $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
   }
   status.textContent='';lock(false);return
  }
- const code=design(opt)
+ const native=sculpted(opt.k)
+ const code=native?null:design(opt)
  if(renderer){
-  display(preview(opt),opt,null,code,s)
+  display(native?sculpt(opt):preview(opt),opt,null,code,s)
   status.textContent=''
   $('meta').textContent+=' · 미리보기'
   $('src').disabled=$('link').disabled=false
  }
- const build=await get()
+ const build=native?null:await get()
  if(id!==token)return
- let bytes=await build(code,'glb')
+ let bytes=native?glb(renderer?active.shape:sculpt(opt)):await build(code,'glb')
  if(opt.hd)try{bytes=await textured(bytes,opt.k)}catch(e){if(id===token)$('feedback').textContent='사진을 불러오지 못해 기본 재질로 표시합니다.'}
  if(id!==token)return
  const obj=(await new GLTFLoader().parseAsync(bytes.slice().buffer,'')).scene
  if(id!==token)return
  display(obj,opt,bytes,code,s)
- if(!renderer){const png=await build(code,'png');if(id!==token)return;const u=URL.createObjectURL(new Blob([png]));stage.style.background='center / contain no-repeat url('+u+')';document.querySelector('.controls').hidden=true}
+ if(!renderer&&native){
+   document.querySelector('.controls').hidden=true
+   stage.style.background='center / 1000% 1100% url(./catalog.webp?v=live2)'
+   stage.style.backgroundPosition=(opt.k%10*100/9)+'% '+Math.floor(opt.k/10)*10+'%'
+   $('feedback').textContent='3D 가속을 사용할 수 없어 대표 이미지를 표시합니다.'
+ }else if(!renderer){const png=await build(code,'png');if(id!==token)return;const u=URL.createObjectURL(new Blob([png]));stage.style.background='center / contain no-repeat url('+u+')';document.querySelector('.controls').hidden=true}
  status.textContent='';lock(false)
  }catch(e){if(id===token){if(active?.bytes)lock(false);status.textContent=active?.s===s?'':active?'이전 모형을 표시하고 있어요.':'입력과 네트워크를 확인하세요.';$('feedback').textContent=e.message}}
 }
@@ -177,29 +176,37 @@ function save(bytes,name){const a=document.createElement('a');a.download=name;a.
 $('glb').onclick=()=>save(active.bytes,active.name+'.glb')
 $('src').onclick=async()=>{
  const a=active
- if(!a.car)return save(a.code,a.name+'.sculta')
+ if(!a.car&&!a.shape)return save(a.code,a.name+'.sculta')
  try{
-  const url=new URL('./coupe.js',import.meta.url)
+  const url=new URL(a.shape?'./sculpt.js':'./coupe.js?v=live2',import.meta.url)
   const res=await fetch(url);if(!res.ok)throw Error('코드를 불러오지 못했습니다.')
   const source=(await res.text()).replace('../src/game/three.module.js',new URL('../src/game/three.module.js',url).href)
    .replace(/import .paints. from .+/, 'const paints='+JSON.stringify(paints))
-  save(source+'\nexport default buildCar('+JSON.stringify(read(a.s)).slice(0,-1)+',"hd":'+a.hd+'})',a.name+'.mjs')
+  save(source+'\nexport default '+(a.shape?'sculpt':'buildCar')+'('+JSON.stringify(read(a.s)).slice(0,-1)+',"hd":'+a.hd+'})',a.name+'.mjs')
  }catch(e){$('feedback').textContent=e.message}
 }
-$('stl').onclick=async()=>{const a=active;try{save(a.car?stl(a.car):await (await get())(a.code,'stl'),a.name+'.stl')}catch(e){$('feedback').textContent=e.message}}
+$('stl').onclick=async()=>{const a=active;try{save(a.car||a.shape?stl(a.car||a.shape):await (await get())(a.code,'stl'),a.name+'.stl')}catch(e){$('feedback').textContent=e.message}}
+$('drive').onclick=()=>{
+ const {k,n,color,f,solar,balcony,hd}=active
+ const recipe=[color,types[k],n+'번',f?f+'층':'',solar&&k<10?'태양광':'',balcony&&k<10?'발코니':''].filter(Boolean).join(' ')
+ const url=new URL('../dongtan.html',location.href)
+ url.searchParams.set('studio',recipe)
+ if(!hd)url.searchParams.set('quality','lite')
+ location.assign(url)
+}
 $('link').onclick=async()=>{const url=location.origin+location.pathname+'?q='+encodeURIComponent(active.s)+(active.hd?'':'&quality=lite');try{await navigator.clipboard.writeText(url);$('feedback').textContent='링크를 복사했습니다.'}catch{prompt('링크 복사',url)}}
 $('zip').onclick=async()=>{
  const k=active?.k??20,p=$('progress'),detail=hd;$('zip').disabled=true
  try{
  p.textContent='묶음 준비 중…'
- const {Zip,ZipDeflate}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=roadCar(k)?null:await get(),chunks=[]
+ const {Zip,ZipDeflate}=await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'),build=roadCar(k)||sculpted(k)?null:await get(),chunks=[]
  const zip=new Zip((error,chunk)=>{if(error)throw error;chunks.push(chunk)})
  for(let n=1;n<=limit(k);n++){
  p.textContent=types[k]+' · '+n+' / '+limit(k)
  const opt={k,n,hd:detail}
- const raw=build?await build(design(opt),'glb'):glb(buildCar(opt))
+ const raw=build?await build(design(opt),'glb'):glb(sculpted(k)?sculpt(opt):buildCar(opt))
  const file=new ZipDeflate(types[k]+'-'+String(n).padStart(2,'0')+'.glb',{level:1})
- zip.add(file);file.push(build&&detail?await textured(raw,k):raw,true)
+ zip.add(file);file.push(detail?await textured(raw,k):raw,true)
  if(n%3===0)await new Promise(r=>setTimeout(r,10))
  }
  zip.end();save(new Blob(chunks),types[k]+'-'+limit(k)+'.zip');p.textContent=types[k]+' '+limit(k)+'개 압축 완료'

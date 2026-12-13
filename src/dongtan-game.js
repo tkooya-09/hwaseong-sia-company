@@ -1081,6 +1081,10 @@ async function start(){
  if(!byeongjeom||racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
  const raceModel=racing?car.clone(true):null;
  const animateCar=animateSportsCar(car),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
+ let studioFrame
+ if(!racing&&siaURL.searchParams.has('studio')){
+  import('./studio-drive.js?v=live2').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
+ }
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;
  $('night').onclick=()=>{
@@ -1430,6 +1434,7 @@ async function start(){
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
   const frontAngle=animateCar(travel*(driver.reverse?-1:1),T.MathUtils.clamp(wheelAngle+steering*.16,-.52,.52),held('brake')||waiting||(held('s')&&!driver.reverse),dt);
+  studioFrame?.(activeScene,x,z,dx,dz,surface,travel*(driver.reverse?-1:1),frontAngle,held('brake')||waiting||(held('s')&&!driver.reverse))
   const kmh=driver.speed*3.6;
   if(driver.reverse||kmh<1)gear=1;
   else if(gear<4&&kmh>gear*14+3)gear++;
