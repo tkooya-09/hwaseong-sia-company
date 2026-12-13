@@ -72,6 +72,12 @@ export function precipitation(group,snow){
  const g=new T.BufferGeometry(),attr=new T.BufferAttribute(positions,3);g.setAttribute('position',attr);
  const options={color:snow?0xffffff:0xd2e6ff,transparent:true,opacity:snow?.88:.47,depthWrite:false,toneMapped:false};
  const m=snow?new T.Points(g,new T.PointsMaterial({...options,size:.097})):new T.LineSegments(g,new T.LineBasicMaterial(options));
+ if(snow)m.material.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   diffuseColor.a*=1.-smoothstep(.19,.5,length(gl_PointCoord-vec2(.5)));
+  `)
+ }
  m.frustumCulled=false;group.add(m);
  const wrap=(x,w)=>x-Math.floor(x/w)*w;
  return (p,t)=>{

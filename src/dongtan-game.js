@@ -1,7 +1,8 @@
+import {skyView,tintTrees} from './sky.js'
 import {commuters} from './commute.js'
 import {dayClock} from './daily.js'
 import {assignShops,shopFront} from './shop-map.js?v=life1'
-import {shopPicker} from './shop-picker.js?v=day1'
+import {shopPicker} from './shop-picker.js?v=sky7'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=town1'
 import {assignModels,drawModels} from './sculta-overlay.js?v=photo3';
 const siaURL=new URL(location.href);
@@ -15,7 +16,7 @@ import {lowBeam} from './night-drive.js?v=light8';
 import {halls,buildHall} from './hall-models.js?v=civic3';
 import {openView as showOffice} from './sight-view.js?v=campus2';
 import {windshield as createWindshield} from './windshield.js?v=live7';
-import {travelConditions} from './travel-conditions.js?v=live7';
+import {travelConditions} from './travel-conditions.js?v=sky7';
 import {finish,carLight} from './surface-light.js?v=sky6';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
@@ -749,6 +750,7 @@ function city(scene,data,texture){
   if(texture.tunnelFree&&(items===lamps||items===data.canopy||items===data.shrubs||options.map===texture.tree||options.map===texture['tree-ginkgo']))items=items.filter(texture.tunnelFree);
   if(!items.length){geometry.dispose();return;}
   const group=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({color,...options}),items.length);
+  if(options.map===texture.tree||options.map===texture["tree-ginkgo"]||items===data.shrubs||items===data.grass)tintTrees(group.material)
   for(const [i,item] of items.entries()){
    obj.rotation.set(0,0,0);obj.scale.set(1,1,1);transform(item,i,obj);obj.updateMatrix();group.setMatrixAt(i,obj.matrix);
   }
@@ -1407,6 +1409,7 @@ async function start(){
  const race=racing?(await import('./race-ui.js?v=wheel2')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
  const wipe=createWindshield();
  const climate=race?null:travelConditions(scene,sun,skyLight,renderer,driver);
+ const panorama=race?null:skyView(day)
  $('conditions-open').hidden=!!race;
  if(race?.weather==='night'||(!race&&new URLSearchParams(location.search).get('night')==='1'))$('night').click();
  let prev=performance.now();$('msg').hidden=true;
@@ -1430,7 +1433,7 @@ async function start(){
    quick.hidden=quickLimit.hidden=onTrip;tripQuick.hidden=!onTrip;
   }
   const frameClock=clock;
-  const steps=race?0:driver.touring?Number($('tour-rate').value):1;
+  const steps=race||panorama?.active?0:driver.touring?Number($('tour-rate').value):1;
   let traffic,waiting;
   for(let step=0;step<steps;step++){
    clock+=dt;
@@ -1574,7 +1577,12 @@ async function start(){
   const fov=(cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   if(!race){nearHall(x,z);drawNav(t);syncRoadview(t);}
-  if(notice&&t>notice){notice=0;$('msg').hidden=true;}renderer.render(activeScene,camera);requestAnimationFrame(frame);
+  if(notice&&t>notice){notice=0;$('msg').hidden=true;}
+  const baseY=camera.position.y
+  panorama?.update(activeScene,camera,day.phase(),driver.conditions?.weather||'clear',t*.001,sun,skyLight,!overview&&surface> -6)
+  renderer.render(activeScene,camera)
+  camera.position.y=baseY
+  requestAnimationFrame(frame);
  }
  requestAnimationFrame(frame);
 }

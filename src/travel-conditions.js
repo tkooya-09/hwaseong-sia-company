@@ -1,6 +1,6 @@
 import {weatherFeed} from './live-weather.js?v=live7';
 import * as T from './game/three.module.js';
-import {precipitation} from './race-weather.js?v=sky6';
+import {precipitation} from './race-weather.js?v=sky7';
 import {roadWeather} from './surface-light.js?v=sky6';
 
 // GITS hourly counts, both directions. 2025-12-24,26,29. Arithmetic mean of
@@ -27,7 +27,7 @@ export function travelConditions(scene,sun,skyLight,renderer,driver){
  const pad=n=>String(n).padStart(2,'0');
  for(let i=0;i<24;i++)hour.add(new Option(pad(i)+'시'+(i===7||i===8?' · 출근':i===17||i===18?' · 퇴근':''),i));
  hour.value=/^(?:[01]?\d|2[0-3])$/.test(query.get('hour'))?String(+query.get('hour')):'auto';
- if(['clear','rain','snow'].includes(query.get('weather')))weather.value=query.get('weather');
+ if(['clear','rain','snow','cloud','fog'].includes(query.get('weather')))weather.value=query.get('weather');
  let current,mode,autoHour,lastNight,reading=null;
  const info=get('weather-info'),status=get('weather-state');
  const feed=weatherFeed(driver,(value,detail)=>{

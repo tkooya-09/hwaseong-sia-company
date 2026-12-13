@@ -1,3 +1,4 @@
+import {skyView} from './sky.js'
 import {dayClock,selector,register,hours,times} from './daily.js'
 import * as T from './game/three.module.js'
 import {shops,shopType,groups,palette} from './shop-map.js?v=life1'
@@ -171,7 +172,7 @@ async function start(){
  const activity=$('activity'),hint=$('hint'),action=$('action'),watch=$('watch')
  const held=new Set(),pos=new T.Vector3(0,1.62,6.08)
  let yaw=0,pitch=.033,auto=null,t=0,tracking=false,door=0,last=performance.now(),visitor=false
- const day=dayClock(),picker=selector(day)
+ const day=dayClock(),picker=selector(day),panorama=skyView(day,true)
  if(embedded)day.listen(()=>parent.postMessage({siaTime:day.mode},location.origin))
  document.querySelector('.line').prepend(picker)
  let phase=-1,open=true
@@ -262,10 +263,10 @@ async function start(){
  function frame(now){
   const dt=Math.min(.09,(now-last)/1000);last=now;t+=dt
   updateDay()
-  if(shopping(pos.z<-.35&&!tracking&&!auto,open)){held.clear();requestAnimationFrame(frame);return}
+  if(!panorama.active&&shopping(pos.z<-.35&&!tracking&&!auto,open)){held.clear();requestAnimationFrame(frame);return}
   const near=citizens(t)
   let dx=0,dz=0
-  if(auto){
+  if(panorama.active){held.clear()}else if(auto){
    const [x,z]=auto[0],d=Math.hypot(x-pos.x,z-pos.z)
    if(d<.18){auto.shift();if(!auto.length){stop();yaw=visitor?.355:0;pitch=visitor?.11:.069}}
    else{
@@ -294,6 +295,8 @@ async function start(){
   action.textContent=auto?'멈추기':inside?'밖으로 걷기':open?'매장 안으로 걷기':'낮으로 바꿔 입장'
   hint.textContent=tracking?times[phase]+' · 가상 거리 생활':auto?'걷는 중 · 화면을 밀면 직접 조작':inside?counter+' · 화면을 밀어 둘러보세요':'↑ 앞으로 걷기 · 화면을 밀어 둘러보기'
   canvas.dataset.location=tracking?'street':inside?'inside':'outside'
+  panorama.update(scene,camera,phase,panorama.weather,now*.001,sun,sky)
+  materials.get(green).color.set(['#9abb63','#407756','#cb692d','#afbec1'][panorama.season])
   renderer.render(scene,camera);requestAnimationFrame(frame)
  }
  if(params.get('view')==='life')watch.click()
