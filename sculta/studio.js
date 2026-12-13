@@ -64,7 +64,7 @@ function draw(){
  }else cam.lookAt(0,0,0)
  renderer.render(scene,cam)
 }
-function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=220?.41:.57;pitch=active?.k>=320?.095:active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
+function reset(){portrait=false;if(spin)$('spin').click();zoom=1;yaw=active?.car?.925:active?.k>=40&&active.k<65?.43:active?.k>=220?.41:.57;pitch=active?.k>=320?.095:active?.k>=220?.235:active?.k>=120?(active.tall<.32?.72:active.tall>.8?.12:.32):active?.k>=110?.59:active?.car?.235:active?.k>=78&&active.k<90?([85,88,89].includes(active.k)?.55:active.k===78?.16:.275):active?.k>=65&&active.k<78?.075:active?.k>=40&&active.k<65?.14:.34;draw()}
 try{
  renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement)
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -147,8 +147,9 @@ function display(obj,opt,bytes,code,s){
  const dim=x=>cm?Math.round(x*100):x.toFixed(1)
  $('meta').textContent='폭 '+dim(size.x)+' × 깊이 '+dim(size.z)+' × 높이 '+dim(size.y)+(cm?' cm':' m')
  if(!renderer)$('meta').textContent+=' · 기본 렌더링'
- else if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=40&&k<90))$('meta').textContent+=' · 사진 재질 1K'
- if(bytes&&opt.hd&&!car&&(k<65||k>=90))$('meta').textContent+=' · Sculta'
+ else if(bytes&&opt.hd&&obj.getObjectByProperty('isMesh',true)&&!$('feedback').textContent&&(k<10||k>=65&&k<90))$('meta').textContent+=' · 사진 재질 1K'
+ if(animal)$('meta').textContent+=' · 캐릭터 모형'
+ else if(bytes&&opt.hd&&!car&&(k<40||k>=90))$('meta').textContent+=' · Sculta'
  const changed=active?.k!==k
  const fp=obj.userData.face
  const face=fp?{target:new T.Vector3(...fp).add(obj.position).multiplyScalar(2/size.length()),radius:2*fp[3]/size.length()}:null
