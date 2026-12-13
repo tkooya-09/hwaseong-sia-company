@@ -43,7 +43,62 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  }
  const dark='211d20',milk='fff4dc',eye='101215',pink='e59285'
  let scale=[1,1,1]
- if(k>=428&&k<452){
+ if(k===452){
+  const v=(n-1)%25,autumn=v%2===0,rural=n<=25
+  const earth='9e7346',reed='bfa568',stone='b8b6a8',pole='a3a299',ink='343c43'
+  box('799447',0,-.2,0,76,.4,60)
+  // Village lane, expansion joints, runoff channel and entrance bridges
+  box(stone,0,.04,0,76,.08,4.4)
+  box('496962',0,.024,2.77,76,.05,1)
+  for(const z of [2.27,3.3])box('a7a59a',0,.09,z,76,.18,.15)
+  for(let i=-36;i<38;i+=4)box('8d897d',i,.085,0,.026,.012,4.4)
+  for(const x of [-20,18])box('d7d2be',x,.12,2.8,4,.12,1.5)
+  function lot(id,num,x,z,w,d){
+   const model=sculpt({k:id,n:num,hd:false}),bounds=new T.Box3().setFromObject(model)
+   const mid=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3())
+   const s=Math.min(w/size.x,d/size.z)
+   for(const m of model.children){
+    add(m.material.color.getHexString(),m.geometry.translate(-mid.x,-bounds.min.y,-mid.z).scale(s,s,s),x,.02,z)
+    m.material.dispose()
+   }
+  }
+  const start=rural?1:251
+  lot(435+v%6,start+v*7,-25,-13.5,23,21)
+  lot(rural?436+v%4:428+v%7,start+v*9+2,-2,-13,21,20)
+  lot(v%4===2?449:448,n,23,-15.4,26,25)
+  for(let j=0;j<2;j++){
+   const x=j?18:-19
+   box(earth,x,.09,16.3,36,.18,24)
+   box(j?'84653e':autumn?'bca646':'80a753',x,.2,16.3,35,.13,23)
+   for(let a=0;a<26;a++){
+    const X=x+(a-12.5)*1.31
+    if(!j){
+     box(autumn?'d7b849':'9ac44d',X,.46,16.3,1.04,.44,22.5)
+     for(let b=0;b<3;b++)box(autumn?'edcf66':'c0d956',X+.16*(b-1),.69,16.3,.085,.15,22.2)
+    }else{
+     box('a68254',X,.39,16.3,1.09,.29,22.6)
+     box('46703c',X,.62,16.3,.81,.46,22.3)
+     for(let b=0;b<(hd?17:7);b++)add(b%2?'6c993c':'88ac51',new T.DodecahedronGeometry(.61),X,.83,6+b*(hd?1.29:3.4))
+    }
+   }
+  }
+  for(let i=0;i<4;i++){
+   const x=-36+24*i
+   rod(pole,[x,0,3.8],[x,9,3.8],.21,.14)
+   box(ink,x,8.5,3.8,.17,.15,2.6)
+   for(const z of [2.8,3.8,4.8]){
+    rod('e5ede1',[x,8.5,z],[x,8.93,z],.1)
+    if(i<3)curve(ink,.033,[x,8.93,z],[x+12,8.18,z],[x+24,8.93,z])
+   }
+   if(i===1)add('838e93',new T.CylinderGeometry(.42,.4,1.16,12),x,7.3,4.34)
+  }
+  for(let j=0;j<16;j++){
+   const x=-36+j*3,z=-27+rand()*2,r=1.6+rand()
+   rod(earth,[x,0,z],[x,3,z],.25)
+   add(['557941','375f39','769846'][j%3],new T.DodecahedronGeometry(r,1),x,3.3+rand(),z)
+  }
+ }else if(k>=428&&k<452){
+
   const {PI,sin,cos,min,max,hypot}=Math
   const kind=k-428,site=kind>=20,half=site?25:250,urban=n>half,t=(n-1)%half
   const plan=t%10,style=Math.floor(t/10)%5,size=Math.floor(t/50)
@@ -464,6 +519,25 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
      if(main)B('eae7d3',u,.013,f+6.94,.082,.022,8.64)
     }
     for(let u=-1;u<=1;u++)B('405963',X+u*dw*.263,dock+dh*.65,f+.578,dw*.213,.48,.04)
+    if(main&&j===0){
+     const Z=f+(warehouse?6:5.2),cab=warehouse?'e6e9e6':tint
+     B(metal,X,.74,Z,2.33,.38,7.52)
+     B(white,X,2.29,Z-.94,2.45,2.71,5.61)
+     B(tint,X,1.44,Z-.94,2.49,.45,5.63)
+     B(cab,X,1.65,Z+2.93,2.39,2.24,1.99)
+     B(glass,X,2.23,Z+3,2.42,.84,1.91)
+     B(metal,X,1.13,Z+3.94,1.42,.54,.1)
+     B(steel,X,.65,Z+3.95,2.37,.23,.18)
+     for(const s of sides){
+      B(light,X+s*.95,1.11,Z+3.94,.34,.24,.13)
+      B(metal,X+s*1.29,2.2,Z+3.78,.18,.39,.15)
+      for(const dz of [-2.84,-1.77,2.92]){
+       add('23282c',new T.CylinderGeometry(.49,.49,.38,16),X+s*1.08,.51,Z+dz,0,0,PI/2)
+       add(steel,new T.CylinderGeometry(.27,.27,.043,12),X+s*1.28,.51,Z+dz,0,0,PI/2)
+      }
+      if(hd)for(let t=0;t<12;t++)B('c2ced0',X+s*1.23,2.72,Z-3.5+t*.46,.04,1.73,.04)
+     }
+    }
     if(main&&hd){
      B(light,X,dock+dh+.29,f+.632,1.04,.094,.07)
      const bits=[63,6,91,79,102,109,125,7,127,111][j+1]
@@ -477,6 +551,15 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    const run=w/count
    for(let j=0;j<count;j++){
     const X=l+run*(j+.5),rise=roof===4?0:run*[.16,.08,.19,.12,0][roof]
+    if(roof!==1&&roof!==4){
+     for(const sign of [-1,1]){
+      const Z=z+sign*d*.28
+      add(steel,new T.CylinderGeometry(.51,.6,1.3,14),X,h+rise+.38,Z)
+      add(metal,new T.CylinderGeometry(.74,.74,.37,16),X,h+rise+1,Z)
+      add('c5cdd1',new T.ConeGeometry(.94,.36,16),X,h+rise+1.36,Z)
+      if(hd)for(let i=0;i<3;i++)add(steel,new T.CylinderGeometry(.77,.77,.038,16),X,h+rise+.86+i*.12,Z)
+     }
+    }
     if(roof===1||roof===4){
      B('94a6af',X,h+.14,z,run,.21,d+.4)
      for(let u=0;u<3;u++){
