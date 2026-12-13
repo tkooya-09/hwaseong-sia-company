@@ -93,6 +93,13 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    egg(gold,0,.936,.153,.014,.024,.008)
    for(const s of sides)curve(white,.005,[s*.142,.717,.095],[s*.11,.68,.114],[s*.075,.649,.132])
   }
+  if(hd){
+   for(const s of sides){
+    curve(coat,.004,[s*.166,.604,.064],[s*.171,.734,.048],[s*.179,.906,.05])
+    for(let i=0;i<9;i++)box(sole,s*.012,.597+i*.028,.138,.003,.013,.013)
+   }
+
+  }
   if(role===5){
    for(const s of sides)curve(navy,.009,[s*.09,1.04,.04],[s*.13,.94,.131],[s*.112,.78,.162],[0,.746,.16])
    egg(navy,0,.746,.169,.044,.044,.017);egg(sole,0,.746,.185,.032,.032,.008)
@@ -276,6 +283,27 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
   }
   box(trim,0,3.36,E,8,.44,5.25)
   box(silver,0,3.61,E,8.25,.09,5.38)
+  if(hd){
+   // Continuous drip edge, inset soffit, entry lights and handrails.
+   box(metal,0,3.114,E+.86,7.85,.056,3.38)
+   for(let j=-9;j<=9;j++)box(j%4?'bf956c':light,j*.39,3.066,E+1.04,.296,.056,2.94)
+   for(const s of sides){
+    for(const z of [1.05,2.69])rod(silver,[s*3.24,.1,E+z],[s*3.24,1.57-z*.19,E+z],.039)
+    rod(metal,[s*3.24,1.399,E+.9],[s*3.24,1.029,E+2.85],.052)
+    for(let i=0;i<7;i++)box(metal,s*W*.5,H+.01-i*.24,-D*.415,.43,.072,1.58)
+    for(let i=0;i<floors;i++)for(let j=-1;j<=1;j++){
+     box(silver,s*(W/2+.31),i*3.4+2.87,j*3.05,.72,.09,2.77)
+     box(clear,s*(W/2+.2),i*3.4+2.54,j*3.05,.028,.46,2.41)
+    }
+   }
+   for(let j=0;j<8;j++)box(metal,-W*.28,H+.64+j*.18,.53,3.51,.08,.09)
+   for(let j=0;j<3;j++){
+    const x=W*.17+j*1.63,z=-Z*.58
+    box(silver,x,H+.81,z,1.48,.94,1.47)
+    rod(metal,[x,H+1.28,z],[x,H+1.34,z],.59)
+    for(let r=-3;r<=3;r++)box(silver,x+r*.143,H+1.35,z,.041,.033,1.11)
+   }
+  }
   box(stone,-W*.28,H+1.32,-1.1,4.1,2.1,3.2)
   box(trim,-W*.28,H+2.43,-1.1,4.4,.2,3.42)
   for(let j=0;j<3;j++){
@@ -363,6 +391,14 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    box('bcbab2',-.59,.06,j*.5-.75,.812,.12,.494)
    box('52555a',.59,.02,j*.5-.75,.82,.04,.498)
   }
+  if(hd&&k>=116){
+   // Aggregate clusters in the wearing course, clear of painted lines.
+   for(let i=0;i<420;i++){
+    const x=rand()*1.97-.985,z=rand()*1.97-.985
+    if(k===119&&Math.abs(x)<.45&&Math.abs(z)<.7)continue
+    box(['51565c','3b3e43','626566'][i%3],x,.001,z,.009+rand()*.018,.003,.006,0,rand()*6)
+   }
+  }
   if(k===117){
    for(const d of sides)box('ffc443',d*.083,.01,0,.111,.012,2)
    for(const d of sides)box('faf6ea',d*.81,.01,0,.093,.013,1.13)
@@ -416,6 +452,10 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    const iris=[41,63].includes(k)?'72b891':k===61?'edab33':'a2642e'
    egg(dark,x,y,z,r*1.16,r*1.235,r*.78)
    egg(iris,x,y,z+r*.34,r*1.01,r*1.061,r*.65)
+   if(hd)for(let j=0;j<14;j++){
+    const t=j*Math.PI/7
+    egg(j%2?iris:'d9a364',x+.863*r*Math.sin(t),y+.863*r*Math.cos(t),z+.677*r,.032*r,.074*r,.031*r,0,0,-t,6)
+   }
    egg(eye,x,y+r*.059,z+r*.594,r*(k===41?.59:.82),r*.928,r*.55)
    egg('ffffff',x-r*.322,y+r*.44,z+r*1.028,r*.261,r*.269,r*.17,0,0,0,10)
    if(hd)egg('ffffff',x+r*.394,y-r*.369,z+r*1.062,r*.11,r*.11,r*.08,0,0,0,8)
@@ -790,6 +830,11 @@ function tree(k,n,paint,hd){
  function blade(c,p,t,len,w,h){
   const end=shift(p,t,len,h),mid=shift(p,t,len*.49,h*.57+len*.074)
   const left=shift(mid,t+pi/2,w,-w*.37),right=shift(mid,t-pi/2,w,-w*.37)
+  if(hd&&len>.075&&!conifer){
+   const l=shift(end,t+pi*.73,w*.68,-len*.024),r=shift(end,t-pi*.73,w*.68,-len*.024)
+   strip(c,[p,left,mid,right,end,l,r],[0,1,2,2,1,5,2,5,4,0,2,3,2,4,6,2,6,3])
+   return
+  }
   strip(c,[p,left,mid,right,end],[0,1,2,2,1,4,0,2,3,2,4,3])
  }
  function tuft(p,r,tier){
@@ -1018,8 +1063,8 @@ function botanical(k,n,paint,hd){
   }:null)
   if(hd&&W>.025||detailed){
    arc(rib,W*.026,.00045,7,center)
-   if(W>.048)for(let j=1;j<=5;j++)for(const d of [-1,1]){
-    const u=.11+j*.117
+   if(W>.035)for(let j=1;j<=7;j++)for(const d of [-1,1]){
+    const u=.09+j*.102
     stalk(rib,center(u),point(u+.093,.5+d*(detailed?.12:.38)),W*.008,.00035,4)
    }
   }
@@ -1244,6 +1289,8 @@ function streetFixture(i,{box:B,egg:E,rod:R,curve:C,add,hd}){
  }
  function panel(x,y,z,w,h,c=blue){
   B(dark,x,y,z,w+.056,h+.052,.079)
+  if(hd&&w>.17&&h>.16)for(const s of S)for(const t of S)
+   R(silver,[x+s*(w/2-.032),y+t*(h/2-.032),z+.052],[x+s*(w/2-.032),y+t*(h/2-.032),z+.067],.012)
   B(c,x,y,z+.041,w,h,.025)
  }
  const slats=(x,y,z,w,n=5,c=ink,step=.055)=>{for(let j=0;j<n;j++)B(c,x,y+j*step,z,w,.018,.021)}
@@ -1842,6 +1889,16 @@ function storefront(id,{B,E,R,C,add,hd,paint}){
  panes(door,1.455,Z+.084,1.54,2.583,2)
  for(const s of S)B('dadbd0',door+s*.134,1.342,Z+.236,.041,.438,.062)
  B(accent,0,h-.663,Z+.102,w+.078,1.039,.29)
+ if(hd){
+  B(coal,0,h-.105,Z+.17,w+.15,.066,.49)
+  B(amber,0,h-.15,Z+.286,w-.09,.028,.054)
+  for(const s of S){
+   B(steel,s*(L-.064),1.61,Z+.08,.108,3,.186)
+   for(let l=0;l<5;l++)B(coal,s*(L+.02),.51+l*.527,0,.05,.027,d-.06)
+  }
+  B(coal,door,.14,Z+.445,1.61,.032,.61)
+  for(let j=-6;j<=6;j++)B(steel,door+j*.116,.16,Z+.445,.023,.012,.56)
+ }
  label(h-.666,Z+.27)
  if(upper){
   B(wall,0,h+1.447,0,w,2.81,d)
@@ -1958,3 +2015,4 @@ function storefront(id,{B,E,R,C,add,hd,paint}){
   for(let t=0;t<3;t++)B('a6aba7',door,.149+t*.071,Z+1.012-t*.319,2.052,.069,.382)
  }
 }
+
