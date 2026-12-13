@@ -5,6 +5,11 @@ export function recipe({k,n,color,f,solar,balcony}){
 export function advance(opt,step,mode){
  let {k,n}=opt
  if(mode==='kind')return recipe({k:(k+step+types.length)%types.length,n:1})
+ if(k>=385){
+  const first=k>=388?388:385,total=k>=388?100:9,size=limit(k)
+  const i=((k-first)*size+n-1+step+total)%total
+  return recipe({k:first+Math.floor(i/size),n:i%size+1})
+ }
  if(k>=335)return recipe({k:335+(k-335+step+50)%50,n:1})
  if(k>=330){
   const i=((k-330)*20+n-1+step+100)%100
@@ -37,7 +42,7 @@ export function browser(open,current){
    info.textContent=index()<0?'불러오는 중…':(index()+1)+' / '+recent.length+(local?' · 이 브라우저':' · 현재 화면')
   }else if(opt){
    const next=read(advance(opt,1,mode))
-   info.textContent='다음 · '+types[next.k]+(next.k>=335||mode==='kind'?'':' '+next.n+'번')
+   info.textContent='다음 · '+types[next.k]+(next.k>=335&&next.k<385||mode==='kind'?'':' '+next.n+'번')
   }else info.textContent=''
  }
  for(const m of modes)m.onclick=()=>{
