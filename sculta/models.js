@@ -1,18 +1,21 @@
+import {extra,collection} from './collection.js'
 // Each series has ten sizes and five construction variants. Units are metres.
-export const types='시청 구청 혁신센터 학교 아파트 도서관 병원 상가 호텔 사무실 버스정류장 가로등 신호등 벤치 울타리 안내판 자전거거치대 화단 정자 주차차단기 스포츠카 버스'.split(' ')
+export const types='시청 구청 혁신센터 학교 아파트 도서관 병원 상가 호텔 사무실 버스정류장 가로등 신호등 벤치 울타리 안내판 자전거거치대 화단 정자 주차차단기'.split(' ').concat(extra.flat())
 export const paints={파랑:'2761bc',빨강:'ce4035',초록:'268562',노랑:'edb832',주황:'eb7538',보라:'8663bf',흰색:'fffaf2',검정:'242e3e',분홍:'e98899',회색:'8794a4'}
 export function read(s){
  const t=s.replace(/\s/g,'').replace(/버스승강장|버스정류소|정류장(?!버스)/,m=>m==='정류장'?m:'버스정류장').replace(/자동차|승용차/,'스포츠카').replace(/빌딩|오피스/,'사무실').replace(/아파트단지/,'아파트')
- const k=types.findIndex(x=>t.includes(x)||x==='버스정류장'&&t.includes('정류장'))
+ const k=types.reduce((best,x,i)=>t.toUpperCase().includes(x)&&x.length>(types[best]?.length||0)?i:best,t.includes('정류장')?10:-1)
  if(k<0)throw Error('아래 목록의 종류를 한 가지 입력하세요. 예) 파란색 8층 아파트')
  const c=t.replace(/파란색?|청색/,'파랑').replace(/빨간색?|붉은/,'빨강').replace(/하얀|화이트/,'흰색').replace(/노란색?/,'노랑').replace(/검은색?|검정색/,'검정').replace(/녹색/,'초록')
  const n=Number(t.match(/(\d+)번/)?.[1]||1),f=Number(t.match(/(\d+)층/)?.[1]||0)
- if(n<1||n>50||f>40||/\b0층/.test(t)||f&&k>=10)throw Error('유형별 번호는 1~50번, 층수는 건물만 1~40층이에요.')
+ if(n<1||n>(k<20?50:100)||f>40||/\b0층/.test(t)||f&&k>=10)throw Error('도시 모형은 1~50번, 나머지는 1~100번, 층수는 건물만 1~40층이에요.')
  return {k,n,f,color:Object.keys(paints).find(x=>c.includes(x)),solar:t.includes('태양광'),balcony:t.includes('발코니')||t.includes('베란다')}
 }
-export function design({k,n=1,f,color,solar,balcony}){
+export function design({k,n=1,f,color,solar,balcony},emit){
+ if(k>=20)return collection(k-20,n,paints[color])
  const i=(n-1)%10,j=Math.floor((n-1)/10),a=paints[color]||['147e87','cb623e','345db1','6e549e','54804c'][j],m='233849',g='427588',w='eaeae3',b='a8bec5',wood='c48a54',y='ffbe48',p=[]
  function B(c,x,h,z,X,H,Z,shape){
+ if(emit){emit(c,x,h,z,X,H,Z,shape);return}
  const num=v=>Number(v.toFixed(5))
  p.push('p'+p.length+' = '+(shape||'box('+[X,Z,H].map(num)+')')+' | move('+[x,-z,h].map(num)+') | color('+c.match(/../g).map(t=>num(parseInt(t,16)/255))+')')
  }
@@ -77,11 +80,6 @@ export function design({k,n=1,f,color,solar,balcony}){
  }else if(k===19){
  B(a,0,.62*U,0,.48,1.24*U,.48);B(m,0,1.18*U,0,.54,.24,.54);B(w,L*1.5,U,.3,3*L,.14,.1)
  for(let r=0;r<6;r++)B('de4235',L*(.28+r*.5),U,.3,.22,.15,.12)
- }else{
- const bus=k===21,X=bus?2.5:1.94,Z=bus?9:4.4,H=bus?3:1.32
- B(a,0,H*.33+.19,0,X,H*.57,Z);B(m,0,H*.74+.16,0,X-.2,H*.42,Z-(bus?.18:1.75));B(a,0,H+.11,0,X-.14,.13,Z-(bus?.15:1.97))
- for(const d of sides){for(const e of sides){B('22252a',d*X/2,.39,e*Z*.32,0,0,0,'cyl(0.39,0.24) | rot(0,90,0)');B(b,d*(X/2+.13),.39,e*Z*.32,0,0,0,'cyl(0.23,0.03) | rot(0,90,0)');B(e>0?'fffacf':'eb3424',d*X*.34,.67,e*Z*.5,.47,.13,.12)}
- for(let r=0;r<(bus?8:2);r++)B(g,d*(X/2-.09),H*.77+.15,(r-(bus?3.5:.5))*1.07,.06,H*.29,.93)}
  }
  return p.join('\n')
 }
