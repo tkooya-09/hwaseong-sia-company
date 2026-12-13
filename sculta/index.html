@@ -31,11 +31,11 @@
 <header><strong><b>SIA</b> 3D 제작소</strong><nav><a href="/design/">자료실</a><a href="../dongtan.html">드라이브</a><a href="/#platform">AI작업실</a></nav></header>
 <main><section><form><h1>모형 만들기</h1>
 <input id="q" aria-label="모형 설명" value="시청 1번" maxlength="140"><div class="row"><button class="main" id="go">만들기</button><button type="button" id="example">다른 예시</button></div><div role="alert" id="feedback"></div>
-<details><summary>입력 예시와 도움말</summary><p>분홍 어린이 1번 · 의사 23번 · 카페 33번 · 주유소 12번 · 맨홀 45번 · 전봇대 12번 · 가드레일 33번 · 소나무 82번 · 보도블록 12번 · 나뭇잎</p><p>기본은 종류별입니다. 좌우 방향키로도 넘길 수 있습니다. 번호순은 마지막 번호에서 다음 종류로 이어집니다. 종류별은 각 종류의 1번을 보여 줍니다. 만든 모형은 이 브라우저에 최근 200개까지 기록하며 같은 설정은 한 번만 담습니다.</p><p id="words"></p><p>건물 1~40층 · 발코니 · 태양광 · 농작물 50종 · 자연경관 1~20번 · 아파트 1~1050번 · 기타 건물·도시시설물 1~50번, 자동차·동물·식물·가구·거리 재료·거리 시설물·상업시설 1~100번. 인식한 조건은 미리보기 위에 표시됩니다. 그 외 표현은 생략됩니다.</p></details></form>
-<div id="library"><h2>모형 목록 <b>330종</b></h2>
-<input type="search" id="search" aria-label="전체 목록 검색" placeholder="전체 목록 검색 · 벼, 포도, 하천, 바위">
+<details><summary>입력 예시와 도움말</summary><p>분홍 어린이 1번 · 의사 23번 · 카페 33번 · 주유소 12번 · 맨홀 45번 · 전봇대 12번 · 가드레일 33번 · 소나무 82번 · 보도블록 12번 · 나뭇잎</p><p>기본은 종류별입니다. 좌우 방향키로도 넘길 수 있습니다. 번호순은 마지막 번호에서 다음 종류로 이어집니다. 종류별은 각 종류의 1번을 보여 줍니다. 만든 모형은 이 브라우저에 최근 200개까지 기록하며 같은 설정은 한 번만 담습니다.</p><p id="words"></p><p>건물 1~40층 · 발코니 · 태양광 · 화성 자연경관 1~5번 · 농경지 1~3번 · 농작물 50종 · 자연경관 1~20번 · 아파트 1~1050번 · 기타 건물·도시시설물 1~50번, 자동차·동물·식물·가구·거리 재료·거리 시설물·상업시설 1~100번. 인식한 조건은 미리보기 위에 표시됩니다. 그 외 표현은 생략됩니다.</p></details></form>
+<div id="library"><h2>모형 목록 <b>408종</b></h2>
+<input type="search" id="search" aria-label="전체 목록 검색" placeholder="전체 목록 검색 · 논, 포도밭, 제부도, 비봉습지">
 <div id="families"></div><div id="sub"></div><div id="grid"></div>
-<p>총 33,150가지 조합입니다. 정밀 모드에서는 건물의 아치와 지붕 등 스컬타로 제작한 부품이 표시됩니다. 정밀 모드에서는 건축물·식물에 사진 재질을 적용합니다.</p>
+<p>총 33,259가지 조합입니다. 정밀 모드에서는 건물의 아치와 지붕 등 스컬타로 제작한 부품이 표시됩니다. 정밀 모드에서는 건축물·식물에 사진 재질을 적용합니다.</p>
 </div></section>
 <article><div id="stage"><div id="caption"><h2 id="title"></h2><small id="meta"></small></div><div id="status" role="status">모형 준비 중…</div><div class="row controls"><button id="reset">기본 시점</button><button id="spin">회전</button><button id="plus" aria-label="확대">＋</button><button id="minus" aria-label="축소">−</button></div></div>
 
@@ -44,7 +44,7 @@
 <div class="row" id="variants"><button id="prev" aria-label="이전 모형">‹ 이전</button><select id="variant" aria-label="모형 번호"></select><button id="next" aria-label="다음 모형">다음 ›</button></div><div id="browse-info"><small role="status" id="position"></small><a href="#library">전체 목록 보기 ↓</a></div>
 <div id="options" hidden><div id="colors"></div><div id="views"></div></div><div class="row" id="bar"><button id="quality" aria-pressed="true">정밀 모드</button><button class="main" id="glb">GLB 저장</button><button id="stl">STL 저장</button><button id="src">제작 코드</button><a id="visit" hidden>이 섬에서 만나기</a><button id="link">링크 복사</button></div><button class="main" id="drive" disabled>시아 드라이브에 적용하기</button><button id="haul" hidden>이 차량으로 운전하기</button><details id="bulk"><summary>묶음 다운로드 및 저장 안내</summary><p>GLB에는 재질과 형상, STL에는 형상만 저장됩니다. 묶음은 기본 색상으로 생성됩니다.</p><button id="zip">묶음 받기</button><p id="progress" role="status"></p></details></article></main>
 <footer>Three.js · Sculta 0.4.6 · 브라우저에서 규칙으로 만드는 개념 모형입니다. 실제 건물과 다를 수 있습니다. <a href="https://github.com/wrong-nebula/sculta">엔진 원본 · GPL</a><a href="https://github.com/tkooya-09/hwaseong-sia-company/tree/main/sculta">제작소 코드</a><a href="../dongtan.html">동탄 700곳</a><a href="../dongtan.html?district=byeongjeom">병점 300곳</a> · 지도 속 추가 모형은 가상 배치입니다.<a href="https://github.com/tkooya-09/hwaseong-sia-company/tree/main/sculta/photos">사진 출처 · Poly Haven</a></footer>
-<script type="module" src="./studio.js?v=harvest1"></script><script type="module">
+<script type="module" src="./studio.js?v=hs109"></script><script type="module">
 
 document.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest('input,select,textarea,dialog,[contenteditable]')||document.body.classList.contains('open')||document.querySelector('dialog[open]'))return;
