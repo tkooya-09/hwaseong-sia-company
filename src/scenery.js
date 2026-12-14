@@ -6,7 +6,7 @@ let visit;
 import {buildHall,halls} from './hall-models.js?v=facade13';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
-import {nearbyWalk} from './nearby-walk.js?v=city29';
+import {nearbyWalk} from './nearby-walk.js?v=pace30';
 import {walkStore} from './walk-store.js?v=visit26';
 import {buildTrails,pathAt} from './scenic-trails.js';
 import {skies,reflectSky,grove,meadow} from './park-nature.js?v=light1';
@@ -14,12 +14,17 @@ let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=plaza7';
 import {architecture} from './public-architecture.js?v=unit16';
 import {publicPlaces} from './arrival-places.js?v=school196';
-import {walkingUI} from './tour-walk.js?v=unit16';
+import {walkingUI} from './tour-walk.js?v=pace30';
 import {lakeStores} from './lake-shops.js';
 import {shore,islands,rippleSurface} from './dongtan-lake.js?v=plaza7';
 import * as T from './game/three.module.js';
 import {sights} from './sights.js?v=walk3';
 const $=s=>document.querySelector(s),canvas=$('canvas');
+const paces=[$('#speed29'),$('#pace30'),$('#routePace30')];
+for(const control of paces){
+ if(control!==paces[0])control.innerHTML=paces[0].innerHTML;
+ control.addEventListener('change',()=>{for(const other of paces)other.value=control.value;});
+}
 let renderer;
 try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});}
 catch(e){$('#error').hidden=false;throw e;}
@@ -3785,7 +3790,7 @@ function tick(t){
  if(atlas.active){atlas.draw();last=t;return;}
  if(store.active){store.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(metric&&playing){
-  progress=Math.min(metric.length,progress+Math.min(.15,(t-last)/1000)*(level===1?2:Math.max(7,metric.length/90)));
+  progress=Math.min(metric.length,progress+Math.min(.15,(t-last)/1000)*Number($('#routePace30').value));
   positionLabel();if(progress>=metric.length)setPlay(false);
  }
  if(spin){
