@@ -74,9 +74,100 @@ function textSign(str,x,y,z,w,h,bg='#162e2e',fg='#ffde89',vertical=false){
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
  const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));o.position.set(x,y,z);scene.add(o);return o;
 }
+// Use the studio's own meshes at walking distance. Cache two cutouts per
+// species in GPU memory for the outer woodland and high aerial views.
+const plantCache=new Map();
+const wooded=new Set(['lake','central','garden','yeoul','royal','dangseong','wetland','botong','pinebeach']);
+let studioImport;
+function studioPlant(sculpt,k){
+ if(plantCache.has(k))return plantCache.get(k);
+ const root=sculpt({k,n:7,hd:false}),bounds=new T.Box3().setFromObject(root);
+ const size=bounds.getSize(v()),center=bounds.getCenter(v());
+ root.position.set(-center.x,-bounds.min.y,-center.z);
+ const model=new T.Group();model.add(root);model.scale.setScalar(1/size.y);
+ const world=new T.Scene(),sunlight=new T.DirectionalLight(0xfff3da,2.28);
+ sunlight.position.set(-3,5,3);world.add(model,sunlight,new T.HemisphereLight(0xf2fcff,0xe6d2bc,1.65));
+ const w=Math.max(size.x,size.z)/size.y*1.05;
+ const eye=new T.OrthographicCamera(-w/2,w/2,1.01,-.01,.01,12);
+ const views=[],old=renderer.getRenderTarget(),clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();
+ try{
+  renderer.setClearColor(0,0);
+  for(let j=0;j<2;j++){
+   const target=new T.WebGLRenderTarget(256,256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+   eye.position.set(j*5,0,(1-j)*5);eye.rotation.y=j*Math.PI/2;
+   renderer.setRenderTarget(target);renderer.render(world,eye);views.push(target);
+  }
+ }finally{renderer.setRenderTarget(old);renderer.setClearColor(clear,alpha);}
+ world.remove(model);
+ const result={model,w,views};plantCache.set(k,result);return result;
+}
+function plantWoods(id){
+ if(!wooded.has(id)||!trees.length)return;
+ const dest=scene,points=trees,moon=night;
+ const palette=({royal:[65,65,76,65],lake:[74,76,75],botong:[74,75,76],wetland:[74,76],garden:[70,75,76],central:[70,76,76,75],pinebeach:[65]})[id]||[65,76,75];
+ const beds=new Map(),pool=[],visible=new Map();
+ (studioImport??=import('../sculta/sculpt.js')).then(({sculpt})=>{
+  if(scene!==dest)return;
+  for(const [x,y,z,h,autumn] of points){
+   const phase=Math.abs(Math.sin(x*73.17+z*9.03)),k=h<2?84:autumn?69:palette[Math.floor(phase*palette.length)%palette.length];
+   if(!beds.has(k))beds.set(k,[]);
+   beds.get(k).push({x,y,z,h,k,phase});
+  }
+  for(const [k,items] of beds){
+   const {w,views}=studioPlant(sculpt,k);
+   for(let j=0;j<2;j++){
+    const mat=new T.MeshBasicMaterial({map:views[j].texture,alphaTest:.34,side:T.DoubleSide});
+    const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,items.length);
+    mesh.userData.woods=true;mesh.userData.hall=true;
+    const obj=new T.Object3D();
+    items.forEach((item,i)=>{
+     const {x,y,z,h,phase}=item;
+     obj.position.set(x,y+h*.5,z);obj.rotation.y=phase*6.28+j*Math.PI/2;
+     obj.scale.set(w*h,1.02*h,1);obj.updateMatrix();
+     mesh.setMatrixAt(i,obj.matrix);
+     mesh.setColorAt(i,new T.Color(moon?0x829cc3:0xffffff).multiplyScalar(.74+phase*.34));
+     if(!j){item.cards=[];pool.push(item);}
+     item.cards.push([mesh,i,obj.matrix.clone()]);
+    });
+    dest.add(mesh);
+   }
+  }
+  const hidden=new T.Matrix4().makeScale(0,0,0),last=v(1e8,0,0);
+  const frustum=new T.Frustum(),pv=new T.Matrix4(),sphere=new T.Sphere();
+  let bearing=v(),forward=v();
+  dest.onBeforeRender=(_r,_s,c)=>{
+   c.getWorldDirection(forward);
+   if(last.distanceToSquared(c.position)<.25&&bearing.dot(forward)>.9998)return;
+   last.copy(c.position);bearing.copy(forward);
+   frustum.setFromProjectionMatrix(pv.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));
+   const nearest=[];
+   for(const p of pool){
+    sphere.center.set(p.x,p.y+p.h*.5,p.z);sphere.radius=p.h*.68;
+    p.dist=last.distanceToSquared(sphere.center)/(p.h*p.h);
+    if(p.dist<33&&frustum.intersectsSphere(sphere))nearest.push(p);
+   }
+   nearest.sort((a,b)=>a.dist-b.dist);
+   const keep=new Set(nearest.slice(0,innerWidth<740?5:9));
+   const swap=(p,on)=>{for(const [mesh,i,m] of p.cards){mesh.setMatrixAt(i,on?hidden:m);mesh.instanceMatrix.needsUpdate=true;}};
+   for(const [p,m] of visible)if(!keep.has(p)){dest.remove(m);visible.delete(p);swap(p,false);}
+   for(const p of keep)if(!visible.has(p)){
+    const m=plantCache.get(p.k).model.clone();
+    m.position.set(p.x,p.y,p.z);m.scale.multiplyScalar(p.h);m.rotation.y=-p.phase*6.28;
+    visible.set(p,m);dest.add(m);swap(p,true);
+   }
+   canvas.dataset.closePlants=visible.size;
+  };
+  canvas.dataset.woods=pool.length;dirty=true;
+ }).catch(e=>{if(scene===dest){console.warn(e);grove(dest,points,moon);dirty=true;}});
+}
+
 function tree(x,z,h=5,y=0,autumn=false){
  if(pathAt(activeId,x,z,-.75))return;
  trees.push([x,y,z,h,autumn]);
+ if(wooded.has(activeId)){
+  disk('#506d40',x,y+.104,z,h*.65,.036,h*.48);
+  return;
+ }
  const c=autumn?colors(['#ad5533','#e39926','#d6b132','#bb4929']):colors(['#3a6841','#597e3b','#2d5c48','#678d48','#416c3f']);
  cyl('#61442e',x,y+h*.31,z,h*.055,h*.63,h*.055);
  if(Math.abs(x)<19&&Math.abs(z)<23){
@@ -159,10 +250,10 @@ function hills(){
 }
 function base(id){
  if(scene){
-  scene.traverse(o=>{if(o.isMesh){o.material.map?.dispose();o.material.dispose();if(!o.isInstancedMesh||o.userData.hall)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}});
+  scene.traverse(o=>{if(o.isMesh){if(!o.userData.woods)o.material.map?.dispose();o.material.dispose();if(!o.isInstancedMesh||o.userData.hall)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}});
   sun.shadow.dispose();
  }
- activeId=id;trees=[];seed=731;scene=new T.Scene();groups=new Map();anim=[];night=id==='lake';const sunset=['gung','jebu','seawall','pinebeach'].includes(id);
+ delete canvas.dataset.woods;delete canvas.dataset.closePlants;activeId=id;trees=[];seed=731;scene=new T.Scene();groups=new Map();anim=[];night=id==='lake';const sunset=['gung','jebu','seawall','pinebeach'].includes(id);
  const haze=night?'#35476c':sunset?'#ffdbac':'#e4efe9';
  scene.background=new T.Color(haze);scene.fog=new T.FogExp2(haze,night?.0085:.008);
  skies(scene,night,sunset,anim);
@@ -1253,6 +1344,10 @@ function metricScene(id){
  const [label,value,type,url]=metrics[id],area=['water','marsh','park'].includes(type);
  const loop=area||type==='loop',wet=type==='marsh',park=type==='park',cable=type==='cable',road=type==='road',field=type==='field',beach=type==='beach',pier=type==='pier';
  const pts=[],pine=(x,z,h)=>{
+  if(wooded.has(id)){
+   if(id==="yeoul"&&Math.abs(z)<170&&Math.abs(x-24*Math.sin(z*.13/7))<17)return;
+   trees.push([x,0,z,h,false]);disk('#546f41',x,.08,z,h*.71,.04,h*.49);return;
+  }
   cyl('#775540',x,h*.25,z,h*.057,h*.5,h*.057);
   const c=colors(['#315f48','#547940','#69884a','#477966']);
   add('cone',c,x,h*.65,z,h*.72,h*.83,h*.72);
@@ -1287,7 +1382,7 @@ function metricScene(id){
     }
     if(i%2===0){
      const o=a.clone().addScaledVector(out,4);
-     rock('#6d9349',o.x,.5,o.z,3.51,1.24,2.33);
+     trees.push([o.x,.08,o.z,1.4,false]);
     }
    }
    for(const island of islands){
@@ -1340,10 +1435,9 @@ function metricScene(id){
    if(park||id==='botong'){
     const t=radius+(park?.075:.061);
     const x=q.x*t,z=q.y*t,h=5+rand()*6;
-    cyl('#715343',x,h*.26,z,.36,h*.52,.36);
-    for(let j=-1;j<=1;j++)rock(colors(['#779741','#547e39','#8d9e43','#4a7844']),x+j*1.6,h*(.69-.12*Math.abs(j)),z+rand()*1.2,h*.59,h*.61,h*.62);
+    trees.push([x,.08,z,h,false]);
     disk('#526f43',x,.1,z,h*.78,.02,h*.65);
-    if(i%2===0)for(let j=0;j<4;j++)rock('#83a34e',x+rand()*5-2.5,.7,z+rand()*4-2,2.6,1.45,2.7);
+    if(i%3===0&&id!=='royal')for(let j=0;j<4;j++)trees.push([x+rand()*5-2.5,.1,z+rand()*4-2,1+rand()*.56,false]);
    }
    if(wet||park){
     const t=.12+rand()*.51,x=q.x*t,z=q.y*t;
@@ -1483,6 +1577,12 @@ function metricScene(id){
  if(pier)box('#a77b50',0,h-.09,-value/2+5,15,.16,10);
  if(id==='central'){
   fountain(0,0,26,9);
+  for(let i=0;i<184;i++){
+   const a=i*2.4,r=47+rand()*43;
+   if(Math.abs(Math.sin(a*2))<.15)continue;
+   tree(Math.sin(a)*r,Math.cos(a)*r,(7+rand()*10)*(Math.cos(a-.38)>.966?.39:1));
+   if(i%3===0)for(let j=0;j<5;j++)trees.push([Math.sin(a+j*.041)*37,.1,Math.cos(a+j*.041)*37,1.1+rand()*.6,false]);
+  }
   for(let j=0;j<24;j++){
    const a=j*Math.PI/12;
    box('#ab754d',32*Math.sin(a),.71,32*Math.cos(a),4,.34,1,a);
@@ -1506,6 +1606,10 @@ function metricScene(id){
     }
    }
   }
+  for(const side of [-1,1])for(let j=0;j<38;j++){
+   tree(side*(34+rand()*17),rand()*78-43,6+rand()*9);
+   trees.push([side*(5+rand()),.15,14+j*.51,1+rand()*.55,false]);
+  }
   box('#dfcfaf',0,.14,30,8,.13,35);
   box('#324452',0,15.83,0,61,.44,.6);
   textSign('우리꽃식물원',0,7.1,12.57,11,1.82,'#23453e','#ffe6ad');
@@ -1519,7 +1623,25 @@ function metricScene(id){
     line('#d6b690',[i,y(i)+1.27,a*2],[i+1,y(i+1)+1.27,a*2],.14);
    }
   }
-  for(let j=0;j<32;j++)tree((j%2?1:-1)*(22+rand()*15),rand()*80-40,4+rand()*7);
+  const bend=z=>24*Math.sin(z*.13/7);
+  for(const a of [-1,1])for(let j=-40;j<40;j++){
+   const z=j*3,x=bend(z),u=bend(z+3);
+   if(Math.abs(z)>4){
+    strip('#c9b489',v(x+a*15,0,z),v(u+a*15,0,z+3),2.6,.34,.09);
+    const h=Math.max(.12,.31*(1-(x*x/5329+z*z/2500)));
+    for(let i=0;i<3;i++){
+     const t=z+i,b= bend(t)+a*(10.1+rand()*1.4);
+     rock('#9a9681',b,.34,t,1.44,.61+rand()*.85,1.62,t);
+     for(let m=0;m<3;m++)add('cone','#859641',b+a*(.6+rand()),.7,t+rand(),.29,.74+rand(),.26);
+    }
+    if(j%3===0)tree(x+a*(20+rand()*5),z,(z>0&&a>0?3:6)+rand()*5,h);
+    if(j%5!==0)trees.push([x+a*(12+rand()),h,z,1.16+rand()*.54,false]);
+   }
+  }
+  for(let j=0;j<84;j++){
+   const z=rand()*120-60;
+   tree(bend(z)+(j%2?1:-1)*(30+rand()*25),z,5+rand()*9);
+  }
  }
  if(id==='royal'){
   for(const x of [-1,1]){
@@ -1776,7 +1898,7 @@ function show(id,wide=true){
  if(halls.has(id)||s.kind||s.gu||id==='mary')canvas.dataset.campus='1';else delete canvas.dataset.campus;
  reset();base(id);
  if(useMetric){
-  metricScene(id);angle=pitch=0;zoom=1;
+  metricScene(id);plantWoods(id);angle=pitch=0;zoom=1;
   flush();dirty=true;canvas.dataset.scene=id;return;
  }
  if(s.style&&s.id.startsWith('street-')){
@@ -1807,7 +1929,7 @@ function show(id,wide=true){
   dimensions(bounds.x,bounds.z,bounds.y,'주경기장 외곽 추정');
  }else if(publicPlaces.includes(s)){scene.fog.density=.004;plaza(s);}else if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
  if((s.area||s.exhibit||views[id])&&!s.style&&!['ippa','mary','temple'].includes(id))$('p').textContent+=' · 모형 치수 추정';
- if(views[id]){buildTrails(id,{box,cyl,ball});grove(scene,trees,night);meadow(scene,id,anim);}
+ if(views[id]){buildTrails(id,{box,cyl,ball});if(wooded.has(id))plantWoods(id);else grove(scene,trees,night);meadow(scene,id,anim);}
  if(views[id])closeDetails(id,{box,ball,rock,cyl,disk,line,scene,rand,anim});
  // Give every site a foreground and a human-scale point of reference.
  if(['royal','temple','jeam','garden','central','yeoul','fossil'].includes(id)){
