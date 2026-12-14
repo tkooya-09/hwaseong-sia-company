@@ -4,6 +4,8 @@ import {precipitation} from './race-weather.js?v=sky7'
 export const seasons=['spring','summer','autumn','winter']
 export const skies=['clear','cloud','rain','snow','fog']
 export const seasonIndex=(m)=>Math.floor((m%12)/3+3)%4
+// Keep the green leaf texture in automatic winter lighting. Explicit winter retains frost.
+export const canopySeason=(i,auto)=>auto&&i===3?1:i
 export const foliage={value:1}
 export function tintTrees(material){
  material.onBeforeCompile=shader=>{
@@ -181,7 +183,7 @@ export function skyView(day,shop=false){
  function update(scene,camera,phase,mode,t,sun,ambient,street=true){
   if(dome.parent!==scene)scene.add(dome)
   const i=actualSeason()
-  foliage.value=i
+  foliage.value=canopySeason(i,season.value==='auto')
   const dark=phase===3,wet=mode==='rain'||mode==='snow',fog=mode==='fog'
   const key=[phase,i,mode].join()
   if(last!==key){

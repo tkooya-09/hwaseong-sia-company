@@ -5,7 +5,7 @@ import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=audit287'
 import {driveModel} from '../sculta/live.js'
-import {skyView,tintTrees} from './sky.js'
+import {skyView,tintTrees} from './sky.js?v=green37'
 import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
@@ -1330,9 +1330,30 @@ async function start(){
  function recenter(){mapCenter=null;drag=null;snapCamera=true;}
  centerButton.onclick=recenter;
  let gazeYaw=0,gazePitch=0,drag=null;
- function faceForward(){mapCenter=null;gazeYaw=0;gazePitch=0;drag=null;}
+ const views=document.createElement('div')
+ views.id='sideViews'
+ views.setAttribute('role','group')
+ views.setAttribute('aria-label','현재 위치에서 건물 둘러보기')
+ if(!racing)document.body.append(views)
+ function markView(){
+  for(const b of views.children)b.setAttribute('aria-pressed',String(Math.abs(gazeYaw-Number(b.value))<.04))
+ }
+ function faceForward(){mapCenter=null;gazeYaw=0;gazePitch=0;drag=null;snapCamera=true;markView()}
+ for(const [side,label] of [[-1,'왼쪽'],[0,'정면'],[1,'오른쪽']]){
+  const b=document.createElement('button')
+  b.textContent=label;b.value=side*Math.PI/2
+  b.setAttribute('aria-label',side?label+' 건물 보기':'정면으로 돌아가기')
+  b.onclick=()=>{
+   driver.lakeLook=driver.beachLook=false
+   faceForward()
+   gazeYaw=Number(b.value);gazePitch=side?.15:0
+   markView()
+  }
+  views.append(b)
+ }
+ markView()
  windshield.addEventListener('pointerdown',e=>{
-  if(!(cockpit||overview)||!e.isPrimary||e.button!==0)return;
+  if((racing&&!cockpit&&!overview)||!e.isPrimary||e.button!==0)return;
   if(overview){
    mapCenter??=local(driver.point);
    drag={id:e.pointerId,x:e.clientX,y:e.clientY,center:[...mapCenter]};
@@ -1351,9 +1372,13 @@ async function start(){
     T.MathUtils.clamp(drag.center[1]+right*.6+down*.8,panBounds.north,panBounds.north+panBounds.depth)];
    snapCamera=true;return;
   }
+  if(Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5&&!drag.moved)return
+  drag.moved=true
+  driver.lakeLook=driver.beachLook=false
   const sensitivity=Math.PI/Math.max(320,windshield.clientWidth);
-  gazeYaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)*sensitivity,-1.85,1.85);
-  gazePitch=T.MathUtils.clamp(drag.pitch+(e.clientY-drag.y)*sensitivity,-.42,.66);
+  gazeYaw=T.MathUtils.clamp(drag.yaw+(drag.x-e.clientX)*sensitivity,-Math.PI,Math.PI);
+  gazePitch=T.MathUtils.clamp(drag.pitch+(e.clientY-drag.y)*sensitivity,-.62,1.23);
+  markView()
  });
  windshield.addEventListener('lostpointercapture',()=>{drag=null;});
  windshield.addEventListener('dblclick',()=>overview?recenter():faceForward());
@@ -1391,7 +1416,7 @@ async function start(){
  if(compareJunction||start||nearbyRoad){cockpit=true;$('instruments').hidden=false;$('view').textContent='위에서 보기';}
  function changeView(next){
   driver.lakeLook=driver.beachLook=false;
-  faceForward();overview=next==='map';cockpit=next==='cockpit';snapCamera=true;
+  faceForward();views.hidden=next==='map';overview=next==='map';cockpit=next==='cockpit';snapCamera=true;
   centerButton.hidden=!overview;windshield.classList.toggle('map-pan',overview);
   $('pan-label').hidden=!overview;$('overhead').setAttribute('aria-pressed',String(overview));
   $('overhead').textContent=overview?'주행 화면':'지도 이동';
@@ -1406,7 +1431,7 @@ async function start(){
  $('overhead').onclick=()=>changeView(overview?'chase':'map');
  $('destination').addEventListener('change',()=>document.activeElement.blur());
  const review=racing||!document.getElementById('reviewOpen')?null:siteReview(driver);
- const syncRoadview=initKakaoDrive(driver,()=>({yaw:cockpit?gazeYaw:0,pitch:cockpit?gazePitch:0}),()=>{
+ const syncRoadview=initKakaoDrive(driver,()=>({yaw:gazeYaw,pitch:gazePitch}),()=>{
   changeView('cockpit');
  });
  data.hwaseongRing=hwaseongRing;
@@ -1688,7 +1713,7 @@ async function start(){
    visualHeading+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-12*dt));
   }
   const [x,z]=local(driver.point),dx=Math.sin(visualHeading),dz=-Math.cos(visualHeading);
-  if(scenic&&(driver.speed>.05||driver.touring||overview||cockpit||driver.destinationDrive)){scenic=false;coastNav.remove()}
+  if(scenic&&(gazeYaw||gazePitch||driver.speed>.05||driver.touring||overview||cockpit||driver.destinationDrive)){scenic=false;coastNav.remove()}
   const view=scenic?coastalViews[vista]:null
   const [focusX,focusZ]=view?[view[1],view[3]]:overview&&mapCenter?mapCenter:[x,z];
 
@@ -1709,7 +1734,10 @@ async function start(){
   workers?.render(focusX,focusZ,clock)
   cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
-  car.visible=!cockpit;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
+  const looking=!overview&&!view&&!!(gazeYaw||gazePitch)
+  const eye=cockpit||looking
+  document.body.classList.toggle("inspectSide",looking&&driver.speed<.05)
+  car.visible=!eye;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
   const wet=climate?.(activeScene,night,overview,x,z,surface,t*.001);
   const rain=(race?.weather??driver.conditions?.weather)==='rain';
   const power=beam(activeScene,dt,driver.position.edge,surface,night,race?.weather??driver.conditions?.weather,wet);
@@ -1734,13 +1762,13 @@ async function start(){
    $('tach').textContent=Math.round(rpm/50)*50+' rpm';
   }
   const speedFraction=Math.min(driver.speed/16.67,1);
-  const distance=cockpit?-1:(camera.aspect<.8?9.7:7.8)+speedFraction*2.2;
-  cameraGoal.set(x-dx*distance,cockpit?1.6:(camera.aspect<.8?3.16:3.35)+speedFraction*.55,z-dz*distance);
-  const ahead=cockpit?18:4+speedFraction*3;
+  const distance=looking&&!cockpit?0:cockpit?-1:(camera.aspect<.8?9.7:7.8)+speedFraction*2.2;
+  cameraGoal.set(x-dx*distance,cockpit?1.6:looking?2.2:(camera.aspect<.8?3.16:3.35)+speedFraction*.55,z-dz*distance);
+  const ahead=eye?18:4+speedFraction*3;
   lookGoal.set(x+dx*ahead,cockpit?1.5:.95,z+dz*ahead);
   cameraGoal.y+=surface-distance*Math.tan(pitch);
   lookGoal.y+=surface+ahead*Math.tan(pitch);
-  if(cockpit&&(gazeYaw||gazePitch)){
+  if(looking){
    const yaw=visualHeading+gazeYaw;
    lookGoal.set(cameraGoal.x+Math.sin(yaw)*ahead,cameraGoal.y+Math.tan(gazePitch)*ahead,cameraGoal.z-Math.cos(yaw)*ahead);
   }
@@ -1764,7 +1792,7 @@ async function start(){
    lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;
    cameraGoal.x=photoX;cameraGoal.z=photoZ;
   }
-  if(factor>1||snapCamera||cockpit||regional||surface||driver.lakeLook||driver.beachLook){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
+  if(factor>1||snapCamera||eye||regional||surface||driver.lakeLook||driver.beachLook){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
   else{
    camera.position.lerp(cameraGoal,1-Math.exp(-6*dt));
    lookPoint.lerp(lookGoal,1-Math.exp(-10*dt));
