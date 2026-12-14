@@ -1,6 +1,159 @@
 import * as T from './game/three.module.js';
 // Repeating world-scale detail on the walking surfaces. Reuse the scene's seeded RNG.
 export function closeDetails(id,{box,ball,rock,cyl,disk,line,scene,rand,anim}){
+ // Additional features are built in local metres and share the scene's instanced draws.
+ if(id==='gung'||id==='marina'){
+  const [x,z]=id==='gung'?[-2.2,-8]:[-12,-20];
+  for(let i=0;i<24;i++){
+   const at=(j,h)=>[x+1.39*Math.sin(j*Math.PI/12),h,z+1.39*Math.cos(j*Math.PI/12)];
+   if(i%2===0)line('#943633',at(i,7.32),at(i,8.19),.057);
+   for(const y of [7.66,8.16])line('#f1dfc8',at(i,y),at(i+1,y),.055);
+  }
+  for(const y of [3.22,6.98,8.61])disk('#812f2c',x,y,z,y===8.61?2.4:2.33,.135,y===8.61?2.4:2.33);
+  cyl('#544443',x,9.67,z,.066,1.14,.066);
+  ball('!#fff0ba',x,10.24,z,.12,.15,.12);
+  for(let i=0;i<4;i++)box('#aca394',x,1.18+i*.1,z+2.27-i*.23,1.34,.12,.33);
+  box('#93251e',x,2.48,z+1.36,1.18,2.19,.19);
+  box('#e5ddd1',x,2.44,z+1.49,.83,1.94,.11);
+  box('#263c49',x,2.86,z+1.56,.54,.61,.045);
+  for(let i=0;i<2;i++){
+   const y=4.28+i*1.68;
+   box('#843331',x,y,z+1.1,.57,.91,.15);
+   box('#374350',x,y,z+1.19,.41,.68,.08);
+   box('#e4cdb6',x,y-.4,z+1.21,.63,.103,.28);
+  }
+  if(id==='marina')for(let i=-2;i<=2;i++)for(let j=0;j<5;j++){
+   const x=i*9+4.25,z=8.6-4.55*j;
+   for(const k of [-1,1]){
+    box('#e8dfcd',x,1.46,z+.793,.055,.37,.05);
+    box('#44596a',x+1.33*k,1.46,z,.055,.29,1.19);
+    for(let n=-2;n<=2;n++){
+     const u=x+n*1.04;
+     cyl('#a1b8bc',u,1.2,z+k*.64,.036,.53,.036);
+     if(n<2)box('#d9e6df',u+.52,1.44,z+k*.64,1.05,.033,.046);
+    }
+   }
+   box('#b2c3c8',x+.96,1.94,z,2.02,.079,.085);
+   box('#f6f6eb',x,1.71,z,2.91,.13,1.69);
+  }
+ }
+ if(id==='wetland'){
+  for(const x of [-7,6]){
+   for(const s of [-1,1]){
+    box('#85583e',x,4.36,-14+s*2,6.88,.31,.31);
+    box('#633d25',x+s*2.6,4.27,-14,.28,.3,5.67);
+    for(const a of [-1,1])line('#925f3d',[x+2.6*a,3.36,-14+s*2],[x+1.64*a,4.33,-14+s*2],.18);
+    for(let k=0;k<3;k++)box('#985c39',x+s*2.94,1.53+k*.35,-14,.11,.095,5.69);
+    for(let k=-3;k<=3;k++)cyl('#573428',x+s*2.94,1.74,-14+k*.87,.095,1.17,.095);
+   }
+   for(let k=0;k<24;k++){
+    const a=k*Math.PI/12;
+    line('#937452',[x+4.94*Math.cos(a),4.46,-14+4.47*Math.sin(a)],[x,6.57,-14],.081);
+   }
+   for(let i=0;i<4;i++)disk('#674328',x,6.55+i*.11,-14,.91-i*.19,.16,.91-i*.19);
+  }
+  // Long-legged egrets along the open water.
+  for(let i=0;i<3;i++){
+   const x=6.1+i*1.41,z=1-i*1.82;
+   for(const s of [-1,1])line('#413e31',[x+.077*s,0,z+s*.12],[x+.07*s,.53,z],.037);
+   ball('#ecede6',x,.57,z,.33,.34,.68);
+   ball('#fcfcf4',x,.66,z+.1,.32,.26,.68,0,-.22);
+   const neck=[[0,.56,-.19],[0,.76,-.27],[0,.97,-.16],[0,1.18,-.22],[0,1.21,-.33]];
+   for(let j=1;j<neck.length;j++){
+    const p=([u,h,v])=>[x+u,h,z+v];
+    line('#fafbf5',p(neck[j-1]),p(neck[j]),.084,.088,'bar');
+    ball('#fafbf5',...p(neck[j]),.098,.098,.096);
+   }
+   ball('#f7f7f1',x,1.22,z-.34,.142,.132,.196);
+   line('#e09d3b',[x,1.22,z-.41],[x,1.19,z-.67],.043);
+   for(const s of [-1,1])ball('#253238',x+s*.064,1.24,z-.37,.023,.029,.029);
+  }
+ }
+ if(id==='fossil'){
+  // Fractures follow the curvature of the exposed shell.
+  for(let i=0;i<9;i++){
+   const x=2.8*Math.sin(i*.698),z=2*Math.cos(i*.698);
+   for(let k=0;k<2+i%4;k++){
+    const p=j=>{
+     const a=k*6.283/(2+i%4)+i+.17*Math.cos(k*47+j*3.3+i),r=.04+j*(.06+.033*Math.sin(k+i)**2);
+     return [x+r*Math.sin(a),1.133+.61*Math.sqrt(1-r*r/.4096),z+r*Math.cos(a)];
+    };
+    for(let j=0;j<4+(i+k)%3;j++)line('#896846',p(j),p(j+1),.019);
+   }
+  }
+  for(let i=-7;i<8;i++){
+   const a=i*.29;
+   for(let j=0;j<3;j++){
+    const r=5.69-j*.19;
+    rock(['#8d513d','#b16d44','#d89a67'][j],r*Math.sin(a),.22+j*.27,-r*.71*Math.cos(a),1.86,.47,1.14,-a);
+   }
+  }
+ }
+ if(id==='jeam'){
+  // Restrained stone cladding, remembrance flowers and recessed glazing.
+  for(const s of [-1,1]){
+   for(let i=0;i<8;i++)box('#938d79',s*.746,1.55+.8*i,2,.015,.022,1.29);
+   box('#968c74',s*.681,4.26,2.667,.03,6.27,.025);
+   for(let i=0;i<4;i++){
+    const x=s*(2.46+.32*i);
+    cyl('#6e7367',x,.54,2,.23,.6,.23);
+    for(let j=-2;j<=2;j++){
+     const v=x+.062*j,h=1.04+.13*Math.sin(i*3+j);
+     line('#536342',[x,.75,2],[v,h,2],.023);
+     ball('#fff7df',v,h,2,.133,.125,.14);
+    }
+   }
+  }
+  for(let i=-8;i<=4;i++){
+   box('#638193',i+.5,3.43,-4.778,.87,.76,.072);
+   box('#a6a9a8',i+.5,2.65,-4.71,1,.081,.085);
+  }
+  for(let i=0;i<6;i++)box('#abb0ac',-2,.14+i*.067,-2.65-i*.29,5,.14,.34);
+  for(const x of [-3.93,-.07])cyl('#cccabb',x,2.14,-3.97,.19,4.12,.19);
+ }
+ if(id==='lake'){
+  // Rings of light along the moon installation and reflections below it.
+  for(let i=0;i<3;i++){
+   const hoop=new T.Mesh(new T.TorusGeometry(2.74+i*.27,.022,6,100),new T.MeshBasicMaterial({color:[0xffda98,0xb0f8ff,0xb7b3ff][i]}));
+   hoop.position.set(0,5,0);scene.add(hoop);
+   anim.push(t=>{hoop.rotation.set(.26*Math.sin(t*.41+i),.49*Math.cos(t*.33+i),.42*i);});
+  }
+  for(let i=0;i<52;i++)box(i%2?'!#66a5ad':'!#4160a4',1.3*Math.sin(i*3.74),.052,-1-i*.172,.19+.64*Math.cos(i)**2,.018,.044);
+ }
+ if(id==='central'){
+  for(let i=0;i<48;i++){
+   const a=i*Math.PI/24;
+   for(const r of [6.25,10.35]){
+    box('#79918d',r*Math.sin(a),.118,r*Math.cos(a),r*.122,.035,.19,a);
+    if(i%3===0)box('!#fff5ce',r*Math.sin(a),.147,r*Math.cos(a),.27,.026,.082,a);
+   }
+   const r=2.1+.78*Math.sin(6*a);
+   disk(i%2?'#608782':'#8eb9b6',r*Math.sin(a),.134,r*Math.cos(a),.29,.027,.29);
+  }
+ }
+ if(id==='yeoul'){
+  // Seed heads follow the edge of the curving trail.
+  for(let j=0;j<115;j++){
+   const z=-15+j*.24,x=4.5*Math.sin(z*.18)+5.8+1.5*Math.cos(j*13.24);
+   for(let k=-1;k<=1;k++){
+    const h=.62+.33*Math.sin(j*7.2+k),u=x+.21*k;
+    line('#80924e',[x,0,z],[u,h,z+.13],.028);
+    ball(j%3?'#f3dca2':'#f7e6c4',u,h,z+.13,.079,.28,.076,0,.21,-k*.34);
+   }
+  }
+ }
+ if(id==='jebu'){
+  // Pools around the offshore rock at the low-water edge.
+  for(let i=0;i<44;i++){
+   const a=i*.463,r=1.63+.94*Math.cos(3.26*i),x=3.4+Math.sin(a)*r*1.64,z=3.4+Math.cos(a)*r*.58;
+   rock(['#865943','#6c5b4c','#60513d'][i%3],x,.27,z,.48+.28*Math.cos(i),.46,.35,i);
+   for(let j=-1;j<=1;j++)ball('#c9bb96',x+.079*j,.48,z+.053*Math.sin(j),.055,.069,.063);
+  }
+  for(let i=0;i<26;i++){
+   const a=i*Math.PI/13,x=-5+4.6*Math.sin(a),z=2+2.9*Math.cos(a);
+   ball('#d4eae2',x,.095,z,.57,.094,.18,-a);
+  }
+ }
  function finish(kind,x,y,z,w,d,tint){
   const n=256,pixels=new Uint8Array(n*n*4);
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -185,7 +338,13 @@ export function closeDetails(id,{box,ball,rock,cyl,disk,line,scene,rand,anim}){
   for(let i=0;i<6;i++){
    const x=(i%2?1:-1)*(2.59+rand()*1.4),z=8-i*3.35;
    ball('#534338',x,.21,z,.52,.43,.78);ball('#21594a',x,.48,z-.26,.32,.34,.32);
-   box('#e7b548',x,.46,z-.45,.16,.074,.19);
+   ball('#dea941',x,.46,z-.45,.177,.073,.22);
+   cyl('#eceadb',x,.365,z-.23,.235,.057,.24);
+   for(const s of [-1,1]){
+    ball('#16251c',x+s*.142,.51,z-.303,.032,.034,.034);
+    ball('#85735a',x+s*.18,.25,z+.038,.19,.24,.61,0,-.16);
+    ball('#34588b',x+s*.254,.25,z+.117,.059,.119,.2);
+   }
    for(let k=0;k<9;k++)disk('#62804a',x+rand()*1.7-.83,.039,z+.6+rand(),.27,.033,.32);
   }
  }else if(id==='fossil'){
