@@ -1,3 +1,5 @@
+import {junctions,lanePaint} from './junctions.js'
+import {sculpt} from '../sculta/live.js'
 import {gradeNames} from './grade-names.js'
 // Road tags from OpenStreetMap via Geofabrik (ODbL). Heights are game estimates.
 import * as T from './game/three.module.js';
@@ -235,6 +237,10 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
       add(0x627883,px-span*dz+k*dx*step,y+2.69+k*(b-a),pz+span*dx+k*dz*step,.14,1.37,.07,dx,dz,0);
      }
      box(0xcbdcdd,span,3.4,.21,.14);
+     // Graduated glazing dots and lower acoustic panel joints.
+     for(const y of [2.28,2.51,2.74])box(0xd4e4e9,span-side*.046,y,.025,.034,step*.89)
+     for(const y of [1.1,1.29,1.77])box(0x435868,span-side*.08,y,.035,.04)
+     box(0xfff7d5,span-side*.15,.95,.06,.12,.44,0)
      box(0x536c7c,span,2.1,.24,2.68,.15,0);
      if(i%7===3){
       box(0x546a78,span,4.91,.14,3.14,.14,0);
@@ -248,6 +254,9 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
     box(0x647989,side*r,.96,.095,.45,.12,0);
    }else if(!covered){
     box(0x526473,side*(r-.218),.24,.09,.23)
+    box(0x303d46,side*(r-.35),.023,.18,.026)
+    for(let j=0;j<4;j++)add(0x83919a,px-dz*side*(r-.35)+dx*(j-1.5)*.17,y+.04+(j-1.5)*.17*(b-a)/step,pz+dx*side*(r-.35)+dz*(j-1.5)*.17,.18,.025,.055,dx,dz,0)
+    box(0xffca57,side*(r-.23),.79,.08,.12,.39,0)
     if(wall>1.9){
      box(0xe3e1d5,side*(r-.204),1.54,.03,.58)
      box(0x517888,side*(r-.23),1.17,.06,.14)
@@ -285,7 +294,10 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
     box(0xfff7d5,side*r*.68,5.31,.32,.14,step*(yeoul?.25:.68));
     if(!yeoul)box(0xc4d9de,side*(r-.22),1.54,.06,.86);
     box(0x45606e,side*(r-.23),3.8,.07,2.23,.09,0);
-    if(portal)box(0xffca57,side*(r-.27),2.84,.16,4.95,.42,0);
+    if(portal){
+     for(let j=0;j<12;j++)box(j%2?0xffca57:0x233c4c,side*(r-.27),.55+j*.41,.16,.415,.46,0)
+     box(0xfff7d5,side*r*.52,5.03,r*.78,.095,.33,0)
+    }
    }
    box(0xffda67,side*(r-.26),.78,.06,.17,.23,0);
   }
@@ -355,13 +367,22 @@ function board(label){
 export function gradeScene(local,tags){
  const panels=new Map(),face=new T.PlaneGeometry(1,1);
  const screen=new T.MeshBasicMaterial({transparent:true,opacity:.43,depthWrite:false});
- let lastNight,lastWeather;
+ let lastNight,lastWeather,features
+ const islands=new Map()
+ function island(site){
+  const n=1+Math.max(0,Math.min(9,Math.round(site.radius-6)))+(site.radius>8?10:0)
+  if(!islands.has(n))islands.set(n,sculpt({k:454,n,hd:false,islandOnly:true}))
+  const obj=islands.get(n).clone(),ratio=site.radius/(6+(n-1)%10+Math.floor((n-1)/10)*.4)
+  obj.name='회전교차로 중앙섬';obj.position.set(site.x,.11,site.z)
+  obj.scale.set(ratio,Math.min(1,ratio+.2),ratio)
+  return obj
+ }
  let last,graph,area,mesh,stamp=-1,portals=[],anchorX=Infinity,anchorZ=Infinity;
  const cuts=openings(),material=new T.MeshBasicMaterial();
  const unit=new T.BoxGeometry(),matrix=new T.Matrix4(),color=new T.Color();
  function draw(scene,roads,x,z,time,night=false,weather="clear"){
   const col=Math.floor(x/200),row=Math.floor(z/200),cell=col*10000+row;
-  if(roads!==graph){graph=roads;area=attachLevels(roads,local,tags);last=null;}
+  if(roads!==graph){graph=roads;area=attachLevels(roads,local,tags);features=junctions(roads,area.exact);last=null;}
   if(last!==cell||mesh?.parent!==scene||night!==lastNight||weather!==lastWeather){
    lastWeather=weather;
    lastNight=night;mesh?.children.forEach(child=>{if(child.isInstancedMesh)child.dispose();});
@@ -380,7 +401,10 @@ export function gradeScene(local,tags){
     }
     return group;
    }
+   const near=features.filter(p=>Math.hypot(p.x-x,p.z-z)<540)
+   for(const p of near)if(p.type!=='ring')lanePaint(p,(...a)=>entries.push(a))
    mesh=batch(entries,material);
+   for(const p of near)if(p.type==='ring')mesh.add(island(p))
    if(glass.length)mesh.add(batch(glass,screen));
    for(const [label,x,y,z,yaw,w] of signs){
     if(!panels.has(label))panels.set(label,board(label));

@@ -4,7 +4,7 @@ const {piece}=await import(current('./parts.js'))
 const {paints}=await import(current('./models.js'))
 export const sculpted=k=>k<10||k>=110||k>=40&&k<90
 // Merge parts of the same surface in local coordinates for the viewer, exports and drive.
-export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
+export function sculpt({k,n=1,color,hd=true,f,solar,balcony,islandOnly=false}){
  if(k>=65&&k<78)return tree(k,n,paints[color],hd)
  if(k>=78&&k<90)return botanical(k,n,paints[color],hd)
  const bins=new Map(),root=new T.Group(),steps=hd?18:10
@@ -46,7 +46,7 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  if(k===454){
   const arms=3+b%4,R=6+a+b*.4,w=b>=4?7.6:4.8,outer=R+w,L=11+a*.9,pi=Math.PI
   const ring=(c,r,h,y)=>add(c,new T.CylinderGeometry(r,r,h,96),0,y,0)
-  ring('535b64',outer,.2,.1)
+  if(!islandOnly)ring('535b64',outer,.2,.1)
   ring('bdbfb8',R,.42,.21)
   ring('ba8562',R-.22,.44,.22)
   ring('739953',R-1.2,.54,.27)
@@ -56,10 +56,10 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    function mark(c,r,y,d,width,height){
     box(c,r*Math.sin(ang),y,r*Math.cos(ang),d,height,width,0,ang)
    }
-   if(b>=4&&j%2===0)mark('fffce7',R+w/2,.218,3*(R+w/2)/count,.13,.025)
-   if(j%10>=4&&j%10<=6)mark('d7d9d3',outer-.14,.32,6.3*outer/count,.28,.25)
+   if(!islandOnly&&b>=4&&j%2===0)mark('fffce7',R+w/2,.218,3*(R+w/2)/count,.13,.025)
+   if(!islandOnly&&j%10>=4&&j%10<=6)mark('d7d9d3',outer-.14,.32,6.3*outer/count,.28,.25)
    if(j%5===0)egg(['477343','386453','89b54a'][j%3],(R-2)*Math.sin(ang),.73,(R-2)*Math.cos(ang),.69,.6,.69)
-   if(j%10)continue
+   if(islandOnly||j%10)continue
    const road=6.4+.22*(a%4),end=outer+L
    mark('535b64',outer+L/2-.6,.096,road,L+1.2,.192)
    mark('ffc84d',outer+L/2,.209,.13,L,.014)

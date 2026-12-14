@@ -6,9 +6,9 @@ import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js'
 import {commuters} from './commute.js?v=bends1'
 import {dayClock} from './daily.js'
-import {assignShops,shopFront} from './shop-map.js?v=sync1'
+import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=sky7'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=bends1'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=city32'
 import {assignModels,drawModels} from './sculta-overlay.js?v=sync1';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
@@ -25,11 +25,11 @@ import {travelConditions} from './travel-conditions.js?v=sky7';
 import {finish,carLight} from './surface-light.js?v=hd3';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
-import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=bay5';
+import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=city32';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=tourfix2';
+import {cityTraffic} from './city-traffic.js?v=city32';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -572,7 +572,7 @@ function city(scene,data,texture){
    quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[Math.hypot(u-x,v-z)/9,0],[Math.hypot(u-x,v-z)/9,h/12],[0,h/12]]);
   }
   streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
-  if(siaEnabled)shopFront(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
+  if(siaEnabled)shopFront(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs,scene,data.clear);
   businessPanels(data.buildings[i],signs);
   realBudget-=realNameBoards(data.buildings[i],i,e=>signs.push(e),realBudget);
   const apartment=data.buildings[i].apartmentSign;

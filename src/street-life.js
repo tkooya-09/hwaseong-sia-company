@@ -66,14 +66,30 @@ function fixture(i){
 }
 export function streetLife(){
  const group=new T.Group(),props=new T.Group(),walkers=crowd(group,18,'보도 산책자')
- group.name='거리 풍경 · 가상 배치';group.add(props)
+ group.name='거리 풍경 · 가상 배치'
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide})
  const trees=roadsideTrees(group)
- let routes=[],previous='',time=-1,serial=0
+ const visitors=crowd(group,12,'상점 방문객과 이웃')
+ const dialogue=new T.Group(),bubbles=[];group.add(dialogue,props)
+ function speech(i,label){
+  if(!globalThis.document?.createElement)return
+  if(!bubbles[i]){
+   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=80
+   const ctx=canvas.getContext('2d')
+   ctx.fillStyle='#13374b';ctx.beginPath();ctx.roundRect(1,1,318,70,27);ctx.fill()
+   ctx.fillStyle='white';ctx.font='bold 36px sans-serif';ctx.textAlign='center';ctx.fillText(label,160,49,296)
+   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+   const sprite=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false}))
+   sprite.scale.set(2.15,.54,1);dialogue.add(sprite);bubbles[i]=sprite
+  }
+  return bubbles[i]
+ }
+ let shops=[],routes=[],previous='',time=-1,serial=0
  function refresh(scene,x,z){
-  const paths=[],areas=[],canopies=[]
+  const paths=[],areas=[],canopies=[];shops=[]
   function visit(o){
    if(!o.visible||o===group)return
+   for(const q of o.userData.shopDoors||[])if(dist(q,x,z)<95**2)shops.push(q)
    if(o.userData.studioTrees)canopies.push(...o.userData.studioTrees)
    if(o.userData.walkways){
     const area=o.userData.streetArea
@@ -131,6 +147,7 @@ export function streetLife(){
     }
    }
   }
+  shops.sort((a,b)=>dist(a,x,z)-dist(b,x,z));shops.length=Math.min(shops.length,6)
   routes=walk
   while(props.children.length>jobs.length)props.remove(props.children.at(-1))
   jobs.forEach(({geo,x,z,y,yaw,i},j)=>{
@@ -162,6 +179,28 @@ export function streetLife(){
    walkers.person(X,.295,Z,yaw,p.seed,phase,1,(X-x)**2+(Z-z)**2<35**2)
   }
   walkers.finish()
+  visitors.reset()
+  for(const b of bubbles)if(b)b.visible=false
+  for(const door of shops){
+   const pos=visitPose(door,clock)
+   if(pos)visitors.person(pos.x,.28,pos.z,pos.yaw,door.seed,pos.phase,1,dist(pos,x,z)<32**2)
+  }
+  let spoken=false
+  for(const path of routes.filter(p=>p.length>8&&p.depth>=1.6).slice(0,3)){
+   const t=(clock+path.seed%19)%19,talk=t>=4&&t<10
+   const distance=.73+Math.min(1,Math.max(0,4-t,t-10)/4)*(path.length*.45-.73)
+   if(t>=14)continue
+   for(const side of [-1,1]){
+    const q=path.at(path.center+side*distance,.32),dir=side*(t>=10?1:-1)
+    const yaw=Math.atan2(dir*path.a,dir*path.b)+(talk?.12*Math.sin(4*t+side):0)
+    visitors.person(q.x,.295,q.z,yaw,(path.seed+(side+1)+3)>>>0,t*6,talk?.06:1,false)
+    if(talk&&!spoken&&dist(q,x,z)<31**2&&side===(t<7?-1:1)){
+     const bubble=speech(t<7?0:1,t<7?'안녕하세요!':'반가워요!')
+     if(bubble){bubble.position.set(q.x,2.52,q.z);bubble.visible=true;spoken=true}
+    }
+   }
+  }
+  visitors.finish()
  }
 }
 
@@ -178,4 +217,14 @@ export function walkPose(p,clock){
  }
  const q=sample(distance),ahead=sample(distance+.035)
  return {...q,yaw:Math.atan2(ahead.x-q.x,ahead.z-q.z),phase:distance*5.23}
+}
+
+// Move along the storefront, turn toward the door, stay inside and return.
+export function visitPose(p,clock){
+ const t=(clock+p.seed%20)%20
+ if(t>3&&t<15||t>18)return null
+ const u=t<=3?t:18-t,along=Math.min(0,u-1.8),out=1.48-Math.max(0,u-1.8)*1.19
+ const a=Math.min(1,Math.max(0,(u-1.55)*2))
+ return {x:p.x+p.dx*along+p.nx*out,z:p.z+p.dz*along+p.nz*out,
+ yaw:Math.atan2(p.dx*(1-a)-p.nx*a,p.dz*(1-a)-p.nz*a)+(t>3?Math.PI:0),phase:t*5.6}
 }

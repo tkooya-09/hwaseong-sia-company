@@ -80,6 +80,7 @@ export function boardBus(v,stops,time){
  if(!v.bus||v.e.level||!stops?.length)return Infinity
  if(v.station){
   if(time-v.arrived<5)return 0
+  v.passenger=v.waiting;v.waiting=null
   v.lastStop=v.station;v.station=null;v.departed=time
  }
  if(time-v.departed<6)return Infinity
@@ -95,7 +96,7 @@ export function boardBus(v,stops,time){
  }
  if(!match)return Infinity
  if(best>.18)return Math.sqrt(5*best)
- v.station=match;v.arrived=time;return 0
+ v.waiting=((v.passenger??9)+3)%16;v.station=match;v.arrived=time;return 0
 }
 export function streetFlow(net,local,stops=[]){
  const pts=net.streetIndex?.points||net.points.map(local);
@@ -325,6 +326,13 @@ export function cityTraffic(local,stops=[]){
    const t=v.s>0?v.d/v.e.length:1-v.d/v.e.length;
    root.position.set(v.x,.21+elevation(v.e,t),v.z);root.rotation.set(slope(v.e,t,v.s),-v.h,0,'YXZ');root.updateMatrix();
 
+   if(v.bus&&v.passenger!=null&&!v.station){
+    // Show the same passenger in the curb-side window until the next stop.
+    const seat=-1.55+(v.passenger%3)*1.08
+    part([0xeaae38,0x428da1,0xc55941,0x357c64,0x946aaa,0xf3e7cf,0x335989,0xcb7588][v.passenger%8],1.345,1.67,seat,.024,.31,.4)
+    part(0xe6b794,1.35,1.99,seat,.025,.285,.25)
+    part(0x332720,1.36,2.14,seat,.028,.11,.28)
+   }
    if(v.station){
     const [sx,sz]=v.station,age=clock-v.arrived
     const dx=Math.sin(v.h),dz=-Math.cos(v.h)
@@ -335,7 +343,7 @@ export function cityTraffic(local,stops=[]){
      const X=v.x+dx*door-dz*1.23,Z=v.z+dz*door+dx*1.23
      const off=boarding?.61:-4.14
      const px=sx+dx*off,pz=sz+dz*off
-     riders.person(px+(X-px)*f,.298,pz+(Z-pz)*f,Math.atan2(X-px,Z-pz)+(boarding?0:Math.PI),boarding?4:9,age*6,boarding&&age<1.12?0:1,a*a+b*b<42**2)
+     riders.person(px+(X-px)*f,.298+.42*Math.max(0,(f-.72)/.28),pz+(Z-pz)*f,Math.atan2(X-px,Z-pz)+(boarding?0:Math.PI),boarding?v.waiting:(v.passenger??9),age*6,boarding&&age<1.12?0:1,a*a+b*b<42**2)
     }
    }
    if(v.bike){

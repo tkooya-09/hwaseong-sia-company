@@ -28,7 +28,7 @@ export function assignShops(buildings,region,stores){
  return entries
 }
 // Adapt the frontage to the mapped footprint. Preserve surveyed facades and tenant directories.
-export function shopFront(b,draw,signs){
+export function shopFront(b,draw,signs,block,clear){
  if(!b.tenants||b.streetShops?.length||b[1]<3.2)return
  const [ring,h]=b
  const tenants=b.tenants.filter(t=>t.id>=0)
@@ -48,6 +48,12 @@ export function shopFront(b,draw,signs){
   const entry=tenants[j],kind=Math.floor(entry.id/10),color=palette[kind]
   const mid=(j+.5)*span,w=Math.min(6.4,span*.465),H=Math.min(3.48,h-.12)
   const rect=(c,l,r,y,t,o)=>draw(c,at(mid+l,y,o),at(mid+r,y,o),at(mid+r,t,o),at(mid+l,t,o))
+  if(block&&clear&&span>=4.4){
+   const [x,,z]=at(mid,0,0),nx=side*dz,nz=-side*dx
+   const route={x,z,nx,nz,dx,dz,seed:entry.row}
+   if([0,1,2].every(i=>clear(x+nx*1.48-dx*i,z+nz*1.48-dz*i,.34)))
+    (block.userData.shopDoors??=[]).push(route)
+  }
   rect('#213745',-w,w,.15,H,.34)
   for(const s of [-1,1]){
    rect('#527c90',s*.76,s*(w-.12),.39,H-.98,.37)
