@@ -60,8 +60,13 @@ footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#08
 .campus #depart{background:#122d39}
 @media(max-width:355px),(max-height:520px){.campus #tourActions>*{padding:9px 8px;font-size:12px}.campus #tourActions{gap:4px}}
 @media(max-height:520px){.campus footer{flex-wrap:wrap;justify-content:center}.campus nav button{padding:7px 9px}}
+header .quick{display:flex;gap:5px;align-items:center;min-width:0}
+.quick button{padding:0 14px;height:44px;background:#10353bf2}
+.quick button:last-child{background:#006357}
+.quick select{min-width:0;max-width:min(42vw,255px);height:44px;text-overflow:ellipsis}
+@media(max-width:500px){header{padding:10px 7px;gap:5px}header #back,.quick button{padding:0 9px;font-size:13px;height:44px;display:flex;align-items:center}.quick select{padding:0 5px;font-size:13px;max-width:42vw}header .quick{gap:3px}}
 </style></head><body><canvas aria-label="화성시 관광지 3D 모형"></canvas>
-<header><a href="./dongtan.html?travel=1" id="back">‹ 관광지</a><select aria-label="관광지 선택"></select></header>
+<header><a href="./dongtan.html?travel=1" id="back">‹ 관광지</a><div class="quick"><button data-step="-1" aria-label="이전 주요 명소">‹ 이전</button><select aria-label="관광지 및 관공서 선택"></select><button data-step="1" aria-label="다음 주요 명소">다음 ›</button></div></header>
 <canvas id="footMap" width="240" height="264" aria-label="도보 보조 지도 · 현재 위치와 방향"></canvas>
 <button id="skipPark">주차 건너뛰고 내리기</button><section id="walkUI" aria-label="도보 탐방">
  <div id="walkTop"><span id="walkTitle"></span><button id="returnWalk">차에 타기</button></div>
@@ -73,4 +78,4 @@ footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#08
 <section id="shopPanel"><div><strong></strong><button>산책로 복귀</button></div><output></output><div class="products"></div></section>
 <footer><h1></h1><p></p><div id="tourActions"><button id="walk">직접 걷기</button><a id="roadview" target="_blank" rel="noopener noreferrer">로드뷰 ↗</a><button id="depart">이곳으로 출발 ›</button></div><nav><button id="near">가까이</button><button id="out" aria-label="축소">−</button><button id="in" aria-label="확대">＋</button><button id="spin" aria-pressed="false">자동 회전</button><button id="reset">처음 시점</button></nav><small>드래그로 회전 · 두 손가락으로 확대 · 게임용 3D 모형</small></footer>
 <div hidden id="error">3D 화면을 열 수 없습니다. 다른 브라우저에서 다시 열어 주세요.</div>
-<script type="module" src="./src/scenery.js?v=civic3"></script></body></html>
+<script type="module" src="./src/scenery.js?v=plaza7"></script></body></html>
