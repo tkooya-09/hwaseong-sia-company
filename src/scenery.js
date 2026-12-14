@@ -3373,6 +3373,7 @@ $('#studyClose').onclick=()=>changeStudy(study.mode);
 const hallPlans={cityhall:[141.4,36.3],'ai-center':[33.3,30.6],'byeongjeom-office':[71.9,16.2],'dongtan-office':[84.5,39]};
 
 function show(id,wide=true){
+ atlas.close();
  closeStudy();
  const s=places.find(p=>p.id===id)||sights[0];id=s.id;
  $('#ruler').hidden=false;focusZ=0;delete canvas.dataset.modelSize;metric=null;playing=false;delete canvas.dataset.metric;delete canvas.dataset.route;
@@ -3392,6 +3393,7 @@ function show(id,wide=true){
  const guideEntry=guide.find(g=>g.office.id===id||g.spot.id===id);
  if(guideEntry)$('p').textContent=guideEntry.town+' · '+guideEntry.spot.name+'  /  화성의 맛 · '+tasting(guideEntry.town);
  $('#cityWalk').hidden=!s.kind&&!guideEntry&&!views[id]&&!s.gu&&!['cityhall','ai-center','stadium'].includes(id);
+ $('#drive27').textContent=arrival&&id===new URLSearchParams(location.search).get('id')?'차에 타기':'주행 출발';
  $('#depart').textContent=arrival&&id===new URLSearchParams(location.search).get('id')?'차에 타기':'이곳으로 출발 ›';
  config=s.school?[49,.34,.15,5]:s.kind==='대학'?[43,.22,.12,8]:views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];
  if(halls.has(id)){
@@ -3548,9 +3550,16 @@ document.querySelectorAll('#shops26 button').forEach((btn,i)=>btn.onclick=()=>{
  if(!metric?.stores||store.active)return;
  setPlay(false);setSpin(false);store.enter(1-i,metric.titles26[1-i]);
 });
+import {atlas27} from './atlas27.js';
+const atlas=atlas27(renderer,()=>{setPlay(false);setSpin(false);dirty=true});
+$('#trail27').onclick=()=>atlas.open(activeId,land,true);
+$('#hall27').onclick=()=>atlas.open(activeId,land,false);
+$('#drive27').onclick=()=>$('#depart').click();
 const params=new URLSearchParams(location.search);
-resize();addEventListener('resize',resize);show(params.get('id'),!arrival&&params.get('walk')!=='1'&&params.get('detail')!=='1');
-if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
+resize();addEventListener('resize',resize);show(params.get('id'),(!arrival||!!heights[params.get('id')])&&params.get('walk')!=='1'&&params.get('detail')!=='1');
+if(params.get('explore')==='trail'&&land)atlas.open(activeId,land,true);
+else if(params.get('explore')==='hall'&&land)atlas.open(activeId,land,false);
+else if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
  walk.start(selector.value);
  if(selector.value.startsWith('visit-'))$('#cityWalk').click();
 }
@@ -3565,9 +3574,10 @@ if(!walk.active&&!visit?.parking){
 if(!study&&params.get('detail')==='1'&&!walk.active&&!visit?.parking)$('#near').click();
 let last=0;
 function tick(t){
- requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active&&!store.active&&!visit?.parking))return;
+ requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active&&!atlas.active&&!store.active&&!visit?.parking))return;
  if(!dirty&&t-last<32)return;
  if(street.active){street.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
+ if(atlas.active){atlas.draw();last=t;return;}
  if(store.active){store.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(metric&&playing){
   progress=Math.min(metric.length,progress+Math.min(.15,(t-last)/1000)*(level===1?2:Math.max(7,metric.length/90)));
