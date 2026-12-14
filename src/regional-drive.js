@@ -1,7 +1,7 @@
 import {finish} from './surface-light.js?v=sky6';
 import {islandView} from './jebu-shore.js?v=voyage6';
 import {skyline} from './streetscape.js';
-import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=school196';
+import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=routine33';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 

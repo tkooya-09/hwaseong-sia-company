@@ -47,9 +47,12 @@ if(night){
  assert.ok(totals.fixtures&&totals.screens&&totals.signs);
  console.log('Night geometry',totals);
 }
+const accelerated=process.argv.includes('--100x')
+const {simulationStep}=await import('../src/road-curves.js')
+const tick=simulationStep(1/60,100)
 const km=arcs.reduce((sum,a)=>sum+a.edge.length,0)/1000;
 // Cover every permitted direction even on disconnected islands. Each chain is a separate trip.
-for(let pass=1;pass<=10;pass++){
+for(let pass=1;pass<=(accelerated?1:10);pass++){
  let seed=pass,chains=0,visited=0,frames=0;
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const order=arcs.slice(),used=new Set();
@@ -72,18 +75,21 @@ for(let pass=1;pass<=10;pass++){
   }
   chains++;visited+=legs.length;
   const {edge,sign}=legs[0];
-  car.position={edge,t:sign>0?0:1};car.target=legs;car.speed=(40+pass*12)/3.6;
+  car.position={edge,t:sign>0?0:1};car.target=legs;car.speed=accelerated?90/3.6:(40+pass*12)/3.6;
   while(car.target){
+   frames++
+   for(let k=0;k<(accelerated?tick.steps:1)&&car.target;k++){
    const d=car.distance;
-   car.drive(.1,[0,0],false,0,false,{acceleration:0});
-   frames++;
+   car.drive(accelerated?tick.slice:.1,[0,0],false,0,false,{acceleration:0});
+
    const {edge:e,t}=car.position;
    if(night&&!headlights(night,elevation(e,t)))throw Error("unlit vehicle");
    if(car.blocked||car.distance<=d||!(t>=0&&t<=1)||!Number.isFinite(car.point[0]+car.point[1]+elevation(e,t)))throw Error('invalid traversal');
+   }
   }
  }
  assert.equal(visited,arcs.length);assert.ok(Math.abs(car.distance/1000-km)<.001);
- console.log({pass,chains,visited,frames,km:Math.round(km*10)/10});
+ console.log({rate:accelerated?100:1,pass,chains,visited,frames,km:Math.round(km*10)/10});
 }
 
 // Exercise the actual exploration controller as well as the full directed coverage above.

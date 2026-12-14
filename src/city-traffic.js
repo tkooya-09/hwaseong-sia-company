@@ -1,3 +1,4 @@
+import {laneStep} from './lane-change.js'
 import {actors,enabled} from './drive-hd.js?v=sync1'
 import {crowd} from './crossing-people.js?v=sync1'
 import {modelPool,vehicleParts} from './traffic-models.js?v=sync1';
@@ -117,7 +118,7 @@ export function streetFlow(net,local,stops=[]){
   }
   return 0;
  }
- function pose(v,dt){
+ function pose(v,dt,player){
   const {e,s}=v,[x,z]=pts[e.a],[u,w]=pts[e.b],t=s>0?v.d/e.length:1-v.d/e.length;
   const h=heading(e,s),lane=e.driveLines?.[s>0?0:1]||0;
   let shift=Math.max(0,Math.min(e.width/2-(v.bus?1.4:1.08),lane));
@@ -126,6 +127,10 @@ export function streetFlow(net,local,stops=[]){
    shift=a*Math.max(0,1-t*e.length/Math.min(18,e.length))+b*Math.max(0,1-(1-t)*e.length/Math.min(18,e.length));
   }
   if(e.level)shift=Math.min(shift,Math.max(0,(e.deckWidth||e.width)/2-(v.bus?1.72:1.52)));
+  const target=laneStep(v,fleet,dt,player)
+  if(target!==null)shift=target
+  if(dt&&v.blendLane)shift=v.side+Math.max(-dt*1.9,Math.min(dt*1.9,shift-v.side))
+  v.blendLane=target!==null
   const ease=dt?1-Math.exp(-dt*9):1;
   v.h+=angle(h-v.h)*ease;v.side=shift;
   v.x=x+(u-x)*t+v.side*Math.cos(v.h);v.z=z+(w-z)*t+v.side*Math.sin(v.h);
@@ -240,15 +245,15 @@ export function streetFlow(net,local,stops=[]){
     v.pass={node:j.node,h:v.h,still:0,left:j.distance+length(v)/2+5};
    }
    if(v.pass)v.pass.left-=travel;
-   const before={e:v.e,s:v.s,d:v.d,x:v.x,z:v.z,h:v.h,side:v.side};
+   const before={change:v.change?{...v.change}:null,indicator:v.indicator,blendLane:v.blendLane,e:v.e,s:v.s,d:v.d,x:v.x,z:v.z,h:v.h,side:v.side};
    v.d+=travel;
    let gone=false;
    while(v.d>=v.e.length){
     const o=next(v);if(!o){gone=true;break;}
-    v.d-=v.e.length;v.e=o.edge;v.s=o.sign;
+    v.change=null;v.indicator=0;v.d-=v.e.length;v.e=o.edge;v.s=o.sign;
    }
    if(!gone){
-    pose(v,dt);
+    pose(v,dt,{x,z});
     const conflict=fleet.find(p=>p!==v&&bodiesOverlap(v,p)&&Math.abs(vehicleHeight(p)-vehicleHeight(v))<=2.5);
     if(conflict){
      Object.assign(v,before);v.speed=0;
@@ -368,6 +373,10 @@ export function cityTraffic(local,stops=[]){
     part(0xfffae2,0,.92,-.83,.26,.14,.09,0,false,lamps);
     part(0xff342a,0,.67,.98,.28,.1,.07,0,false,lamps);
     continue;
+   }
+   if(v.indicator&&clock%.72<.38){
+    for(const end of [-1,1])part(0xffa210,v.indicator*.79,.83,end*2.23,.31,.16,.1,0,false,lamps)
+    part(0xffb11b,v.indicator*1.08,1.04,-.7,.105,.11,.24,0,false,lamps)
    }
    const hd=a*a+b*b<(v.high?95:82)**2
    if(!v.parts||v.high!==hd){v.high=hd;v.parts=vehicleParts(v.model,hd)}

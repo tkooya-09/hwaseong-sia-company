@@ -1,11 +1,12 @@
+import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=grade26'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=audit287'
 import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js'
-import {commuters} from './commute.js?v=bends1'
-import {dayClock} from './daily.js'
+import {commuters} from './commute.js?v=routine33'
+import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=sky7'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=city32'
@@ -29,7 +30,7 @@ import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=city32';
+import {cityTraffic} from './city-traffic.js?v=routine33';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -51,7 +52,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=bay5';
+import {loadRegion,regionalScene} from './regional-drive.js?v=routine33';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -450,13 +451,15 @@ function city(scene,data,texture){
   const winding=Math.sign(ring.reduce((area,[x,z],j)=>{const q=ring[(j+1)%ring.length];return area+x*q[1]-q[0]*z;},0));
   const area=Math.abs(ring.reduce((sum,[x,z],j)=>{const q=ring[(j+1)%ring.length];return sum+x*q[1]-q[0]*z;},0))/2;
   const lowResidence=kind==='residential'&&h<=13&&area<=400;
-  if(factory||smallHome||lowResidence)lowRoof(T,lowRoofs,bands,ring,holes,h,factory,quad,surface,data.buildings[i].roofColor);
+  const roofRing=roofOutline(ring)
+  if(factory||smallHome||lowResidence)lowRoof(T,lowRoofs,bands,roofRing,holes,h,factory,quad,surface,data.buildings[i].roofColor);
   else if(texture.imagery&&area>=600&&covered(ring,texture.imagery.bounds)){
-   surface(roofPhotos,ring,h,new T.Color('white'),(x,z)=>imageryUV(x,z,texture.imagery.bounds),holes);
-  }else surface(flat,ring,h,new T.Color(data.buildings[i].roofColor??finish?.roof??(smallHome?'#8c8580':'#b0b8b6')),null,holes);
+   surface(roofPhotos,roofRing,h,new T.Color('white'),(x,z)=>imageryUV(x,z,texture.imagery.bounds),holes);
+  }else surface(flat,roofRing,h,new T.Color(data.buildings[i].roofColor??finish?.roof??(smallHome?'#8c8580':'#b0b8b6')),null,holes);
   for(let j=0;j<ring.length;j++){
    const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
    const length=Math.hypot(u-x,v-z);
+   if(!length)continue
    if(civicSite&&length>6){
     if(length>longest){longest=length;front=[x,z,u,v];}
     const dx=(u-x)/length,dz=(v-z)/length;

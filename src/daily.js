@@ -17,7 +17,7 @@ export function dayClock(){
   try{sessionStorage.siaDay=JSON.stringify([mode,start])}catch{}
   listeners.forEach(f=>f())
  }
- return {phase,set,listen:f=>listeners.push(f),get mode(){return mode}}
+ return {phase,set,seconds:()=>Math.max(0,(Date.now()-start)/1000)%(mode==='auto'?60:Infinity),listen:f=>listeners.push(f),get mode(){return mode}}
 }
 export function selector(clock){
  const el=document.createElement('select')

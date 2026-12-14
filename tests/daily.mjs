@@ -30,6 +30,7 @@ for(const district of ['dongtan','byeongjeom']){
  const paths=routes(data),links=new Set()
  for(const [,nodes] of data.roads)for(let i=1;i<nodes.length;i++)links.add([nodes[i-1],nodes[i]].join())
  assert(paths.length>0)
+ assert(paths.some(r=>r.student)&&paths.some(r=>!r.student))
  for(const route of paths){
   const {path}=route
   for(let i=1;i<path.length;i++)assert(links.has([path[i-1],path[i]].join())||links.has([path[i],path[i-1]].join()))
@@ -38,5 +39,5 @@ for(const district of ['dongtan','byeongjeom']){
    assert(Math.hypot(x-a,z-b)<.001)
   }
  }
- console.log(district,paths.length,'routes checked')
+ console.log(district,paths.length,paths.filter(r=>r.student).length,'students')
 }

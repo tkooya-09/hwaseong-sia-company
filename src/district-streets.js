@@ -1,3 +1,4 @@
+import {roadBends} from './road-curves.js?v=grade26'
 import {extraSigns,attachSign} from './extra-signs.js';
 import {streetJoins,verges} from './streetscape.js';
 import {civicBuilding} from './civic-places.js?v=school196';
@@ -127,7 +128,9 @@ export function districtDetail(scene,roads,city,texture){
   }
   for(const [node,n] of counts)if(n<3)junctions.delete(node);
   const clear=roadClearance({points,roads:near});
-  const data={points,clear,join:streetJoins(points,near),junctions,crossings,roads:ways,buildings:block.buildings.map(r=>{const row=building(r);attachSign(row,r.labelIndex,r.labels);return row;}),
+  const bends=roadBends({points,roads:near,crossings},texture.levels)
+  for(const [id] of bends)if(inSea(...points[id]))bends.delete(id)
+  const data={points,clear,bends,join:streetJoins(points,near),junctions,crossings,roads:ways,buildings:block.buildings.map(r=>{const row=building(r);attachSign(row,r.labelIndex,r.labels);return row;}),
    boarding:[],paths:[],lamps:[],parks:[],water:[],streamQuads:[],canopy:[],shrubs:[],grass:[],district:true};
   for(const [type,ring] of block.land){
    if(type==='water')data.water.push(ring);
