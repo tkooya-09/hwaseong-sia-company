@@ -1,11 +1,13 @@
 import * as T from './game/three.module.js';
+import {bay} from './coast-map.js'
+import {marine,shape} from './harbors.js'
 import {coast} from './jebu-outline.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 
 const flat=ring=>new T.ShapeGeometry(new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z))));
 export function islandView(scene){
  const group=new T.Group();scene.add(group);
- const ocean=rippleSurface(flat(coast.sea),false,.64);
+ const ocean=rippleSurface(shape(bay.sea),false,.64);
  ocean.position.y=.055;group.add(ocean);
  for(const polygon of coast.beaches){
   const sand=new T.Mesh(flat(polygon),new T.MeshLambertMaterial({color:0xd9b981,side:T.DoubleSide}));
@@ -19,6 +21,7 @@ export function islandView(scene){
   o.scale.set(r,4,r*.9);o.rotation.set(.08,i,.16);o.updateMatrix();crag.setMatrixAt(i,o.matrix);crag.setColorAt(i,c.setHex([0x835b43,0x9b7558,0x765541][i%3]));
  }
  group.add(crag);
+ const animate=marine(group);
  const n=coast.west.length;
  const foam=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({transparent:true,opacity:.62,color:0xf0ffff,depthWrite:false}),2*n);
  foam.frustumCulled=false;group.add(foam);
@@ -32,10 +35,12 @@ export function islandView(scene){
  }
  group.add(shade,poles);
  return (x,z)=>{
-  group.visible=x< -36500&&z> -2600&&z<10100;
+  group.visible=x< -27500&&z> -11800&&z<20000;
   if(!group.visible)return;
   const t=performance.now()*.001;
   ocean.material.uniforms.clock.value=t;
+  ocean.material.uniforms.night.value=scene.backgroundIntensity<.5?1:0;
+  animate(x,z,t);
   foam.visible=Math.abs(x+42500)<1600&&Math.abs(z-3850)<1900;
   if(!foam.visible)return;
   o.rotation.set(-Math.PI/2,0,0);
