@@ -1,11 +1,11 @@
 import {publicPlaces,aliases} from './arrival-places.js?v=school196';
-import {sights} from './sights.js?v=walk3';
+import {driveSights as sights} from './sights.js?v=atlas27';
 // The preview owns a separate WebGL context only while it is visible.
 export function openView(sight,launch,walking=false,arrival=false,returned){
  if(document.querySelector('#sight-view'))return;
  const dialog=document.createElement('dialog'),frame=document.createElement('iframe');
  dialog.id='sight-view';dialog.setAttribute('aria-label',sight.name+' 3D 보기');
- frame.title=sight.name+' 3D 보기';frame.src='./scenery.html?v=campus2&id='+encodeURIComponent(aliases[sight.id]||sight.id)+(arrival?'&arrival=1':'')+(walking?'&walk=1':'')+(returned?'&garage=1':'');
+ frame.title=sight.name+' 3D 보기';frame.src='./scenery.html?v=atlas27&id='+encodeURIComponent(aliases[sight.id]||sight.id)+(arrival?'&arrival=1':'')+(walking?'&walk=1':'')+(returned?'&garage=1':'');
  dialog.append(frame);document.body.append(dialog);
  const receive=e=>{
   if(e.origin!==location.origin||e.source!==frame.contentWindow)return;
