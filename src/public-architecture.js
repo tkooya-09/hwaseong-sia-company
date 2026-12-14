@@ -245,6 +245,46 @@ export function architecture(s,{box,line,ball,disk,roof,textSign}){
  }
  box(cap,x,3.64,z,9.22,.82,3.77);
  label(x,3.65,z+1.91,8.76,cap,cap===stone?'#153760':'#ffffff');
+ // Recessed doors, fascia joints, downlights and tactile approach.
+ const code=[...id].reduce((n,c)=>(n*31+c.charCodeAt(0))%997,0);
+ for(let i=-3;i<=3;i++){
+  box('#bac9ca',x+i*.91,2.86,z+.752,.843,.29,.044);
+  box('#324857',x+i*.91,3.12,z+.91,.071,.21,.4);
+  box('#bccace',x+i*1.28,4.09,z,.055,.085,3.65);
+ }
+ for(const a of [-1,1]){
+  box('#9aacae',x+a*1.76,1.61,z+.82,.11,3.15,.134);
+  box('#405660',x+a*3.19,1.55,z+.76,.21,3,.17);
+  for(let k=0;k<3;k++)box('#c6ccc8',x+a*3.88,.26+k*.085,z+1.35,.45-k*.05,.08,.46-k*.05);
+ }
+ for(let i=0;i<8;i++)box('#e5af46',x,.105,z+1.29+i*.44,.39,.032,.39);
+ for(let i=-2;i<=2;i++)box('#e5af46',x+i*.43,.108,z+1.1,.39,.032,.36);
+ if(s.gu){
+  const left=code%2?-1:1,u=left*9.4;
+  box('#a1a49c',u,.3,4.6,3.8,.61,1.08);
+  box(stone,u,1.17,4.6,3.47,1.36,.68);
+  textSign(s.name.split(' ')[0],u,1.39,4.96,3.16,.7,stone,'#263943');
+  textSign('행정복지센터',u,.78,4.97,3.23,.44,trim,'#ffffff');
+  for(let i=0;i<6;i++){
+   box('#695443',-u+i*.17,.74,4.51,.13,1.36,1.01);
+   ball(i%2?'#48784e':'#658c52',-u+i*.18,1.5,4.5,.76,.68,.81);
+  }
+  if(id.endsWith('-office')){
+   for(let i=0;i<5+code%6;i++){
+    const pos=4.43+i*.72;
+    box(code%3?'#b7b8ab':'#8b674e',pos,5.02,.81,.14,2.61,.58);
+   }
+  }
+ }else if(s.kind==='공공기관'&&s.name.includes('보건소')){
+  box('#126c69',-8,6.92,.52,3.11,3.13,.78);
+  for(const k of [0,1])box('#fffdf1',-8,6.92,.97,k?.52:2.03,k?2.03:.52,.11);
+ }else if(id==='site-council'){
+  for(let i=-6;i<=6;i++)box('#d8d1be',i*1.46,10.96,.82,.31,9.36,1.45);
+  box('#d7d7cf',0,15.79,.95,19.2,.48,2.29);
+  textSign('화 성 시 의 회',0,14.27,1.62,10.5,1.43,'#253d50','#f9eac1');
+ }else if(s.kind==='도서관'){
+  for(let i=0;i<12;i++)box(['#9c6548','#468281','#c7ac65'][i%3],-11+i*.42,1.18,4.2,.35,1.2+i%4*.26,.74);
+ }
  for(let k=-3;k<=3;k++)box('!#fff2d5',x+k,3.2,z+1.11,.34,.035,.14);
 }
 
