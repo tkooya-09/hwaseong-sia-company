@@ -6,8 +6,8 @@ import {civic} from './civic-places.js?v=school196';
 import {westernDistricts} from './western-drive.js';
 import {PLACES} from './twin-data.js';
 import {nearStart} from './office-start.js';
-import {openView} from './sight-view.js?v=school196';
-import {sights,visit,visited} from './sights.js?v=walk3';
+import {openView} from './sight-view.js?v=atlas27';
+import {driveSights as sights,visit,visited} from './sights.js?v=atlas27';
 
 export function sightPicker({driver,select,destinations,district}){
  const dialog=document.createElement('dialog');
@@ -136,6 +136,7 @@ export function sightPicker({driver,select,destinations,district}){
   toggle.textContent=org.hidden?'초·중·고 · 대학 · 도서관 · 공공기관 ›':'‹ 관광지 · 읍면동 · 주차장으로 돌아가기';
   if(!org.hidden){category='전체';input.value='';showInstitutions();}
  };
+ const detailed=new Set('yeoul central garden royal lake wetland dangseong pinebeach botong fossil'.split(' '));
  let type='전체';
  const icons={공원:'🌳',바다:'🌊',역사:'🏯',자연:'🌿'};
  const express=dialog.querySelector('#jebu-drive');
@@ -172,7 +173,7 @@ export function sightPicker({driver,select,destinations,district}){
    b.setAttribute('aria-label',s.name+' 출발');
    b.onclick=()=>launch(s);
    const row=document.createElement('div'),preview=document.createElement('button');
-   row.className='sight-row';preview.className='view-3d';preview.textContent='3D 보기';
+   row.className='sight-row';preview.className='view-3d';preview.textContent=detailed.has(s.id)?'3D 탐방':'3D 보기';
    preview.setAttribute('aria-label',s.name+' 3D 보기');preview.onclick=()=>openView(s,launch);
    row.append(b,preview);list.append(row);
   }
@@ -189,7 +190,7 @@ export function sightPicker({driver,select,destinations,district}){
  if(preset)queueMicrotask(()=>launch(preset));
  const hud=document.createElement('button');hud.id='sight-hud';hud.hidden=true;document.body.append(hud);
  let arrived=null;
- hud.onclick=()=>{if(driver.loadingTrip||driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived?.parking)parking.arrival(arrived,show,leaveGarage);else if(arrived)openView(arrived,launch,true);else open.click();};
+ hud.onclick=()=>{if(driver.loadingTrip||driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived?.parking)parking.arrival(arrived,show,leaveGarage);else if(arrived)openView(arrived,launch,!detailed.has(arrived.id),detailed.has(arrived.id));else open.click();};
  function leaveGarage(){arrived=null;hud.hidden=true;}
  function show(text){hud.textContent=text;hud.hidden=false;}
  return {local,wide,parkingAt:i=>areas.get(i)?.parking?areas.get(i):null,loading(){show('광역 도로 준비 중 · 취소');},failed(){show("연결된 길이 없습니다 · 다시 선택");},progress(i,m){
@@ -200,7 +201,7 @@ export function sightPicker({driver,select,destinations,district}){
   const s=local.get(i)||areas.get(i);if(!s)return;
   driver.lakeLook=s.id==='lake';driver.beachLook=s.id==='jebu';arrived=s;
   if(s.parking){parking.arrival(s,show,leaveGarage);return;}
-  show(s.name+' 도착'+(local.has(i)&&visit(s)?' ✓':'')+' · 내려서 걷기 ›');
+  show(s.name+' 도착'+(local.has(i)&&visit(s)?' ✓':'')+(detailed.has(s.id)?' · 지형·건축 탐방 ›':' · 내려서 걷기 ›'));
   openView(s,launch,false,true);
  }};
 }
