@@ -20,6 +20,11 @@ export function makeSurfaceAtlas(T,renderer,type){
   }else{
    const office=type==='office',v=Math.round(195+rand()*10);
    rect(office?'#a2b0b2':'rgb('+v+','+(v-2)+','+(v-9)+')',0,0,128,128);
+   // Panel seams, drainage rebates and a recessed window surround.
+   rect(office?'#687f88':'#a8a9a4',0,0,2,128)
+   rect('#ffffff54',2,0,1,128)
+   rect('#3e535434',0,119,128,4)
+   rect('#fffdf4aa',0,123,128,2)
    const x=office?5:15,y=office?5:16,w=128-2*x,h=office?109:84;
    rect('#7f8583',x-2,y-2,w+4,h+6);
    rect('#dbdfd8',x,y,w,h);
@@ -31,6 +36,16 @@ export function makeSurfaceAtlas(T,renderer,type){
     const ww=8+rand()*18,hh=14+rand()*26;
     rect('rgba(45,61,67,.13)',x+k*14,y+h-hh,ww,hh);
    }
+   g.fillStyle=office?'#d3efff31':'#c9e9ff25'
+   g.beginPath();g.moveTo(x,y+h*.74);g.lineTo(x+w,y+h*.12)
+   g.lineTo(x+w,y+h*.34);g.lineTo(x,y+h*.96);g.fill()
+   if(!office&&(i+j)%3===1){
+    for(let k=0;k<6;k++)rect(k%2?'#e8d7b881':'#fff3d8ad',x+w-23+k*3,y+3,3,h-6)
+    rect('#9c7860',x+w-36,y+h-17,11,12)
+    for(let k=-1;k<=1;k++){
+     g.fillStyle='#315d49';g.beginPath();g.ellipse(x+w-31+k*5,y+h-21,3,8,k*.65,0,2*Math.PI);g.fill()
+    }
+   }
    if(rand()<.60){
     const blind=8+Math.floor(rand()*45);
     rect('rgba(222,219,199,.76)',x+4,y+3,w*.46,blind);
@@ -38,7 +53,15 @@ export function makeSurfaceAtlas(T,renderer,type){
    }
    g.restore();
    rect('#d4d8d2',62,y+2,3,h-4);
-   if(office)rect('#c3cdcb',x+2,y+h*.68,w-4,2);
+   if(office){
+    rect('#c3cdcb',x+2,y+h*.68,w-4,2)
+    rect('#5c7580',x+2,y+h*.68+2,w-4,2)
+    rect('#d9e2e3',x+2,y+4,w-4,1)
+   }else if((i+j)%3===0){
+    for(let k=0;k<10;k++)rect('#425661',x+4+k*10,y+h-19,2,21)
+    rect('#344753',x-2,y+h-21,w+4,4)
+    rect('#e2e7df',x-2,y+h-22,w+4,1)
+   }
    rect('#eee9dc',x-3,y+h+1,w+6,3);
    rect('rgba(57,60,55,.25)',x-2,y+h+4,w+4,3);
    rect('rgba(100,105,99,.22)',0,125,128,2);

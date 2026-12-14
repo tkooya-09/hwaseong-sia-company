@@ -7,6 +7,14 @@ export function makeRoofSheet(T){
   g.fillStyle='#bbbfbd';g.fillRect(x,0,2,256);
   g.fillStyle='#e7e9e6';g.fillRect(x+2,0,2,256);
  }
+ for(let y=8;y<256;y+=64)for(let x=4;x<256;x+=16){
+  g.fillStyle='#667984';g.fillRect(x,y,2,2)
+  g.fillStyle='#ffffff';g.fillRect(x,y,1,1)
+ }
+ for(let y=0;y<256;y+=128){
+  g.fillStyle='rgba(55,65,70,.32)';g.fillRect(0,y,256,2)
+  g.fillStyle='#ffffff';g.fillRect(0,y+2,256,1)
+ }
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
  tex.wrapS=tex.wrapT=T.RepeatWrapping;return tex;
 }
@@ -33,9 +41,18 @@ export function lowRoof(T,roof,ends,ring,holes,h,factory,quad,surface,roofColor)
  face(roof,color,[pt(a),pt(b),right,left]);face(roof,color,[left,right,pt(c),pt(d)]);
  const wall=new T.Color(factory?'#aeb8b5':'#d7c8b5');
  face(ends,wall,[pt(d),pt(a),left,left]);face(ends,wall,[pt(b),pt(c),right,right]);
+ // Folded ridge cap and rain gutters follow the actual two roof slopes.
+ const trim=new T.Color(factory?'#627786':'#4e5456')
+ const raised=(p,y)=>[p[0],p[1]+y,p[2]]
+ for(const [p,q] of [[a,b],[d,c]]){
+  const edge=(r,k)=>r.map((n,i)=>i===1?n+.04:n+(pt(k)[i]-n)*Math.min(.12,.19/Math.max(.1,len(a,d)*.5)))
+  face(ends,trim,[edge(left,p),edge(right,q),raised(right,.08),raised(left,.08)])
+  face(ends,trim,[raised(pt(p),-.17),raised(pt(q),-.17),raised(pt(q),.045),raised(pt(p),.045)])
+ }
  if(factory&&l>20){
   const mix=(p,q,t)=>p.map((n,i)=>n+(q[i]-n)*t);
   const roofPt=(t,k)=>{const p=mix(mix(pt(a),pt(b),t),mix(left,right,t),k);p[1]+=.035;return p;};
   for(let t=.15;t<.88;t+=.23)face(ends,new T.Color('#cbdcd9'),[roofPt(t,.38),roofPt(t+.065,.38),roofPt(t+.065,.74),roofPt(t,.74)]);
  }
+ return true
 }

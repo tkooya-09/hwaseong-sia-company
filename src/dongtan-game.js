@@ -1,3 +1,4 @@
+import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=grade26'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
@@ -40,7 +41,7 @@ import {simulationStep,roadBends,roundedFrame,sections} from './road-curves.js?v
 import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
 import {applyMappedNames,businessPanels} from './mapped-names.js?v=life1';
 import {applyDistrictSurvey} from './district-survey.js';
-import {lowRoof,makeRoofSheet} from './dongtan-lowrise.js?v=survey';
+import {lowRoof,makeRoofSheet} from './dongtan-lowrise.js?v=finish34';
 import {bansongStreet} from './bansong-street.js';
 import {nextBlock,bansongTower,towerFace} from './bansong-block.js';
 import {initKakaoDrive} from './kakao-drive.js?v=block-view';
@@ -49,7 +50,7 @@ import {streetShop} from './retail-frontage.js?v=station-shops';
 import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {boardingSigns} from './dongtan-boarding.js';
 import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=district-survey';
-import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
+import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import {loadRegion,regionalScene} from './regional-drive.js?v=routine33';
@@ -134,7 +135,7 @@ function engineSound(button){
 function batch(){return {pos:[],uv:[],color:[],index:[]};}
 // Roof parapet, rooftop stair/elevator cores and a stone plinth for every mid/high-rise.
 // Proportions are typical of Korean apartment and office blocks (estimates, not survey data).
-function roofKit(b,ring,h,tint,front,winding,factory){
+function roofKit(b,ring,h,tint,front,winding,factory,holes){
  const wallTone=tint.clone().multiplyScalar(.9),cap=new T.Color('#d8d5cc'),stone=new T.Color('#8e8b84'),ph=factory?.6:h>=20?1.2:.9;
  for(let j=0;j<ring.length;j++){
   const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],len=Math.hypot(u-x,v-z);if(len<.3)continue;
@@ -155,8 +156,9 @@ function roofKit(b,ring,h,tint,front,winding,factory){
   if(W<14||D<10)return;const panel=new T.Color('#2c3c55'),frame=new T.Color('#9aa3a6'),y0=h+.25;
   for(let r=-D*.3;r<=D*.3;r+=2.6)for(let a=-W*.32;a<W*.32-2;a+=4.4){
    const p=(s,t,y)=>[ax[0]*(sc+s)+ay[0]*(tc+t),y,ax[1]*(sc+s)+ay[1]*(tc+t)];
-   if(!insideRing(p(a+2,r+.8,0).filter((_,i)=>i!==1),ring))continue;
+   if(!roofFits(p(a+2,r+.75,0).filter((_,i)=>i!==1),ax,2.22,.95,ring,holes))continue;
    quad(b,panel,p(a,r,y0),p(a+4,r,y0),p(a+4,r+1.5,y0+.55),p(a,r+1.5,y0+.55));
+   for(const q of [0,2,3.96])quad(b,frame,p(a+q,r,y0+.018),p(a+q+.04,r,y0+.018),p(a+q+.04,r+1.5,y0+.568),p(a+q,r+1.5,y0+.568))
    quad(b,frame,p(a,r+1.5,y0+.55),p(a+4,r+1.5,y0+.55),p(a+4,r+1.5,h),p(a,r+1.5,h));
   }
   return;
@@ -165,7 +167,7 @@ function roofKit(b,ring,h,tint,front,winding,factory){
  const core=tint.clone().multiplyScalar(.95),roof=new T.Color('#b4b4ad'),louver=new T.Color('#5d6466');
  for(const k of W>44?[-.27,.27]:[0]){
   const cs=sc+k*W,cx=ax[0]*cs+ay[0]*tc,cz=ax[1]*cs+ay[1]*tc;
-  if(!insideRing([cx,cz],ring))continue;
+  if(!roofFits([cx,cz],ax,cw/2+.36,cd/2+.36,ring,holes))continue;
   const c=(a,bb,y)=>[cx+ax[0]*a+ay[0]*bb,y,cz+ax[1]*a+ay[1]*bb],hw=cw/2,hd=cd/2,y0=h,y1=h+ch;
   for(const [p,q] of [[[-hw,-hd],[hw,-hd]],[[hw,-hd],[hw,hd]],[[hw,hd],[-hw,hd]],[[-hw,hd],[-hw,-hd]]]){
    quad(b,core,c(...p,y0),c(...q,y0),c(...q,y1),c(...p,y1));
@@ -173,13 +175,21 @@ function roofKit(b,ring,h,tint,front,winding,factory){
    quad(b,louver,c(o[0]-e[0],o[1]-e[1],y1-1.6),c(o[0]+e[0],o[1]+e[1],y1-1.6),c(o[0]+e[0],o[1]+e[1],y1-.7),c(o[0]-e[0],o[1]-e[1],y1-.7));
   }
   quad(b,roof,c(-hw-.15,-hd-.15,y1),c(hw+.15,-hd-.15,y1),c(hw+.15,hd+.15,y1),c(-hw-.15,hd+.15,y1));
+  // Vent grille and inspection hatch on the elevator headhouse.
+  for(const t of [-1,1]){
+   const z=t*(hd+.06)
+   for(let j=0;j<4;j++){
+    const y=y1-1.51+j*.21
+    quad(b,cap,c(-hw*.35,z,y),c(hw*.35,z,y),c(hw*.35,z,y+.048),c(-hw*.35,z,y+.048))
+   }
+  }
+  quad(b,louver,c(.15,-.52,y1+.04),c(1.22,-.52,y1+.04),c(1.22,.52,y1+.04),c(.15,.52,y1+.04))
   if(h>=20&&k<=0){ // rooftop water tank (octagonal) on the core
    const tank=new T.Color('#c9cdc8'),r=Math.min(1.3,hw*.45),ty=y1+2.1,ox=-hw*.4;
    for(let n=0;n<8;n++){const a0=n*Math.PI/4,a1=a0+Math.PI/4,P=(a,y)=>c(ox+Math.cos(a)*r,Math.sin(a)*r,y);quad(b,tank,P(a0,y1),P(a1,y1),P(a1,ty),P(a0,ty));quad(b,roof,P(a0,ty),P(a1,ty),c(ox,0,ty+.25),c(ox,0,ty+.25));}
   }
  }
 }
-function insideRing([x,z],ring){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,zi]=ring[i],[xj,zj]=ring[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;}
 function vertex(b,x,h,z,u,v,c){b.pos.push(x,h,z);b.uv.push(u,v);b.color.push(c.r,c.g,c.b);}
 function quad(b,c,a,d,e,f,uv=[[0,0],[1,0],[1,1],[0,1]]){
  const i=b.pos.length/3;
@@ -193,7 +203,8 @@ function surface(b,ring,h,c,project,holes=[]){
 }
 // One stable seed per facade, shared by all four corners of its quad.
 const NIGHT={value:0};
-function windowGlow(material,g){
+function windowGlow(material,g,home=false){
+ material.customProgramCacheKey=()=>home?"house34":"tower34"
  const pos=g.attributes.position,seed=new Float32Array(pos.count);
  for(let i=0;i<pos.count;i+=4){
   const n=Math.sin(pos.getX(i)*.731+pos.getZ(i)*.351)*4731;
@@ -206,7 +217,7 @@ function windowGlow(material,g){
   s.fragmentShader='uniform float dtNight; varying float buildingSeed;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  #ifdef USE_MAP
  if(dtNight>.0){
-  vec2 q=vMapUv*4.,f=fract(q),cell=floor(q);
+  vec2 q=vMapUv*vec2(4.,${home?'1.':'4.'}),f=fract(q),cell=floor(q);
   float h=fract(sin(dot(cell,vec2(12.9898,78.233))+buildingSeed*93.)*43758.5453);
   float tone=fract(h*53.4);
   vec2 pane=smoothstep(vec2(.14,.235),vec2(.165,.27),f)*(1.-smoothstep(vec2(.835,.82),vec2(.86,.85),f));
@@ -215,6 +226,7 @@ function windowGlow(material,g){
   vec3 tint=mix(vec3(1.,.49,.19),vec3(1.,.84,.58),tone);
   if(tone>.86)tint=vec3(.59,.81,1.);
   float w=pane.x*pane.y*frame*curtain;
+  ${home?'w*=1.-step(2.5,cell.x);w*=1.-.93*step(.69,f.y)*step(f.y,.74);':''}
   totalEmissiveRadiance+=w*step(h,.29+.2*buildingSeed)*tint*(.42+1.32*fract(h*17.))*(.7+.5*f.y);
  }
  #endif`);
@@ -241,26 +253,31 @@ function prism(b,c,x,y0,z,w,hgt,d){const X=[x-w/2,x+w/2],Z=[z-d/2,z+d/2],y1=y0+h
  quad(b,c,[X[0],y0,Z[1]],[X[0],y0,Z[0]],[X[0],y1,Z[0]],[X[0],y1,Z[1]]);quad(b,c,[X[1],y0,Z[0]],[X[1],y0,Z[1]],[X[1],y1,Z[1]],[X[1],y1,Z[0]]);
  quad(b,c,[X[0],y1,Z[0]],[X[1],y1,Z[0]],[X[1],y1,Z[1]],[X[0],y1,Z[1]]);}
 // Generic trade signs share one atlas; geometry is a wall board, or a blade sign standing out from the corner.
-function placeGeneric(b,{front:[x,z,u,v],ring,name,boardY,boardH,outset=.2,blade}){
+function placeGeneric(b,trim,{front:[x,z,u,v],ring,name,boardY,boardH,outset=.2,blade}){
  const cell=SIGNS.uv(name,!!blade);if(!cell)return;const [u0,v0,u1,v1]=cell,white=new T.Color('white');
  const area=ring.reduce((s,p,j)=>{const q=ring[(j+1)%ring.length];return s+p[0]*q[1]-p[1]*q[0];},0),side=area>0?1:-1;
  if(blade){
   const [dx,dz]=blade.dir,nx=side*dz,nz=-side*dx,y0=blade.y,y1=blade.y+blade.height,o0=.15,o1=.15+blade.depth;
   for(const t of [-.03,.03]){const P=(o,y)=>[x+nx*o+dx*t,y,z+nz*o+dz*t],mir=t>0;
    quad(b,white,P(o0,y1),P(o1,y1),P(o1,y0),P(o0,y0),mir?[[u0,v0],[u0,v1],[u1,v1],[u1,v0]]:[[u0,v1],[u0,v0],[u1,v0],[u1,v1]]);}
-  // bracket
+  const p=(r,t,y)=>[x+nx*r+dx*t,y,z+nz*r+dz*t]
+  const steel=new T.Color('#374650')
+  for(const y of [y0,y1])quad(trim,steel,p(o0,-.04,y),p(o1,-.04,y),p(o1,.04,y),p(o0,.04,y))
+  quad(trim,steel,p(o1,-.04,y0),p(o1,.04,y0),p(o1,.04,y1),p(o1,-.04,y1))
+  for(const y of [y0+.12,y1-.18])quad(trim,steel,p(0,0,y),p(o0,0,y),p(o0,0,y+.07),p(0,0,y+.07))
   return;
  }
  const len=Math.hypot(u-x,v-z);if(len<.5)return;const dx=(u-x)/len,dz=(v-z)/len;
  const cx=(x+u)/2+side*dz*outset,cz=(z+v)/2-side*dx*outset,r=Math.min(len*.5,boardH*2.6);
  const at=(k,dy)=>[cx-side*dx*k,boardY+dy,cz-side*dz*k];
+ signCase(at,r,boardH,side*dz,-side*dx,(c,...pts)=>quad(trim,new T.Color(c),...pts))
  quad(b,white,at(-r,0),at(r,0),at(r,boardH),at(-r,boardH),[[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
 }
 function mesh(scene,b,options={},casts=false,glow=false){
  if(!b.index.length)return;
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setAttribute('color',new T.Float32BufferAttribute(b.color,3));g.setIndex(b.index);g.computeVertexNormals();
- const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));if(glow==='sign')signGlow(obj.material);else if(glow==='cross')crossGlow(obj.material);else if(glow)windowGlow(obj.material,g);
+ const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));if(glow==='sign')signGlow(obj.material);else if(glow==='cross')crossGlow(obj.material);else if(glow)windowGlow(obj.material,g,glow==='home');
  if(glow===true)finish(obj.material,'glass');
  else if(options.normalMap)finish(obj.material,'road');
  obj.castShadow=casts;obj.receiveShadow=true;scene.add(obj);
@@ -311,6 +328,7 @@ async function photoMaterials(renderer){
   else if(!name.startsWith('tree'))texture.wrapS=texture.wrapT=T.RepeatWrapping;
   maps[name]=texture;
  }));
+ maps.brick=masonry(T,renderer)
  for(const type of ['residence','office','paver'])maps[type]=makeSurfaceAtlas(T,renderer,type);
  for(const name of ['turf','soil','guidance'])maps[name]=streetMap(name,renderer);
  return maps;
@@ -417,7 +435,7 @@ function city(scene,data,texture){
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
  const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
- const homes=batch(),lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch(),trims=batch(),generic=batch(),crosses=batch();let signBudget=3000,realBudget=320;SIGNS??=signAtlas(T);
+ const brick=batch(),homes=batch(),lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch(),trims=batch(),generic=batch(),crosses=batch();let signBudget=3000,realBudget=320;SIGNS??=signAtlas(T);
  boardingSigns(scene,data.boarding);
  const soil=batch(),turf=batch(),guidance=batch();
  renderPaths(data.paths,flat,tiled,pavers,soil,pavement);
@@ -446,13 +464,15 @@ function city(scene,data,texture){
    ring.forEach(([x,z],j)=>{const q=ring[(j+1)%ring.length],sq=(q[0]-x)**2+(q[1]-z)**2;if(sq>best){best=sq;mainEdge=j;}});
   }
   let longest=0,front;
-  const tint=new T.Color(finish?.wall??['#ece9db','#c6d6db','#ead0bb','#c4c9c7','#d3dbdc'][i%5]);
+  const facadeSeed=Math.abs(Math.round(ring[0][0]*31+ring[0][1]*17))
+  const tint=new T.Color(finish?.wall??['#ece9db','#c6d6db','#ead0bb','#c4c9c7','#d3dbdc'][facadeSeed%5]);
   const stationBlock=Math.hypot(...ring[0])<780;
   const winding=Math.sign(ring.reduce((area,[x,z],j)=>{const q=ring[(j+1)%ring.length];return area+x*q[1]-q[0]*z;},0));
   const area=Math.abs(ring.reduce((sum,[x,z],j)=>{const q=ring[(j+1)%ring.length];return sum+x*q[1]-q[0]*z;},0))/2;
   const lowResidence=kind==='residential'&&h<=13&&area<=400;
   const roofRing=roofOutline(ring)
-  if(factory||smallHome||lowResidence)lowRoof(T,lowRoofs,bands,roofRing,holes,h,factory,quad,surface,data.buildings[i].roofColor);
+  let pitched=false
+  if(factory||smallHome||lowResidence)pitched=lowRoof(T,lowRoofs,bands,roofRing,holes,h,factory,quad,surface,data.buildings[i].roofColor);
   else if(texture.imagery&&area>=600&&covered(ring,texture.imagery.bounds)){
    surface(roofPhotos,roofRing,h,new T.Color('white'),(x,z)=>imageryUV(x,z,texture.imagery.bounds),holes);
   }else surface(flat,roofRing,h,new T.Color(data.buildings[i].roofColor??finish?.roof??(smallHome?'#8c8580':'#b0b8b6')),null,holes);
@@ -543,13 +563,29 @@ function city(scene,data,texture){
     }
    }
    if((smallHome||lowResidence)&&!frontage&&!layout){
-    const seed=Math.abs(Math.round(ring[0][0]*31+ring[0][1]*17));
+    const seed=facadeSeed;
     const plaster=['#cfb7a3','#ded9c9','#b7c2bd','#b6947f','#d6cdbb','#a4b0b8'][seed%6];
-    quad(flat,new T.Color(plaster),[x,0,z],[u,0,v],[u,h,v],[x,h,z]);
+    const masonryWall=seed%3!==1
+    quad(masonryWall?brick:flat,new T.Color(masonryWall?['#c48e72','#e1d7c5','#b4bbba','#ad7968'][seed%4]:plaster),[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[length/2.88,0],[length/2.88,h/2.88],[0,h/2.88]]);
     const count=Math.min(8,Math.floor(length/4)),floors=Math.max(1,Math.round(h/3.2));
     if(!count)continue;
     const at=(t,y,out=.045)=>[x+(u-x)*t+(v-z)*winding*out/length,y,z+(v-z)*t-(u-x)*winding*out/length];
     const accent=new T.Color('#535c5c');
+    // Fold the corner trim around a rainwater downpipe on the long elevation.
+    if(length>=6&&h>=3&&j===mainEdge){
+     const s=.36/length,t=.49/length,metal=new T.Color('#b4b7af')
+     quad(bands,accent,at(s,.32,.05),at(s,.32,.18),at(s,h,.18),at(s,h,.05))
+     quad(bands,metal,at(s,.32,.18),at(t,.32,.18),at(t,h,.18),at(s,h,.18))
+     quad(bands,accent,at(t,.32,.18),at(t,.32,.05),at(t,h,.05),at(t,h,.18))
+     for(let y=1.05;y<h-.2;y+=3.4)quad(bands,accent,at(s-.04/length,y,.19),at(t+.04/length,y,.19),at(t+.04/length,y+.07,.19),at(s-.04/length,y+.07,.19))
+    }
+    if(h>=6&&length>5){
+     const stone=new T.Color('#c6beb0')
+     for(let i=1;i<floors;i++){
+      const y=i*h/floors
+      quad(bands,stone,at(0,y,.06),at(1,y,.06),at(1,y+.13,.06),at(0,y+.13,.06))
+     }
+    }
     quad(bands,accent,at(0,.12),at(1,.12),at(1,.52),at(0,.52));
     quad(bands,accent,at(0,h-.21),at(1,h-.21),at(1,h),at(0,h));
     for(let level=0;level<floors;level++)for(let k=0;k<count;k++){
@@ -559,6 +595,11 @@ function city(scene,data,texture){
      const a=mid-half,b=mid+half,slot=door?3:(seed+k+level)%3;
      const l=(slot+.008)/4,r=(slot+.992)/4;
      quad(homes,white,at(a,lo,.075),at(b,lo,.075),at(b,hi,.075),at(a,hi,.075),[[l,0],[r,0],[r,1],[l,1]]);
+     if(!door&&(j===mainEdge||level===0)){
+      const sill=new T.Color('#e1ddd1')
+      quad(bands,sill,at(a,lo,.06),at(b,lo,.06),at(b,lo,.23),at(a,lo,.23))
+      quad(bands,sill,at(a,lo-.095,.23),at(b,lo-.095,.23),at(b,lo,.23),at(a,lo,.23))
+     }
      if(door){
       const d=half*1.32;
       quad(bands,accent,at(mid-d,hi),at(mid+d,hi),at(mid+d,hi,.5),at(mid-d,hi,.5));
@@ -569,7 +610,7 @@ function city(scene,data,texture){
    }
    quad(factory?industrial:glazed?offices:wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[n/2,0],[n/2,levels/4],[0,levels/4]]);
   }
-  if(h>=6)roofKit(trims,ring,h,tint,front,winding,factory);
+  if(h>=6&&!pitched)roofKit(trims,roofRing,h,tint,front,winding,factory,holes);
   for(const hole of holes)for(let j=0;j<hole.length;j++){
    const [x,z]=hole[j],[u,v]=hole[(j+1)%hole.length];
    quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[Math.hypot(u-x,v-z)/9,0],[Math.hypot(u-x,v-z)/9,h/12],[0,h/12]]);
@@ -611,7 +652,7 @@ function city(scene,data,texture){
   }
   const named=!!name&&kind!=='apartments';
   if(!apartment&&!data.buildings[i].streetShops?.length&&named&&front&&longest>6)signs.push({front,h,name:name==='동탄 중앙 어울림센터'?'동탄4동 행정복지센터':name,ring});
-  {const res=buildingSigns(data.buildings[i],i,e=>placeGeneric(generic,e),signBudget,{hasApartmentSign:!!apartment,named});signBudget-=res.count;
+  {const res=buildingSigns(data.buildings[i],i,e=>placeGeneric(generic,trims,e),signBudget,{hasApartmentSign:!!apartment,named});signBudget-=res.count;
    if(res.cross){const [cx,cz]=res.cross,red=new T.Color('#d7372f');prism(crosses,red,cx,h,cz,.32,6.2,.32);prism(crosses,red,cx,h+3.9,cz,2.3,.32,.32);}}
  }
  // Each streamed block owns a single atlas for the recorded building names.
@@ -647,15 +688,19 @@ function city(scene,data,texture){
      if(unit){g.font='bold 34px system-ui';g.fillText(unit,a+128,b+59,244);}
     }
    }else{g.font=retail?'bold 45px system-ui':'bold 32px system-ui';g.fillText(name,a+128,b+(retail?48:44),240);}
-   const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len;
+   g.fillStyle='#ffffff36';g.fillRect(a,b,256,2)
+   g.fillStyle='#121d3140';g.fillRect(a,b+62,256,2)
+   const len=Math.hypot(u-x,v-z);if(len<.01)return
+   const dx=(u-x)/len,dz=(v-z)/len;
    const area=ring.reduce((s,p,j)=>{const q=ring[(j+1)%ring.length];return s+p[0]*q[1]-p[1]*q[0];},0);
    const side=area>0?1:-1,cx=(x+u)/2+side*dz*outset,cz=(z+v)/2-side*dx*outset;
    const radius=lines?len*.5:retail?.emblem?1.9:retail?Math.min(len*.5,boardH*Math.max(2,Math.min(5,name.length*.29))):shop?len*.5:Math.min(len*.43,apartment?8:5),y=lines||retail?boardY:shop?3.12:directory?1.7:apartment?Math.min(h*.73,h-4):Math.min(h*.65,5);
    const signHeight=retail?.emblem ? .95 :lines||retail?boardH:apartment?Math.min(5,h*.32):1.25;
    const at=(k,dy)=>[cx-side*dx*k,y+dy,cz-side*dz*k];
+   if(!retail?.emblem)signCase(at,radius,signHeight,side*dz,-side*dx,(c,...p)=>quad(trims,new T.Color(c),...p))
    quad(faces,new T.Color('white'),at(-radius,0),at(radius,0),at(radius,signHeight),at(-radius,signHeight),[[col/cols,1-(row+1)/rows],[(col+1)/cols,1-(row+1)/rows],[(col+1)/cols,1-row/rows],[col/cols,1-row/rows]]);
   });
-  const atlas=new T.CanvasTexture(cvs);atlas.colorSpace=T.SRGBColorSpace;atlas.userData.owned=true;
+  const atlas=new T.CanvasTexture(cvs);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;atlas.userData.owned=true;
   mesh(scene,faces,{map:atlas},false,'sign');
  }
  mesh(scene,generic,{map:SIGNS.texture,roughness:.55,alphaTest:.5},false,'sign');
@@ -794,7 +839,8 @@ function city(scene,data,texture){
   const [x,z]=data.points[id];const ring=Array.from({length:10},(_,i)=>[x+Math.cos(i*Math.PI/5)*width/2,z+Math.sin(i*Math.PI/5)*width/2]);
   surface(pavement,ring,.15,asphalt);
  }
- mesh(scene,homes,{map:texture.home,roughness:.47,metalness:.14});
+ mesh(scene,brick,{map:texture.brick,roughness:.95},true)
+ mesh(scene,homes,{map:texture.home,roughness:.47,metalness:.14},false,'home');
  mesh(scene,lowRoofs,{map:texture.roofSheet},true);
  if(texture.imagery)mesh(scene,roofPhotos,{map:texture.imagery.texture,roughness:.92},true);
  mesh(scene,apartments,{map:texture.residence,roughness:.60,metalness:.12},false,true);
