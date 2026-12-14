@@ -111,7 +111,7 @@ export function skyView(day,shop=false){
  for(const key of ['seconds','cover','night','veil','wind'])uniforms[key]={value:0}
  const dome=new T.Mesh(new T.SphereGeometry(1,40,24),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,toneMapped:false,
   vertexShader:'varying vec3 ray;void main(){ray=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}',fragmentShader:fragment}))
- dome.frustumCulled=false;dome.renderOrder=9999;dome.name='화성 하늘'
+ dome.frustumCulled=false;dome.renderOrder=-9999;dome.name='화성 하늘'
  const control=document.createElement('div')
  control.id='skyPanel'
  control.innerHTML='<div id="skyDrag"></div><div class="skyControls"><strong>화성의 하늘</strong><button id="skyExit">돌아가기</button><div id="skyChoices"></div><span>화면을 밀어 둘러보세요</span></div>'
