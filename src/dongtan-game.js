@@ -1,3 +1,4 @@
+import {cityAtlas,baseRoads} from './city-atlas.js?v=43'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=grade26'
@@ -933,6 +934,7 @@ function city(scene,data,texture){
 let detail={fix:{},lots:[]}
 function streamCity(scene,data,texture,area){
  const bends=roadBends(data,texture.levels),clear=roadClearance(data),join=streetJoins(data.points,data.roads);
+ const base=baseRoads(T,scene,data);
  const blocks=new Map(),loaded=new Map(),size=440;
  const degree=new Map(),widthAt=new Map(),junctions=new Map();
  for(const [,nodes,w] of data.roads){
@@ -980,6 +982,7 @@ function streamCity(scene,data,texture,area){
  }
  let queue=[],previous='';
  return (x,z,visible=true)=>{
+  base.visible=visible&&overview;
   for(const group of loaded.values())group.visible=visible;
   const col=Math.floor(x/size),row=Math.floor(z/size),key=col+','+row;
   if(key!==previous){
@@ -1341,6 +1344,7 @@ async function start(){
  function resize(){const {clientWidth:w,clientHeight:h}=$('world');renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();new ResizeObserver(resize).observe($('world'));
  let hintUntil=0;
  const windshield=$('world');
+ const cityBounds={west:-53000,north:-13000,width:59500,depth:35500};
  const panBounds=westStart?{west:-54000,north:-14200,width:62000,depth:38000}:imagery?.bounds||region||imageryBounds;
  let mapCenter=null;
  const centerButton=$('map-recenter');
@@ -1385,8 +1389,8 @@ async function start(){
    const metres=2*Math.hypot(450,380)*Math.tan(camera.fov*Math.PI/360)/windshield.clientHeight;
    const right=(drag.x-e.clientX)*metres;
    const down=(drag.y-e.clientY)*metres*Math.hypot(450,380)/380;
-   mapCenter=[T.MathUtils.clamp(drag.center[0]+right*.8-down*.6,panBounds.west,panBounds.west+panBounds.width),
-    T.MathUtils.clamp(drag.center[1]+right*.6+down*.8,panBounds.north,panBounds.north+panBounds.depth)];
+   mapCenter=[T.MathUtils.clamp(drag.center[0]+right*.8-down*.6,cityBounds.west,cityBounds.west+cityBounds.width),
+    T.MathUtils.clamp(drag.center[1]+right*.6+down*.8,cityBounds.north,cityBounds.north+cityBounds.depth)];
    snapCamera=true;return;
   }
   if(Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<5&&!drag.moved)return
@@ -1414,8 +1418,8 @@ async function start(){
  const moves={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
  function panStep(key){
   const [right,down]=moves[key], [x,z]=mapCenter||local(driver.point);
-  mapCenter=[T.MathUtils.clamp(x+72*(right*.8-down*.6),panBounds.west,panBounds.west+panBounds.width),
-   T.MathUtils.clamp(z+72*(right*.6+down*.8),panBounds.north,panBounds.north+panBounds.depth)];
+  mapCenter=[T.MathUtils.clamp(x+72*(right*.8-down*.6),cityBounds.west,cityBounds.west+cityBounds.width),
+   T.MathUtils.clamp(z+72*(right*.6+down*.8),cityBounds.north,cityBounds.north+cityBounds.depth)];
   snapCamera=true;
  }
  for(const button of document.querySelectorAll('[data-key]')){
@@ -1426,7 +1430,7 @@ async function start(){
  const cameraGoal=new T.Vector3(),lookGoal=new T.Vector3(),lookPoint=new T.Vector3();
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
  let walking=null
- onkeydown=e=>{if(walking?.state)return;if(e.target.closest?.("#siteReview"))return;if(document.querySelector("#market[open]"))return;if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
+ onkeydown=e=>{if(walking?.state||document.querySelector('#city-atlas[open]'))return;if(e.target.closest?.("#siteReview"))return;if(document.querySelector("#market[open]"))return;if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();if(document.querySelector('#sight-view[open]'))return;driver.requestTurn(0);driver.halt();};
  let notice=0,areaCheckAt=0;
  $('reset').onclick=()=>{if(driver.roads.regional){const u=new URL(location.href);u.searchParams.delete('go');u.searchParams.delete('travel');location.assign(u);return;}faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
@@ -1652,6 +1656,14 @@ async function start(){
   button('주행',()=>{scenic=false;coastNav.remove();setTour(true)})
   document.body.append(coastNav)
  }
+ let atlasRoads,atlasPending,atlasRetry=0;
+ function cityNetwork(){
+  if(driver.roads.regional)return Promise.resolve(driver.roads);
+  return atlasPending??=loadRegion(local).catch(e=>{atlasPending=null;throw e});
+ }
+ if(!racing)cityAtlas(windshield,hwaseongRing,local,()=>local(driver.point),cityNetwork,
+  (center,net)=>{if(walking?.state)return;changeView('map');mapCenter=center;atlasRoads=net},
+  ()=>{drag=null;keys.clear();touches.clear()},()=>!walking?.state);
  let walkingScene=scene,previousView
  walking=race?null:onFoot(windshield,()=>{
   previousView=cockpit?'cockpit':'chase'
@@ -1665,7 +1677,7 @@ async function start(){
   keys.clear();touches.clear();driver.halt();changeView(previousView)
  },visitShop,day)
  function frame(t){
-  if(document.querySelector('#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(document.querySelector('#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
@@ -1745,14 +1757,18 @@ async function start(){
   const regional=driver.roads.regional;
   // The city and regional networks share the Dongtan street geometry.
   // Keep the detailed city until the car leaves it, without replacing the route.
-  const [east,south]=foot?[foot.x,foot.z]:local(driver.point);
-  if(regional&&!byeongjeom&&!westLoading&&east<500&&east> -11500)void loadWest();
-  const westActive=regional&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050;
+  const browsing=overview&&mapCenter&&!foot;
+  const [east,south]=foot?[foot.x,foot.z]:browsing?mapCenter:local(driver.point);
+  if(browsing&&!regional&&!atlasRoads&&!atlasPending&&t>atlasRetry&&(east< -4350||east>3200||Math.abs(south)>2500||byeongjeom))
+   cityNetwork().then(net=>{atlasRoads=net}).catch(()=>{atlasRetry=performance.now()+15000});
+  const sceneRoads=regional?driver.roads:browsing?atlasRoads:null;
+  if(sceneRoads&&!byeongjeom&&!westLoading&&east<500&&east> -11500)void loadWest();
+  const westActive=sceneRoads&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050;
   const inDongtan=byeongjeom?(east< -2400&&east> -9950&&south> -3980&&south<1050):east>=-5330&&east<3987&&Math.abs(south)<3447;
-  const wideScene=regional&&!inDongtan&&!westActive;
+  const wideScene=sceneRoads&&!inDongtan&&!westActive;
   if(westStream)westStream(east,south,Boolean(westActive));
-  const prepareRegion=regional&&(wideScene||east< -8350||south>2600||east>3200||south< -2600||east< -4750&&south>300);
-  if(prepareRegion&&!regionView)regionView=regionalScene(driver.roads,local,scene,car,sun,city,texture);
+  const prepareRegion=sceneRoads&&(wideScene||east< -8350||south>2600||east>3200||south< -2600||east< -4750&&south>300);
+  if(prepareRegion&&!regionView)regionView=regionalScene(sceneRoads,local,scene,car,sun,city,texture);
   if(prepareRegion&&!wideScene)regionView(east,south);
   if(!regional||snapCamera||factor>1)visualHeading=driver.heading;
   else{
@@ -1781,7 +1797,7 @@ async function start(){
   if(!wideScene)stream(focusX,focusZ, !westActive);
   workers?.render(focusX,focusZ,clock)
   cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2);
-  const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(sx,0,sz);sun.position.set(sx-122,135,sz+70);
+  const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(browsing?focusX:sx,0,browsing?focusZ:sz);sun.position.set(sun.target.position.x-122,135,sun.target.position.z+70);
   const looking=!overview&&!view&&!!(gazeYaw||gazePitch)
   const eye=cockpit||looking
   document.body.classList.toggle("inspectSide",looking&&driver.speed<.05)
@@ -1822,7 +1838,7 @@ async function start(){
   }
   if(overview)camera.layers.disable(2);else camera.layers.enable(2);
   if(overview){
-   const hill=texture.groundHeight(focusX,focusZ);
+   const hill=wideScene||westActive?0:texture.groundHeight(focusX,focusZ);
    cameraGoal.set(focusX-270,380+hill,focusZ+360);lookGoal.set(focusX,hill,focusZ);
   }
   if(driver.speed>.05||driver.destinationDrive||driver.loadingTrip||overview)driver.lakeLook=driver.beachLook=false;

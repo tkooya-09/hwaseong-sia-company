@@ -1,0 +1,112 @@
+// Keep a single low-cost road surface under the streamed detail blocks.
+export function baseRoads(T,scene,data){
+ const vertices=[];
+ for(const [,ids,width] of data.roads){
+  const r=(width||4)*.47;
+  for(let i=1;i<ids.length;i++){
+   const [x,z]=data.points[ids[i-1]],[u,v]=data.points[ids[i]];
+   const d=Math.hypot(u-x,v-z);if(!d)continue;
+   const a=(u-x)/d,b=(v-z)/d,h=.045;
+   const l=[x-b*r-a*.45,h,z+a*r-b*.45],m=[x+b*r-a*.45,h,z-a*r-b*.45];
+   const n=[u-b*r+a*.45,h,v+a*r+b*.45],p=[u+b*r+a*.45,h,v-a*r+b*.45];
+   vertices.push(...l,...n,...m,...m,...n,...p);
+  }
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({color:0x636770,side:T.DoubleSide}));
+ geo.computeVertexNormals();mesh.receiveShadow=true;scene.add(mesh);
+ return mesh;
+}
+
+export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDrag,canVisit){
+ const ring=(boundary||[[126.50,37.31],[127.17,37.0]]).map(local);
+ const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);
+ const x0=Math.min(...xs),y0=Math.min(...ys),dx=Math.max(...xs)-x0,dy=Math.max(...ys)-y0;
+ const mx=x0+dx/2,my=y0+dy/2;
+ const panel=document.createElement('dialog');
+ panel.id='city-atlas';panel.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;background:#dceceb;color:#123c43';
+ panel.innerHTML='<canvas aria-label="화성시 전체 도로 지도" style="width:100%;height:100%;touch-action:none;display:block"></canvas><div style="position:absolute;top:12px;left:14px;font:800 18px system-ui">화성시 전체 <small>↑ 북</small></div><div style="position:absolute;right:10px;top:8px"><button>전체</button> <button>닫기</button></div><div style="position:absolute;bottom:14px;width:100%;text-align:center;font:600 12px system-ui"><div style="margin-bottom:8px" role="status"></div><button>−</button> <button>＋</button> <button>중앙 지역 3D 보기</button><div style="margin-top:6px">© OpenStreetMap contributors</div></div>';
+ document.body.append(panel);
+ const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d'),info=panel.querySelector('[role=status]');
+ const [all,close,minus,plus,go]=panel.querySelectorAll('button');
+ for(const b of panel.querySelectorAll('button'))b.style.cssText='display:inline-block;min-width:42px;height:42px;border:0;background:#104b51;color:white;border-radius:12px;padding:0 12px;font:700 14px system-ui';
+ const outline=new Path2D();ring.forEach(([x,y],i)=>i?outline.lineTo(x,y):outline.moveTo(x,y));outline.closePath();
+ let cx=mx,cy=my,k=1,w,h,s,roads,paths,raf,timer;
+ const places=[['제부도',126.62,37.168],['화성시청',126.83,37.2],['동탄역',127.098,37.2],['향남',126.9246,37.135],['전곡항',126.653,37.187],['병점',127.035,37.209],['봉담',126.959,37.209],['우정',126.815,37.09]];
+ function draw(){
+  raf=0;if(!panel.open)return;
+  w=canvas.clientWidth;h=canvas.clientHeight;
+  const ratio=Math.min(devicePixelRatio,2);
+  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}
+  s=k*Math.min((w-40)/dx,(h-162)/dy);
+  const ox=w/2,oy=(h-48)/2;
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#dceceb';ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.translate(ox,oy);ctx.scale(s,s);ctx.translate(-cx,-cy);
+  if(boundary){ctx.fillStyle='#ecf2df';ctx.fill(outline)}
+  if(paths)paths.forEach((path,i)=>{ctx.strokeStyle=i?'#566f7c':'#9eb1af';ctx.lineWidth=(i?1.05:.49)/s;ctx.stroke(path)});
+  if(boundary){ctx.lineWidth=1.7/s;ctx.strokeStyle='#087869';ctx.stroke(outline)}
+  ctx.restore();
+  ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.lineWidth=4;
+  const busy=[];
+  for(const [name,lng,lat] of places){
+   const [a,b]=local([lng,lat]),x=ox+(a-cx)*s,y=oy+(b-cy)*s;
+   if(busy.some(([u,v])=>Math.abs(x-u)<59&&Math.abs(y-v)<24))continue;
+   busy.push([x,y]);ctx.strokeStyle='white';ctx.strokeText(name,x,y-9);ctx.fillStyle='#143d44';ctx.fillText(name,x,y-9);
+   ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill();
+  }
+  const [a,b]=position();ctx.beginPath();ctx.arc(ox+(a-cx)*s,oy+(b-cy)*s,5,0,7);ctx.strokeStyle='white';ctx.stroke();ctx.fillStyle='#1663dc';ctx.fill();
+  ctx.strokeStyle='#c04824';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ox,oy,7,0,7);ctx.stroke();
+ }
+ function redraw(){if(!raf)raf=requestAnimationFrame(draw)}
+ function zoom(f,x=w/2,y=(h-48)/2,tx=0,ty=0){
+  const next=Math.max(1,Math.min(96,k*f));
+  cx+=((x-w/2)*(1-k/next)-tx)/s;cy+=((y-(h-48)/2)*(1-k/next)-ty)/s;k=next;
+  cx=Math.max(x0,Math.min(x0+dx,cx));cy=Math.max(y0,Math.min(y0+dy,cy));
+  if(k===1){cx=mx;cy=my}redraw();
+ }
+ all.onclick=()=>zoom(0);minus.onclick=()=>zoom(.5);plus.onclick=()=>zoom(2);
+ close.onclick=()=>panel.close();
+ go.onclick=()=>{if(roads){visit([cx,cy],roads);panel.close()}};
+ const fingers=new Map();
+ panel.onclose=()=>{clearInterval(timer);fingers.clear()};
+ async function open(){
+  go.hidden=!canVisit();go.style.display=go.hidden?'none':'inline-block';cancelDrag();fingers.clear();cx=mx;cy=my;k=1;panel.showModal();draw();timer=setInterval(redraw,900);
+  if(paths)return;
+  go.disabled=true;info.textContent='화성시 도로를 불러오는 중…';
+  try{
+   roads=await getRoads();
+   const lines=[new Path2D(),new Path2D()],points=roads.streetIndex.points;
+   for(const e of roads.edges){
+    const [a,b]=points[e.a],[u,v]=points[e.b],p=lines[e.width>=10?1:0];
+    p.moveTo(a,b);p.lineTo(u,v);
+   }
+   paths=lines;go.disabled=false;info.textContent='두 손가락으로 확대 · 한 손가락으로 이동';redraw();
+  }catch{info.textContent='도로를 불러오지 못했습니다. 닫고 다시 열어 주세요.'}
+ }
+ const gap=()=>{const [a,b]=fingers.values();return Math.hypot(a[0]-b[0],a[1]-b[1])};
+ let start;
+ for(const el of [world,canvas]){
+  el.addEventListener('pointerdown',e=>{
+   if(e.button!==0)return;
+   fingers.set(e.pointerId,[e.clientX,e.clientY]);el.setPointerCapture(e.pointerId);
+   if(fingers.size===2){start=gap();cancelDrag()}
+  },true);
+  el.addEventListener('pointermove',e=>{
+   const old=fingers.get(e.pointerId);if(!old)return;
+   const before=fingers.size===2?gap():0;
+   fingers.set(e.pointerId,[e.clientX,e.clientY]);
+   if(el===world){if(before&&gap()<start*.86&&!panel.open)open();return}
+   if(before){
+    const [a,b]=fingers.values();zoom(gap()/before,(a[0]+b[0])/2,(a[1]+b[1])/2,(e.clientX-old[0])/2,(e.clientY-old[1])/2);
+   }else if(k>1){
+    cx=Math.max(x0,Math.min(x0+dx,cx+(old[0]-e.clientX)/s));
+    cy=Math.max(y0,Math.min(y0+dy,cy+(old[1]-e.clientY)/s));redraw();
+   }
+  },true);
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,e=>fingers.delete(e.pointerId));
+  el.addEventListener('wheel',e=>{e.preventDefault();if(el===canvas)zoom(Math.exp(-e.deltaY*.002),e.clientX,e.clientY);else if(e.deltaY>0&&!panel.open)open()},{passive:false});
+ }
+ window.addEventListener('resize',redraw);
+ return open;
+}
