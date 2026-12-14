@@ -113,7 +113,21 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
   box('#f9d459',x,.12,26.69,2.88,.015,.09);
  }
  for(let j=0;j<14;j++)box('#f8f6ec',0,.13,14.4+j*.89,2.35,.018,.41);
- for(let j=0;j<10;j++)box('#e7ae40',door*j/10,.09,13.45-j*.86,.38,.034,.76);
+ // Aim each tile along the approach, including the offset AI entrance.
+ const landing={cityhall:2.78,'ai-center':4.96,'dongtan-office':3.15,
+  'byeongjeom-office':3.54,'hyohaeng-office':4.67,'manse-office':1.28}[id];
+ const dz=14.12-landing,len=Math.hypot(door,dz),yaw=-Math.atan2(door,dz);
+ const count=Math.ceil(len/.41),step=len/count;
+ for(let n=0;n<count;n++){
+  const u=(n+.5)/count,x=door*(1-u),z=landing+dz*u;
+  box('#e7ae40',x,.09,z,.38,.034,step-.015,yaw);
+  for(const off of [-.12,0,.12]){
+   const px=x+off*Math.cos(yaw),pz=z-off*Math.sin(yaw);
+   if(n===0||n===count-1){
+    for(const v of [-.11,0,.11])box('#ffda75',px+v*Math.sin(yaw),.115,pz+v*Math.cos(yaw),.065,.016,.065,yaw);
+   }else box('#f5c75d',px,.114,pz,.042,.015,step-.06,yaw);
+  }
+ }
  for(const k of [-1,1]){
   box('#506378',k*3,.58,13.3,.19,1,.19);
   box('#fbd266',k*3,.94,13.3,.21,.15,.21);
