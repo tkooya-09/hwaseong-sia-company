@@ -1,6 +1,7 @@
+import {islandDetails} from './west-islands.js?v=voyage6'
 import * as T from './game/three.module.js';
 import {bay} from './coast-map.js'
-import {marine,shape} from './harbors.js'
+import {marine,shape} from './harbors.js?v=voyage6'
 import {coast} from './jebu-outline.js';
 import {rippleSurface} from './dongtan-lake.js?v=walk3';
 
@@ -21,7 +22,7 @@ export function islandView(scene){
   o.scale.set(r,4,r*.9);o.rotation.set(.08,i,.16);o.updateMatrix();crag.setMatrixAt(i,o.matrix);crag.setColorAt(i,c.setHex([0x835b43,0x9b7558,0x765541][i%3]));
  }
  group.add(crag);
- const animate=marine(group);
+ const animate=marine(group),islands=islandDetails(group);
  const n=coast.west.length;
  const foam=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({transparent:true,opacity:.62,color:0xf0ffff,depthWrite:false}),2*n);
  foam.frustumCulled=false;group.add(foam);
@@ -40,7 +41,7 @@ export function islandView(scene){
   const t=performance.now()*.001;
   ocean.material.uniforms.clock.value=t;
   ocean.material.uniforms.night.value=scene.backgroundIntensity<.5?1:0;
-  animate(x,z,t);
+  animate(x,z,t);islands(x,z);
   foam.visible=Math.abs(x+42500)<1600&&Math.abs(z-3850)<1900;
   if(!foam.visible)return;
   o.rotation.set(-Math.PI/2,0,0);
