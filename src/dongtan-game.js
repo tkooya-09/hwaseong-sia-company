@@ -1,7 +1,8 @@
+import {aerialCamera} from './aerial.js?v=47'
 import {repair} from './road-repairs.js?v=46'
 import {companion} from './koriyo-walk.js?v=46'
 import {cityRelief} from './city-relief.js?v=46'
-import {cityAtlas,baseRoads} from './city-atlas.js?v=46'
+import {cityAtlas,baseRoads} from './city-atlas.js?v=47'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=46'
@@ -1381,7 +1382,7 @@ async function start(){
  const panBounds=westStart?{west:-54000,north:-14200,width:62000,depth:38000}:imagery?.bounds||region||imageryBounds;
  let mapCenter=null;
  const centerButton=$('map-recenter');
- function recenter(){mapCenter=null;drag=null;snapCamera=true;}
+ function recenter(){aerial.reset();mapCenter=null;drag=null;snapCamera=true;}
  centerButton.onclick=recenter;
  let gazeYaw=0,gazePitch=0,drag=null;
  const views=document.createElement('div')
@@ -1419,9 +1420,9 @@ async function start(){
  windshield.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   if(overview&&drag.center){
-   const metres=2*Math.hypot(450,380)*Math.tan(camera.fov*Math.PI/360)/windshield.clientHeight;
+   const metres=2*Math.hypot(aerial.offset,aerial.height)*Math.tan(camera.fov*Math.PI/360)/windshield.clientHeight;
    const right=(drag.x-e.clientX)*metres;
-   const down=(drag.y-e.clientY)*metres*Math.hypot(450,380)/380;
+   const down=(drag.y-e.clientY)*metres*Math.hypot(aerial.offset,aerial.height)/aerial.height;
    mapCenter=[T.MathUtils.clamp(drag.center[0]+right*.8-down*.6,cityBounds.west,cityBounds.west+cityBounds.width),
     T.MathUtils.clamp(drag.center[1]+right*.6+down*.8,cityBounds.north,cityBounds.north+cityBounds.depth)];
    snapCamera=true;return;
@@ -1451,8 +1452,8 @@ async function start(){
  const moves={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
  function panStep(key){
   const [right,down]=moves[key], [x,z]=mapCenter||local(driver.point);
-  mapCenter=[T.MathUtils.clamp(x+72*(right*.8-down*.6),cityBounds.west,cityBounds.west+cityBounds.width),
-   T.MathUtils.clamp(z+72*(right*.6+down*.8),cityBounds.north,cityBounds.north+cityBounds.depth)];
+  mapCenter=[T.MathUtils.clamp(x+72*aerial.scale*(right*.8-down*.6),cityBounds.west,cityBounds.west+cityBounds.width),
+   T.MathUtils.clamp(z+72*aerial.scale*(right*.6+down*.8),cityBounds.north,cityBounds.north+cityBounds.depth)];
   snapCamera=true;
  }
  for(const button of document.querySelectorAll('[data-key]')){
@@ -1694,10 +1695,19 @@ async function start(){
   if(driver.roads.regional)return Promise.resolve(driver.roads);
   return atlasPending??=loadRegion(local).catch(e=>{atlasPending=null;throw e});
  }
- if(!racing)cityAtlas(windshield,hwaseongRing,local,()=>local(driver.point),cityNetwork,
+ const aerial=aerialCamera(windshield,()=>overview,
+  ()=>!racing&&!walking?.state&&!document.body.matches('.skyLook,.kakao-drive,.hallFront')&&!document.querySelector('dialog[open]'),
+  ()=>changeView('map'),()=>{drag=null});
+ if(!racing){
+ const openAtlas=cityAtlas(windshield,hwaseongRing,local,()=>local(driver.point),cityNetwork,
   (center,net)=>{if(walking?.state)return;changeView('map');mapCenter=center;atlasRoads=net},
   ()=>{drag=null;keys.clear();touches.clear()},()=>!walking?.state,
   (ring,net,refresh,visible)=>cityRelief(T,renderer,ring,net,data,refresh,visible,alt),alt);
+ const atlasButton=document.createElement('button')
+ atlasButton.id='city-overview';atlasButton.textContent='화성시 전체'
+ atlasButton.onclick=()=>{if(document.body.classList.contains('toolsOn'))$('pocketTools')?.click();openAtlas()}
+ $('overhead').after(atlasButton)
+ }
  const koriyo=companion();
  let walkingScene=scene,previousView
  walking=race?null:onFoot(windshield,()=>{
@@ -1871,10 +1881,13 @@ async function start(){
    const yaw=visualHeading+gazeYaw;
    lookGoal.set(cameraGoal.x+Math.sin(yaw)*ahead,cameraGoal.y+Math.tan(gazePitch)*ahead,cameraGoal.z-Math.cos(yaw)*ahead);
   }
+  aerial.tick(dt)
+  const clip=overview?3:.15
+  if(camera.near!==clip){camera.near=clip;camera.updateProjectionMatrix()}
   if(overview)camera.layers.disable(2);else camera.layers.enable(2);
   if(overview){
    const hill=wideScene||westActive?0:texture.groundHeight(focusX,focusZ);
-   cameraGoal.set(focusX-270,380+hill,focusZ+360);lookGoal.set(focusX,hill,focusZ);
+   cameraGoal.set(focusX-.6*aerial.offset,aerial.height+hill,focusZ+.8*aerial.offset);lookGoal.set(focusX,hill,focusZ);
   }
   if(driver.speed>.05||driver.destinationDrive||driver.loadingTrip||overview)driver.lakeLook=driver.beachLook=false;
   if(driver.lakeLook&&Math.hypot(x-840,z-3405)<200){
@@ -1928,7 +1941,10 @@ async function start(){
   const incline=terrainPitch===undefined?undefined:terrainPitch+Math.tan(pitch)
   if(incline!==undefined&&Math.abs(incline)>=.009&&innerWidth>=540)$('speed').textContent+=' '+(incline>0?'↗':'↘')+Math.round(Math.abs(incline)*100)+'%'
   gradeDatum(activeScene)
+  const mist=activeScene.fog,originalDensity=mist?.density
+  if(overview&&originalDensity)mist.density=originalDensity/aerial.scale
   renderer.render(activeScene,camera)
+  if(overview&&originalDensity)mist.density=originalDensity
   if(incline!==undefined)resetRelief(activeScene)
   camera.position.y=baseY
   requestAnimationFrame(frame);

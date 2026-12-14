@@ -98,7 +98,7 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
  }
  const gap=()=>{const [a,b]=fingers.values();return Math.hypot(a[0]-b[0],a[1]-b[1])};
  let start;
- for(const el of [world,canvas]){
+ for(const el of makeRelief?[canvas]:[world,canvas]){
   el.addEventListener('pointerdown',e=>{
    if(e.button!==0)return;
    tap=el===canvas&&!fingers.size?[e.clientX,e.clientY]:null;
