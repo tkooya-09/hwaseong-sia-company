@@ -34,7 +34,7 @@ export function companion(){
   direction??=target;
   direction+=Math.atan2(Math.sin(target-direction),Math.cos(target-direction))*(1-Math.exp(-dt*14));
   weight+=(Math.min(1,distance/Math.max(.001,dt)/1.5)-weight)*(1-Math.exp(-dt*14));
-  phase+=distance*5.1;
+  phase+=Math.min(distance*5.1,dt*14);
   const swing=Math.sin(phase)*weight;
   limbs.forEach((joint,i)=>{if(joint)joint.rotation.x=swing*[.65,-.65,-.49,.49][i];});
   actor.position.set(p.x,floor+actor.userData.lift+.045*Math.abs(swing),p.z);
