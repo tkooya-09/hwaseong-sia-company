@@ -39,6 +39,18 @@ export function buildHall(id,street=false){
    pole(silver,x+k*w*.47,2,z+3.3,.36,4,.36);
    box(white,x+k*.25,1.39,z+1.76,.07,.68,.09);
   }
+  // Laminated canopy, tie rods and the inner revolving-door frame.
+  for(let k=-3;k<=3;k++){
+   const u=x+k*w/7;
+   box('#8bb4bc',u,5.06,z+2,w/7-.055,.08,3.82);
+   box(steel,u-w/14,5.11,z+2,.06,.13,3.94);
+   box('#aac6ca',u,3.38,z+1.65,w/7-.12,.38,.055);
+  }
+  for(const a of [-1,1]){
+   box(silver,x+a*w*.132,1.97,z+1.81,.13,3.76,.19);
+   box(steel,x+a*w*.263,2.23,z+1.82,w*.16,.54,.12);
+   for(let k=0;k<3;k++)box(white,x+a*w*.263,2.34-k*.11,z+1.89,w*.105,.03,.03);
+  }
   // Brushed metal handrails, glazing dividers, threshold and canopy lights.
   for(let i=1;i<8;i++)box(silver,x+(i/8-.5)*w,2,z+1.68,.07,3.64,.09);
   for(const k of [-1,1]){
@@ -75,6 +87,13 @@ export function buildHall(id,street=false){
     const edge=z+(a-1)*d/2;
     const count=Math.max(1,Math.round(w/spacing)),step=w/count;
     box(glass,x,y,edge+a*.08,w-.46,pitch*.65,.16);
+    // Vary blind height and reflection by floor and bay, deterministically.
+    if(a===1)for(let u=0;u<count;u++){
+     const X=x-w/2+step*(u+.5),j=(u*37+f*23+Math.round(x)*7+420)%13;
+     const k=j%4;
+     box(['#416379','#426b74','#567e86','#325765'][k],X,y-.28,edge+.165,step*.83,pitch*.45,.028);
+     if(j<5)box(j%2?'#aebcbb':'#96a8a7',X,y+pitch*.28-.14*j,edge+.214,step*.77,.26+j*.28,.044);
+    }
     for(let i=0;i<count;i++){
      const X=x-w/2+step*(i+.5);
      box(stone,X-step*.48,y,edge+a*.2,step*.105,pitch*.72,.23);
@@ -207,6 +226,13 @@ export function buildHall(id,street=false){
    box('#c9cebf',s*(10+j*3.7),.46,Z+4.5,2.8,.88,1.9)
    solid('orb','#44744c',s*(10+j*3.7),1.16,Z+4.5,2.59,1.09,1.69)
   }
+  // Curved crown and joints in the stone cladding.
+  for(let j=-12;j<=12;j++){
+   const a=j*.108;
+   box('#377570',7.55*Math.sin(a),21.97,Z-4+7.09*Math.cos(a),.844,.23,.22,a);
+   box('#c7d2cc',7.55*Math.sin(a),21.54,Z-4+7.09*Math.cos(a),.075,.73,.16,a);
+  }
+  for(let k=0;k<3;k++)pole(k===1?'#cfc6af':'#8e8b7e',-19,.105+k*.1,Z+13,8.1-k*.66,.18,8.1-k*.66);
   const X=-19,z=Z+13;
   pole('#958c7d',X,.49,z,6,.98,6);
   for(let i=-1;i<=1;i++)box('#b0a38d',X+i*.91,7,z,.8,15-Math.abs(i)*2,.8);
@@ -259,6 +285,22 @@ export function buildHall(id,street=false){
    arc('#8b9faa',h-1,11,.3,1.28,34,.15);
    for(let j=0;j<4;j++)arc(j%2?'#376791':'#6197b8',14-j*2,8+j*4,width+.18,1.3,5,.38);
   }
+  for(let i=0;i<96;i++){
+   const a=2*Math.PI*i/96;
+   for(const r of [0,2,4,6])box('#f3dcd0',(86+r)*Math.sin(a),.277,(50+r)*Math.cos(a),.11,.025,6,Math.atan2(86*Math.cos(a),-50*Math.sin(a)));
+   box(white,9.15*Math.sin(a),.575,9.15*Math.cos(a),.62,.035,.15,a);
+  }
+  for(const k of [-1,1]){
+   box(white,0,.58,k*33.9,105,.048,.15);
+   box(white,k*52.45,.58,0,.15,.048,68);
+   box(white,k*36,.58,0,.16,.048,40.32);
+   for(const a of [-1,1]){
+    box(white,k*44.25,.58,a*20.16,16.5,.048,.16);
+    pole(white,k*52.45,1.8,a*3.66,.14,2.5,.14);
+   }
+   box(white,k*52.45,3.02,0,.14,.14,7.45);
+  }
+  box(white,0,.58,0,.16,.048,68);
   pole('#ae6051',0,.14,0,190,.23,119);
   pole('#538f63',0,.3,0,169,.19,98);
   for(let j=-5;j<=5;j++)box(j%2?'#568e4a':'#609750',j*9.6,.49,0,9.61,.12,68);
