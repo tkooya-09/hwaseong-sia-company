@@ -1,9 +1,9 @@
-import {highCountry} from './high-country.js?v=48'
-import {aerialCamera} from './aerial.js?v=48'
+import {highCountry} from './high-country.js?v=49'
+import {aerialCamera} from './aerial.js?v=49'
 import {repair} from './road-repairs.js?v=46'
 import {companion} from './koriyo-walk.js?v=46'
 import {cityRelief} from './city-relief.js?v=46'
-import {cityAtlas,baseRoads} from './city-atlas.js?v=48'
+import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=46'
@@ -61,7 +61,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=48';
+import {loadRegion,regionalScene} from './regional-drive.js?v=49';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -1709,21 +1709,27 @@ async function start(){
  atlasButton.onclick=()=>{if(document.body.classList.contains('toolsOn'))$('pocketTools')?.click();openAtlas()}
  const seaButton=document.createElement('button')
  seaButton.id='sea-view';seaButton.textContent='제부도 바다'
- async function showSea(){
+ const cityButton=document.createElement('button')
+ cityButton.id='city-flight';cityButton.textContent='50km 상공'
+ async function showSea(city=false){
   if(document.body.classList.contains('toolsOn'))$('pocketTools')?.click()
-  seaButton.disabled=true;seaButton.textContent='바다 준비 중'
+  const button=city?cityButton:seaButton;button.disabled=true;button.textContent='준비 중'
   try{
    atlasRoads=driver.roads.regional?driver.roads:await cityNetwork()
    if(walking?.state||document.querySelector('dialog[open]'))return
-   changeView('map');mapCenter=[-42220,3550]
+   changeView('map')
+   if(city){mapCenter=[-23200,4300];aerial.frameCity();return}
+   mapCenter=[-42220,3550]
    aerial.frameSea(windshield.clientWidth/Math.max(1,windshield.clientHeight))
   }catch(e){
    $('msg').hidden=false;$('msg').textContent='서해안 도로를 불러오지 못했습니다. 다시 눌러 주세요.';notice=performance.now()+3500
-  }finally{seaButton.disabled=false;seaButton.textContent='제부도 바다'}
+  }finally{button.disabled=false;button.textContent=city?'50km 상공':'제부도 바다'}
  }
- seaButton.onclick=showSea
- $('overhead').after(seaButton,atlasButton)
+ seaButton.onclick=()=>showSea()
+ cityButton.onclick=()=>showSea(true)
+ $('overhead').after(cityButton,seaButton,atlasButton)
  if(siaURL.searchParams.get('view')==='sea')void showSea()
+ if(siaURL.searchParams.get('view')==='flight')void showSea(true)
  }
  const koriyo=companion();
  let walkingScene=scene,previousView
@@ -1821,6 +1827,15 @@ async function start(){
   // Keep the detailed city until the car leaves it, without replacing the route.
   aerial.tick(dt)
   const elevated=overview&&aerial.height>1450
+  if(elevated&&!mapCenter&&aerial.height>28000&&!foot){
+   mapCenter=local(driver.point)
+   mapCenter.autoFrame=true
+  }
+  if(overview&&mapCenter?.autoFrame){
+   const [u,v]=local(driver.point),f=T.MathUtils.smoothstep(aerial.height,28000,50000)
+   mapCenter[0]=u+(-23200-u)*f;mapCenter[1]=v+(4300-v)*f
+   if(aerial.height<=28000)mapCenter=null
+  }
   const browsing=overview&&mapCenter&&!foot;
   const [east,south]=foot?[foot.x,foot.z]:browsing?mapCenter:local(driver.point);
   if((browsing||foot||elevated)&&!regional&&!atlasRoads&&!atlasPending&&t>atlasRetry&&(elevated||east< -4350||east>3200||Math.abs(south)>2500||byeongjeom))
@@ -1846,10 +1861,11 @@ async function start(){
 
   const activeScene=wideScene?regionView(focusX,focusZ,overview?aerial.height:0):scene;
   if(elevated&&sceneRoads){
-   backdrop??=highCountry(T,sceneRoads,alt)
+   backdrop??=highCountry(T,sceneRoads,alt,hwaseongRing?.map(local),imagery)
    if(backdrop.parent!==activeScene)activeScene.add(backdrop)
    backdrop.visible=true
   }else if(backdrop)backdrop.visible=false
+  backdrop?.userData.elevation?.(elevated,aerial.height)
   walkingScene=activeScene
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
@@ -1955,7 +1971,9 @@ async function start(){
   $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
   if(hwaseongRing&&t>areaCheckAt){areaCheckAt=t+500;const inside=insideHwaseong(driver.point,hwaseongRing),chip=$('area-chip');if(chip.dataset.inside!==String(inside)){chip.dataset.inside=String(inside);chip.textContent=inside?'화성시':'화성시 밖';chip.hidden=false;}}
   // A little wider view at speed, like real peripheral blur, only behind the car.
-  const fov=(foot?75:cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
+  const wideAngle=2*Math.atan(Math.max(.62,.69/camera.aspect))*180/Math.PI
+  const fov=overview?57+(Math.min(134,wideAngle)-57)*T.MathUtils.smoothstep(aerial.height,26000,50000):(foot?75:cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov=overview?fov:camera.fov+(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
+  if(elevated)$('speed').textContent=(aerial.height/1000).toFixed(1)+' km'
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   if(!race&&!foot){drawNav(t);syncRoadview(t);}
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}

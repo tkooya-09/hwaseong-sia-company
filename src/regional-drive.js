@@ -1,6 +1,6 @@
 import {repair} from './road-repairs.js?v=46'
 import {finish} from './surface-light.js?v=sky6';
-import {islandView} from './jebu-shore.js?v=48';
+import {islandView} from './jebu-shore.js?v=49';
 import {skyline} from './streetscape.js';
 import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=routine33';
 import * as T from './game/three.module.js';

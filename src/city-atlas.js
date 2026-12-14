@@ -1,3 +1,4 @@
+import {satellite,credit} from './satellite.js?v=49'
 import {bay} from './coast-map.js'
 // Keep a single low-cost road surface under the streamed detail blocks.
 export function baseRoads(T,scene,data){
@@ -37,7 +38,11 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
  for(const r of bay.sea){r.forEach(([x,y],i)=>i?sea.lineTo(x,y):sea.moveTo(x,y));sea.closePath()}
  const outline=new Path2D();ring.forEach(([x,y],i)=>i?outline.lineTo(x,y):outline.moveTo(x,y));outline.closePath();
  let relief,tilt=1,tilted=true,tap;
- const labels=[];
+ const labels=[],tiles=[];
+ let requested=false;
+ const source=document.createElement('div');
+ source.style.cssText='position:absolute;bottom:109px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;font:10px/1.3 system-ui;background:#ffffffe8;border-radius:6px;padding:4px 8px;text-align:center';
+ source.innerHTML=credit;source.hidden=true;panel.append?.(source);
  let cx=mx,cy=my,k=1,w,h,s,roads,paths,raf;
  const places=[['제부도',126.62,37.168],['화성시청',126.83,37.2],['동탄역',127.098,37.2],['향남',126.9246,37.135],['전곡항',126.653,37.187],['병점',127.035,37.209],['봉담',126.959,37.209],['우정',126.815,37.09]];
  function draw(){
@@ -54,7 +59,14 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
   const lift=(x,y)=>tilt===1?0:Math.sqrt(1-tilt*tilt)*s*(alt(x,y)-alt(cx,cy));
   ctx.save();ctx.translate(ox,oy);ctx.scale(s,s*tilt);ctx.translate(-cx,-cy);
   if(boundary&&tilt===1){ctx.fillStyle='#ecf2df';ctx.fill(outline);ctx.fillStyle='#77b5c6';ctx.fill(sea,'evenodd')}
+  source.hidden=tilt!==1||!tiles.length;
+  if(tilt===1&&tiles.length){
+   ctx.save();ctx.clip(outline);
+   for(const {image,a,b,u,v} of tiles)ctx.drawImage(image,a,b,u-a,v-b);
+   ctx.restore();ctx.globalAlpha=.45;
+  }
   if(paths&&tilt===1)paths.forEach((path,i)=>{ctx.strokeStyle=i?'#566f7c':'#9eb1af';ctx.lineWidth=(i?1.05:.49)/s;ctx.stroke(path)});
+  ctx.globalAlpha=1;
   if(boundary){ctx.lineWidth=1.7/s;ctx.strokeStyle='#087869';ctx.stroke(outline)}
   ctx.restore();
   ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.lineWidth=4;
@@ -83,6 +95,10 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
  panel.onclose=()=>{fingers.clear()};
  async function open(focus){
   go.hidden=!canVisit();go.style.display=go.hidden?'none':'inline-block';cancelDrag();fingers.clear();cx=mx;cy=my;k=1;if(focus==='sea'){cx=-42220;cy=3550;k=11}panel.showModal();draw();
+  if(!requested&&typeof Image!=='undefined'){
+   requested=true;
+   satellite(tile=>{tiles.push(tile);tiles.sort((a,b)=>a.z-b.z);redraw()})
+  }
   if(paths)return;
   go.disabled=true;info.textContent='화성시 도로를 불러오는 중…';
   try{

@@ -1,3 +1,4 @@
+import {seaTraffic} from './sea-traffic.js?v=49'
 import {islandDetails} from './west-islands.js?v=voyage6'
 import * as T from './game/three.module.js';
 import {bay} from './coast-map.js'
@@ -8,6 +9,7 @@ import {rippleSurface} from './dongtan-lake.js?v=walk3';
 const flat=ring=>new T.ShapeGeometry(new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z))));
 export function islandView(scene){
  const group=new T.Group();scene.add(group);
+ const sailing=seaTraffic(T,group);
  const ocean=rippleSurface(shape(bay.sea),false,.64);
  ocean.position.y=.055;group.add(ocean);
  // The shore is cut from the mapped sea polygon, including its island holes.
@@ -16,6 +18,10 @@ export function islandView(scene){
   float depthBand=smoothstep(0.,1.,.52+.23*sin(wp.x*.0012+wp.z*.00063)+.11*swell+.00007*(-42200.-wp.x));
   vec3 openWater=mix(vec3(.055,.43,.51),vec3(.013,.17,.36),depthBand);
   gl_FragColor.rgb=mix(gl_FragColor.rgb,openWater,elevated*(1.-night)*.83);
+  float rollers=wp.x*.081+wp.z*.022+1.5*sin(.019*wp.z+.004*wp.x+clock*.21)-clock*1.4;
+  float crest=smoothstep(.92,1.,sin(rollers))*(1.-smoothstep(.48,2.,fwidth(rollers)));
+  float patch=smoothstep(.12,.65,wave(.009*wp.xz+vec2(.035*clock,0.)));
+  gl_FragColor.rgb+=vec3(.22,.31,.32)*crest*patch*(1.-night*.84);
   #include <colorspace_fragment>`);
  ocean.renderOrder=-7;
  for(const polygon of coast.beaches){
@@ -69,17 +75,17 @@ export function islandView(scene){
   const t=performance.now()*.001;
   ocean.material.uniforms.clock.value=t;
   ocean.material.uniforms.night.value=scene.backgroundIntensity<.5?1:0;
-  animate(x,z,t);islands(x,z);
-  foam.visible=Math.abs(x+42500)<1600&&Math.abs(z-3850)<1900;
+  sailing(t,height);animate(x,z,t);islands(x,z);
+  foam.visible=Math.abs(x+42500)<1600+height&&Math.abs(z-3850)<1900+height;
   if(!foam.visible)return;
   o.rotation.set(-Math.PI/2,0,0);
   for(let i=0;i<n*2;i++){
    const [a,b]=coast.west[i%n],k=i<n?0:1;
    const [u,v]=coast.west[Math.min(n-1,i%n+1)];
-   const wave=t*.94+b*.023+k*2.4;
+   const wave=t*1.22+b*.023+k*2.4;
    o.rotation.set(-Math.PI/2,0,Math.atan2(u-a,v-b));
    o.position.set((a+u)/2-2.3-k*5+Math.sin(wave)*1.8,.096,(b+v)/2);
-   o.scale.set(.65+.42*Math.sin(wave+.8),Math.max(.1,Math.hypot(u-a,v-b)*1.03),1);o.updateMatrix();foam.setMatrixAt(i,o.matrix);
+   o.scale.set((.65+.42*Math.sin(wave+.8))*Math.min(4,1+height/1700),Math.max(.1,Math.hypot(u-a,v-b)*1.03),1);o.updateMatrix();foam.setMatrixAt(i,o.matrix);
   }
   foam.instanceMatrix.needsUpdate=true;
  };
