@@ -19,7 +19,9 @@ export function assignModels(data,district,block){
 export function drawModels(scene,models){
  if(!models?.length)return
  const boxes=[],round=[],walls=[],part=new T.Object3D(),base=new T.Object3D()
+ const groups=[boxes,round,walls],batches=[],sites=[]
  for(const {id,x,z,yaw,w,d,h} of models){
+  const from=groups.map(list=>list.length)
   const parts=[]
   let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity,top=0
   design({k:Math.floor(id/50),n:id%50+1},(c,x,y,z,W,H,D,shape)=>{
@@ -36,14 +38,21 @@ export function drawModels(scene,models){
    part.scale.set(W,H,D);part.updateMatrix()
    ;(cyl?round:w&&['eaeae3','a8bec5'].includes(c)?walls:boxes).push([part.matrix.clone().premultiply(base.matrix),new T.Color('#'+c)])
   }
+  if(id<500&&w&&d&&h)sites.push({k:Math.floor(id/50),n:id%50+1,x,z,yaw,w:w*.96,d:d*.96,h,
+   ranges:groups.map((list,i)=>[from[i],list.length])})
  }
- for(const list of [boxes,round,walls]){
-  if(!list.length)continue
-  const geo=list!==round?new T.BoxGeometry():new T.CylinderGeometry(.5,.5,1,16).rotateX(Math.PI/2)
-  const map=list===walls&&typeof document!=='undefined'?gameMap(T,'wall',3):null
-  const mesh=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.73,map,bumpMap:map,bumpScale:.014}),list.length)
+ for(const [index,parts] of groups.entries()){
+  if(!parts.length)continue
+  const geo=parts!==round?new T.BoxGeometry():new T.CylinderGeometry(.5,.5,1,16).rotateX(Math.PI/2)
+  const map=parts===walls&&typeof document!=='undefined'?gameMap(T,'wall',3):null
+  const mesh=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.73,map,bumpMap:map,bumpScale:.014}),parts.length)
   mesh.name='SIA Sculta';mesh.userData.siaCount=models.length;mesh.receiveShadow=true
-  list.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
-  scene.add(mesh)
+  parts.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
+  scene.add(mesh);batches[index]=mesh
+ }
+ for(const site of sites){
+  site.parent=scene
+  site.batches=batches
+  ;(scene.userData.studioBuildings??=[]).push(site)
  }
 }

@@ -1,5 +1,5 @@
 import * as T from './game/three.module.js'
-import {gallery} from './street-gallery.js?v=41'
+import {gallery} from './street-gallery.js?v=build42'
 import {driveModel,types,sculpt} from '../sculta/live.js'
 import {roadsideTrees} from './drive-hd.js?v=foot41'
 import {crowd} from './crossing-people.js?v=sync1'

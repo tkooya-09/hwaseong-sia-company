@@ -3,7 +3,7 @@ import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=grade26'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
-import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=foot41'
+import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=build42'
 import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js?v=green37'
 import {commuters} from './commute.js?v=routine33'
@@ -11,8 +11,9 @@ import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=foot41'
 import {onFoot} from './on-foot.js?v=41'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=foot41'
-import {assignModels,drawModels} from './sculta-overlay.js?v=sync1';
+import {buildingSite} from './building-link.js?v=42'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=build42'
+import {assignModels,drawModels} from './sculta-overlay.js?v=build42';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
 const siaButton=document.getElementById('sia-models');
@@ -620,19 +621,9 @@ function city(scene,data,texture){
   if(siaEnabled)shopFront(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs,scene,data.clear);
   if(siaEnabled){
    const row=data.buildings[i]
-   const styleKey=civicSite?.school?'school':row.apartmentSign||kind==='apartments'?'apartment':row.tenants?.length||row.streetShops?.length?'retail':null
-   if(styleKey&&h>3.3&&winding){
-    let edge=row.streetShops?.[0]?.edge??ring.indexOf(row.shopEdge),best=0
-    if(edge<0||edge>=ring.length){
-     for(const [j,[x,z]] of ring.entries()){
-      const [a,b]=ring[(j+1)%ring.length],len=Math.hypot(x-a,z-b)
-      if(len>best){best=len;edge=j}
-     }
-    }
-    if(edge>=0&&edge<ring.length){
-     const [x,z]=ring[edge],[u,v]=ring[(edge+1)%ring.length]
-     if(Math.hypot(x-u,z-v)>6)(scene.userData.frontDetails??=[]).push({row,edge,x:(x+u)/2,z:(z+v)/2,kind:styleKey})
-    }
+   if(winding&&h>=3.3&&area>12){
+    const site=buildingSite(row,civicSite)
+    if(site)(scene.userData.frontDetails??=[]).push(site)
    }
   }
   businessPanels(data.buildings[i],signs);

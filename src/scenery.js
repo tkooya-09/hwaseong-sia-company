@@ -12,7 +12,8 @@ import {buildTrails,pathAt} from './scenic-trails.js';
 import {skies,reflectSky,grove,meadow} from './park-nature.js?v=light1';
 let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=plaza7';
-import {architecture} from './public-architecture.js?v=unit16';
+import {architecture} from './public-architecture.js?v=school196';
+import {publicDetail} from './design-detail.js?v=build42';
 import {publicPlaces} from './arrival-places.js?v=school196';
 import {walkingUI} from './tour-walk.js?v=pace30';
 import {lakeStores} from './lake-shops.js';
@@ -1144,6 +1145,9 @@ function scaledOffice(s){
   const width=school?74:university?62:small?size.x:Math.max(32,size.x);
   const depth=school?19:university?26:small?14:19;
   const mapped=mappedBounds[s.id];
+  const shared=new Set(shell.children);
+  publicDetail(shell,s,false,{width:school?(mapped?.[0]||74)-2.1:undefined});
+  for(const m of shell.children)if(m.isInstancedMesh&&!shared.has(m))m.userData.hall=true;
   const [w,d]=mapped||[width,depth];
   const scaleX=w/size.x,scaleZ=d/size.z,scaleY=(school?3.6:s.kind==='소방'?4:3.8)/3.32;
   shell.scale.set(scaleX,scaleY,scaleZ);
@@ -1159,7 +1163,20 @@ function scaledOffice(s){
   scene.fog.density=Math.min(.004,.22/span);
   return {x:doorX*scaleX+shell.position.x,z:entry};
  }
- architecture(s,{box,line,ball,disk,roof,textSign,fitShell,plan:s.school?(mappedBounds[s.id]||[74,19]):null});
+ let entryStart;
+ architecture(s,{box,line,ball,disk,roof,textSign,fitShell:(...args)=>{
+  const result=fitShell(...args);entryStart=scene.children.length;return result;
+ },plan:s.school?(mappedBounds[s.id]||[74,19]):null});
+ // Apply the human-scale vestibule after the main shell has been fitted.
+ flush();
+ if(entryStart!==undefined){
+  const entry=new T.Group();
+  for(const m of scene.children.slice(entryStart))entry.add(m);
+  const before=entry.children.length;
+  publicDetail(entry,s,false,{entranceOnly:true});
+  for(const m of entry.children.slice(before))m.userData.hall=true;
+  scene.add(entry);
+ }
 }
 function schoolyard(s){
  ground('#8bad6f');

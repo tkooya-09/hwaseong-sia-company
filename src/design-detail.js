@@ -154,12 +154,20 @@ export function detailedOutline(raw,h,k,holes=[],sign=''){
   const roof=new T.ShapeGeometry(shape);roof.rotateX(-Math.PI/2);
   const deck=new T.Mesh(roof,new T.MeshStandardMaterial({color:factory?'#627484':'#91a6a1',side:T.DoubleSide}));deck.position.y=h+.017;root.add(deck);
  }
+ outlineParts({path,h,holes,ring,seed,home,apt,factory,n,pitch,base,accent,main,dir,edges,slope,box,face,root,sign});
+ flush();return root;
+}
+
+// One generator supplies the library preview and the city. In the city the mapped
+// building already provides the solid, roof surface, address and tenant signs.
+function outlineParts({path,h,holes,ring,seed,home,apt,factory,n,pitch,base,accent,main,dir,edges,slope,box,face,root,sign,street}){
  const density=Math.min(1,410/(n*edges.reduce((a,x)=>a+x,0)/4));
  path.forEach((p,i)=>{
+  if(street&&!street.edges.includes(i))return;
   const q=path[(i+1)%path.length],w=edges[i];if(w<.18)return;
   const angle=Math.atan2((q.y-p.y)*dir,(q.x-p.x)*dir);
   const b=face((p.x+q.x)/2,-(p.y+q.y)/2,angle);
-  if(i===main)root.userData.front=angle;
+  if(root&&i===main)root.userData.front=angle;
   b(base,0,.25,.035,w,.5,.08);
   b(accent,0,h-.19,.055,w,.28,.14);
   b(trim,0,h-.024,.08,w+.12,.12,.32);
@@ -192,6 +200,9 @@ export function detailedOutline(raw,h,k,holes=[],sign=''){
    const x=step*(j+.5)-w/2,t=seed+i*97+j*43;
    if(apt&&step>3&&j%4===0)b(accent,x-step*.43,h*.5,.084,.36,h-.44,.19);
    for(let floor=0;floor<n;floor++){
+    // The map owns the shopfront and its labels. Keep the street-level glass clear.
+    if(street&&street.shop&&floor*pitch<3.8)continue;
+    if(street&&floor>=street.floors)break;
     if(!floor&&front&&(j===door||factory&&w>42&&Math.abs(j-door)<=2)&&h>2.95&&step>=2.4){
      if(factory&&step>4.1&&h>4){
       const width=Math.min(5,step-.6);
@@ -228,7 +239,7 @@ export function detailedOutline(raw,h,k,holes=[],sign=''){
    o.position.set((p.x+q.x)/2+1.24*Math.sin(angle),y,-(p.y+q.y)/2+1.24*Math.cos(angle));o.rotation.y=angle;root.add(o);
   }
  });
- if(!slope){
+ if(!slope&&(!street||street.roof)){
   const inside=(p,x,y)=>p.reduce((v,a,i)=>{const q=p[(i+1)%p.length];return (a.y>y)!==(q.y>y)&&x<(q.x-a.x)*(y-a.y)/(q.y-a.y)+a.x?!v:v},false);
   const rings=[path,...holes.map(ring)],bounds=new T.Box2().setFromPoints(path),mid=bounds.getCenter(new T.Vector2());
   const fits=(x,z,r)=>[-r,0,r].every(a=>[-r,0,r].every(b=>inside(path,x+a,-z+b)&&!rings.slice(1).some(loop=>inside(loop,x+a,-z+b))));
@@ -241,11 +252,30 @@ export function detailedOutline(raw,h,k,holes=[],sign=''){
    if(fits(x-5,z,2.15))solar(face(0,0),x-5,h,z);
   }
  }
- flush();return root;
+
 }
 
+export function mappedParts(batch,site){
+ const {row,kind,edge,edges,near}=site,[raw,h]=row,[ox,oz]=raw[0];
+ const ring=pts=>pts.map(([x,z])=>new T.Vector2(x-ox,oz-z));
+ const path=ring(raw),holes=row.holes||[];
+ const k=kind==='house'?0:kind==='factory'?2:kind==='apartment'?3:1;
+ const factory=k===2,home=k===0,apt=k===3;
+ const [,accent,base]=palettes[k],n=Math.max(1,Math.min(65,Math.round(h/(factory?5:3.15)))),pitch=h/n;
+ const seed=Math.abs(Math.round(ox*91+oz*47)),dir=Math.sign(T.ShapeUtils.area(path));
+ if(!dir)return;
+ const lengths=path.map((p,i)=>p.distanceTo(path[(i+1)%path.length]));
+ const slope=(home||factory)&&path.length===4&&!holes.length&&Math.min(...lengths)>2;
+ const face=(x,z,a)=>batch.face(x+ox,z+oz,a);
+ const box=(c,x,y,z,...args)=>batch.box(c,x+ox,y,z+oz,...args);
+ const street={edges,shop:kind==='retail'||kind==='school'||kind==='public',floors:near?12:5,roof:near&&path.length<100};
+ outlineParts({path,h,holes,ring,seed,home,apt,factory,n,pitch,base,accent,main:edge,dir,edges:lengths,slope,box,face,street});
+ if((kind==='school'||kind==='retail')&&edges.includes(edge))streetDetail(batch,row,edge,kind);
+}
+
+
 // Additional detail follows the original facade coordinates, including curved wings.
-export function publicDetail(root,s,hall=false){
+export function publicDetail(root,s,hall=false,plan=null){
  const {box,face,flush}=kit(root),front=face(0,0);
  const size=new T.Vector3(),pos=new T.Vector3(),q=new T.Quaternion(),m=new T.Matrix4();
  const panels=[];
@@ -348,11 +378,11 @@ export function publicDetail(root,s,hall=false){
    b(metal,0,4.085,0,9.34,.09,3.9,'metal');
    for(let j=-2;j<=2;j++)b('#bdcfd4',j*1.18-.55,1.62,.766,.062,2.78,.09,'metal');
   }
-  if(s.school){
+  if(s.school&&!plan?.entranceOnly){
    for(const child of [...root.children])if(child.isMesh&&child.material.map&&Math.abs(child.position.y-5.52)<.001){
     root.remove(child);child.geometry.dispose();child.material.map.dispose();child.material.dispose();
    }
-   const w=28+2*(s.variant%3),n=s.kind==='초등학교'?3:s.kind==='중학교'?4:5;
+   const w=plan?.width??(28+2*(s.variant%3)),n=s.kind==='초등학교'?3:s.kind==='중학교'?4:5;
    for(const side of [-1,1]){
     const count=n-(side===(s.variant%2?1:-1)?1:0);
     const b=face(side*(w/2-2),1.36);

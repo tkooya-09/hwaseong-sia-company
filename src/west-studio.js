@@ -2,12 +2,12 @@ import {fitting} from './traffic-detail.js?v=41'
 // Illustrative designs for regional tiles. Geometry is generated once per recipe,
 // merged into one draw per site, and fitted inside the source footprint.
 import * as T from './game/three.module.js'
-import {sculpt,types} from '../sculta/live.js'
+import {sculpt,types,families,sculpted} from '../sculta/live.js'
 const cache=new Map(),mappedFarms=[]
-function template(k,n){
- const id=k*2000+n
- if(cache.has(id))return cache.get(id)
- const root=sculpt({k,n,hd:false})
+export function template(k,n,hd=false){
+ const id=(k*2000+n)*2+Number(hd)
+ if(!hd&&cache.has(id))return cache.get(id)
+ const root=sculpt({k,n,hd})
  const p=[],norm=[],color=[],idx=[]
  root.updateMatrixWorld(true)
  root.traverse(m=>{
@@ -26,6 +26,7 @@ function template(k,n){
  const size=g.boundingBox.getSize(new T.Vector3()),center=g.boundingBox.getCenter(new T.Vector3())
  g.translate(-center.x,-g.boundingBox.min.y,-center.z)
  const value={g,size}
+ if(hd)return value
  if(cache.size>=28)cache.delete(cache.keys().next().value)
  cache.set(id,value)
  return value
@@ -66,9 +67,15 @@ function site(ring,field,clear){
  }
  return {x,z,w,d,yaw:Math.atan2(-dz,dx)}
 }
+const catalog=family=>Object.values(family).flat().filter(sculpted)
+export const buildingFamilies={
+ industrial:catalog(families.산업시설),
+ house:[...families.주택.단독주택,...families.주택.농가주택].filter(sculpted),
+ residential:families.주택.빌라.filter(sculpted),
+ apartments:[types.indexOf('아파트')],commercial:catalog(families.상업시설)
+}
 const groups={
- industrial:[408,411,416,418,420,425],house:[428,431,435,436,440],
- residential:[441,442,446,447],apartments:[4],commercial:[220,231,269,284],
+ ...buildingFamilies,
  construction:[451],field:[452,452,448,449,450,385,386,387]
 }
 export function westStudio(scene,data){
@@ -104,6 +111,9 @@ export function westStudio(scene,data){
   mesh.name='SIA · '+types[k]+' '+n+'번'
   mesh.userData.studio={k,n};mesh.receiveShadow=true
   scene.add(mesh)
+  if(buildingFamilies[kind]){
+   ;(scene.userData.studioBuildings??=[]).push({mesh,k,n,x,z,w,d,h})
+  }
   if(row)row.siaShape=true
   if(field)fieldPlaced=true
   count++

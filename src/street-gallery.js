@@ -1,6 +1,8 @@
+import {nearBuildings} from './near-buildings.js?v=42'
 import {fitting} from './traffic-detail.js?v=41'
 import * as T from './game/three.module.js'
-import {kit,streetDetail} from './design-detail.js?v=foot41'
+import {kit,mappedParts} from './design-detail.js?v=build42'
+import {visibleSite} from './building-link.js?v=42'
 import {types} from '../sculta/live.js'
 
 export function gallery(parent,fixture,material){
@@ -9,6 +11,7 @@ export function gallery(parent,fixture,material){
  parent.add(trim,beds)
  let previous=''
  const models=new Map()
+ const upgrade=nearBuildings()
  function sample(k,x,y,z,yaw,scale){
   if(!models.has(k)){
    const {geo}=fixture(k-120)
@@ -22,6 +25,7 @@ export function gallery(parent,fixture,material){
   m.instanceMatrix.needsUpdate=true
  }
  return (blocks,x,z)=>{
+  upgrade(blocks,x,z)
   const lamps=[],fronts=[],plants=[],crossings=[],ponds=[]
   for(const block of blocks){
    const info=block.userData
@@ -35,8 +39,8 @@ export function gallery(parent,fixture,material){
     if((a-x)**2+(b-z)**2<20**2)ponds.push([a,b])
    }
    for(const r of info.frontDetails||[]){
-    const d=(r.x-x)**2+(r.z-z)**2
-    if(d<95**2)fronts.push({...r,d})
+    const view=visibleSite(r,x,z)
+    if(view)fronts.push(view)
    }
    for(const r of info.footCrossings||[])if((r.x-x)**2+(r.z-z)**2<60**2)crossings.push(r)
    for(const p of info.gardenSites||[]){
@@ -46,18 +50,19 @@ export function gallery(parent,fixture,material){
   }
   const selected=fronts.sort((a,b)=>a.d-b.d).slice(0,12)
   selected.push(...lamps.sort((a,b)=>a.d-b.d).slice(0,12))
-  const key=selected.map(r=>r.kind+r.x+','+r.z).sort().join('|')
+  const key=selected.map(r=>[r.kind,r.x,r.z,r.edge,r.near,r.edges,r.row?.[1]].join(',')).sort().join('|')
   if(previous!==key){
    previous=key
    for(const m of trim.children){m.dispose();m.geometry.dispose();m.material.dispose()}
    trim.clear()
    const batch=kit(trim)
    for(const r of selected){
-    if(r.kind!=='lamp'){streetDetail(batch,r.row,r.edge,r.kind);continue}
+    if(r.kind!=='lamp'){mappedParts(batch,r);continue}
     const face=batch.face(r.x,r.z,r.yaw)
     for(const [c,u,y,t,w,h,d] of fitting(11))face('#'+c,u,y+.2,t,w,h,d,'metal')
    }
    batch.flush()
+   trim.userData.walls=selected.filter(r=>r.row).map(r=>[r.kind,...r.edges])
   }
   for(const m of models.values())m.count=0
   for(const {x,z,yaw} of crossings.slice(0,12))sample(164,x,.29,z,yaw,1)

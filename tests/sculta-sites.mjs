@@ -8,11 +8,11 @@ import {loadDistrictBuildings} from '../src/byeongjeom-buildings.js'
 import {applyDistrictSurvey} from '../src/district-survey.js'
 import {applyMappedNames} from '../src/mapped-names.js'
 import {extraSigns,attachSign} from '../src/extra-signs.js'
-import {sculpt} from '../sculta/sculpt.js'
+import {sculpt,sculpted,limit,driveRole} from '../sculta/live.js'
 import {types,read,design} from '../sculta/models.js'
 globalThis.fetch=async path=>new Response(readFileSync(path))
 const json=file=>JSON.parse(readFileSync('./data/'+file))
-const ids=new Set()
+const ids=new Set(),hd=new Set()
 for(const district of Object.keys(sites)){
  const east=district==='dongtan',data=JSON.parse(gunzipSync(readFileSync('./data/'+(east?'dongtan-game':'byeongjeom-city')+'.gz')))
  if(east){
@@ -29,16 +29,24 @@ for(const district of Object.keys(sites)){
  assert.equal(count,sites[district].length)
  for(const chunk of chunks.values()){
  const root=new T.Group();drawModels(root,chunk.siaModels)
+ for(const site of root.userData.studioBuildings||[]){
+  assert.ok(site.h>0&&site.w>0&&site.d>0)
+  assert.ok(site.ranges.some(([start,end])=>end>start))
+  hd.add(site.k*50+site.n-1)
+ }
  assert(root.children.length>0&&root.children.length<=3)
  for(const o of root.children)assert(o.instanceMatrix.array.every(Number.isFinite))
  chunk.siaModels.forEach(m=>ids.add(m.id))
  }
 }
 assert.equal(ids.size,1000)
+assert.deepEqual([...hd].sort((a,b)=>a-b),Array.from({length:500},(_,i)=>i))
 for(const [k,t] of types.entries()){
- const n=k<20?50:100
+ const n=limit(k)
  const parsed=read(t+' '+n+'번')
  assert.equal(parsed.k,k);assert.equal(parsed.n,n)
- if(k>=320)assert(sculpt(parsed).userData.joints.Head)
- else assert(design(parsed).length>0)
+ if(driveRole(k)==='person')assert(sculpt(parsed).userData.joints.Head)
+ else if(sculpted(k))assert(sculpt(parsed).children.length>0)
+ // The legacy generator only covers the original numbered series.
+ if(k<320)assert(design({...parsed,n:Math.min(n,k<20?50:100)}).length>0)
 }
