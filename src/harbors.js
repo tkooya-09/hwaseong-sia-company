@@ -106,7 +106,9 @@ export function marine(root){
   s.fragmentShader='varying vec2 mudXZ;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   float r=mudXZ.x*.054+sin(mudXZ.y*.101)+.46*sin(mudXZ.x*.18+mudXZ.y*.15);
   float bands=smoothstep(.59,.92,sin(r+sin(3.*r)*.13));
-  float wet=.16*sin(mudXZ.y*.89+sin(mudXZ.x*1.17))+bands;
+  float fine=sin(mudXZ.y*1.7+sin(mudXZ.x*.41)*2.);
+  float wet=.14*sin(mudXZ.y*.89+sin(mudXZ.x*1.17))+.24*fine+bands*.76;
+  wet+=.4*pow(max(0.,cos(mudXZ.x*.29+sin(mudXZ.y*.24)*1.8)),6.);
   diffuseColor.rgb*=mix(vec3(.29,.215,.145),vec3(.13,.25,.29),clamp(wet,0.,1.));`)
  }
  for(const p of bay.mud)surface(p,.072,mud)
@@ -115,17 +117,18 @@ export function marine(root){
  const paving=new T.MeshLambertMaterial({color:0xabb0aa,side:T.DoubleSide})
  for(const [kind,r] of bay.harbor){
   const wall=kind==='breakwater',closed=r.length>3&&String(r[0])===String(r.at(-1))
-  if(closed)surface([r],.087,paving)
+  const floating=kind==='pier'&&Math.hypot(r[0][0]+39420,r[0][1]-1350)<170
+  if(closed)surface([r],floating?.64:.087,paving)
   for(let i=1;i<r.length;i++){
    const [x,z]=r[i-1],[u,v]=r[i],L=Math.hypot(u-x,v-z)
    if(L<.4)continue
    const a=Math.atan2(u-x,v-z)
-   add(wall?0x79858b:0x9c9c92,(x+u)/2,wall?.59:.038,(z+v)/2,wall?2.8:closed?.7:2.36,wall?1.21:.11,L+.14,a)
+   add(wall?0x79858b:0x9c9c92,(x+u)/2,wall?.59:.038,(z+v)/2,wall?2.8:closed?.7:2.36,wall?1.21:floating?1.16:.11,L+.14,a)
    if(wall)add(0xdcdad0,(x+u)/2,1.21,(z+v)/2,2.9,.19,L+.16,a)
    for(let j=4;j<L;j+=wall?7:14){
     const X=x+j*(u-x)/L,Z=z+j*(v-z)/L
     if(wall)add(0x7c8890,X+Math.cos(a)*1.7,.47,Z-Math.sin(a)*1.7,1.7,1.4,2.56,a+j,.45,.39)
-    else columns.add(0x31414a,X,.31,Z,.42,.53,.42)
+    else columns.add(0x31414a,X,floating?.98:.31,Z,.42,.53,.42)
    }
   }
  }
@@ -147,6 +150,22 @@ export function marine(root){
   for(const [c,y,w,h] of [[0x89949c,.49,6,1],[red,5.7,3.2,9.6],[0xeae4ce,10.5,4.23,.4],[red,11,3.76,.61],[0xffe6af,12,2.13,1.59],[red,13,2.63,.5],[red,13.51,1.53,.6],[0x434d59,14.34,.11,1.28]])columns.add(c,x,y,z,w,h,w)
   for(let j=0;j<16;j++)columns.add(0x3d5058,x+1.91*Math.cos(j*Math.PI/8),11.09,z+1.91*Math.sin(j*Math.PI/8),.066,.92,.066)
   for(let j=0;j<3;j++)add(0x2a4250,x,2+j*2.7,z+1.58,.69,1,.09)
+ }
+ // Weathered rock skirts and isolated tide pools around the sea stacks.
+ const rocks=inst(root,new T.DodecahedronGeometry(.5,0))
+ for(let i=0;i<116;i++){
+  const a=i*2.4,r=3+Math.sqrt(i)*2.95
+  rocks.add([0x95725b,0x685b51,0x998471,0x816b52][i%4],-42441+Math.cos(a)*r,.12,4852+Math.sin(a)*r,4+i%8,1.2+i%4,5+i%7,a,.17,.14)
+ }
+ rocks.build()
+ // Floating fingers run beside the mooring rows, clear of the hulls.
+ for(const [x,z,len] of [[-41680,2537,136],[-41683,2495,74],[-39417,1360,72]]){
+  add(0x546270,x,.32,z,len,.59,2.25)
+  add(0xb69a76,x,.64,z,len,.13,2.12)
+  for(let j=2;j<len;j+=6){
+   add(0x7a6652,x-len/2+j,.72,z,.12,.05,2.1)
+   columns.add(0xd9dfdc,x-len/2+j,.94,z+.9,.25,.57,.25)
+  }
  }
  const sail=fishingFleet(root),lift=cableway(root,add)
  concrete.build();columns.build()
