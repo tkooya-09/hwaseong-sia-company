@@ -1,4 +1,5 @@
-import {westStudio,surveyLayer} from './west-studio.js?v=west453'
+import {siteReview} from './site-review.js?v=audit287'
+import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=audit287'
 import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js'
 import {commuters} from './commute.js?v=sync1'
@@ -395,6 +396,7 @@ function renderPaths(paths,flat,tiled,pavers,soil,pavement){
  }
 }
 function city(scene,data,texture){
+ scene.userData.surveyPlot={buildings:data.buildings,parks:data.parks,water:data.water,fields:data.fields};
  if(siaEnabled&&data.district)westStudio(scene,data);
  drawModels(scene,data.siaModels);
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
@@ -835,6 +837,7 @@ function city(scene,data,texture){
 
 }
 // Keep only nearby blocks on the GPU, sharing one facade atlas across the district.
+let detail={fix:{},lots:[]}
 function streamCity(scene,data,texture,area){
  const clear=roadClearance(data),join=streetJoins(data.points,data.roads);
  const blocks=new Map(),loaded=new Map(),size=440;
@@ -867,7 +870,8 @@ function streamCity(scene,data,texture,area){
  indexGreen(data.green.patches,block);
  for(const path of data.paths)block(path[0]).paths.push(path);
  for(const [x,z] of data.lamps)if(clear(x,z,.12))block([x,z]).lamps.push([x,z,1,0]);
- for(const property of ['parks','water','buildings'])for(const item of data[property]){
+ const visibleBuildings=displayRows(data.buildings,area,detail.fix)
+ for(const property of ['parks','water','buildings'])for(const item of (property==='buildings'?visibleBuildings:data[property])){
   const ring=property==='buildings'?item[0]:item;
   if(ring.length>=3)block(ring[0])[property].push(item);
  }
@@ -1068,7 +1072,11 @@ async function start(){
    if(mesh.parent!==parent)parent.add(mesh);
   }
  }
- const drawSurvey=siaEnabled?surveyLayer():null;
+ try{
+  const r=await fetch('./data/sia-detail.json?v=audit287')
+  if(r.ok)detail=await r.json()
+ }catch(e){console.warn('도로 점검 자료',e)}
+ const drawSurvey=siaEnabled?surveyLayer(detail.lots):null;
  const drawLake=lakePark();
  const levels=levelIndex(await (await fetch('./data/road-levels.json')).json());
  texture.levels=levels;
@@ -1281,7 +1289,7 @@ async function start(){
  let snapCamera=true,regionView,visualHeading;
  const cameraGoal=new T.Vector3(),lookGoal=new T.Vector3(),lookPoint=new T.Vector3();
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
- onkeydown=e=>{if(document.querySelector("#market[open]"))return;if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
+ onkeydown=e=>{if(e.target.closest?.("#siteReview"))return;if(document.querySelector("#market[open]"))return;if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();if(document.querySelector('#sight-view[open]'))return;driver.requestTurn(0);driver.halt();};
  let notice=0,areaCheckAt=0;
  $('reset').onclick=()=>{if(driver.roads.regional){const u=new URL(location.href);u.searchParams.delete('go');u.searchParams.delete('travel');location.assign(u);return;}faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
@@ -1303,6 +1311,7 @@ async function start(){
  $('view').onclick=()=>changeView(cockpit?'map':overview?'chase':'cockpit');
  $('overhead').onclick=()=>changeView(overview?'chase':'map');
  $('destination').addEventListener('change',()=>document.activeElement.blur());
+ const review=racing||!document.getElementById('reviewOpen')?null:siteReview(driver);
  const syncRoadview=initKakaoDrive(driver,()=>({yaw:cockpit?gazeYaw:0,pitch:cockpit?gazePitch:0}),()=>{
   changeView('cockpit');
  });
@@ -1475,7 +1484,7 @@ async function start(){
    quick.hidden=quickLimit.hidden=onTrip;tripQuick.hidden=!onTrip;
   }
   const frameClock=clock;
-  const steps=race||panorama?.active?0:driver.touring?Number($('tour-rate').value):1;
+  const steps=race||panorama?.active||review?.paused?0:driver.touring?Number($('tour-rate').value):1;
   let traffic,waiting;
   for(let step=0;step<steps;step++){
    clock+=dt;
@@ -1543,6 +1552,7 @@ async function start(){
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
   drawSurvey?.(activeScene,focusX,focusZ);
+  review?.frame(activeScene,focusX,focusZ);
   drawHalls(activeScene,focusX,focusZ);
   drawLake(activeScene,focusX,focusZ,clock,night);
   drawGrades(activeScene,driver.roads,focusX,focusZ,clock,night,driver.conditions?.weather);
