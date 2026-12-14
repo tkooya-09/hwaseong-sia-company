@@ -1,4 +1,4 @@
-import {trimDistance} from './road-curves.js'
+import {trimDistance,curvePace} from './road-curves.js?v=grade26'
 import {MapDriver} from './map-drive.js?v=record-travel';
 import {turnAngle} from './road-network.js';
 import {offsetMetres} from './map-motion.js';
@@ -230,7 +230,7 @@ export class DongtanCar extends MapDriver {
     return super.choose(onward.length?onward:fresh,heading);
   }
   tourLimit(){
-    let {edge,t}=this.position,sign=this.sign,ahead=0;
+    let {edge,t}=this.position,sign=this.sign,ahead=0,cap=200;
     const seen=new Set();
     const lookAhead=Math.max(145,(this.speed+1)**2/5+10);
     while(ahead<lookAhead&&!seen.has(edge)){
@@ -239,10 +239,12 @@ export class DongtanCar extends MapDriver {
       const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
       const next=this.tourExit(exits,heading);
       const angle=next?Math.abs(turnAngle(next.edge.heading+(next.sign<0?Math.PI:0),heading)):Math.PI;
-      if(angle>.30)return 3.6*Math.sqrt((angle>.8?4:8)**2+5*Math.max(0,ahead-6));
+      const pace=next?curvePace(edge.length,next.edge.length,angle,angle>.30?(angle>.8?4:8):200/3.6):4
+      if(angle>.30||pace<200/3.6)cap=Math.min(cap,3.6*Math.sqrt(pace**2+5*Math.max(0,ahead-6)));
+      if(!next||angle>.30)break;
       edge=next.edge;sign=next.sign;t=sign>0?0:1;
     }
-    return 200;
+    return cap;
   }
   choose(exits,heading){
     if(this.touring){
@@ -265,7 +267,7 @@ export class DongtanCar extends MapDriver {
   corner(inEdge,inSign,outEdge,outSign){
     const a=inEdge.heading+(inSign<0?Math.PI:0),b=outEdge.heading+(outSign<0?Math.PI:0);
     const angle=Math.abs(turnAngle(b,a));
-    if(angle<.06||angle>2.85)return null;
+    if(angle<.035||angle>2.85)return null;
     const w=Math.min(inEdge.width||6,outEdge.width||6)
     const radius=Math.min(trimDistance(inEdge.length,outEdge.length,w,angle),w*.99/Math.max(.2,Math.sin(angle/2)));
     return {a,b,radius,node:this.roads.point(inEdge,inSign>0?1:0)};
@@ -275,7 +277,7 @@ export class DongtanCar extends MapDriver {
     const passed=(sign>0?t:1-t)*edge.length,remaining=edge.length-passed;
     let bend=this.lastCorner,along=passed;
     if(!bend||passed>=bend.radius){
-      if(remaining>14)return null;
+      if(remaining>22)return null;
       const h=edge.heading+(sign<0?Math.PI:0);
       const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
       const next=this.destinationDrive?this.target?.find(leg=>leg.edge!==edge):this.touring?this.tourExit(exits,h):(this.pendingTurn&&this.findBranch(exits,h,this.pendingTurn))||
@@ -320,21 +322,21 @@ export class DongtanCar extends MapDriver {
     this.nextTurn=null;
     if(this.destinationDrive&&this.target){
       // Build speed gradually and brake before the first turns.
-      let gap=0,previous=null;
+      let gap=0,previous=null,priorLength=0;
       for(const leg of this.target){
         if(gap>Math.max(280,this.speed**2/24+65))break;
         const yaw=leg.edge.heading+(leg.sign<0?Math.PI:0);
         if(previous!==null){
           const angle=Math.abs(turnAngle(yaw,previous));
           if(angle>.61&&!this.nextTurn&&gap<280)this.nextTurn={gap,side:Math.sign(turnAngle(yaw,previous))};
-          if(angle>.28){
-            const turnSpeed=departure<450?(angle>.85?5:9):(angle>.85?8:16);
+          if(angle>.035){
+            const turnSpeed=curvePace(priorLength,leg.edge.length,angle,angle<=.28?selected/3.6:departure<450?(angle>.85?5:9):(angle>.85?8:16));
             const braking=departure<450?6:24;
             limitKmh=Math.min(limitKmh,3.6*Math.sqrt(turnSpeed**2+braking*Math.max(0,gap-7)));
           }
         }
         gap+=leg.edge.length*Math.abs(leg.end-(previous===null&&leg.edge===edge?this.position.t:leg.sign>0?0:1));
-        previous=yaw;
+        previous=yaw;priorLength=leg.edge.length;
       }
       if(departure<450)limitKmh=Math.min(limitKmh,46+Math.max(0,departure-160)*.23);
     }
@@ -347,9 +349,10 @@ export class DongtanCar extends MapDriver {
         const yaw=leg.heading+(dir<0?Math.PI:0);
         const next=super.choose(this.roads.outgoing[dir>0?leg.b:leg.a].filter(e=>e.edge!==leg),yaw);
         const angle=next?Math.abs(turnAngle(next.edge.heading+(next.sign<0?Math.PI:0),yaw)):Math.PI;
-        if(angle>.32){
-          limitKmh=Math.min(limitKmh,3.6*Math.sqrt((angle>.8?4:8)**2+5*Math.max(0,metres-6)));
-          break;
+        if(angle>.035){
+          const pace=next?curvePace(leg.length,next.edge.length,angle,angle>.32?(angle>.8?4:8):selected/3.6):4
+          limitKmh=Math.min(limitKmh,3.6*Math.sqrt(pace**2+5*Math.max(0,metres-6)));
+          if(angle>.32)break;
         }
         leg=next.edge;dir=next.sign;metres+=leg.length;
       }

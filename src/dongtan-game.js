@@ -1,4 +1,4 @@
-import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=land4'
+import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=grade26'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=audit287'
@@ -35,7 +35,7 @@ import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
 import {startDetail} from './dongtan-start.js?v=hd3';
-import {simulationStep,roadBends,roundedFrame,sections} from './road-curves.js'
+import {simulationStep,roadBends,roundedFrame,sections} from './road-curves.js?v=grade26'
 import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
 import {applyMappedNames,businessPanels} from './mapped-names.js?v=life1';
 import {applyDistrictSurvey} from './district-survey.js';
@@ -56,10 +56,10 @@ import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=tourfix2';
+import {DongtanCar} from './dongtan-car.js?v=grade26';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=bends1';
+import {stationTraffic} from './station-traffic.js?v=grade26';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=grade4';
 
 const $=id=>document.getElementById(id);

@@ -2,10 +2,17 @@ import {actors,enabled} from './drive-hd.js?v=sync1'
 import * as T from './game/three.module.js';
 
 // Vehicle green/amber ends at second 11 of the intersection's 26 s cycle.
-export function walkState(clock,rule,index){
+export function walkState(clock,rule,index,width=16){
  const phase=(clock+rule.offset+rule.axis*13)%26;
- const progress=Math.min(1,Math.max(0,(phase-12.25-index*.72)/11.45));
- return {progress,walking:progress>0&&progress<1,cycle:Math.floor((clock+rule.offset+rule.axis*13)/26)};
+ const start=12.25+index*.72,duration=Math.min(11.45,(width+1.35)/(1.29+index*.09))
+ const progress=Math.min(1,Math.max(0,(phase-start)/duration))
+ const remaining=phase>=12&&phase<25?25-phase:0
+ // After stepping off, continue along the pavement, turn, then queue before the next light.
+ const elapsed=phase<=start?phase+26-start-duration:phase-start-duration
+ const u=Math.min(1,Math.max(0,elapsed/7))
+ const sidewalk=3.2*Math.sin(Math.PI*u)**2
+ const turn=Math.min(1,Math.max(0,elapsed/1.5))+Math.min(1,Math.max(0,(elapsed-3)/1))+Math.min(1,Math.max(0,(elapsed-5.5)/1.5))
+ return {progress,remaining,sidewalk,turn,elapsed,walking:progress>0&&progress<1,cycle:Math.floor((clock+rule.offset+rule.axis*13)/26)};
 }
 // Shared articulated pedestrians, +Z forward. Two batches regardless of crowd size.
 export function crowd(scene,max,name){
@@ -77,18 +84,43 @@ export function crowd(scene,max,name){
 }
 export function crossingPeople(scene,sites){
  const people=crowd(scene,24,'횡단보도 보행자')
+ // One batch for posts, light boxes, active lenses and five countdown bars.
+ const lamps=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({toneMapped:false}),24*9)
+ lamps.name='보행 신호 및 남은 시간';lamps.frustumCulled=false;scene.add(lamps)
+ const o=new T.Object3D(),color=new T.Color()
+ function beacon(p,s,left){
+  function block(w,h,d,y,face,c){
+   const across=s*(p.width/2+1.49-face)
+   o.position.set(p.x-p.dz*across+p.dx*1.63,y,p.z+p.dx*across+p.dz*1.63)
+   o.rotation.y=Math.atan2(-p.dz,p.dx);o.scale.set(w,h,d);o.updateMatrix()
+   lamps.setMatrixAt(lamps.count,o.matrix);lamps.setColorAt(lamps.count++,color.setHex(c))
+  }
+  block(.095,2.2,.095,1.1,0,0x586373)
+  block(.54,1.31,.23,2.32,0,0x19262e)
+  block(.32,.31,.03,2.72,.121,left?0x342e34:0xff3830)
+  block(.32,.31,.03,2.34,.121,left?0x2bff91:0x263f38)
+  for(let j=0;j<5;j++)block(.32,.056,.03,1.78+j*.083,.121,left>j*2.6?0x50ff99:0x31413d)
+ }
  return (clock,point)=>{
+  lamps.count=0
   people.reset()
   if(!point)return
   const x=(point[0]-127.097)*88600,z=(37.2-point[1])*111195
   const dist=p=>(p.x-x)**2+(p.z-z)**2
   const nearby=sites.filter(p=>dist(p)<115**2&&!p.edge.level).sort((a,b)=>dist(a)-dist(b))
   for(const p of nearby.slice(0,12))for(let i=0;i<2;i++){
-   const {progress,walking,cycle}=walkState(clock,p.rule,i)
-   const dir=(cycle+i)%2?-1:1,along=dir*(progress-.5)*(p.width+1.35),lane=i?.54:-.54
-   people.person(p.x-p.dz*along+p.dx*lane,walking?.168:.286,p.z+p.dx*along+p.dz*lane,Math.atan2(-p.dz*dir,p.dx*dir),
-     (p.node+i)>>>0,progress*(p.width+1.35)*4.98,walking?1:0,dist(p)<36**2)
+   const {progress,walking,cycle,remaining,sidewalk,turn,elapsed}=walkState(clock,p.rule,i,p.width)
+   beacon(p,i?1:-1,remaining)
+   const dir=(cycle+i)%2?-1:1,along=dir*(progress-.5)*(p.width+1.35),lane=(i?1:-1)*(.54+sidewalk)
+   const base=Math.atan2(-p.dz*dir,p.dx*dir)
+   const yaw=walking?base:base+(progress===0?Math.PI:0)+dir*(i?1:-1)*(progress===0?-1:1)*Math.PI*(turn<=1?turn/2:turn<=2?turn-.5:2.5-turn/2)
+   const effort=walking?1:Math.abs(Math.sin(2*Math.PI*Math.min(1,elapsed/7)))
+   const y=.22+.07*Math.min(1,Math.max(0,(Math.abs(along)-p.width/2+.1)/.5))
+   people.person(p.x-p.dz*along+p.dx*lane,y,p.z+p.dx*along+p.dz*lane,yaw,
+     (p.node+i)>>>0,walking?progress*(p.width+1.35)*4.98:elapsed*6,effort,dist(p)<36**2)
   }
+  lamps.instanceMatrix.needsUpdate=true
+  if(lamps.instanceColor)lamps.instanceColor.needsUpdate=true
   people.finish()
  }
 }

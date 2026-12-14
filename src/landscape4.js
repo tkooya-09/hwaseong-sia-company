@@ -92,11 +92,18 @@ function alt(x,z){
  return 2*((heights[k]*(1-t)+heights[k+1]*t)*(1-s)+(heights[k+W]*(1-t)+heights[k+W+1]*t)*s)
 }
 // A shared tangent plane keeps traffic, roads and bridges together near the camera.
-const limit=v=>.045*Math.tanh(v/.06)
+// Project the DEM onto the mapped tangent. Blend two baselines to reduce
+// stair steps from the 120 m grid and suppress hillside crossfall on roads.
+export function roadGradient(x,z,dx,dz){
+ const derivative=(u,v,r)=>(alt(x+r*u,z+r*v)-alt(x-r*u,z-r*v))/(2*r)
+ const along=.65*derivative(dx,dz,65)+.35*derivative(dx,dz,155)
+ const grade=.08*Math.tanh(along/.08)
+ const bank=.012*Math.tanh(derivative(-dz,dx,120)/.08)
+ return {gx:grade*dx-bank*dz,gz:grade*dz+bank*dx,grade}
+}
 export function relief(scene,camera,x,z,dx,dz,off){
  if(off||!heights)return
- const gx=limit((alt(x+150,z)-alt(x-150,z))/300),gz=limit((alt(x,z+150)-alt(x,z-150))/300)
- const grade=gx*dx+gz*dz
+ const {gx,gz,grade}=roadGradient(x,z,dx,dz)
  scene.matrixAutoUpdate=false
  scene.matrix.set(1,0,0,0,gx,1,gz,-x*gx-z*gz,0,0,1,0,0,0,0,1)
  scene.matrixWorldNeedsUpdate=true

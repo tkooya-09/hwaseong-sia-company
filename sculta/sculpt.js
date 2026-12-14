@@ -43,13 +43,49 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  }
  const dark='211d20',milk='fff4dc',eye='101215',pink='e59285'
  let scale=[1,1,1]
- if(k===453){
+ if(k===454){
+  const arms=3+b%4,R=6+a+b*.4,w=b>=4?7.6:4.8,outer=R+w,L=11+a*.9,pi=Math.PI
+  const ring=(c,r,h,y)=>add(c,new T.CylinderGeometry(r,r,h,96),0,y,0)
+  ring('535b64',outer,.2,.1)
+  ring('bdbfb8',R,.42,.21)
+  ring('ba8562',R-.22,.44,.22)
+  ring('739953',R-1.2,.54,.27)
+  const count=arms*10
+  for(let j=0;j<count;j++){
+   const ang=j*2*pi/count
+   function mark(c,r,y,d,width,height){
+    box(c,r*Math.sin(ang),y,r*Math.cos(ang),d,height,width,0,ang)
+   }
+   if(b>=4&&j%2===0)mark('fffce7',R+w/2,.218,3*(R+w/2)/count,.13,.025)
+   if(j%10>=4&&j%10<=6)mark('d7d9d3',outer-.14,.32,6.3*outer/count,.28,.25)
+   if(j%5===0)egg(['477343','386453','89b54a'][j%3],(R-2)*Math.sin(ang),.73,(R-2)*Math.cos(ang),.69,.6,.69)
+   if(j%10)continue
+   const road=6.4+.22*(a%4),end=outer+L
+   mark('535b64',outer+L/2-.6,.096,road,L+1.2,.192)
+   mark('ffc84d',outer+L/2,.209,.13,L,.014)
+   for(let i=-4;i<=4;i++){
+    const x=i*.63,r=outer+4
+    box('fffdec',r*Math.sin(ang)+x*Math.cos(ang),.21,r*Math.cos(ang)-x*Math.sin(ang),.33,.025,2.3,0,ang)
+   }
+   mark('f9f5de',outer+2,.206,road,.12,.02)
+   mark('c7cec9',outer+L*.72,.35,.58,L*.36,.31)
+   mark('efb83a',outer+L*.61,.89,.22,.22,.85)
+  }
+  if(b%3===0){
+   ring('b9bfc2',R*.42,.8,.4);ring('56afc8',R*.39,.08,.81)
+   rod('d6f3fa',[0,.84,0],[0,2.3,0],.19,.065)
+  }else{
+   rod('7e553b',[0,.52,0],[0,3,0],.35,.18)
+   egg('387856',0,3.3,0,2,1.95,2)
+   egg('6fa34f',.58,4.25,.22,1.38,1.34,1.38)
+  }
+ }else if(k===453||k===455||k===456){
   // Ten families, each with independent length, deflection and road cross-section.
   const kind=Math.floor((n-1)/10),v=(n-1)%10,pi=Math.PI
-  const length=[44,44,58,58,76,76,96,96,88,110][kind]+v*3.5
+  const length=k>453?68+kind*6+v*3:[44,44,58,58,76,76,96,96,88,110][kind]+v*3.5
   const count=hd?120:52,lanes=kind>=8?4:2,lane=3.15+.08*(v%4)
   const edge=lanes*lane/2+.65,dir=kind%2?1:-1
-  const angle=([24,24,62,62,40,40,126,126,52,32][kind]+v*(kind===6||kind===7?4:2.5))*pi/180
+  const angle=k>453?(.09+v*.027+kind*.012):([24,24,62,62,40,40,126,126,52,32][kind]+v*(kind===6||kind===7?4:2.5))*pi/180
   const samples=[]
   function bearing(t){
    if(kind===4||kind===5||kind===8)return dir*angle*Math.sin(pi*t)**2
@@ -65,7 +101,7 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
   const mid=samples[count/2]
   function at(t,w,h){
    const f=t*count,i=Math.min(count-1,Math.floor(f)),q=f-i,A=samples[i],B=samples[i+1],yaw=bearing(t)
-   return [A.x+(B.x-A.x)*q-mid.x+w*Math.cos(yaw),h,A.z+(B.z-A.z)*q-mid.z-w*Math.sin(yaw)]
+   return [A.x+(B.x-A.x)*q-mid.x+w*Math.cos(yaw),h+(k===455?5+v*.5:0),A.z+(B.z-A.z)*q-mid.z-w*Math.sin(yaw)]
   }
   function ribbon(c,l,r,y,h,start=0,end=1){
    const g=new T.BufferGeometry(),pos=[],idx=[],N=Math.max(1,Math.ceil((end-start)*count))
@@ -86,7 +122,27 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
   for(const s of sides){
    ribbon('f5f3e9',s*(edge-.32)-.075,s*(edge-.32)+.075,.21,.223)
    function margin(c,l,r,y,h){ribbon(c,s>0?l:-r,s>0?r:-l,y,h)}
-   if(kind<6||kind===8){
+   if(k===455){
+    margin('b5bcbf',edge-.05,edge+.45,-.45,1.05)
+    margin('f4bc45',edge-.065,edge+.46,.84,.94)
+    margin('52687a',edge*.53,edge*.53+.52,-1.12,-.4)
+    for(let u=3;u<length;u+=7){
+     const t=u/length
+     box('fff4c6',...at(t,s*(edge-.07),.65),.05,.18,.33,0,bearing(t))
+    }
+   }else if(k===456){
+    const height=5+v*.12
+    margin('abb7bb',edge,edge+.52,0,height+.65)
+    margin('d3d7d1',edge-.04,edge,1.44,height)
+    margin(['328982','3282ae','c67639'][kind%3],edge-.06,edge,1.18,1.43)
+    margin('bdc0be',edge-.62,edge,.21,.42)
+    margin('515e65',edge*.65-.18,edge*.65+.18,height-.11,height)
+    for(let u=2;u<length;u+=6){
+     const t=u/length
+     box('fff9cb',...at(t,s*edge*.65,height-.15),.29,.09,2.7,0,bearing(t))
+     box('ffbd3d',...at(t,s*(edge-.07),.78),.15,.19,.37,0,bearing(t))
+    }
+   }else if(kind<6||kind===8){
     margin('c4c7c9',edge,edge+.24,0,.37)
     margin('b89c86',edge+.24,edge+2.12,0,.34)
     margin('efbc4b',edge+.69,edge+.96,.34,.352)
@@ -102,6 +158,30 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
    }
    ribbon(paint||'f7b536',s*.135-.06,s*.135+.06,.21,.225)
    if(lanes===4)for(let u=1;u<length;u+=7)ribbon('fffaf0',s*lane-.08,s*lane+.08,.21,.224,u/length,Math.min(1,(u+3.4)/length))
+  }
+  if(k===455){
+   ribbon('a8b2bb',-edge,edge,-.45,0)
+   const H=5+v*.5,spans=3+kind%3
+   for(let i=0;i<spans;i++){
+    const t=(i+.5)/spans,yaw=bearing(t)
+    box('a1acb4',...at(t,0,-1.42),edge*1.55,.62,2.1,0,yaw)
+    for(const s of (kind%2?sides:[0])){
+     const [x,,z]=at(t,s*edge*.39,0)
+     rod('b8bfc0',[x,0,z],[x,H-1.7,z],.83,1.02)
+     box('848e96',x,.24,z,2.3,.48,2.3,0,yaw)
+    }
+   }
+  }else if(k===456){
+   const H=5+v*.12
+   ribbon('7e898f',-edge,edge,H,H+.65)
+   for(const t of [0,1]){
+    const yaw=bearing(t)
+    box('b3b9ba',...at(t,0,H+.4),2*edge+2,.92,1.3,0,yaw)
+    for(const s of sides){
+     box('a2acb4',...at(t,s*(edge+.49),H/2),1,H,1.28,0,yaw)
+     for(let i=0;i<7;i++)box(i%2?'f9bb31':'253035',...at(t,s*(edge+.34),.25+i*.43),.67,.43,1.32,0,yaw)
+    }
+   }
   }
  }else if(k===452){
   const v=(n-1)%25,autumn=v%2===0,rural=n<=25
