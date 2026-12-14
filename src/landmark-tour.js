@@ -86,7 +86,19 @@ export function localScene(s,{box,ball,cyl,disk,line,rock,ground,water,forest,tr
   box('#24445b',x-.39,1.36,z,2.08,.49,1.29);
   box(tint,x-.39,1.88,z,2.43,.17,1.46);
   cyl(metal,x-.4,2.63,z,.067,1.48,.067);
-  for(const a of sides)box('#ddd9cc',x+.95,1,z+.54*a,2.17,.07,.08);
+  for(const a of sides){
+   box('#ddd9cc',x+.95,1,z+.54*a,2.17,.07,.08);
+   for(let j=0;j<5;j++){
+    cyl('#e2e5df',x+.05+.46*j,.84,z+.54*a,.044,.37,.044);
+    box('#eee6d8',x-1.25+.44*j,1.38,z+.66*a,.052,.47,.05);
+   }
+   for(let j=0;j<3;j++)ball('#26363c',x-1.23+j*1.14,.68,z+a*.89,.28,.42,.24);
+   line('#abbaba',[x-.4,3.31,z],[x+a*1.63,1.04,z],.026);
+  }
+  box('#e7e6e2',x-.4,2.78,z,.88,.09,.11);
+  ball('!#ffebbe',x-.39,3.43,z,.13,.17,.13);
+  box('#a8623e',x+1.33,.91,z,.56,.38,.74);
+  for(let j=0;j<4;j++)box('#d9915e',x+1.33,.86+j*.07,z+.38,.57,.032,.04);
  }
  function deck(x,z,len){
   for(let i=0;i<len;i++){
@@ -97,6 +109,16 @@ export function localScene(s,{box,ball,cyl,disk,line,rock,ground,water,forest,tr
    }
   }
   box(metal,x+len*.5-.5,1.9,z-1.11,len,.096,.1);
+  for(const a of sides)box('#5c4331',x+len*.5-.5,.52,z+a*1.13,len,.24,.16);
+  for(const y of [1.12,1.53])box('#94acac',x+len*.5-.5,y,z-1.11,len,.04,.038);
+  for(let j=0;j<len;j+=4){
+   cyl('#3b535a',x+j,.91,z+.89,.17,.36,.17);
+   cyl('#adbfc4',x+j,1.11,z+.89,.24,.088,.24);
+   for(let k=0;k<14;k++){
+    const a=k*Math.PI/7;
+    box(k%4?'#e67136':'#fff0d1',x+j+.29*sin(a),1.47+.29*cos(a),z-.98,.16,.1,.13,0,0,-a);
+   }
+  }
  }
  if(has('mary')){
   for(const a of sides){
@@ -227,17 +249,66 @@ export function localScene(s,{box,ball,cyl,disk,line,rock,ground,water,forest,tr
  }else if(has('ippa gukhwa redlight goldcoast baekmi pinebeach ujeong')){
   if(has('gukhwa baekmi')){
    box(key==='baekmi'?'#897b69':'#baab90',0,.01,-11,45,.34,13);
+   const mud=key==='baekmi';
    for(let i=-4;i<=4;i++){
-    const x=i*4.2,z=-10+sin(i+seed)*1.86;
-    box('#e8d9bc',x,1.34,z,3.93,2.57,4);
+    const x=i*4.27,z=-10.93+sin(i+seed)*1.16;
+    const height=mud?2.67:i%3===0?4.94:2.84;
+    const roofTint=(mud?['#546e72','#4c8394','#966543']:['#b65941','#33668e','#5c8657'])[(i+6)%3];
+    box(['#f1dfba','#d5ddd7','#dbc6a5'][(6+i)%3],x,height/2,z,3.95,height,4);
+    box('#897d6a',x,.35,z,4,.51,4.06);
     for(const a of sides){
-     box(['#974739','#2c7384','#5c8657'][(i+5)%3],x+a*1.05,3.06,z,2.42,.18,4.47,0,0,-a*.44);
-     box(dark,x+a*.94,1.42,z+2.04,1.18,1,.106);
+     const slope=mud?.19:.41;
+     for(let j=-4;j<=4;j++)box(roofTint,x+a*1.02,height+.15+Math.tan(slope),z+j*.493,2.22/Math.cos(slope),.16,.486,0,0,-a*slope);
+     for(let j=0;j<4;j++)box(roofTint,x+a*.51*j,height+.11+(2-j*.5)*Math.tan(slope),z+2.02,.53,.26+(2-j*.52)*Math.tan(slope),.09);
+     box('#e8dbbe',x+a*1.95,height*.5,z+2.06,.087,height,.14);
+    }
+    box(roofTint,x,height+.32+Math.tan(mud?.19:.41)*2,z,.16,.15,4.52);
+    const door=i%2===0?1:-1;
+    box('#514d42',x+door*1.08,1.24,z+2.05,.92,2.11,.13);
+    box('#759fa1',x+door*1.08,1.57,z+2.13,.68,1.07,.05);
+    box(stone,x+door*1.08,.24,z+2.34,1.06,.2,.64);
+    for(let j=0;j<(height>4?2:1);j++){
+     const u=x-(j?0:.58)*door,y=1.48+2.19*j,W=j?3.13:1.74;
+     box(dark,u,y,z+2.05,W,1.1,.11);
+     box('#78a2b1',u,y+.08,z+2.13,W-.12,.79,.06);
+     for(const t of [-1,0,1])box('#dce3d9',u+t*W*.47,y,z+2.18,.053,1.12,.07);
+     box(stone,u,y-.55,z+2.17,W+.13,.11,.25);
+    }
+    box(roofTint,x,2.42,z+2.39,3.81,.12,.89,0,.18);
+    for(let j=-4;j<=4;j++)box(j%2?roofTint:'#fff5d6',x+j*.42,2.27,z+2.82,.415,.19,.076);
+    if(i%2===0){
+     cyl(metal,x-1.8,height+.69,z,.053,2.32,.053);
+     box('#d4d6ce',x-1.8,height+1.73,z,.83,.053,.054);
     }
     bluff(x,-23,9,3.4+rand()*3,true);
    }
-   deck(-10,-3,21);boat(-4,1,'#21708a');boat(4,-.3,'#c85a39');
-   if(key==='baekmi')for(let j=0;j<140;j++)rock('#867967',rand()*19-10,.06,rand()*4-2,.29,.19,.37);
+   deck(-10,-3,21);
+   boat(-4,1,'#21708a');
+   if(mud){
+    for(let i=0;i<46;i++){
+     const x=3.4+Math.sin(i*12.31)*2.5,z=.63+Math.cos(i*3.31)*1.36;
+     rock(i%2?'#827b6c':'#897f70',x,.08,z,.87,.18,.59,i);
+    }
+    for(let i=0;i<6;i++){
+     const x=2.18+i*.79;
+     for(let j=0;j<3;j++)cyl('#695441',x,.46,.23+j*.51,.056,1.01,.056);
+     box('#456858',x,.81,.74,.58,.079,1.38);
+     for(let j=-2;j<=2;j++)box('#98aa97',x+.11*j,.863,.74,.027,.034,1.37);
+    }
+    for(let i=0;i<3;i++)for(let j=0;j<2;j++){
+     const u=-.82+i*.65,v=.99+j*.51;
+     box(j?'#387886':'#d57745',u,v,-2.59,.59,.47,.65);
+     for(let t=0;t<4;t++)box('#b8c6ae',u,v-.18+t*.107,-2.25,.56,.031,.045);
+    }
+   }else{
+    boat(4,-.3,'#c85a39');
+    for(let j=-2;j<=2;j++)box('#bab7a5',j*4.17,.2,-5.4,4.11,.47,2.52);
+    for(let i=-2;i<=2;i++){
+     const u=i*4.48;
+     cyl(metal,u,1.95,-5.18,.094,3.49,.094);
+     ball('!#fff1ba',u,3.79,-5.18,.27,.34,.27);
+    }
+   }
   }else if(has('redlight ippa')){
    if(key==='ippa')for(let i=0;i<6;i++)bluff(i*4-10,-12,7,5+rand()*7,false);
    else box('#a9a8a4',0,.32,-4,45,.72,4.32);
@@ -246,7 +317,18 @@ export function localScene(s,{box,ball,cyl,disk,line,rock,ground,water,forest,tr
    boat(-6,1,'#426389');
   }else if(key==='goldcoast'){
    for(let i=-4;i<=4;i++)bluff(i*5,-9+sin(i)*3,7,6+4*cos(i),true);
-   for(let i=-3;i<=3;i++)deck(i*6,-2+sin(i*.71)*1.22,6);
+   // Continuous curved walkway with tangent-aligned floorboards and joined rails.
+   const bend=x=>-1.75+1.46*sin(x*.23),pt=(x,a,y)=>[x,y,bend(x)+a*1.18];
+   for(let i=-60;i<60;i++){
+    const x=i*.36+.18;
+    box(i%2?'#956748':'#ac7654',x,.86,bend(x),.353,.149,2.68);
+   }
+   for(let i=-12;i<12;i++)for(const a of sides){
+    const x=i*1.8;
+    cyl(metal,...pt(x,a,1.08),.101,2.19,.101);
+    for(const y of [.69,1.31,1.69,2.06])line(y===2.06?cedar:metal,pt(x,a,y),pt(x+1.8,a,y),y===.69?.18:y===2.06?.102:.044);
+    if(i%3===0)ball('!#fff2c6',...pt(x,a,2.22),.16,.18,.16);
+   }
   }else{
    box('#e0c59a',0,.024,-13,87,.28,14);
    for(let i=-18;i<=18;i++)tree(i*1.83,-14+rand()*3,4+rand()*4);
