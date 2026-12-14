@@ -158,14 +158,14 @@ function base(id){
   scene.traverse(o=>{if(o.isMesh){o.material.map?.dispose();o.material.dispose();if(!o.isInstancedMesh||o.userData.hall)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}});
   sun.shadow.dispose();
  }
- activeId=id;trees=[];seed=731;scene=new T.Scene();groups=new Map();anim=[];night=id==='lake';const sunset=id==='gung'||id==='jebu';
+ activeId=id;trees=[];seed=731;scene=new T.Scene();groups=new Map();anim=[];night=id==='lake'&&!document.body.classList.contains('metric');const sunset=id==='gung'||id==='jebu';
  const haze=night?'#35476c':sunset?'#ffdbac':'#e4efe9';
  scene.background=new T.Color(haze);scene.fog=new T.FogExp2(haze,night?.0085:.008);
  skies(scene,night,sunset,anim);
  scene.add(new T.HemisphereLight(night?'#a7c7ff':'#dfedff',night?'#63445a':'#e0c6a1',night?1.32:1.21));
  sun=new T.DirectionalLight(sunset?'#ffbc80':night?'#a9cbff':'#fff0d7',night?.86:2.34);sun.position.set(-22,sunset?16:34,18);sun.castShadow=true;
  Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:116});sun.shadow.mapSize.setScalar(innerWidth<920?1024:2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.035;scene.add(sun);
- hills();
+ if(!document.body.classList.contains('metric'))hills();
 }
 // A compact interpretation of the lakeside retail promenade.
 function cafes(){
@@ -807,8 +807,291 @@ aspectButton.onclick=()=>{
 function reset(){setAspect(0);near=false;$('#near').textContent=closeups[selector.value]?.[6]||'가까이';angle=config[2];pitch=config[1];zoom=1;setSpin(false);}
 let sweepOrigin=0,sweepTime=0;
 function setSpin(b){if(b){sweepOrigin=angle;sweepTime=0;}spin=b;$('#spin').setAttribute('aria-pressed',String(b));$('#spin').textContent=b?'회전 정지':'자동 회전';}
-function show(id){
+// Metric studies. One world unit = one metre. Only the cited area or length
+// is constrained. Boundaries, tour alignments and scenery are illustrative.
+const touristInfo='https://tour.hscity.go.kr/NEW/', heritageInfo='https://www.heritage.go.kr/heri/cul/culSelectDetail.do?ccbaCpno=';
+const metrics={
+ lake:['호수 수면',184000,'water','https://v.daum.net/v/20240906153601560'],
+ central:['근린공원',373916,'park','https://www.hu.or.kr/www/M040000/M040500/M0405002/M04050022/M040500221.jsp'],
+ yeoul:['공원 약',271000,'park','https://dogmap.co.kr/places/park/gyeonggi/화성시-동탄구/'],
+ wetland:['습지 약',475000,'marsh',touristInfo+'1tour/nature10.jsp'],
+ garden:['식물원 기존 부지',113069,'park','https://botanicgarden.hscity.go.kr/landmark/landmark2_1.jsp?board=lmark1'],
+ royal:['사적 지정 면적',842662,'park',heritageInfo+'1333102060000'],
+ dangseong:['사적 지정 면적',211595,'park',heritageInfo+'1333102170000'],
+ botong:['순환 산책로',2870,'loop','https://www.welfarehello.com/community/hometownNews/6e3afa4e-ebe5-463b-8733-32c31001337f'],
+ jebu:['바닷길 약',2300,'road',touristInfo+'1tour/nature1.jsp'],
+ seawall:['방조제 약',10000,'road','https://gnews.gg.go.kr/news/news_detail.do?number=202505200909127896C048&s_code=C049'],
+ pinebeach:['백사장',2000,'beach',touristInfo+'1tour/nature2.jsp'],
+ gung:['피싱피어',193,'pier','https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=2be6efcb-7e15-4858-b868-d3debacae75c'],
+ seohae:['해상 케이블카',2120,'cable','https://seohaerang.com/'],
+ fossil:['탐방 데크 약',3000,'field','https://access.visitkorea.or.kr/ms/detail.do?cotId=60d46bc5-e88f-4083-897f-00bf4b139045']
+};
+let metric=null,progress=0,playing=false,level=0;
+const track=$('#metres');
+function positionLabel(){
+ $('#travelDistance').textContent=Math.round(progress).toLocaleString('ko-KR')+' / '+Math.round(metric.length).toLocaleString('ko-KR')+' m';
+ track.value=progress;
+}
+function metricScene(id){
+ const [label,value,type,url]=metrics[id],area=['water','marsh','park'].includes(type);
+ const loop=area||type==='loop',wet=type==='marsh',park=type==='park',cable=type==='cable',road=type==='road',field=type==='field',beach=type==='beach',pier=type==='pier';
+ const pts=[],pine=(x,z,h)=>{
+  cyl('#775540',x,h*.25,z,h*.057,h*.5,h*.057);
+  const c=colors(['#315f48','#547940','#69884a','#477966']);
+  add('cone',c,x,h*.65,z,h*.72,h*.83,h*.72);
+  add('cone',c,x,h*.86,z,h*.52,h*.63,h*.52);
+  disk('#577442',x,.021,z,h*.77,.036,h*.68);
+ };
+ const strip=(c,a,b,w,y,h)=>box(c,(a.x+b.x)/2,y,(a.z+b.z)/2,w,h,Math.hypot(b.x-a.x,b.z-a.z)+.04,Math.atan2(b.x-a.x,b.z-a.z));
+ let span=value,measured=value;
+ if(loop){
+  const raw=[];
+  // Distinct illustrative contours, normalized below to the source metric.
+  const [rx,rz,lobes,phase]=({lake:[1.25,.81,3,.6],central:[1.1,.93,4,.25],
+   wetland:[1.08,1,7,2.8],garden:[.92,1.1,4,1.1],royal:[1.3,.81,2,1.6],
+   yeoul:[.71,1.45,3,2.6],dangseong:[1.04,.98,5,1.6],botong:[.82,1.3,4,3.1]})[id];
+  for(let i=0;i<192;i++){
+   const a=i*Math.PI/96,r=1+.11*Math.sin(lobes*a+phase)+.043*Math.cos(5*a+phase);
+   raw.push(new T.Vector2(Math.sin(a)*r*rx,Math.cos(a)*r*rz));
+  }
+  const perimeter=raw.reduce((s,p,i)=>s+p.distanceTo(raw[(i+1)%raw.length]),0);
+  const factor=area?Math.sqrt(value/Math.abs(T.ShapeUtils.area(raw))):value/perimeter;
+  raw.forEach(p=>p.multiplyScalar(factor));
+  measured=area?Math.abs(T.ShapeUtils.area(raw)):factor*perimeter;
+  span=factor*3;
+  const surface=new T.Mesh(new T.ShapeGeometry(new T.Shape(raw)),new T.MeshStandardMaterial({color:park?'#9eb969':wet?'#558d88':'#3187a2',side:T.DoubleSide}));
+  surface.rotation.x=Math.PI/2;surface.position.y=.07;scene.add(surface);
+  const radius=park?.78:wet?.83:area?1.027:1;
+  for(const q of raw)pts.push(v(q.x*radius,0,q.y*radius));
+  pts.push(pts[0].clone());
+  box('#749353',0,-.55,0,span*7,1,span*7);
+  for(let i=0;i<raw.length;i++){
+   const q=raw[i],next=raw[(i+1)%raw.length];
+   if(!park)strip('#d6c691',v(q.x,0,q.y),v(next.x,0,next.y),2,.082,.035);
+   for(let k=0;k<4;k++){
+    const t=1.09+rand()*.42;
+    pine(q.x*t,q.y*t,4+rand()*11);
+   }
+   // Frame the promenade at human scale, with clear space around the travel line.
+   if(park||id==='lake'||id==='botong'){
+    const t=radius+(park?.075:.061);
+    const x=q.x*t,z=q.y*t,h=5+rand()*6;
+    cyl('#715343',x,h*.26,z,.36,h*.52,.36);
+    for(let j=-1;j<=1;j++)rock(colors(['#779741','#547e39','#8d9e43','#4a7844']),x+j*1.6,h*(.69-.12*Math.abs(j)),z+rand()*1.2,h*.59,h*.61,h*.62);
+    disk('#526f43',x,.1,z,h*.78,.02,h*.65);
+    if(i%2===0)for(let j=0;j<4;j++)rock('#83a34e',x+rand()*5-2.5,.7,z+rand()*4-2,2.6,1.45,2.7);
+   }
+   if(wet||park){
+    const t=.12+rand()*.51,x=q.x*t,z=q.y*t;
+    if(wet){
+     disk('#83954e',x,.16,z,21,.3,12);
+     for(let j=0;j<9;j++)add('cone','#bca557',x+rand()*10-5,1,z+rand()*5-2,1,2+rand(),1);
+    }else if(id==='garden')disk(['#e5908b','#efbf53','#b67cba'][i%3],x,.19,z,15,.32,8);
+    else if(id==='royal'||id==='dangseong'||i%3===0)pine(x,z,5+rand()*9);
+   }
+   if(id==='dangseong')strip('#978872',pts[i].clone().multiplyScalar(1.07),pts[i+1].clone().multiplyScalar(1.07),3,1.67,3.4);
+  }
+  if(!park)for(let j=0;j<550;j++){
+   const q=raw[j%raw.length],f=.2+rand()*.78;
+   box(j%3?'#5298a6':'#7fbdc3',q.x*f,.102,q.y*f,1+rand()*6,.022,.18+rand()*.32);
+  }
+  if(id==='lake'){
+   for(let j=-18;j<=18;j++){
+    const y=3+Math.pow(Math.cos(j*.24),2)*12;
+    cyl('#a9e2e6',j*3,y/2,48,.4,y,.17);
+    disk('#8ac6cd',j*3,.155,48,3.6,.07,3.6);
+   }
+  }
+  if(id==='royal')for(const k of [-1,1]){
+   disk('#c1cd81',k*factor*.31,.44,0,105,.8,86);
+   ball('#7ba650',k*factor*.31,0,0,36,17,36);
+   for(let j=-3;j<=3;j++)box('#bbb9aa',k*factor*.31+j*4,1.7,23,1,2,1);
+  }
+  if(id==='garden'){
+   box('#76b0b2',0,5.2,0,54,10,24);
+   for(let j=-6;j<=6;j++)box('#f2ece1',j*4.45,5.2,0,.4,10.6,24.7);
+   for(const a of [-1,1])box('#3e515c',0,12.8,a*7,60,.83,15.7,0,a*.35);
+  }
+  if(id==='central'||id==='yeoul'){
+   disk('#6fa45a',0,.15,0,146,.3,100);
+   if(id==='yeoul')for(let j=-24;j<24;j++)strip('#4e9ea8',v(24*Math.sin(j*.13),0,j*7),v(24*Math.sin((j+1)*.13),0,(j+1)*7),18,.35,.08);
+   else for(let j=0;j<4;j++)disk(j%2?'#57afbf':'#d2c6a1',0,.38+j*.055,0,56-j*5,.07,56-j*5);
+  }
+  if(id==='lake'||id==='yeoul'||id==='central')for(let i=-15;i<=15;i++){
+   const x=i*factor*.12,z=-factor*(1.3+rand()*.26),h=35+rand()*96;
+   box('#d2d4cc',x,h/2,z,22,h,18);
+   for(let k=3;k<h;k+=5)box('#68818d',x,k,z+9,19,1.6,.32);
+  }
+ }else{
+  pts.push(v(0,0,value/2),v(0,0,-value/2));
+  const size=Math.max(4500,value*4);
+  box(field?'#b5a460':'#408fa1',0,-.68,0,size,1,size);
+  if(beach){
+   box('#e5cd9a',0,-.07,0,50,.28,value);
+   box('#79975a',-325,-.46,0,600,1,value);
+  }
+  if(road||pier||cable)for(const a of [-1,1]){
+   const z=a*(value/2+125);
+   disk('#7c9c5f',0,-.47,z,470,1,251);
+   for(let i=0;i<55;i++)pine(rand()*210-105,z+rand()*130-65,5+rand()*7);
+  }
+  if(road||pier){
+   for(const a of [-1,1]){
+    box('#b4ada0',0,.08,a*(value/2+31),32,.19,62);
+    if(road)box('#485460',0,1.29,a*(value/2+60),id==='seawall'?17:9,.1,120);
+    else box('#a77b50',0,2.92,a*(value/2+19),6,.15,38);
+   }
+  }
+  if(!field){
+   for(let j=0;j<38;j++){
+    const x=(beach||j%2?1:-1)*(160+rand()*960),z=(rand()-.5)*(value+1200);
+    rock('#538274',x,-14,z,90+rand()*170,60+rand()*110,140);
+   }
+   for(let j=0;j<790;j++){
+    const x=(beach||j%2?1:-1)*(beach?26:15)+(beach||j%2?1:-1)*rand()*330;
+    box(j%2?'#64abbb':'#529fac',x,-.147,(rand()-.5)*value,2+rand()*8,.034,.3);
+   }
+  }
+  if(cable){
+   for(let j=0;j<=5;j++){
+    const z=value/2-j*value/5;
+    for(const a of [-1,1])box('#dbe2e0',a*3,22,z,1.3,44,1.3,0,0,a*.065);
+    box('#4e6670',0,44,z,14,1.2,2);
+    if(!j||j===5){
+     box('#456572',0,18.7,z,31,37.4,22);
+     for(const a of [-1,1])box('#bccfd6',a*13,41,z,5,8,22);
+     box('#e4e4d9',0,46,z,34,2,25);
+    }
+   }
+   for(const a of [-1,1]){
+    box('#293f4a',a*5,43,0,.14,.14,value);
+    for(let j=1;j<33;j++){
+     const z=value/2-(j+.24*a)*value/33;
+     box('#273943',5*a,41.9,z,.14,2.2,.14);
+     box('#234559',5*a,39.95,z,2.4,2.3,2.68);
+     for(const h of [39,41])box(a>0?'#d65437':'#f8f0dc',5*a,h,z,2.53,.46,2.8);
+    }
+   }
+  }
+  for(let i=0;i<value;i+=road?80:18){
+   const z=value/2-i;
+   if(road){
+    const width=id==='seawall'?17:9;
+    if(!i){
+     box('#b5b5a4',0,.55,0,width+4,1.45,value);
+     box('#485460',0,1.3,0,width,.1,value);
+     for(const a of [-1,1]){
+      box('#f2b839',a*.13,1.38,0,.11,.035,value);
+      box('#fff9e5',a*(width/2-.27),1.38,0,.13,.035,value);
+      box('#dee2db',a*(width/2+.24),1.68,0,.29,.8,value);
+     }
+    }
+    box('#56616a',-width/2-.45,4.8,z,.19,7,.2);
+    box('#364953',-width/2+.35,8.25,z,1.84,.18,.36);
+   }else if(beach){
+    for(let j=0;j<8;j++)pine(-27-rand()*54,z-rand()*16,4+rand()*9);
+    if(i%54===0){cyl('#eee6d9',-10,1.2,z,.1,2.4,.1);add('cone',i%108?'#e98a54':'#f2eee2',-10,2.54,z,3,.8,3);}
+   }else if(field)for(const a of [-1,1]){
+    for(let j=0;j<7;j++)add('cone','#998942',a*(4+rand()*30),1,z-rand()*18,1.5,2.3,1.5);
+    if(i%90===0)rock('#a06e53',a*(11+rand()*26),1,z,18,12,14);
+   }
+  }
+ }
+ const h=cable?39:road?1.36:beach?.08:pier?3:field||wet?1:.26;
+ const width=pier?6:field||wet?2.5:3.6;
+ const route=new T.CurvePath();
+ for(let i=1;i<pts.length;i++){
+  const a=pts[i-1],b=pts[i];
+  route.add(new T.LineCurve3(a,b));
+  if(!(road||cable||beach)){
+   strip(pier||wet||field?'#a77b50':'#ddcaa3',a,b,width,h-.07,.14);
+   if(wet||field||pier)for(const k of [-1,1]){
+    const offset=v(b.z-a.z,0,a.x-b.x).normalize().multiplyScalar(k*(width/2-.06));
+    strip('#614934',a.clone().add(offset),b.clone().add(offset),.09,h+1,.12);
+    const n=Math.ceil(a.distanceTo(b)/4);
+    for(let j=0;j<n;j++){
+     const q=a.clone().lerp(b,j/n).add(offset);
+     box('#694f3c',q.x,(h+1)/2,q.z,.14,h+1.6,.14);
+    }
+   }
+  }
+ }
+ if(pier)box('#a77b50',0,h-.09,-value/2+5,15,.16,10);
+ const length=route.getLength();
+ // Scale cues: adult visitors, rest stops and path lamps use metre dimensions.
+ if(road)for(let j=45;j<value;j+=155){
+  const z=value/2-j,x=(j%2?1:-1)*2.26;
+  box('#243c4b',x,2.12,z,1.87,1.03,4.38);
+  box(j%3?'#ecece4':'#ad4539',x,2.01,z,1.93,.61,4.51);
+  box('#426075',x,2.58,z,1.74,.52,2.75);
+  box('#f0eee3',x,2.89,z,1.79,.12,2.58);
+  for(const a of [-1,1])for(const b of [-1,1])box('#1e272b',x+a*.93,1.66,z+b*1.39,.19,.65,.67);
+ }
+ if(!cable&&!road)for(let i=19;i<length;i+=loop?37:44){
+  const p=route.getPoint(i/length),q=route.getPoint(Math.min(1,(i+1)/length));
+  const normal=v(q.z-p.z,0,p.x-q.x).normalize();
+  const u=p.clone().addScaledVector(normal,.94);
+  for(const k of [-1,1])box('#364357',u.x+.105*k,h+.41,u.z,.14,.82,.18);
+  box(colors(['#c86a44','#e9b33c','#496f9f']),u.x,h+1.1,u.z,.46,.66,.28);
+  ball('#c89571',u.x,h+1.56,u.z,.29,.34,.31);
+  if(loop&&!wet){
+   const t=p.clone().addScaledVector(normal,2.45);
+   cyl('#46545c',t.x,2,t.z,.12,4,.12);
+   ball('!#fff8d6',t.x,4,t.z,.51,.53,.51);
+   const b=t.clone().addScaledVector(q.clone().sub(p).normalize(),2.1);
+   const yaw=Math.atan2(q.x-p.x,q.z-p.z);
+   box('#936447',b.x,.55,b.z,.65,.2,1.84,yaw);
+   box('#474943',b.x,.27,b.z,.42,.48,1.22,yaw);
+  }
+ }
+ const dot=new T.Mesh(new T.SphereGeometry(span*.013,16,10),new T.MeshBasicMaterial({color:'#ff6032'}));
+ scene.add(dot);metric={length,route,span,h,loop,cable,dot};
+ canvas.dataset.metric=String(measured);canvas.dataset.route=String(length);
+ track.max=length;progress=0;level=0;playing=false;
+ $('#playRoute').textContent='자동 이동';$('#heightView').textContent='눈높이';
+ $('#basis').href=url;$('#basis').textContent=label+' '+value.toLocaleString('ko-KR')+(area?'㎡':'m')+' ↗';
+ positionLabel();
+ cam.far=Math.max(6500,span*10);cam.updateProjectionMatrix();
+ scene.fog.density=.00115;sun.castShadow=false;
+}
+function renderMetric(){
+ const {route,length,h,span,loop,cable}=metric;
+ const t=progress/length,p=route.getPoint(t);
+ const q=route.getPoint(t>.999?Math.max(0,t-.001):t+.001);
+ const yaw=(level===2?0.16:Math.atan2(q.x-p.x,p.z-q.z)+(t>.999?Math.PI:0)-(loop&&level===0?.81:0))+angle;
+ const high=level===2;
+ const radius=high?span*1.26/Math.min(1,cam.aspect)/zoom:level===1?0:(loop?125:72)/zoom;
+ const clip=high?radius*.18:level===1?.15:2;
+ if(cam.near!==clip){cam.near=clip;cam.updateProjectionMatrix();}
+ const elevation=high?Math.max(.24,1.18+pitch):level===1?pitch:.38+pitch;
+ const dir=v(Math.sin(yaw)*Math.cos(elevation),-Math.sin(elevation),-Math.cos(yaw)*Math.cos(elevation));
+ const target=high?v(0,0,0):p.clone().setY(h+(level===1?1.62:1.2));
+ if(cable&&!high)target.x=0;
+ if(high)metric.dot.position.set(p.x,span*.018,p.z);
+ metric.dot.visible=high;
+ if(loop&&level===0)target.multiplyScalar(.86);
+ if(!loop&&level===0)target.z-=Math.max(0,55-progress);
+ if(!loop&&level===1&&progress===length)target.z+=.1;
+ cam.position.copy(target).addScaledVector(dir,-radius);
+ cam.lookAt(cam.position.clone().add(dir));
+ scene.fog.density=high?.14/Math.max(span,radius):level===1?.0017:.00105;
+ renderer.render(scene,cam);
+}
+function setPlay(on){
+ playing=on;$('#playRoute').textContent=on?'일시 정지':'자동 이동';dirty=true;
+}
+track.oninput=()=>{if(metric){setPlay(false);progress=+track.value;positionLabel();}};
+$('#playRoute').onclick=()=>{if(progress>=metric.length)progress=0;if(level===2)level=0;$('#heightView').textContent=level===0?'눈높이':'전체';setPlay(!playing);};
+$('#heightView').onclick=()=>{level=(level+1)%3;angle=pitch=0;zoom=1;if(level===2)setPlay(false);$('#heightView').textContent=['눈높이','전체','조감'][level];dirty=true;};
+$('#scaleView').onclick=()=>show(selector.value,!metric);
+
+function show(id,wide=true){
  const s=places.find(p=>p.id===id)||sights[0];id=s.id;
+ metric=null;playing=false;delete canvas.dataset.metric;delete canvas.dataset.route;
+ cam.near=.15;cam.far=460;cam.updateProjectionMatrix();
+ const useMetric=wide&&!!metrics[id];
+ document.body.classList.toggle('metric',useMetric);
+ $('#scaleView').hidden=!metrics[id];$('#scaleView').textContent=useMetric?'근접 모형':'실제 규모';
  visit?.close();visit=null;updateTabs(id);
  const extra=s.exhibit||id.startsWith('visit-');
  $('#depart').style.display=s.exhibit?'none':'';
@@ -828,6 +1111,10 @@ function show(id){
  }
  if((s.gu||s.kind)&&!halls.has(id)&&!s.school)config=[42,.275,.19,6.4];
  reset();base(id);
+ if(useMetric){
+  metricScene(id);angle=pitch=0;zoom=1;
+  flush();dirty=true;canvas.dataset.scene=id;return;
+ }
  if(s.style&&s.id.startsWith('street-')){
   config=s.style==='shelter'?[10,.18,.29,1.51]:s.style==='junction'?[26,.61,.48,1.9]:[Math.max(s.w*1.46,s.n*6.18),.29,.32,s.n*1.75];
   reset();scene.fog.density=.0034;
@@ -891,6 +1178,7 @@ const closeups={
  garden:[0,3.1,3.81,14,.27,.15,'온실 입구'],
 };
 function draw(){
+ if(metric)return renderMetric();
  // Orbit the building centre instead of the street edge for elevation studies.
  let frame=near&&closeups[activeId];
  if(aspect&&halls.has(activeId)){
@@ -914,7 +1202,7 @@ function adjust(k){zoom=Math.max(.73,Math.min(2.6,zoom*k));dirty=true;}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});setSpin(false);};
 canvas.onpointermove=e=>{
  const p=pointers.get(e.pointerId);if(!p)return;const old=distance();
- if(pointers.size===1){angle-=(e.clientX-p.x)*.008;pitch=T.MathUtils.clamp(pitch+(e.clientY-p.y)*.006,.07,1.38);}
+ if(pointers.size===1){angle-=(e.clientX-p.x)*.008;pitch=T.MathUtils.clamp(pitch+(e.clientY-p.y)*.006,metric?(level===1?-.65:-.37):.07,metric?(level===2?.34:.81):1.38);}
  p.x=e.clientX;p.y=e.clientY;if(old>2)adjust(distance()/old);dirty=true;
 };
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
@@ -938,12 +1226,12 @@ for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>stepPlace(
 selector.onchange=()=>{show(selector.value);if(parent===window)history.replaceState(null,'','?id='+selector.value);};
 if(parent!==window){$('#back').textContent='‹ 돌아가기';$('#back').onclick=e=>{e.preventDefault();parent.postMessage('sia-close-view',location.origin);};}
 const walk=walkingUI(canvas,selector,()=>{if(!walk.active)visit?.reset();reset();dirty=true;cam.fov=walk.active?(innerWidth<innerHeight?80:70):47;cam.updateProjectionMatrix();});
-$('#walk').onclick=()=>{if(visit){setSpin(false);visit.park();dirty=true;}else walk.start(selector.value);};
+$('#walk').onclick=()=>{if(metric)show(selector.value,false);if(visit){setSpin(false);visit.park();dirty=true;}else walk.start(selector.value);};
 $('#skipPark').onclick=()=>visit?.finish();
 const street=nearbyWalk(canvas,walk,selector);
 const store=walkStore(canvas,walk);
-resize();addEventListener('resize',resize);show(new URLSearchParams(location.search).get('id'));
 const params=new URLSearchParams(location.search);
+resize();addEventListener('resize',resize);show(params.get('id'),!arrival&&params.get('walk')!=='1'&&params.get('detail')!=='1');
 if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
  walk.start(selector.value);
  if(selector.value.startsWith('visit-'))$('#cityWalk').click();
@@ -959,6 +1247,10 @@ function tick(t){
  if(!dirty&&t-last<32)return;
  if(street.active){street.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(store.active){store.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
+ if(metric&&playing){
+  progress=Math.min(metric.length,progress+Math.min(.15,(t-last)/1000)*(level===1?2:Math.max(7,metric.length/90)));
+  positionLabel();if(progress>=metric.length)setPlay(false);
+ }
  if(spin){
   const dt=Math.min(.1,(t-last)/1000);
   sweepTime+=dt;
