@@ -934,6 +934,7 @@ const westStart=!byeongjeom&&new Map([
  ['tunnel',['구봉터널',126.70359142,37.19029633,1.95223]],
  ['flyover',['병점육교',127.03240632,37.20991951,-2.00304]],
  ['port',['전곡항',126.65318510,37.18720266,-2.49284]],
+ ['mud',['전곡항 갯벌',126.6527,37.1872,-2.49]],
  ['works',['산업시설 탐방',126.9737004,37.1325466,-.357]],
  ['ai-center',['AI혁신센터',126.8299881,37.200207,.84]],
  ['cityhall',['화성시청',126.8298665,37.2005537,.84]],
@@ -1507,10 +1508,10 @@ async function start(){
   ['제부 마리나',-41759,23,2584,-41674,2,2517],
   ['해상 케이블카',-40991,51,2639,-40868,39,2537],
   ['전곡항',-39476,23,1422,-39418,1,1341],
-  ['갯벌',-39266,21,2003,-39125,0,1882],
+  ['갯벌',-39416,75,2013,-39219,0,1902],
   ['제부 해변',-42518,21,4912,-42439,7,4842]]
- let scenic=!racing&&westStart&&['jebu','beach','cable','port'].includes(siaURL.searchParams.get('office'))&&siaURL.searchParams.get('view')==='shore'
- let vista=({beach:5,port:3,cable:2})[siaURL.searchParams.get('office')]||0
+ let scenic=!racing&&westStart&&['jebu','beach','cable','port','mud'].includes(siaURL.searchParams.get('office'))&&siaURL.searchParams.get('view')==='shore'
+ let vista=({mud:4,beach:5,port:3,cable:2})[siaURL.searchParams.get('office')]||0
  const coastNav=document.createElement('div');coastNav.id='coastNav'
  if(scenic){
   coastNav.style.cssText='position:fixed;z-index:12;bottom:calc(102px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;background:#102e3eee;border-radius:15px;padding:5px;white-space:nowrap'
