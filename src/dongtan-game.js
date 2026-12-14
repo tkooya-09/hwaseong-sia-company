@@ -1,3 +1,5 @@
+import {tidalRoad} from './tidal-road.js?v=voyage6'
+import {coastTour} from './coast-tour.js?v=voyage6'
 import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=land4'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
@@ -29,7 +31,7 @@ import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=sync1';
+import {cityTraffic} from './city-traffic.js?v=voyage6';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -50,12 +52,12 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=bay5';
+import {loadRegion,regionalScene} from './regional-drive.js?v=voyage6';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=road3';
+import {DongtanCar} from './dongtan-car.js?v=voyage6';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=road3';
@@ -927,6 +929,11 @@ const racing=document.documentElement.classList.contains('racing');
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
 // Midpoints on the connected road graph, facing down the departure street.
 const westStart=!byeongjeom&&new Map([
+ ['tide',['제부 바닷길 입구',126.65047,37.17557,-1.746]],
+ ['gung',['궁평항',126.68095,37.11524,1.52]],
+ ['baek',['백미리',126.68057,37.13678,-2.82]],
+ ['guk',['국화도 · 궁평항 출발',126.68095,37.11524,1.52]],
+ ['ippa',['입파도 · 궁평항 출발',126.68095,37.11524,1.52]],
  ['jebu',['제부항',126.62701129,37.17549350,0.27830]],
  ['beach',['제부도 해안',126.61774492,37.16479158,-0.12435]],
  ['cable',['제부도 바닷길',126.63672912,37.17636584,-2.14751]],
@@ -1326,7 +1333,7 @@ async function start(){
  let snapCamera=true,regionView,visualHeading;
  const cameraGoal=new T.Vector3(),lookGoal=new T.Vector3(),lookPoint=new T.Vector3();
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
- onkeydown=e=>{if(e.target.closest?.("#siteReview"))return;if(document.querySelector("#market[open]"))return;if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
+ onkeydown=e=>{if(document.body.classList.contains('coastOpen'))return;if(e.target.closest?.("#siteReview"))return;if(document.querySelector("#market[open]"))return;if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();if(document.querySelector('#sight-view[open]'))return;driver.requestTurn(0);driver.halt();};
  let notice=0,areaCheckAt=0;
  $('reset').onclick=()=>{if(driver.roads.regional){const u=new URL(location.href);u.searchParams.delete('go');u.searchParams.delete('travel');location.assign(u);return;}faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
@@ -1503,26 +1510,10 @@ async function start(){
  if(race?.weather==='night'||(!race&&new URLSearchParams(location.search).get('night')==='1'))$('night').click();
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
- const coastalViews=[
-  ['제부도등대',-42036,18,2338,-42083,5,2289],
-  ['제부 마리나',-41759,23,2584,-41674,2,2517],
-  ['해상 케이블카',-40991,51,2639,-40868,39,2537],
-  ['전곡항',-39476,23,1422,-39418,1,1341],
-  ['갯벌',-39416,75,2013,-39219,0,1902],
-  ['제부 해변',-42518,21,4912,-42439,7,4842]]
- let scenic=!racing&&westStart&&['jebu','beach','cable','port','mud'].includes(siaURL.searchParams.get('office'))&&siaURL.searchParams.get('view')==='shore'
- let vista=({mud:4,beach:5,port:3,cable:2})[siaURL.searchParams.get('office')]||0
- const coastNav=document.createElement('div');coastNav.id='coastNav'
- if(scenic){
-  coastNav.style.cssText='position:fixed;z-index:12;bottom:calc(102px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;background:#102e3eee;border-radius:15px;padding:5px;white-space:nowrap'
-  const button=(label,action)=>{const b=document.createElement('button');b.textContent=label;b.onclick=action;b.style.cssText='padding:7px clamp(5px,1.5vw,11px);border-radius:10px;color:white;font:600 14px system-ui;background:#214859;border:0;min-height:40px';coastNav.append(b);return b}
-  function jump(dir){vista=(vista+dir+coastalViews.length)%coastalViews.length;title.textContent=coastalViews[vista][0]}
-  button('‹ 이전',()=>jump(-1))
-  const title=button(coastalViews[vista][0],()=>jump(1));title.style.background='#047768'
-  button('다음 ›',()=>jump(1))
-  button('주행',()=>{scenic=false;coastNav.remove();setTour(true)})
-  document.body.append(coastNav)
- }
+ const tide=racing?null:tidalRoad(siaURL.searchParams)
+ let scenic=Boolean(!racing&&westStart&&siaURL.searchParams.get('view')==='shore')
+ if(tide)driver.crossingGap=(pt,yaw)=>driver.roads.regional&&tide.closed?tide.gap(...local(pt),yaw):Infinity
+ const coast=scenic?coastTour(siaURL.searchParams,()=>{scenic=false;setTour(true)},day):null
  function frame(t){
   if(document.querySelector('#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
@@ -1543,6 +1534,7 @@ async function start(){
   }
   const frameClock=clock;
   const steps=race||panorama?.active||review?.paused?0:driver.touring?Number($('tour-rate').value):1;
+  tide?.refresh()
   let traffic,waiting;
   for(let step=0;step<steps;step++){
    clock+=dt;
@@ -1604,11 +1596,13 @@ async function start(){
    visualHeading+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-12*dt));
   }
   const [x,z]=local(driver.point),dx=Math.sin(visualHeading),dz=-Math.cos(visualHeading);
-  if(scenic&&(driver.speed>.05||driver.touring||overview||cockpit||driver.destinationDrive)){scenic=false;coastNav.remove()}
-  const view=scenic?coastalViews[vista]:null
+  if(scenic&&(driver.speed>.05||driver.touring||overview||cockpit||driver.destinationDrive)){scenic=false;coast.close()}
+  const view=scenic?coast.frame(t):null
   const [focusX,focusZ]=view?[view[1],view[3]]:overview&&mapCenter?mapCenter:[x,z];
 
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
+  if(scenic)coast.attach(activeScene)
+  tide?.update(t,activeScene,focusX,focusZ,scenic&&view[0]!=='제부도 바닷길')
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
   drawRivers(activeScene,focusX,focusZ)
@@ -1620,7 +1614,7 @@ async function start(){
   drawGrades(activeScene,driver.roads,focusX,focusZ,clock,night,driver.conditions?.weather);
   const surface=elevation(driver.position.edge,driver.position.t);
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
-  if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,clock-frameClock,clock);
+  if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,clock-frameClock,clock,tide);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   workers?.render(focusX,focusZ,clock)
   cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2);
