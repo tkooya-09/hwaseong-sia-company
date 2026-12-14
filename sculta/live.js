@@ -14,7 +14,7 @@ export const {collection,extra}=parts
 const ids=category=>Object.values(families[category]||{}).flat().filter(k=>types[k]).sort((a,b)=>a-b)
 export const people=ids('사람').filter(sculpted)
 const carsHD=new Set(ids('자동차').filter(vehicle))
-const fixtures=new Set(ids('거리시설물').filter(sculpted))
+const fixtures=new Set([...ids('거리시설물'),...ids('교통시설물')].filter(k=>k>=120&&k<220&&sculpted(k)))
 const trees=new Set(ids('식물').filter(k=>['은행나무','느티나무'].includes(types[k])&&sculpted(k)))
 export function driveRole(k){
  if(carsHD.has(k))return 'vehicle'

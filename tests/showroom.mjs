@@ -7,7 +7,10 @@ import {glb,stl} from '../sculta/car-files.js'
 
 const ids=Object.values(families).flatMap(f=>Object.values(f).flat())
 assert.deepEqual([...ids].sort((a,b)=>a-b),types.map((_,i)=>i))
-assert.equal(ids.reduce((sum,k)=>sum+limit(k),0),32000)
+assert.equal(ids.reduce((sum,k)=>sum+limit(k),0),64909)
+const traffic=Object.values(families.교통시설물).flat()
+assert.equal(traffic.length,48)
+for(const name of ['버스정류장','신호등','가드레일','택시승강장','전기차충전기','터널등'])assert.ok(traffic.includes(types.indexOf(name)))
 for(const k of ids){
  assert.equal(read(types[k]+' '+limit(k)+'번').k,k)
  if(!vehicle(k))continue
