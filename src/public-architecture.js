@@ -18,7 +18,7 @@ for(const s of facilities){
  palettes[s.id]=s.school?[['#f3e1bf','#d8b9a2','#e9e4d8'][s.variant%3],
   {초등학교:'#27776e',중학교:'#245887',고등학교:'#873f35'}[s.kind]]:styles[s.kind];
 }
-export function architecture(s,{box,line,ball,disk,roof,textSign}){
+export function architecture(s,{box,line,ball,disk,roof,textSign,fitShell,plan}){
  const id=s.id,[stone,trim]=palettes[id],glass=id==='dongtan6'?'#1d608b':id==='cityhall'?'#256764':'#385768';
  const bay=(x,z,w,n,wall=stone,spacing=1.6,depth=9)=>{
   const h=n*3.32;
@@ -147,14 +147,22 @@ export function architecture(s,{box,line,ball,disk,roof,textSign}){
  }else if(s.school){
   // Illustrative campus with classroom wings, a clock and a sheltered entrance.
   const elementary=s.kind==='초등학교',n=elementary?3:s.kind==='중학교'?4:5;
-  const side=s.variant%2?1:-1,w=28+2*(s.variant%3);
+  const side=s.variant%2?1:-1,w=plan?plan[0]-2.1:28+2*(s.variant%3);
   bay(0,-1.1,w,n,stone,1.55,10);
   bay(0,.22,6.9,n,trim,1.6,12);
   for(const d of [-1,1]){
    const x=d*(w/2-2);
-   bay(x,1.36,5.8,n-(d===side?1:0),stone,1.35,14);
+   bay(x,1.36,5.8,n-(d===side?1:0),stone,1.35,plan?Math.max(11,plan[1]-.65):14);
    for(let i=0;i<3;i++)box(elementary?['#efb54c','#378895','#cc6046'][i]:trim,x-2.55+i*.49,3.25,1.65,.28,6.5,.45);
    for(let i=1;i<n;i++)box(trim,d*(w/4+.4),i*3.32,-.8,w/2-5,.24,.66);
+  }
+  if(plan&&plan[1]>28){
+   // A long footprint uses returns along the courtyard, not deep single classrooms.
+   for(const a of [-1,1]){
+    const x=a*(w/2-5.38),d=plan[1]-1.25;
+    bay(x,.32,5.2,n-(a===side?1:0),stone,1.55,d);
+   }
+   for(let j=-2;j<=2;j++)box('#879594',j*3.2,n*3.32+.65,-7,2.8,.85,2);
   }
   const cy=n*3.32+.65;
   box(trim,0,cy,-1,5.6,3.27,3.3);
@@ -233,7 +241,9 @@ export function architecture(s,{box,line,ball,disk,roof,textSign}){
   if(rural)roof(8,3.75,-4,9,10,1.25);
   if(district)label(3,15.1,.13,12);
  }
- const x=doorX,z=entry;
+ // Scale the envelope only. The entrance, tactile paving and furniture stay human-sized.
+ const fit=fitShell?.(doorX,entry);
+ const x=fit?.x??doorX,z=fit?.z??entry;
  box('#224154',x,1.6,z-1,6.55,3.23,3.15);
  for(let i=-2;i<=2;i++){
   box('#618796',x+i*1.18,1.55,z+.64,1.11,2.93,.11);
