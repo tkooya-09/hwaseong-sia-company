@@ -1,6 +1,6 @@
-import {visitHall} from './hall-visit.js?v=civic3';
+import {visitHall} from './hall-visit.js?v=plaza7';
 let visit;
-import {buildHall,halls} from './hall-models.js?v=civic3';
+import {buildHall,halls} from './hall-models.js?v=plaza7';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=light1';
@@ -8,12 +8,12 @@ import {walkStore} from './walk-store.js';
 import {buildTrails,pathAt} from './scenic-trails.js';
 import {skies,reflectSky,grove,meadow} from './park-nature.js?v=light1';
 let activeId='',trees=[];
-import {closeDetails} from './walk-details.js?v=nature3';
+import {closeDetails} from './walk-details.js?v=plaza7';
 import {architecture} from './public-architecture.js?v=school196';
 import {publicPlaces} from './arrival-places.js?v=school196';
 import {walkingUI} from './tour-walk.js?v=campus2';
 import {lakeStores} from './lake-shops.js';
-import {rippleSurface} from './dongtan-lake.js?v=walk3';
+import {rippleSurface} from './dongtan-lake.js?v=plaza7';
 import * as T from './game/three.module.js';
 import {sights} from './sights.js?v=walk3';
 const $=s=>document.querySelector(s),canvas=$('canvas');
@@ -455,6 +455,50 @@ function nature(id){
  }
 }
 function roof(x,y,z,w,d,rise){
+ if(activeId==='temple'){
+  // Hipped lower slopes transition to gables under the raised central ridge.
+  const strips=44,levels=10,tiles=[];
+  const panel=(a,b,c,d)=>tiles.push(...a,...b,...c,...a,...c,...d);
+  for(const side of [-1,1]){
+   const at=(t,k)=>{
+    const f=k/levels,hip=Math.min(1,f/.6);
+    return [x+t*(w/2-2.69*hip),y+.71*t**6*(1-.62*f)+rise*f**1.65,z+side*d/2*(1-f)];
+   };
+   for(let k=0;k<levels;k++){
+    for(let i=0;i<strips;i++){
+     const t=i*2/strips-1,u=t+2/strips;
+     const a=at(t,k),b=at(t,k+1),p=at(u,k),q=at(u,k+1);
+     panel(a,b,q,p);
+     line('#576775',[a[0],a[1]+.105,a[2]],[b[0],b[1]+.105,b[2]],.105,.105,'bar');
+     if(k===0){
+      for(let j=0;j<3;j++)box(['#c99762','#1d665d','#963b2b'][j],a[0]+.175,a[1]-.12-j*.12,a[2]-.095*j*side,.39,.14,.19);
+      ball('#879797',a[0],a[1],a[2]+.065*side,.17,.17,.13);
+     }
+    }
+    if(k<6){
+     const a=at(side,k),b=at(side,k+1);
+     const hip=(p,t)=>[p[0],p[1],z+t*Math.abs(p[2]-z)];
+     panel(hip(a,-1),hip(b,-1),hip(b,1),hip(a,1));
+     for(let j=-11;j<=11;j++)line('#576775',hip(a,j/12),hip(b,j/12),.098,.098,'bar');
+     for(let j=-1;j<=1;j+=2){
+      line('#65707a',[a[0],a[1]+.175,z+j*Math.abs(a[2]-z)],[b[0],b[1]+.175,z+j*Math.abs(b[2]-z)],.29,.29,'bar');
+     }
+    }
+   }
+   const end=at(side,6);
+   face('#914632',[[end[0],end[1]-.16,z-2.1],[end[0],y+rise+.2,z],[end[0],end[1]-.16,z+2.1]]);
+   for(let j=-4;j<=4;j++)box('#206354',end[0]+side*.05,end[1]+.53-.15*Math.abs(j),z+j*.4,.09,Math.max(.15,1.24-.29*Math.abs(j)),.13);
+   for(let i=0;i<16;i++){
+    const f=i/16;
+    box('#53616c',x+side*(5.78*f+.17),y+rise+.15+.44*f**5,z,.41,.36,.45);
+   }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(tiles,3));geo.computeVertexNormals();
+  const skin=new T.Mesh(geo,new T.MeshStandardMaterial({color:'#38495b',side:T.DoubleSide}));
+  skin.castShadow=skin.receiveShadow=true;scene.add(skin);
+  return;
+ }
  const steps=44;
  for(let i=0;i<steps;i++){
   const t=(i+.5)/steps*2-1,px=x+w*t/2,lift=.67*t**6;
@@ -736,6 +780,13 @@ $('#near').onclick=()=>{
  $('#near').textContent='전경';dirty=true;
 };
 $('#out').onclick=()=>adjust(.8);$('#in').onclick=()=>adjust(1.25);$('#spin').onclick=()=>setSpin(!spin);$('#reset').onclick=()=>{reset();dirty=true;};
+const highlights=[...halls.keys(),...sights.map(s=>s.id)].filter(id=>places.some(p=>p.id===id));
+function stepPlace(n){
+ const i=highlights.indexOf(selector.value);
+ selector.value=highlights[i<0?(n>0?0:highlights.length-1):(i+n+highlights.length)%highlights.length];
+ selector.dispatchEvent(new Event('change'));
+}
+for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>stepPlace(Number(b.dataset.step));
 selector.onchange=()=>{show(selector.value);if(parent===window)history.replaceState(null,'','?id='+selector.value);};
 if(parent!==window){$('#back').textContent='‹ 돌아가기';$('#back').onclick=e=>{e.preventDefault();parent.postMessage('sia-close-view',location.origin);};}
 const walk=walkingUI(canvas,selector,()=>{if(!walk.active)visit?.reset();reset();dirty=true;cam.fov=walk.active?(innerWidth<innerHeight?80:70):47;cam.updateProjectionMatrix();});
