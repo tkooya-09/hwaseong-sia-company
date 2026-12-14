@@ -1,7 +1,7 @@
 import {skies} from './park-nature.js?v=light1';
 import {footMap} from './foot-map.js';
 import * as T from './game/three.module.js';
-import {cityData,cityLayer} from './walk-city.js?v=city29';
+import {cityData,cityLayer} from './walk-city.js?v=pace30';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {guide} from './town-guide.js?v=school196';
 import {publicPlaces} from './arrival-places.js?v=school196';
@@ -16,7 +16,7 @@ export function nearbyWalk(canvas,walk,selector){
  const sky=[];skies(scene,false,false,sky);
  const sun=new T.DirectionalLight(0xffebd2,1.85);sun.position.set(-7,15,4);
  scene.add(sun,new T.HemisphereLight(0xe2f1ff,0xe4caa6,1.36));
- let active=false,hero,layer,loading,distance=0,orbit=0,paused=false,back=false,drag=null,assets,all,current,view=0,clock=0,last='',epoch=0;
+ let active=false,hero,layer,loading,distance=0,orbit=0,paused=false,back=false,drag=null,assets,all,current,view=0,clock=0,phase=0,last='',epoch=0;
  let auto=true,forward=0,finished=false;
  const catalog=new Map([...sights,...publicPlaces].map(p=>[p.id,p]));
  const near=(a,b)=>Math.hypot((a[0]-b[0])*88600,(a[1]-b[1])*111195);
@@ -55,7 +55,7 @@ export function nearbyWalk(canvas,walk,selector){
    const next=cityLayer(scene,context.patch||paths[id],rows,context.extra||roads[id],context);
    layer?.dispose();layer=next;current=item;epoch++;
   }
-  distance=orbit=clock=0;back=finished=false;last='';stop(false);
+  distance=orbit=phase=clock=0;back=finished=false;last='';stop(false);
   meter.max=layer.path.length;meter.value=0;
   places.value=id;
   title.textContent=item.name;
@@ -167,17 +167,22 @@ export function nearbyWalk(canvas,walk,selector){
  }
  return {open,get active(){return active},draw(renderer,dt){
   if(!hero||!layer||!ui.dataset.route)return;
-  const length=layer.path.length;
+  const length=layer.path.length,speed=Number(el('speed29').value),previous=distance;
   if(!paused||forward){
    if(finished&&auto&&!forward){
     clock+=dt;
-    if(clock>1.5){finished=false;next();return}
+    if(clock>Math.max(.32,1.5/Math.sqrt(speed/1.45))){finished=false;next();return}
    }else{
-    distance+=dt*(back?-1:1)*Number(el('speed29').value);
+    distance+=dt*(back?-1:1)*speed;
     if(distance>=length||distance<0){
+     const excess=distance<0?-distance:distance-length;
      distance=Math.min(length,Math.max(0,distance));
      if(auto&&!forward){clock=0;finished=true}
-     else if(!forward){back=!back;orbit=0}
+     else if(!forward){
+      back=!back;orbit=0;
+      if(Math.floor(excess/length)%2)back=!back;
+      distance=back?length-excess%length:excess%length;
+     }
     }
    }
   }
@@ -185,9 +190,11 @@ export function nearbyWalk(canvas,walk,selector){
   if(view===0&&camera.aspect<1)camera.setViewOffset(innerWidth,innerHeight,0,Math.round(innerHeight*.065),innerWidth,innerHeight);
   else if(camera.view?.enabled)camera.clearViewOffset();
   camera.updateProjectionMatrix();
-  layer.draw(distance/length,back,hero,camera,orbit,view,dt);
+  layer.draw(distance/length,back,hero,camera,orbit,view,dt,speed);
   const [x,z]=layer.path.at(distance);footMap(layer,x,z,Math.PI-hero.rotation.y-orbit,layer.map);
-  const swing=paused&&!forward||finished?0:.51*Math.sin(distance*5.3);
+  const moving=previous!==distance&&!finished;
+  if(moving)phase+=dt*Math.min(speed*5.3,14);
+  const swing=moving?(speed>=3?.73:.51)*Math.sin(phase):0;
   ['Left_hip','Right_hip','Left_shoulder','Right_shoulder'].forEach((part,i)=>{hero.getObjectByName(part).rotation.x=swing*[1,-1,-.81,.81][i]});
   hero.position.y+=Math.abs(swing)*.075;update();
   sky[0](performance.now()/1000);renderer.render(scene,camera);
