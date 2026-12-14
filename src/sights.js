@@ -14,6 +14,12 @@ export const sights=[
  ['temple','용주사','역사','정조가 아버지를 기리며 세운 사찰',127.00495,37.2123,'byeongjeom'],
  ['jeam','제암리 3·1운동 순국 유적','역사','독립운동의 역사를 기억하는 곳',126.89361,37.12611]
 ].map(([id,name,type,description,x,y,district])=>({id,name,type,description,point:[x,y],district}));
+// Additional landscape exhibits with a drive destination. Keep the gallery catalogue unique.
+export const driveSights=[...sights,
+ {id:'dangseong',name:'화성 당성',type:'역사',description:'성곽과 구봉산 산길',point:[126.713293,37.196209]},
+ {id:'botong',name:'보통리저수지',type:'자연',description:'저수지와 수변 정자',point:[126.974798,37.192433]},
+ {id:'pinebeach',name:'궁평리 해수욕장',type:'바다',description:'해송 숲과 전망 데크',point:[126.683242,37.125246]}
+];
 export function visit(sight){
  try{localStorage.setItem('sia-sight:'+sight.id,'1');return true;}catch{return false;}
 }
