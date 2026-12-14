@@ -3,6 +3,49 @@ import {MapDriver} from './map-drive.js?v=record-travel';
 import {turnAngle} from './road-network.js';
 import {offsetMetres} from './map-motion.js';
 
+// Condense the directed graph into mutually reachable regions. A two-way
+// stub may have exits forever yet still be a trap behind a one-way ramp.
+// Iterative DFS avoids overflowing the stack on the city network.
+function tourRegions(roads, allowed){
+  const n=roads.points.length, incoming=Array.from({length:n},()=>[]);
+  const order=[],stack=[],seen=new Uint8Array(n),cursor=new Uint32Array(n);
+  for(let i=0;i<n;i++){
+    if(seen[i])continue;
+    stack.push(i);seen[i]=1;
+    while(stack.length){
+      const v=stack[stack.length-1],arcs=roads.outgoing[v];
+      if(cursor[v]===arcs.length){order.push(stack.pop());continue;}
+      const {edge,next}=arcs[cursor[v]++];
+      if(!allowed(edge))continue;
+      incoming[next].push(v);
+      if(!seen[next]){stack.push(next);seen[next]=1;}
+    }
+  }
+  const group=new Uint32Array(n),sizes=[0];
+  while(order.length){
+    const root=order.pop();
+    if(group[root])continue;
+    const id=sizes.length;
+    sizes.push(0);group[root]=id;stack.push(root);
+    while(stack.length){
+      const v=stack.pop();sizes[id]++;
+      for(const u of incoming[v])if(!group[u]){group[u]=id;stack.push(u);}
+    }
+  }
+  // DFS finish order numbers components from sources to sinks. Allow a
+  // feeder road to reach a larger region, never sacrifice it for a smaller one.
+  const best=Uint32Array.from(sizes);
+  const nodes=Array.from({length:sizes.length},()=>[]);
+  for(let v=0;v<n;v++)nodes[group[v]].push(v);
+  for(let id=sizes.length-1;id>0;id--){
+    for(const v of nodes[id])for(const u of incoming[v]){
+      const from=group[u];
+      best[from]=Math.max(best[from],best[id]);
+    }
+  }
+  return {group,best,sizes};
+}
+
 // The map export uses metre coordinates. Index coincident centreline intervals
 // even when two ways split the same physical pavement at different vertices.
 function overlappingEdges(roads){
@@ -97,22 +140,7 @@ export class DongtanCar extends MapDriver {
       if(this.continuousTour){
         this.tourNodes=this.roads.points.map((_,i)=>i);
         this.overlaps=new Map();
-        // Prune one-way chains ending at a clipped boundary, working backwards
-        // to the last junction where a legal alternative is still possible.
-        const exits=new Uint32Array(this.roads.points.length),incoming=new Map(),queue=[];
-        for(const e of this.roads.edges){
-          if(!this.inTourArea(e))continue;
-          if(e.forward)exits[e.a]++;
-          if(e.backward)exits[e.b]++;
-          if(e.forward===e.backward)continue;
-          const from=e.forward?e.a:e.b,to=e.forward?e.b:e.a;
-          if(!incoming.has(to))incoming.set(to,[]);
-          incoming.get(to).push(from);
-        }
-        for(const node of incoming.keys())if(!exits[node])queue.push(node);
-        for(let i=0;i<queue.length;i++)
-          for(const from of incoming.get(queue[i])||[])if(!--exits[from])queue.push(from);
-        this.returnable=exits;
+        this.regions=tourRegions(this.roads,e=>this.inTourArea(e));
         return;
       }
       this.overlaps=overlappingEdges(this.roads);
@@ -183,8 +211,12 @@ export class DongtanCar extends MapDriver {
       // Follow legal connections. Prefer roads we have not used, then the least
       // visited through road. Avoid one-way sinks if another exit is available.
       const legal=exits.filter(o=>this.inTourArea(o.edge));
-      const safe=legal.filter(o=>this.returnable[o.next]);
-      const valid=safe.length?safe:legal;
+      if(!legal.length)return null;
+      const {group,best,sizes}=this.regions;
+      const first=legal[0],here=group[first.sign>0?first.edge.a:first.edge.b];
+      // Returning null at a bidirectional dead end lets MapDriver turn back.
+      const valid=best[here]===1?legal:legal.filter(o=>group[o.next]===here||
+        (best[here]>sizes[here]&&best[group[o.next]]===best[here]));
       const through=valid.filter(o=>this.roads.outgoing[o.next].some(n=>n.edge!==o.edge&&this.inTourArea(n.edge)));
       const choices=through.length?through:valid;
       const cost=o=>(this.visits.get(o.edge)||0)*2+Number(this.visitedNodes.has(o.next));

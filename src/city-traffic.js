@@ -132,6 +132,9 @@ export function streetFlow(net,local,stops=[]){
  const assign=modelPool(Math.floor(Math.random()*10000));
  let serial=0,refresh=0,conditions;
  function populate(x,z,h){
+  // Replenishing cross traffic every 420 ms can starve a stopped queue.
+  // Let the existing cars clear first, without overriding signals or boarding.
+  if(fleet.some(v=>v.still>=3&&Math.hypot(v.x-x,v.z-z)<120))return;
   const seen=new Set(),options=[],cx=Math.floor(x/120),cz=Math.floor(z/120);
   for(let i=cx-2;i<=cx+2;i++)for(let j=cz-2;j<=cz+2;j++)for(const e of cells.get(key(i,j))||[]){
    if(seen.has(e)||e.length<17)continue;
@@ -211,7 +214,7 @@ export function streetFlow(net,local,stops=[]){
    if(j&&v.pass?.node!==j.node){
     const {rule,gap,node}=j;
     const red=rule&&phase(time+rule.offset,rule.axis)!=='green';
-    const busy=fleet.some(p=>p!==v&&p.pass?.node===node&&Math.cos(p.pass.h-v.h)<.75);
+    const busy=fleet.some(p=>p!==v&&p.pass?.node===node&&p.pass.still<4&&Math.abs(Math.cos(p.pass.h-v.h))<.75);
     if(red||busy){
      const room=Math.max(0,gap);
      cap=Math.min(cap,Math.sqrt(6*room),room/dt);
@@ -231,8 +234,9 @@ export function streetFlow(net,local,stops=[]){
    if(cap<v.speed-.04)v.brakeUntil=time+.42;
    v.speed=Math.min(cap,v.speed+2.4*dt);
    const travel=v.speed*dt;
+   const priorPass=v.pass;
    if(j&&j.gap<travel&&travel>0&&v.pass?.node!==j.node){
-    v.pass={node:j.node,h:v.h,left:j.distance+length(v)/2+5};
+    v.pass={node:j.node,h:v.h,still:0,left:j.distance+length(v)/2+5};
    }
    if(v.pass)v.pass.left-=travel;
    const before={e:v.e,s:v.s,d:v.d,x:v.x,z:v.z,h:v.h,side:v.side};
@@ -244,11 +248,21 @@ export function streetFlow(net,local,stops=[]){
    }
    if(!gone){
     pose(v,dt);
-    if(fleet.some(p=>p!==v&&bodiesOverlap(v,p)&&Math.abs(vehicleHeight(p)-vehicleHeight(v))<=2.5)){
+    const conflict=fleet.find(p=>p!==v&&bodiesOverlap(v,p)&&Math.abs(vehicleHeight(p)-vehicleHeight(v))<=2.5);
+    if(conflict){
      Object.assign(v,before);v.speed=0;
-     if(v.pass)v.pass.left+=travel;
-    }
+     // A rolled-back move must not retain a new junction reservation.
+     if(priorPass===v.pass&&v.pass)v.pass.left+=travel;
+     v.pass=priorPass;
+     // Recycle only a background vehicle physically wedged against another
+     // stationary body. Signal, boarding and tide waits have zero travel.
+     v.wedged=travel>0&&conflict.speed<.1?(v.wedged||0)+dt:0;
+     if(v.wedged>=12)gone=true;
+    }else v.wedged=0;
    }
+   // Two closely spaced intersections can otherwise reserve each other forever.
+   v.still=v.speed<.1?(v.still||0)+dt:0;
+   if(v.pass)v.pass.still=v.still;
    if(gone||Math.hypot(v.x-x,v.z-z)>298)fleet.splice(i,1);
   }
   return fleet;

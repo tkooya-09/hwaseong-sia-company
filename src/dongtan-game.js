@@ -29,7 +29,7 @@ import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=bends1';
+import {cityTraffic} from './city-traffic.js?v=tourfix2';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -56,7 +56,7 @@ import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=bends1';
+import {DongtanCar} from './dongtan-car.js?v=tourfix2';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=bends1';
@@ -1457,6 +1457,11 @@ async function start(){
   if(event.key!==tourKey||!event.newValue)return;
   try{mergeTourHistory(event.newValue);}catch{}
  });
+ const tourDistance=document.createElement('span');
+ tourDistance.id='tour-distance';tourDistance.hidden=true;
+ tourDistance.style.cssText='color:white;font:700 13px system-ui;padding:0 7px;white-space:nowrap';
+ $('auto-bar').append(tourDistance);
+ let tourStart=0,nextReading=0;
  let savedLimit=limit.value;
  function setTour(on){
   if(on===Boolean(driver.touring))return;
@@ -1466,6 +1471,7 @@ async function start(){
    if(!driver.beginTour()){
     driver.touring=false;notice=performance.now()+4500;$('msg').hidden=false;$('msg').textContent='이 위치에서 연결되는 주행 경로가 없어요.';return;
    }
+   tourStart=driver.distance;nextReading=0;
    limit.value='200';notice=performance.now()+3500;$('msg').hidden=false;$('msg').textContent='코리요가 화성시 안의 도로만 골라 탐방해요.';
    const dest=$('destination');dest.value='';dest.dispatchEvent(new Event('change'));
   }else{
@@ -1553,6 +1559,11 @@ async function start(){
   if(race)race.update(dt);
   const steering=race?race.steering:manual?Number(held('d'))-Number(held('a')):lean;
   $('auto-bar').hidden=!!(blockTrip||overview||race);
+  tourDistance.hidden=!driver.touring;
+  if(driver.touring&&t>=nextReading){
+   tourDistance.textContent=((driver.distance-tourStart)/1000).toFixed(2)+' km';
+   nextReading=t+250;
+  }
   inlineRate.hidden=!(cruise||driver.destinationDrive||driver.touring)
   const onTrip=Boolean(driver.destinationDrive);
   quick.hidden=quickLimit.hidden=!!(onTrip||driver.touring);tripQuick.hidden=!onTrip;
