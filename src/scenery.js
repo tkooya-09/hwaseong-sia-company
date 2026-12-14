@@ -253,6 +253,7 @@ function base(id){
   scene.traverse(o=>{if(o.isMesh){if(!o.userData.woods)o.material.map?.dispose();o.material.dispose();if(!o.isInstancedMesh||o.userData.hall)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}});
   sun.shadow.dispose();
  }
+ land=null;delete canvas.dataset.relief;$('#terrain21').hidden=true;$('#grade21').hidden=true;
  delete canvas.dataset.park;$('#rest20').hidden=true;$('#rest20').textContent='쉼터 보기';
  delete canvas.dataset.woods;delete canvas.dataset.closePlants;activeId=id;trees=[];seed=731;scene=new T.Scene();groups=new Map();anim=[];night=id==='lake';const sunset=['gung','jebu','seawall','pinebeach'].includes(id);
  const haze=night?'#35476c':sunset?'#ffdbac':'#e4efe9';
@@ -1237,7 +1238,7 @@ function positionLabel(){
 // Metric tour viewpoints. Each target is in scene metres; the last values are framing, yaw and elevation.
 const highlights18={
  lake:['루나쇼',-35,9,37,138,-.24,.21],central:['분수 광장',0,3,0,88,.38,.33],
- yeoul:['물길과 다리',0,2,0,64,.58,.25],garden:['유리온실',0,6,2,74,.42,.22],
+ yeoul:['오산천과 반석산',0,3.7,0,100,.96,.175],garden:['유리온실',0,6,2,74,.42,.22],
  royal:['왕릉 숲길',0,6,0,355,.08,.35],dangseong:['성곽 전망',0,5,0,650,.5,.8],
  wetland:['갈대 습지',0,2,0,186,.44,.28],botong:['호숫가 정자',0,3,0,36,.44,.23],
  jebu:['바닷길',0,3,0,64,-.59,.31],seawall:['방조제',0,3,0,100,.45,.27],
@@ -1342,6 +1343,151 @@ function seaDetails(value){
  }
 }
 // Park furniture is drawn from the same catalogue as the studio.
+import {heights} from './relief21.js';
+let land=null;
+function terrain21(id){
+ if(!heights[id])return null;
+ const [lon,lat,str]=heights[id],grid=Uint8Array.from(atob(str),s=>s.charCodeAt(0));
+ const smooth=(d,a,b)=>T.MathUtils.smoothstep(d,a,b);
+ function sample(x,z){
+  const u=T.MathUtils.clamp(x/30+48,0,95.9999),w=T.MathUtils.clamp(z/30+48,0,95.9999);
+  const i=Math.floor(u),j=Math.floor(w),k=j*97+i,t=u-i,r=w-j;
+  return (grid[k]*(1-t)+grid[k+1]*t)*(1-r)+(grid[k+97]*(1-t)+grid[k+98]*t)*r;
+ }
+ const ref=id==='yeoul'?32:sample(0,0),pads=[];
+ function raw(x,z){
+  let h=sample(x,z)-ref;
+  const r=Math.hypot(x,z);
+  // Keep water bodies level and grade the banks into the sampled hills.
+  if(id==='lake')return Math.max(0,h)*smooth(Math.hypot(x/510,z/342),1,1.36);
+  if(id==='wetland'||id==='botong')return Math.max(0,h)*smooth(r,id==='wetland'?535:660,id==='wetland'?690:815);
+  if(id==='fossil')return Math.max(0,h)*smooth(Math.abs(x),25,145);
+  if(id==='pinebeach')return Math.max(0,h)*smooth(-x,32,130);
+  if(id==='yeoul'){
+   const river=24*Math.sin(T.MathUtils.clamp(z,-168,168)*.13/7);
+   h*=smooth(Math.abs(x-river),28,112);
+   h*=.26+.74*smooth(-x,80,220)+.74*smooth(x,390,630);
+   const peak=Math.hypot(x+322,z+260);
+   return T.MathUtils.lerp(sample(-322,-260)-ref,h,smooth(peak,10,28));
+  }
+  if(id==='royal')return h*smooth(Math.hypot(x,z),202,324);
+  if(id==='garden'||id==='central')return h*smooth(r,80,205);
+  return h;
+ }
+ function ground(x,z){
+  const base=raw(x,z);
+  for(const [u,w,y] of pads){
+   if(Math.abs(x-u)>11||Math.abs(z-w)>11)continue;
+   return T.MathUtils.lerp(y,base,smooth(Math.hypot(x-u,z-w),5,11));
+  }
+  return base;
+ }
+ return {ground,ref,lon,lat,sample,pad(x,z){pads.push([x,z,raw(x,z)]);}};
+}
+// Match the walking surface and the camera to the triangles actually drawn.
+function trail21(points,width,h){
+ const path=[],indices=[],right=v(),along=v();
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],n=Math.max(1,Math.ceil(a.distanceTo(b)/1.6));
+  for(let j=0;j<n;j++)path.push(a.clone().lerp(b,j/n));
+ }
+ const position=[];
+ for(let i=0;i<=path.length;i++){
+  const p=path[i%path.length],prev=path[(i+path.length-1)%path.length],next=path[(i+1)%path.length];
+  along.subVectors(next,prev).normalize();right.set(-along.z,0,along.x);
+  for(let j=-2;j<=2;j++){
+   const x=p.x+right.x*j*width*.25,z=p.z+right.z*j*width*.25;
+   position.push(x,land.ground(x,z)+h,z);
+   if(i&&j>-2){
+    const a=position.length/3-1;
+    indices.push(a,a-1,a-5,a-5,a-1,a-6);
+   }
+  }
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(position,3));geo.setIndex(indices);geo.computeVertexNormals();
+ scene.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:'#ddcaa3',side:T.DoubleSide})));
+}
+
+function buildLand21(id){
+ let {ground,ref}=land;
+ // Fine walking surface in the centre; wider cells towards the horizon.
+ const axis=[];
+ for(let x=-1440;x<1440;x+=x< -600||x>=600?30:6)axis.push(x);
+ axis.push(1440);
+ const n=axis.length,g=new T.PlaneGeometry(1,1,n-1,n-1),p=g.attributes.position;
+ const colors=new Float32Array(p.count*3),c=new T.Color(),light=new T.Color(id==='fossil'?'#b6a474':'#98b966'),dark=new T.Color('#345e43');
+ const coast=id==='pinebeach';
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=axis[i],z=axis[j],k=j*n+i,h=ground(x,z);
+  const cut=coast&&x> -25?-4:id==='fossil'?-.16:0;
+  p.setXYZ(k,x,h+cut,z);
+  const slope=Math.hypot(ground(x+5,z)-h,ground(x,z+5)-h)/5;
+  const density=T.MathUtils.clamp(.012*Math.max(0,h)+slope*.94+(id==='dangseong'?.24:0)+.057*Math.cos(.14*x)*Math.sin(.15*z),0,.96);
+  c.copy(light).lerp(dark,density).multiplyScalar(.96+.046*Math.sin(x*.13+z*.33)+.046*Math.cos(z*.16-x*.04));
+  c.toArray(colors,3*k);
+ }
+ g.setAttribute('color',new T.BufferAttribute(colors,3));g.computeVertexNormals();
+ const mesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));
+ scene.add(mesh);
+ if(['yeoul','central','garden','royal','dangseong'].includes(id)){
+  const cell=t=>t< -600?(t+1440)/30:t<600?28+(t+600)/6:228+(t-600)/30;
+  ground=land.ground=(x,z)=>{
+   const u=T.MathUtils.clamp(cell(x),0,n-1.00001),w=T.MathUtils.clamp(cell(z),0,n-1.00001);
+   const i=Math.floor(u),j=Math.floor(w),k=i+j*n,a=u-i,b=w-j;
+   return a+b<1?p.getY(k)*(1-a-b)+p.getY(k+1)*a+p.getY(k+n)*b:
+    p.getY(k+1+n)*(a+b-1)+p.getY(k+1)*(1-b)+p.getY(k+n)*(1-a);
+  };
+ }
+ if(id==='yeoul'){
+  pavilion18(-322,-260,.44);
+  for(let i=trees.length-1;i>=0;i--){
+   const [x,,z,h]=trees[i];
+   if(x>0&&x<180&&Math.abs(z-.70*x)<.23*x+9&&h>3)trees.splice(i,1);
+  }
+  // Additional forest on the ridge across Osancheon.
+  let s=34237;
+  const next=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);
+  for(let i=0;i<3900;i++){
+   const x=-75-next()*675,z=-640+next()*1110;
+   if(ground(x,z)<12||Math.hypot(x+322,z+260)<14)continue;
+   trees.push([x,-.85,z,8+next()*9,false]);
+  }
+ }
+ for(const t of trees)t[1]+=ground(t[0],t[2]);
+ // Fit the long axis of paths and stone walls to both endpoint heights.
+ for(const {items,type} of groups.values())for(const [m] of items){
+  const a=m.elements,x=a[12],z=a[14],len=Math.hypot(a[8],a[10]);
+  if(id==='yeoul'&&type==='disc'&&x>0&&x<180&&Math.abs(z-.70*x)<.23*x+9&&a[13]<.13){a[13]-=10;continue;}
+  if(id==='central'&&z< -310&&type==='box'&&Math.abs(a[0])>16&&len<1){
+   a[13]+=ground(x,z-9.1);continue;
+  }
+  const gradable=type==='box'&&len>1.2&&Math.abs(a[9])<.001&&Math.abs(a[5])<5;
+  if(gradable){
+   const lo=ground(x-a[8]/2,z-a[10]/2),hi=ground(x+a[8]/2,z+a[10]/2);
+   a[9]=hi-lo;a[13]+=(hi+lo)/2;
+  }else a[13]+=ground(x,z);
+ }
+ const route=metric.route,alt=[];
+ for(let i=0;i<=240;i++){const p=route.getPoint(i/240);alt.push(ground(p.x,p.z)+ref);}
+ canvas.dataset.relief=JSON.stringify([Math.round(ref),Math.round(Math.min(...alt)),Math.round(Math.max(...alt))]);
+ $('#terrain21').hidden=false;
+ $('#terrain21').title='Mapzen · SRTM 약 30m 간격 / 주변 지형 및 산책로 보정';
+ $('#terrain21').textContent=id==='yeoul'?'반석산 보기':'지형 보기';
+ $('#grade21').hidden=false;
+ $('#grade21').textContent='지형 추정 · '+Math.round(ref)+' m 기준';
+ metric.terrain=id==='yeoul'?['오산천 · 반석산',-133,30,-107,658,.98,.39]:['주변 지형',0,10,0,id==='fossil'||coast?1560:Math.min(1610,metric.span*1.38),.61,.58];
+}
+$('#terrain21').onclick=()=>{
+ if(!metric?.terrain)return;
+ const enter=metric.view!==metric.terrain;
+ setPlay(false);angle=pitch=0;zoom=1;dirty=true;
+ metric.view=enter?metric.terrain:highlights18[activeId];metric.focus=true;
+ $('#featureName').hidden=false;$('#featureName').textContent=metric.view[0];
+ $('#feature').textContent='산책 경로';$('#rest20').textContent='쉼터 보기';
+ $('#terrain21').textContent=enter?'명소 보기':activeId==='yeoul'?'반석산 보기':'지형 보기';
+};
+
 function parkDetails(id,route,h){
  if(!wooded.has(id))return;
  const dest=scene,batches=new Map(),counts={bench:0,lamp:0,rock:0,flower:0};
@@ -1387,7 +1533,7 @@ function parkDetails(id,route,h){
    }));
    glow.rotation.x=-Math.PI/2;glow.position.set(x+1.43*c,y+.016,z-1.43*s);dest.add(glow);
   }
-  reserves.push([x,z]);
+  land?.pad(x,z);reserves.push([x,z]);
   if(!metric.rest)metric.rest=['산책로 쉼터',x,y+1.18,z,8.7,a+.23,.22];
  }
  if(id==='pinebeach'){
@@ -1422,7 +1568,7 @@ function parkDetails(id,route,h){
    addModel(210,lamp.x,.06,lamp.z,a-Math.PI/2);
    const b=lamp.clone().addScaledVector(q.clone().sub(p).normalize(),2.1);
    addModel(13,b.x,.06,b.z,a,1,4);
-   reserves.push([b.x,b.z]);
+   land?.pad(b.x,b.z);reserves.push([b.x,b.z]);
   }
  }
  for(let i=trees.length-1;i>=0;i--){
@@ -1453,6 +1599,7 @@ function parkDetails(id,route,h){
  Promise.all([studioImport??=import('../sculta/sculpt.js'),import('../sculta/models.js')]).then(([{sculpt},{design}])=>{
   if(dest!==scene)return;
   for(const {k,n,poses} of batches.values()){
+   if(land)for(const m of poses)m.elements[13]+=land.ground(m.elements[12],m.elements[14]);
    if(k===13){
     const parts=new Map();
     design({k,n,hd:true},(color,x,y,z,w,h,d)=>{
@@ -1479,6 +1626,7 @@ function parkDetails(id,route,h){
 }
 
 function metricScene(id){
+ land=terrain21(id);
  const [label,value,type,url]=metrics[id],area=['water','marsh','park'].includes(type);
  const loop=area||type==='loop',wet=type==='marsh',park=type==='park',cable=type==='cable',road=type==='road',field=type==='field',beach=type==='beach',pier=type==='pier';
  const pts=[],pine=(x,z,h)=>{
@@ -1503,7 +1651,7 @@ function metricScene(id){
    for(const island of islands)outline.holes.push(new T.Path(ring(island)));
    measured=net*k*k;span=910;
    movingWater(new T.ShapeGeometry(outline),.07);
-   box('#607c55',0,-.56,0,4800,1,4800);
+   if(!land)box('#607c55',0,-.56,0,4800,1,4800);
    const bank=ring(shore).map(p=>v(p.x,0,-p.y));
    bank.forEach((a,i)=>strip('#c3b89d',a,bank[(i+1)%bank.length],1.83,.1,.16));
    // Six-metre outward buffer of the projected shoreline, resampled along arc length.
@@ -1549,19 +1697,19 @@ function metricScene(id){
   }
   const perimeter=raw.reduce((s,p,i)=>s+p.distanceTo(raw[(i+1)%raw.length]),0);
   const factor=area?Math.sqrt(value/Math.abs(T.ShapeUtils.area(raw))):value/perimeter;
-  raw.forEach(p=>p.multiplyScalar(factor));
+  raw.forEach(p=>{p.multiplyScalar(factor);if(id==='yeoul')p.x+=222;});
   measured=area?Math.abs(T.ShapeUtils.area(raw)):factor*perimeter;
   span=factor*3;
   const geometry=new T.ShapeGeometry(new T.Shape(raw));
   if(!park){
    geometry.scale(1,-1,1);movingWater(geometry,.07);
-  }else{
+  }else if(!land){
   const surface=new T.Mesh(geometry,new T.MeshStandardMaterial({color:park?'#9eb969':wet?'#558d88':'#3187a2',side:T.DoubleSide}));
   surface.rotation.x=Math.PI/2;surface.position.y=.07;scene.add(surface);}
   const radius=park?.78:wet?.83:area?1.027:1;
   for(const q of raw)pts.push(v(q.x*radius,0,q.y*radius));
   pts.push(pts[0].clone());
-  box('#749353',0,-.55,0,span*7,1,span*7);
+  if(!land)box('#749353',0,-.55,0,span*7,1,span*7);
   for(let i=0;i<raw.length;i++){
    const q=raw[i],next=raw[(i+1)%raw.length];
    if(!park)strip('#d6c691',v(q.x,0,q.y),v(next.x,0,next.y),2,.082,.035);
@@ -1606,11 +1754,12 @@ function metricScene(id){
   }
   if(id==='central'||id==='yeoul'){
    disk('#6fa45a',0,.15,0,146,.3,100);
-   if(id==='yeoul')for(let j=-24;j<24;j++)strip('#4e9ea8',v(24*Math.sin(j*.13),0,j*7),v(24*Math.sin((j+1)*.13),0,(j+1)*7),18,.35,.08);
+   if(id==='yeoul')for(let j=-160;j<160;j++)strip('#4e9ea8',v(24*Math.sin(Math.max(-24,Math.min(24,j))*.13),0,j*7),v(24*Math.sin(Math.max(-24,Math.min(24,j+1))*.13),0,(j+1)*7),18,.35,.08);
    else for(let j=0;j<4;j++)disk(j%2?'#57afbf':'#d2c6a1',0,.38+j*.055,0,56-j*5,.07,56-j*5);
   }
   if(id==='yeoul'||id==='central')for(let i=-15;i<=15;i++){
    const x=i*factor*.12,z=-factor*(1.3+rand()*.26),h=35+rand()*96;
+   if(id==='yeoul'&&x<165)continue;
    box('#d2d4cc',x,h/2,z,22,h,18);
    for(let k=3;k<h;k+=5)box('#68818d',x,k,z+9,19,1.6,.32);
   }
@@ -1618,14 +1767,14 @@ function metricScene(id){
  }else{
   pts.push(v(0,0,value/2),v(0,0,-value/2));
   const size=Math.max(4500,value*4);
-  if(field)box('#b5a460',0,-.68,0,size,1,size);
+  if(field){if(!land)box('#b5a460',0,-.68,0,size,1,size);}
   else{
    movingWater(new T.PlaneGeometry(size,size),-.18);
    if(!beach)seaDetails(value);
   }
   if(beach){
    box('#e5cd9a',0,-.07,0,50,.28,value);
-   box('#79975a',-325,-.46,0,600,1,value);
+   if(!land)box('#79975a',-325,-.46,0,600,1,value);
   }
   if(road||pier||cable)for(const a of [-1,1]){
    if(pier&&a<0)continue;
@@ -1700,7 +1849,7 @@ function metricScene(id){
   const a=pts[i-1],b=pts[i];
   route.add(new T.LineCurve3(a,b));
   if(!(road||cable||beach)){
-   strip(pier||wet||field?'#a77b50':'#ddcaa3',a,b,width,h-.07,.14);
+   if(!park)strip(pier||wet||field?'#a77b50':'#ddcaa3',a,b,width,h-.07,.14);
    if(wet||field||pier)for(const k of [-1,1]){
     const offset=v(b.z-a.z,0,a.x-b.x).normalize().multiplyScalar(k*(width/2-.06));
     strip('#614934',a.clone().add(offset),b.clone().add(offset),.09,h+1,.12);
@@ -1863,7 +2012,7 @@ function metricScene(id){
  canvas.dataset.metric=String(measured);canvas.dataset.route=String(length);
  track.max=length;progress=0;level=0;playing=false;
  metric.view=highlights18[id];metric.focus=true;
- parkDetails(id,route,h);
+ parkDetails(id,route,h);if(land)buildLand21(id);if(park)trail21(pts,width,h);
  $('#feature').textContent='산책 경로';
  $('#feature').title=metric.view[0];
  $('#featureName').textContent=metric.view[0];
@@ -1876,14 +2025,18 @@ function metricScene(id){
  scene.fog.density=.00115;sun.castShadow=false;
 }
 $('#rest20').onclick=()=>{
- if(!metric?.rest)return;
+ if(!metric?.rest)return;resetReliefLabel();
  const rest=metric.view!==metric.rest;
  metric.view=rest?metric.rest:highlights18[activeId];metric.focus=true;
  setPlay(false);angle=pitch=0;zoom=1;dirty=true;
  $('#featureName').hidden=false;$('#featureName').textContent=metric.view[0];
  $('#feature').textContent='산책 경로';$('#rest20').textContent=rest?'명소 보기':'쉼터 보기';
 };
+function resetReliefLabel(){
+ $('#terrain21').textContent=activeId==='yeoul'?'반석산 보기':'지형 보기';
+}
 function stopFeature(){
+ resetReliefLabel();
  metric.view=highlights18[activeId];$('#featureName').textContent=metric.view[0];$('#rest20').textContent='쉼터 보기';
  metric.focus=false;$('#featureName').hidden=true;
  $('#feature').textContent='명소 보기';
@@ -1902,9 +2055,13 @@ function renderMetric(){
   const elevation=T.MathUtils.clamp(el+pitch,.035,1.53);
   const r=d*Math.cos(elevation);
   cam.position.set(x+r*Math.sin(az+angle),y+d*Math.sin(elevation),z+r*Math.cos(az+angle));
-  cam.lookAt(x,y,z);cam.near=Math.max(.18,d*.016);cam.updateProjectionMatrix();
+  const floor=metric.view===metric.terrain?0:land?.ground(x,z)||0;
+  cam.position.y+=floor;
+  if(land)$('#grade21').textContent=activeId==='yeoul'&&metric.view===metric.terrain?'하천 약 '+land.ref+' m · 능선 약 '+Math.round(land.sample(-322,-260))+' m (추정)':'지형 추정 · 약 '+Math.round(land.ref+floor)+' m';
+  if(land)cam.position.y=Math.max(cam.position.y,land.ground(cam.position.x,cam.position.z)+2);
+  cam.lookAt(x,y+floor,z);cam.near=Math.max(.18,d*.016);cam.updateProjectionMatrix();
   metric.dot.visible=false;$('#ruler').hidden=false;updateRuler(d);
-  scene.fog.density=Math.min(.0019,.17/d);renderer.render(scene,cam);return;
+  scene.fog.density=Math.min(land?.00084:.0019,.17/d);renderer.render(scene,cam);return;
  }
  const {route,length,h,span,loop,cable}=metric;
  const t=progress/length,p=route.getPoint(t);
@@ -1921,12 +2078,29 @@ function renderMetric(){
  const dir=v(Math.sin(yaw)*Math.cos(elevation),-Math.sin(elevation),-Math.cos(yaw)*Math.cos(elevation));
  const target=high?v(0,0,0):p.clone().setY(h+(level===1?1.62:1.2));
  if(cable&&!high)target.x=0;
- if(high)metric.dot.position.set(p.x,span*.018,p.z);
+ if(high)metric.dot.position.set(p.x,span*.018+(land?.ground(p.x,p.z)||0),p.z);
  metric.dot.visible=high;
  if(loop&&level===0&&activeId!=='lake')target.multiplyScalar(.86);
  if(!loop&&level===0)target.z-=Math.max(0,55-progress);
  if(!loop&&level===1&&progress===length)target.z+=.1;
+ if(land&&high){
+  const [,low,highPoint]=JSON.parse(canvas.dataset.relief);
+  $('#grade21').textContent='경로 지형 약 '+low+'–'+highPoint+' m';
+ }
+ if(land&&!high){
+  const base=land.ground(target.x,target.z);
+  target.y+=base;
+  if(level===1){
+   const slope=(land.ground(q.x,q.z)-base)/Math.max(.01,Math.hypot(q.x-p.x,q.z-p.z));
+   dir.y+=T.MathUtils.clamp(slope,-.45,.45);dir.normalize();
+  }
+  $('#grade21').textContent='지형 추정 · 약 '+Math.round(land.ref+base)+' m';
+ }
  cam.position.copy(target).addScaledVector(dir,-radius);
+ if(land&&!high&&level===0){
+  const y=land.ground(cam.position.x,cam.position.z)+5;
+  if(cam.position.y<y){cam.position.y=y;dir.subVectors(target,cam.position).normalize();}
+ }
  cam.lookAt(cam.position.clone().add(dir));
  scene.fog.density=high?.14/Math.max(span,radius):level===1?.0017:.00105;
  renderer.render(scene,cam);
