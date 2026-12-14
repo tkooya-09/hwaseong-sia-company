@@ -71,8 +71,11 @@ header .quick{display:flex;gap:5px;align-items:center;min-width:0}
 @media(max-width:475px){#collections button{font-size:12px;padding:0 7px;letter-spacing:-.5px;height:38px}}
 @media(max-width:350px){#collections button{padding:0 4px;font-size:11px}}
 @media(max-height:530px) and (min-width:820px){#collections{top:10px;left:100px;transform:none}#collections button{padding:0 7px}}
+@media(max-width:440px){#collections{gap:3px}#collections button{padding:0 5px;font-size:11px;letter-spacing:-.45px}}
+@media(max-width:355px){#collections button{padding:0 3px;font-size:10px}}
+@media(max-height:530px) and (min-width:820px) and (max-width:944px){#collections{top:100%;left:10px}}
 </style></head><body><canvas aria-label="화성시 관광지 3D 모형"></canvas>
-<header><a href="./dongtan.html?travel=1" id="back">‹ 관광지</a><div class="quick"><button data-step="-1" aria-label="이전 주요 명소">‹ 이전</button><select aria-label="관광지 및 관공서 선택"></select><button data-step="1" aria-label="다음 주요 명소">다음 ›</button></div><section id="collections" aria-label="장소 분류"><button data-list="scenic" data-label="관광지">관광지</button><button data-list="main" data-label="청사">청사</button><button data-list="local" data-label="읍면동">읍면동</button><button data-list="agency" data-label="기관">기관</button></section></header>
+<header><a href="./dongtan.html?travel=1" id="back">‹ 관광지</a><div class="quick"><button data-step="-1" aria-label="이전 주요 명소">‹ 이전</button><select aria-label="관광지 및 관공서 선택"></select><button data-step="1" aria-label="다음 주요 명소">다음 ›</button></div><section id="collections" aria-label="장소 분류"><button data-list="scenic" data-label="관광지">관광지</button><button data-list="main" data-label="청사">청사</button><button data-list="local" data-label="읍면동">읍면동</button><button data-list="agency" data-label="기관">기관</button><button data-list="street" data-label="거리">거리</button></section></header>
 <canvas id="footMap" width="240" height="264" aria-label="도보 보조 지도 · 현재 위치와 방향"></canvas>
 <button id="skipPark">주차 건너뛰고 내리기</button><section id="walkUI" aria-label="도보 탐방">
  <div id="walkTop"><span id="walkTitle"></span><button id="returnWalk">차에 타기</button></div>
@@ -84,4 +87,4 @@ header .quick{display:flex;gap:5px;align-items:center;min-width:0}
 <section id="shopPanel"><div><strong></strong><button>산책로 복귀</button></div><output></output><div class="products"></div></section>
 <footer><h1></h1><p></p><div id="tourActions"><button id="walk">직접 걷기</button><a id="roadview" target="_blank" rel="noopener noreferrer">로드뷰 ↗</a><button id="depart">이곳으로 출발 ›</button></div><nav><button id="near">가까이</button><button id="out" aria-label="축소">−</button><button id="in" aria-label="확대">＋</button><button id="spin" aria-pressed="false">자동 회전</button><button id="reset">처음 시점</button></nav><small>드래그로 회전 · 두 손가락으로 확대 · 게임용 3D 모형</small></footer>
 <div hidden id="error">3D 화면을 열 수 없습니다. 다른 브라우저에서 다시 열어 주세요.</div>
-<script type="module" src="./src/scenery.js?v=places9"></script></body></html>
+<script type="module" src="./src/scenery.js?v=street10"></script></body></html>
