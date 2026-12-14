@@ -69,7 +69,7 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
  const pave=batch(0x525961);
  batches[0].userData.roadBase=true;
  finish(batches[0].material,'road');
- const horizon=skyline(T,scene);
+ const horizon=texture.ridges?.(scene)??skyline(T,scene);
  const drawDetail=districtDetail(scene,roads,city,{...texture,groundHeight:()=>0});
  let last=null;
  return (x,z)=>{
