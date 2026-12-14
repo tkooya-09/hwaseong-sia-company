@@ -19,6 +19,25 @@ export function buildHall(id,street=false){
   items.get(shape).push([o.matrix.clone(),new T.Color(c)]);
  }
  const box=(...a)=>solid('box',...a),pole=(...a)=>solid('pole',...a);
+ // One glass batch with an illustrated skyline, shared across the entrance and curtain walls.
+ const pane=(...args)=>solid('pane',...args);
+ function glazing(){
+  const cv=document.createElement('canvas');cv.width=512;cv.height=256;
+  const g=cv.getContext('2d'),sky=g.createLinearGradient(0,0,0,256);
+  for(const [t,col] of [[0,'#bcd9f4'],[.48,'#ffffff'],[.65,'#dce7e7'],[1,'#80989d']])sky.addColorStop(t,col);
+  g.fillStyle=sky;g.fillRect(0,0,512,256);
+  for(let j=0;j<14;j++){
+   const y=148+20*Math.sin(j*3.53)+9*Math.cos(j*7);
+   g.fillStyle='rgba(37,60,72,.12)';g.fillRect(38*j,y,36,256-y);
+   g.fillStyle='rgba(249,239,211,.17)';
+   for(let k=0;k<4;k++)g.fillRect(38*j+5,y+8+12*k,24,3);
+  }
+  for(const x of [35,91,340]){
+   g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.moveTo(x,0);g.lineTo(x+56,0);g.lineTo(x-41,256);g.lineTo(x-97,256);g.fill();
+  }
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  return new T.MeshStandardMaterial({map,roughness:.27,metalness:.08});
+ }
  const white='#f3f2eb',silver='#bac6cb',ink='#223948',steel='#637684';
  function sign(str,x,y,z,w,h,bg,fg,angle=0){
   const cv=document.createElement('canvas');cv.width=1024;cv.height=Math.max(100,Math.round(1024*h/w));
@@ -32,7 +51,7 @@ export function buildHall(id,street=false){
   box(ink,x,2.06,z+.7,w,4.12,1.6);
   for(let i=0;i<8;i++){
    const u=x+((i+.5)/8-.5)*w;
-   box(i===3||i===4?'#234453':'#609398',u,1.9,z+1.55,w/8-.12,3.6,.14);
+   pane(i===3||i===4?'#45687a':'#83b5ba',u,1.9,z+1.55,w/8-.12,3.6,.14);
    box(silver,u,1.25,z+1.66,w/8,.09,.1);
   }
   for(const k of [-1,1]){
@@ -50,6 +69,28 @@ export function buildHall(id,street=false){
    box(silver,x+a*w*.132,1.97,z+1.81,.13,3.76,.19);
    box(steel,x+a*w*.263,2.23,z+1.82,w*.16,.54,.12);
    for(let k=0;k<3;k++)box(white,x+a*w*.263,2.34-k*.11,z+1.89,w*.105,.03,.03);
+  }
+  // Door hardware, transom, threshold and the projecting edges of each tread.
+  for(let j=0;j<4;j++){
+   const edge=z+5.7-j*.8;
+   box('#758187',x,.151+j*.18,edge,w+.96,.038,.045);
+   box('#e6e4d8',x,.166+j*.18,edge-.061,w+.97,.018,.093);
+  }
+  for(let j=0;j<8;j++){
+   const u=x+w*((j+.5)/8-.5);
+   box('#c7e2dc',u,1.54,z+1.687,w*.108,.064,.04);
+   box('#849a9f',u,2.91,z+1.71,w/8,.085,.091);
+   box('#314c50',u,.81,z+1.693,w/8,.133,.083);
+  }
+  box('#354954',x,2.84,z+1.81,w*.26,.14,.22);
+  box('#b2c0bf',x,2.84,z+1.93,.43,.075,.04);
+  for(const k of [-1,1]){
+   const u=x+k*w*.47;
+   pole('#536569',u,.62,z+3.3,.48,.85,.48);
+   for(const y of [1.04,3.65])pole(silver,u,y,z+3.3,.51,.085,.51);
+   for(const y of [1.08,1.71])box(steel,x+k*.25,y,z+1.765,.08,.083,.17);
+   box('#e7ece8',x+k*.25,1.39,z+1.87,.062,.71,.065);
+ 
   }
   // Brushed metal handrails, glazing dividers, threshold and canopy lights.
   for(let i=1;i<8;i++)box(silver,x+(i/8-.5)*w,2,z+1.68,.07,3.64,.09);
@@ -91,7 +132,7 @@ export function buildHall(id,street=false){
     if(a===1)for(let u=0;u<count;u++){
      const X=x-w/2+step*(u+.5),j=(u*37+f*23+Math.round(x)*7+420)%13;
      const k=j%4;
-     box(['#416379','#426b74','#567e86','#325765'][k],X,y-.28,edge+.165,step*.83,pitch*.45,.028);
+     pane(['#648795','#64939b','#6d9ba3','#567c88'][k],X,y-.28,edge+.165,step*.83,pitch*.45,.028);
      if(j<5)box(j%2?'#aebcbb':'#96a8a7',X,y+pitch*.28-.14*j,edge+.214,step*.77,.26+j*.28,.044);
     }
     for(let i=0;i<count;i++){
@@ -139,7 +180,7 @@ export function buildHall(id,street=false){
     const w=x<-1?.62:1.08;
     box(steel,x,y,Z+.06,w+.14,2.68,.13);
     box(glass,x,y,Z+.15,w,2.52,.08);
-    box('#598598',x,y+.62,Z+.2,w,1.19,.04);
+    pane('#7099aa',x,y+.62,Z+.2,w,1.19,.04);
    }
   }
   for(let f=0;f<4;f++){
@@ -169,27 +210,36 @@ export function buildHall(id,street=false){
   wing(28,Z,15,8,3,white,'#447979',4.05,3);
   for(let i=-5;i<=5;i++)box(white,i*6.38,6.14,Z+.35,.49,12.28,.72);
   box('#e3e6e2',-3,6.4,Z+.55,12.6,12.8,1.3);
-  for(let k=0;k<6;k++)box('#367673',-8+k*2,8.3,Z+1.27,1.78,6.55,.18);
+  for(let k=0;k<6;k++)pane('#518e89',-8+k*2,8.3,Z+1.27,1.78,6.55,.18);
   sign('화성특례시  병점구청',-3,12.23,Z+1.27,12.3,1.34,white,'#163952');
   for(const k of [-1,1])for(let j=1;j<=3;j++)box(silver,-3+k*3,5.1+j*1.48,Z+1.42,5.94,.095,.1);
+  for(let j=0;j<6;j++)for(const y of [6.03,9.42]){
+   box('#c9d9cc',-8+j*2,y,Z+1.45,1.81,.11,.45);
+   box('#94b6ad',-8+j*2,y+.19,Z+1.43,1.72,.22,.09);
+  }
   lobby(Z+1.2,11,'#27495b',-3);
  }else if(id==='hyohaeng-office'){
   wing(0,Z,W,D,3,'#e8eaea','#374f61',4.15,2.7);
   wing(-18,Z-9,11,22,3,'#acb5bc','#3d535e',4.15);
   wing(-1,Z-1,30,9,4,'#b4bec4','#374e5b',4.15);
   box('#697884',-4,8.95,Z+.66,9,17.9,1.55);
-  for(let i=0;i<5;i++)box('#284959',-7.15+i*1.56,10,Z+1.49,1.32,9.9,.15);
+  for(let i=0;i<5;i++)pane('#467389',-7.15+i*1.56,10,Z+1.49,1.32,9.9,.15);
   for(const k of [-1,1])box(white,-4+k*4.4,8.95,Z+1.52,.51,18,1.24);
   sign('효행구청',-4,16.48,Z+1.52,8.4,1.93,'#526579','#fff');
   for(let j=1;j<4;j++)box(steel,-4,4.1*j,Z+1.62,8.1,.23,.2);
+  for(const a of [-1,1]){
+   box('#4b6575',-4+a*4.08,9.76,Z+1.97,.25,10.74,.43);
+   for(let j=0;j<3;j++)box('#c6d1d3',-4+a*2.05,5.29+j*3.35,Z+1.89,4.07,.16,.67);
+  }
   lobby(Z+1.6,10,'#364c59',-4);
  }else if(id==='cityhall'){
   for(let i=-3;i<=3;i++){
    const a=i*.105,r=143,x=r*Math.sin(a),z=Z+r*(Math.cos(a)-1);
-   const g=new T.Group(),save=items.get('box')?.length||0;
+   const g=new T.Group(),save=items.get('box')?.length||0,glassStart=items.get('pane')?.length||0;
    wing(0,0,15.2,22,Math.abs(i)===3?4:5,'#e7e5dc','#2b706f',4.05,2.16);
    g.rotation.y=a;g.position.set(x,0,z);g.updateMatrix();
    for(const [m]of items.get('box').slice(save))m.premultiply(g.matrix);
+   for(const [m]of items.get('pane').slice(glassStart))m.premultiply(g.matrix);
   }
   wing(0,Z+2,14,14,5,'#e8e7de','#297069',4.12,1.8);
   pole(white,0,21.33,Z-4,15,1.75,14);
@@ -198,7 +248,7 @@ export function buildHall(id,street=false){
   for(let j=-4;j<=4;j++){
    const x=j*1.34;
    for(let f=0;f<4;f++){
-    box(['#47888c','#57969e','#367276'][(j+f+6)%3],x,6.7+f*3.44,Z+2.76,1.25,3.28,.12);
+    pane(['#61a2a6','#78aeb1','#528f93'][(j+f+6)%3],x,6.7+f*3.44,Z+2.76,1.25,3.28,.12);
     box('#93bec1',x,7.91+f*3.44,Z+2.84,1.22,.58,.04);
    }
    box(silver,x-.66,11.91,Z+2.9,.09,13.88,.28);
@@ -264,6 +314,12 @@ export function buildHall(id,street=false){
   box(ink,22,1.95,Z+1.45,9,3.9,.65);
   for(const k of [-1,1])box(white,22+k*4.46,2,Z+1.92,.5,4,.8);
   sign('P    그린파킹파크',22,3.65,Z+2.39,8.9,.94,'#165482',white);
+  // Louvered parking bays behind the sloping white bands.
+  for(const a of [-1,1]){
+   const x=a*28.94;
+   for(let f=0;f<3;f++)for(let k=0;k<5;k++)
+    box(k%2?'#788e98':'#576f7c',x,5.6+f*3.74+k*.34,Z+.65,9.16,.15,.43,0,.26);
+  }
   lobby(Z+1.3,14,'#274453');
  }else{
   // East stand, curved seating tiers and a rising silver roof around the oval.
@@ -315,6 +371,12 @@ export function buildHall(id,street=false){
   box('#cfdbe1',0,4.58,Z+2.7,26,.35,4.4);
   sign('화성종합경기타운',0,8.34,Z+.76,25,2.52,'#233b50','#fff');
   sign('동측   1F',-18,3.2,Z+.7,7,1.58,'#15476a',white);
+  for(const a of [-1,1])for(let j=0;j<3;j++){
+   const x=a*(13+j*4),z=Z*Math.sqrt(1-(x/125)**2);
+   box('#213f50',x,1.93,z+.44,3.65,3.78,.4);
+   for(let l=-2;l<=2;l++)box('#92a6ab',x+l*.67,1.91,z+.68,.082,3.61,.11);
+   box('#f3f0e6',x,3.88,z+.77,3.9,.15,1.14);
+  }
   lobby(Z+.5,17,'#153b57');
   sign('만 세 구 청',0,5.77,Z+4.75,16.9,2.2,'#123a57','#fff');
  }
@@ -396,8 +458,8 @@ export function buildHall(id,street=false){
   sign(stadium?'P   동측':'P   주차',x-side*1.8,2.61,z+2.11,2.9,.95,'#15598c',white);
  }
  for(const [shape,list] of items){
-  const geometry=shape==='box'?new T.BoxGeometry():shape==='pole'?new T.CylinderGeometry(.5,.5,1,28):shape==='orb'?new T.SphereGeometry(.5,24,16):new T.TorusGeometry(.5,.023,8,48);
-  const m=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({roughness:.67,metalness:.12}),list.length);
+  const geometry=(shape==='box'||shape==='pane')?new T.BoxGeometry():shape==='pole'?new T.CylinderGeometry(.5,.5,1,28):shape==='orb'?new T.SphereGeometry(.5,24,16):new T.TorusGeometry(.5,.023,8,48);
+  const m=new T.InstancedMesh(geometry,shape==='pane'?glazing():new T.MeshStandardMaterial({roughness:.67,metalness:.12}),list.length);
   list.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color)});
   m.userData.hall=true;m.castShadow=m.receiveShadow=true;root.add(m);
  }
