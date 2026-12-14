@@ -56,6 +56,12 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    shape('rim',()=>new T.BoxGeometry(1.78,.78,.1),0xe1e5d8,hx+dx*.11,5.25,hz+dz*.11,-h);
    shape('visor',()=>new T.BoxGeometry(1.69,.06,.49),0x18242c,hx-dx*.17,5.57,hz-dz*.17,-h);
    for(let j=0;j<4;j++)shape('band'+j%2,()=>new T.CylinderGeometry(.148,.148,.23,10),j%2?0x283238:0xffc536,px,.46+j*.23,pz);
+   // Reinforced mast foot, junction box and individual visors.
+   shape('foot',()=>new T.CylinderGeometry(.21,.28,.34,12),0x47515c,px,.29,pz)
+   shape('control',()=>new T.BoxGeometry(.33,.46,.19),0x899b9e,px+dx*.14,1.65,pz+dz*.14,-h)
+   for(const j of [-1,0,1]){
+    shape('visorLip',()=>new T.BoxGeometry(.44,.045,.33),0x18262b,hx-dx*.35-dz*j*.52,5.49,hz-dz*.35+dx*j*.52,-h)
+   }
    const twoWay=edge.forward&&edge.backward;
    const span=twoWay?width*.46:width*.9;
    const offset=twoWay?width*.25:0;
