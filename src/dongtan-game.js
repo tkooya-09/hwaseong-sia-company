@@ -1,3 +1,4 @@
+import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=land4'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=audit287'
@@ -49,7 +50,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=sky6';
+import {loadRegion,regionalScene} from './regional-drive.js?v=land4';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -401,6 +402,7 @@ function city(scene,data,texture){
  scene.roadClear=data.clear
  const forms=architecture()
  for(const row of data.buildings){
+  identify(row)
   const match=matchSite(siteData,row[0])
   if(match||civicBuilding(row[0]))row.specialSite=true
   if(match&&match[1]&&match[2]&&!row[3]?.[1]&&!row.apartmentSign&&!row.streetShops?.length&&!row.businessNames?.size){
@@ -526,7 +528,9 @@ function city(scene,data,texture){
    if(kind==='apartments'&&length>12){
     for(let y=3.2;y<h-.4;y+=6.4)quad(bands,new T.Color('#c0bab0'),[x,y,z],[u,y,v],[u,y+.21,v],[x,y+.21,z]);
    }
-   if(factory&&j===mainEdge&&length>9&&!frontage){
+   if(factory&&length>4&&!frontage&&h>=4.5){
+    works(bands,quad,x,z,u,v,h,winding,data.clear,kind==="warehouse"||/물류|창고|배송/.test(name||""),j!==mainEdge||length<=9)
+   }else if(factory&&j===mainEdge&&length>9&&!frontage){
     const at=(t,y)=>[x+(u-x)*t+(v-z)*winding*.07/length,y,z+(v-z)*t-(u-x)*winding*.07/length];
     const top=Math.min(h*.68,4.5),span=Math.min(5/length,.34);
     for(const f of length>28?[.22,.65]:[.30]){
@@ -617,6 +621,8 @@ function city(scene,data,texture){
    g.fillStyle=retail?retail.background:shop?'#f6c32e':apartment?'#edf1eb':'#25363c';g.fillRect(a,b,256,64);
    g.fillStyle=retail?retail.ink:shop?'#15477a':apartment?'#234c51':'#faf4db';g.textAlign='center';
    if(lines){
+    g.fillStyle=['#184353','#1c524a','#4d385f','#713f35'][Math.abs(Math.round(x+z))%4];g.fillRect(a,b,256,64);
+    g.fillStyle='#efb659';g.fillRect(a,b,5,64);g.fillStyle='#fffefa';
     const step=60/lines.length;g.font='bold '+Math.min(40,Math.floor(step*.85))+'px system-ui';
     lines.forEach((text,n)=>g.fillText(text,a+128,b+2+step*(n+.77),246));
    }else if(retail?.emblem){
@@ -921,6 +927,7 @@ const racing=document.documentElement.classList.contains('racing');
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
 // Midpoints on the connected road graph, facing down the departure street.
 const westStart=!byeongjeom&&new Map([
+ ['works',['산업시설 탐방',126.9737004,37.1325466,-.357]],
  ['ai-center',['AI혁신센터',126.8299881,37.200207,.84]],
  ['cityhall',['화성시청',126.8298665,37.2005537,.84]],
  ['manse',['만세구청',126.9246158,37.135046,1.60]],
@@ -930,6 +937,7 @@ const regionName=westStart?westStart[0]:byeongjeom?'병점구':'동탄';
 
 async function start(){
  const loadExtra=path=>fetch('./data/'+path+'.json?v=road3').then(r=>r.ok?r.json():{}).catch(()=>({}))
+ const landscape=Promise.all(['sia-relief','sia-places','sia-rivers'].map(loadExtra))
  const places=loadExtra('roadside'),limits=loadExtra('tour-area')
  if(westStart){
   document.title='SIA 드라이브 · '+regionName;
@@ -1092,6 +1100,9 @@ async function start(){
   if(r.ok)detail=await r.json()
  }catch(e){console.warn('도로 점검 자료',e)}
  siteData=await places
+ install(await landscape)
+ const drawRivers=waterways()
+ texture.ridges=ridges
  const drawSurvey=siaEnabled?surveyLayer(detail.lots):null;
  const drawLake=lakePark();
  const levels=levelIndex(await (await fetch('./data/road-levels.json')).json());
@@ -1198,7 +1209,7 @@ async function start(){
  let updateTraffic=eastTraffic;
  if(westRoad){
   const origin=local(spawn),points=roads.streetIndex.points,signals=[];
-  placeBoard(origin,driver.heading,westRoad.edge.width);
+  if(regionName!=='산업시설 탐방')placeBoard(origin,driver.heading,westRoad.edge.width);
   // Game signals at nearby multi-way junctions. Keep adjacent split nodes together.
   for(let i=0;i<roads.outgoing.length;i++){
    const exits=roads.outgoing[i],p=points[i];
@@ -1570,6 +1581,7 @@ async function start(){
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
+  drawRivers(activeScene,focusX,focusZ)
   drawSurvey?.(activeScene,focusX,focusZ);
   review?.frame(activeScene,focusX,focusZ);
   scan?.(activeScene,focusX,focusZ);
@@ -1653,7 +1665,10 @@ async function start(){
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}
   const baseY=camera.position.y
   panorama?.update(activeScene,camera,day.phase(),driver.conditions?.weather||'clear',t*.001,sun,skyLight,!overview&&surface> -6)
+  const incline=relief(activeScene,camera,x,z,dx,dz,overview||race||driver.lakeLook||driver.beachLook||panoLocation)
+  if(incline!==undefined&&Math.abs(incline)>=.009&&innerWidth>=540)$('speed').textContent+=' '+(incline>0?'↗':'↘')+Math.round(Math.abs(incline)*100)+'%'
   renderer.render(activeScene,camera)
+  if(incline!==undefined)resetRelief(activeScene)
   camera.position.y=baseY
   requestAnimationFrame(frame);
  }
