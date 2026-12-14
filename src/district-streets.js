@@ -44,8 +44,15 @@ function building([x,z,type,floors,front,shops,...delta]){
   x+=delta[i];z+=delta[i+1];ring.push([x/4,z/4]);
  }
  const office=civicBuilding(ring);
- if(office){type=4;floors=office.floors||Math.max(3,floors);shops=null;}
- const h=Math.max(shops?4.4:type===2?6:3.6,floors*3.12+.52);
+ // No height tags are present in this compact regional format.
+ // Preserve supplied level counts. Use the same school defaults as the gallery only for missing counts.
+ if(office){
+  type=4;shops=null;
+  floors=office.floors||floors||({초등학교:3,중학교:4,고등학교:5}[office.kind]||3);
+ }
+ const levels=Math.max(1,floors||1);
+ const pitch=office?.school?3.6:office?3.8:type===4?3.65:type===2?4.5:3.12;
+ const h=Math.max(type===2?6:3.6,levels*pitch+.52+(shops?Math.max(0,4.4-pitch):0));
  const row=[ring,h,0,[shops&&type!==3?'retail':office?'office':kind[type],office?.name||'']];
  if(type===3||type===4||shops){
   row[5]=type===3?'tower':'glass';
