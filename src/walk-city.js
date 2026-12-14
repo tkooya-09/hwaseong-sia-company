@@ -89,6 +89,93 @@ function remove(root){
  root.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material?.isMeshBasicMaterial){o.material.map?.dispose();o.material.dispose();}});
  root.removeFromParent();
 }
+// Join mapped streets at common nodes. Keep crossings clear of raised curbs and paint.
+function streetSection(group,streets,env,ribbon,instance){
+ const nodes=new Map(),edges=[];
+ function node(p){
+  const key=p.map(x=>Math.round(x*10)).join(',');
+  if(!nodes.has(key))nodes.set(key,{p,ends:[],radius:0});
+  return nodes.get(key);
+ }
+ for(const [a,b,w] of streets){
+  const l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  if(l<.15)continue;
+  const joint=(p,q)=>{
+   const n=node(p),e={n,w,l,x:(q[0]-p[0])/l,z:(q[1]-p[1])/l,cut:0};
+   n.ends.push(e);n.radius=Math.max(n.radius,w/2);return e;
+  };
+  edges.push([joint(a,b),joint(b,a),w]);
+ }
+ const curves=[],caps=new T.CylinderGeometry(.5,.5,1,24);
+ for(const {ends,p,radius:r} of nodes.values()){
+  const [a,b]=ends;
+  if(ends.length===2&&a.w===b.w){
+   const dot=a.x*b.x+a.z*b.z;
+   if(dot<-.12&&dot>-.9998){
+    const d=Math.min(9,a.l*.32,b.l*.32);
+    if(d>.6&&d>r*Math.sqrt((1+dot)/(1-dot))){
+     a.cut=b.cut=d;
+     const points=Array.from({length:7},(_,i)=>{
+      const t=i/6,u=d*(1-t)**2,v=d*t*t;
+      return [p[0]+u*a.x+v*b.x,p[1]+u*a.z+v*b.z];
+     });
+     for(let j=1;j<points.length;j++)curves.push([points[j-1],points[j],a.w,0,0]);
+     continue;
+    }
+   }
+   if(dot<-.9998)continue;
+  }
+  if(ends.length>1)instance(0x525e68,p[0],.034,p[1],2*r,.011,2*r,0,caps);
+ }
+ const endpoint=e=>[e.n.p[0]+e.cut*e.x,e.n.p[1]+e.cut*e.z];
+ const clearance=e=>e.n.ends.length>2?e.n.radius+1:e.n.ends.length===2&&!e.cut&&e.n.ends.some(b=>e.x*b.x+e.z*b.z>-.92&&e!==b)?1.3:0;
+ const lanes=edges.map(([a,b,w])=>[endpoint(a),endpoint(b),w,clearance(a),clearance(b)]).concat(curves);
+ ribbon(lanes,w=>w/2+1.3,.03,0xc6bfb2);
+ ribbon(lanes,w=>w/2,.04,0x525e68);
+ const crossings=env.items.filter(([k])=>k==='cross'||k==='signal');
+ for(const [[x,z],[a,b],w,start,end] of lanes){
+  const l=Math.hypot(a-x,b-z),dx=(a-x)/l,dz=(b-z)/l,yaw=Math.atan2(dx,dz),r=w/2;
+  const gaps=[];
+  for(const [,,u,v] of crossings){
+   const at=(u-x)*dx+(v-z)*dz;
+   if(at>-3&&at<l+3&&Math.abs((u-x)*dz-(v-z)*dx)<r+1)gaps.push(at);
+  }
+  function bar(c,s,t,offset,y,width,h){
+   if(t-s<=.025)return;
+   const mid=(s+t)/2;
+   instance(c,x+mid*dx+offset*dz,y,z+mid*dz-offset*dx,width,h,t-s,yaw);
+  }
+  function span(s,t){
+   if(t-s<.05)return;
+   if(w>=6&&w<11)bar(0xffc449,s,t,0,.05,.15,.012);
+   for(const sign of [-1,1]){
+    if(w>=11){
+     bar(0xffc449,s,t,sign*.14,.05,.12,.012);
+     const count=Math.max(2,Math.round(w/6.5));
+     for(let j=1;j<count;j++)for(let k=s;k<t;k+=8)
+      bar(0xf6f6e9,k,Math.min(k+3,t),sign*r*j/count,.05,.13,.012);
+    }
+    if(w>=6)bar(0xf6f6e9,s,t,sign*(r-.38),.05,.11,.012);
+    bar(0x384553,s,t,sign*(r-.12),.047,.22,.012);
+    bar(0xdad7ca,s,t,sign*(r+.09),.083,.18,.112);
+    bar(0xb7b3aa,s,t,sign*(r+.73),.073,1.1,.084);
+    for(let k=s+1.2;k<t;k+=1.2)bar(0x928f87,k-.018,k+.018,sign*(r+.73),.118,1.09,.008);
+    for(let k=s+8;k<t-.6;k+=24){
+     bar(0x202d38,k,k+.58,sign*(r-.15),.057,.28,.007);
+     for(let i=1;i<6;i++)bar(0x819097,k+i*.095,k+i*.095+.036,sign*(r-.15),.063,.26,.005);
+    }
+   }
+  }
+  let s=start;
+  for(const k of gaps.sort((a,b)=>a-b)){
+   span(s,Math.min(l-end,k-2.2));
+   if(k-2.7>s&&k<l-end)bar(0xf6f6e9,k-2.68,k-2.32,-r/2,.052,r-.65,.012);
+   if(k+2.7<l-end&&k>s)bar(0xf6f6e9,k+2.32,k+2.68,r/2,.052,r-.65,.012);
+   s=Math.max(s,k+2.2);
+  }
+  span(s,l-end);
+ }
+}
 export function cityLayer(parent,points,rows,roads,env){
  const group=new T.Group();
  const path=track(points),buildings=new Map(),scale=.6;
@@ -113,7 +200,7 @@ export function cityLayer(parent,points,rows,roads,env){
 
   }
   const surface=new T.MeshBasicMaterial({color,side:T.DoubleSide});
-  if(y===.04||y===.03||y===.08)finish(surface,y===.04?'road':'stone');
+  if(y===.04||y===.03||y===.143)finish(surface,y===.04?'road':'stone');
   group.add(new T.Mesh(geom(vertices),surface));
  }
  const streets=Array.isArray(roads)?roads.map(([x,y,u,v,w])=>[[x,y],[u,v],w||8]):[];
@@ -126,7 +213,6 @@ export function cityLayer(parent,points,rows,roads,env){
    streets.push([a,b,e.width||8]);
   }
  }
- ribbon(streets,w=>w/2+1.05,.03,0xc5bfb1);ribbon(streets,w=>w/2,.04,0x606b75);ribbon(streets.filter(s=>s[2]>=6),.075,.05,0xffce55);
  function inRoad(x,z,pad=0){
   return streets.some(([[a,b],[c,d],width])=>{
    const dx=c-a,dz=d-b,lim=width/2+pad;
@@ -138,11 +224,12 @@ export function cityLayer(parent,points,rows,roads,env){
  const line=[];
  for(let m=0;m<path.length;m+=2){
   const a=path.at(m),b=path.at(m+2);
-  if(!inRoad(...path.at(m+1)))line.push([a,b]);
+  const mid=path.at(m+1);
+  if(!inRoad(...mid))line.push([a,b,inRoad(...mid,1.9)?1.12:2.15]);
 
  }
- ribbon(line,2.15,.08,0xe1d1b9);
- ribbon(line,.11,.092,0xd1a13e);
+ ribbon(line,w=>w,.143,0xe1d1b9);
+ ribbon(line,.14,.149,0xd1a13e);
  // Instanced street furniture and individual frontage details.
  // Cosmetic streetscape details, separate from mapped outlines.
  const bed=new T.CylinderGeometry(.5,.5,1,16);
@@ -164,14 +251,15 @@ export function cityLayer(parent,points,rows,roads,env){
   }
   batches.clear();group.add(chunk);chunks.push({start,chunk});
  }
+ streetSection(group,streets,env,ribbon,instance);
  const terrain=streetLand(group,env,path,streets,instance,ribbon,scale);
  // Keep mapped objects independent of the moving roadside detail window.
  flush(null);
  for(let i=0;i<path.length;i+=2){
   if(i && i%256===0)flush(i-256);
   const [x,z]=path.at(i),[u,v]=path.at(i+1),yaw=Math.atan2(u-x,v-z);
-  if(!inRoad(x,z))instance(0xcfbea6,x,.085,z,4.25,.006,.026,yaw);
-  if(i%4===0)instance(0xf9cf62,x,.10,z,.29,.02,.62,yaw);
+  if(!inRoad(x,z))instance(0xcfbea6,x,.148,z,inRoad(x,z,1.9)?2.21:4.25,.006,.026,yaw);
+  if(i%4===0&&!inRoad(x,z))instance(0xf9cf62,x,.154,z,.31,.012,.62,yaw);
   if(i%8!==4)continue;
   for(const side of [-1,1]){
    let px,pz,off=3.05;
@@ -214,8 +302,7 @@ export function cityLayer(parent,points,rows,roads,env){
     instance(fall?0xd18a3e:0x579243,px-.53,3.64,pz+.47,size*.8,size*.74,size*.81,0,leaves);
     instance(0x759564,px,.062,pz,1.8,.06,2.6,yaw);
    }
-   const edge=off>3.2?off-1.3:2.19;
-   instance(0xddd8c9,x+Math.cos(yaw)*side*edge,.095,z-Math.sin(yaw)*side*edge,.18,.12,7.91,yaw);
+
   }
  }
  flush((chunks.length-1)*256);
@@ -288,15 +375,16 @@ export function cityLayer(parent,points,rows,roads,env){
   const materials=new Set([...styles,trimMat]),geos=new Set();
   group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.material)materials.add(o.material);if(o.geometry)geos.add(o.geometry)});
   materials.forEach(m=>{m.map?.dispose();m.dispose()});geos.forEach(g=>g.dispose());group.removeFromParent();
- },map:{blocks:nearby,streets,points},get nearest(){return nearbyName;},draw(t,back,actor,camera,orbit=0,view=0,dt=.033){
-  const m=t*path.length,[x,z]=path.at(m),a=path.at(m-5),b=path.at(m+5);
+ },map:{blocks:nearby,streets,points},get nearest(){return nearbyName;},draw(t,back,actor,camera,orbit=0,view=0,dt=.033,speed=1.45){
+  const fast=T.MathUtils.smoothstep(speed,5,145),look=Math.min(path.length/3,5+fast*16);
+  const m=t*path.length,[x,z]=path.at(m),a=path.at(m-look),b=path.at(m+look);
   for(const {start,chunk} of chunks)chunk.visible=start===null||Math.abs(m-start-128)<420;
   if(Math.hypot(x-lastX,z-lastZ)>14)stream(x,z);
   const target=Math.atan2(b[0]-a[0],b[1]-a[1])+(back?Math.PI:0);
   if(angle==null)angle=target;
-  angle+=Math.atan2(Math.sin(target-angle),Math.cos(target-angle))*(1-Math.exp(-dt*6));
+  angle+=Math.atan2(Math.sin(target-angle),Math.cos(target-angle))*(1-Math.exp(-dt*(6+fast*4)));
   const altitude=400+terrain.level(x,z)*scale;
-  ground.position.set(x,0,z);shade.position.set(x,.11,z);
+  ground.position.set(x,0,z);shade.position.set(x,.163,z);
   actor.position.set(x*scale,altitude+.1,z*scale);actor.rotation.y=angle;actor.visible=view!==1;
   const sx=Math.sin(angle+orbit),sz=Math.cos(angle+orbit);
   // Keep the sightline to the entire character clear even during a sideways swipe.
@@ -310,8 +398,8 @@ export function cityLayer(parent,points,rows,roads,env){
     mask[i]=blocked;inst.setMatrixAt(i,blocked?hidden:matrices[i]);inst.instanceMatrix.needsUpdate=true;
    }
   }
-  const offset=view===1?0:view===2?10:3.65;
-  camera.position.set(x*scale-sx*offset,altitude+(view===1?1.08:view===2?26:1.94),z*scale-sz*offset);
+  const offset=view===1?0:view===2?10:3.65+fast*2;
+  camera.position.set(x*scale-sx*offset,altitude+(view===1?1.08:view===2?26+fast*15:1.94+fast*2.7),z*scale-sz*offset);
   camera.lookAt(x*scale+sx*3,altitude+(view===1?1.02:.69),z*scale+sz*3);
   for(const root of buildings.values()){
    const dx=root.position.x-x,dz=root.position.z-z;
