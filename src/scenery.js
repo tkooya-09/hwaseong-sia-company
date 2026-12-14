@@ -1,6 +1,6 @@
 import {streetModels,streetScene} from './street-exhibits.js?v=street10'
 import {localScene,exhibits} from './landmark-tour.js?v=gallery11';
-import {visitHall} from './hall-visit.js?v=guide12';
+import {visitHall} from './hall-visit.js?v=plaza14';
 let visit;
 import {buildHall,halls} from './hall-models.js?v=facade13';
 import {finish} from './surface-light.js';
@@ -602,21 +602,58 @@ function schoolyard(s){
   line('#f5f6e1',p(i),p(i+1),.07);
  }
 }
+function civicCourt(side,tint){
+ const x=side*9,z=8;
+ // Timber seating, backrest and powder-coated supports face the parking walk.
+ for(let j=-2;j<=2;j++)box('#a98362',x,.55,z+j*.135,2.84,.09,.113);
+ for(let j=0;j<3;j++)box('#956748',x,.74+j*.15,z-.32-j*.023,2.84,.119,.08,0,-.14);
+ for(const a of [-1,1]){
+  const foot=x+a*1.08;
+  box('#374953',foot,.32,z,.105,.51,.51);
+  box('#374953',foot,.79,z-.33,.093,.67,.09,0,-.14);
+  box('#374953',foot,.68,z+.21,.09,.31,.09);
+  box('#374953',foot,.83,z,.09,.078,.52);
+ }
+ const lx=side*10.67;
+ cyl('#354953',lx,.35,z,.28,.57,.28);
+ cyl('#354953',lx,2.21,z,.115,4.28,.115);
+ box('#354953',lx-side*.35,4.29,z,.88,.11,.13);
+ box(tint,lx-side*.77,4.29,z,.65,.14,.38);
+ box('!#fff6de',lx-side*.77,4.205,z,.53,.047,.3);
+ for(let k=0;k<3;k++){
+  const px=side*12.35,pz=2.5+3.74*k;
+  box('#888f8a',px,.28,pz,1.87,.44,3.52);
+  box('#d6d4c7',px,.51,pz,1.98,.12,3.62);
+  box('#654a37',px,.58,pz,1.74,.07,3.36);
+  for(let j=0;j<5;j++){
+   const u=pz-1.27+j*.63;
+   ball(j%2?'#597b40':'#466939',px+side*.24,.84,u,1.06,.69,.92);
+   ball('#76984c',px-side*.51,.73,u,.67,.45,.78);
+   for(let b=0;b<3;b++)ball(['#ffd581','#fff1d2','#ef9382'][(k+b)%3],px-side*(.43+b*.084),.93+(j+b)%2*.05,u+(b-1)*.16,.17,.14,.18);
+  }
+ }
+}
 function plaza(s){
  if(s.school)return schoolyard(s);
  const i=publicPlaces.indexOf(s),town=s.id==='cityhall',tech=s.id==='ai-center',district=s.id==='dongtan-office';
  const accent=['#155378','#007f82','#2b557f','#8a4c39','#297963','#315984'][i%6];
  const stone=['#e6e0cf','#dee8ea','#e6dbc9'][i%3],glass=tech?'#19668b':'#315568';
+ const tint=tech?'#193574':town?'#165e59':district?'#942d3d':'#234e69';
  ground('#849c69');
  for(let j=-6;j<=6;j++)for(let k=0;k<9;k++)
   box((j+k)%2?'#c7c7bf':'#d1cfc5',j*3,.014,k*3,2.98,.12,2.98);
  for(const side of [-1,1]){
-  for(let k=0;k<(halls.has(s.id)?3:6);k++){
-   tree(side*(16+k%2),k*5+(halls.has(s.id)?1:-3),4.8+rand()*2);
+  if(halls.has(s.id)){
+   civicCourt(side,tint);
+   for(let k=0;k<3;k++)tree(side*(16+k%2),k*5+1,4.8+rand()*2);
+   continue;
+  }
+  for(let k=0;k<6;k++){
+   tree(side*(16+k%2),k*5-3,4.8+rand()*2);
    box('#607073',side*12,.36,k*4,2,.68,3.8);
    ball('#67924d',side*12,.88,k*4,2.16,1.1,3.94);
   }
-  for(const z of (halls.has(s.id)?[8]:[8,16])){
+  for(const z of [8,16]){
    const x=side*9;
    box('#a26c43',x,.56,z,3,.16,.7);
    for(const d of [-1,1])box('#344749',x+d,.3,z,.14,.51,.58);
@@ -631,7 +668,13 @@ function plaza(s){
   scene.add(model);
   box('#929792',0,.04,6,38.96,.03,14.99);
   // A low stone wayfinder beside the path, clear of the entrance and parked cars.
-  const tint=tech?'#193574':town?'#165e59':district?'#942d3d':'#234e69';
+  box('#4a5557',-5,.385,10,5.35,.095,.88);
+  box('#d7d7ce',-5,1.84,10,5.49,.115,.84);
+  for(let i=0;i<5;i++)box('#a7afac',-5,.55+i*.26,9.64,5.2,.027,.038);
+  for(const a of [-1,1]){
+   box('#3d4a50',-5+a*1.72,.255,10.71,.56,.29,.22,0,-.29);
+   box('!#ffe6bd',-5+a*1.72,.39,10.66,.45,.052,.18,0,-.29);
+  }
   box('#929996',-5,.21,10,5.5,.33,1.14);
   box('#eeeae0',-5,1.04,10,5.24,1.5,.69);
   box(tint,-7.48,1.05,10,.32,1.55,.79);
@@ -641,7 +684,7 @@ function plaza(s){
   $('p').textContent=detail+' · 주차 동선과 내부는 게임용 재구성';
   if(parent===window)$('#depart').textContent='여기서 출발';
   for(const side of [-1,1]){
-   for(let i=0;i<4;i++)tree(side*((stadium?31:22)+i%2),3-i*5,4.8+i*.3);
+   for(let i=0;i<4;i++)tree(side*((stadium?31:district?20:22)+i%2),3-i*5,4.8+i*.3);
   }
   return;
  }
@@ -745,19 +788,19 @@ const selector=$('select');
 for(const s of places)selector.add(new Option(s.name,s.id));
 let near=false,aspect=0;
 const aspectButton=$('#aspect');
-const aspectNames=['측면','후면','옥상','정면'];
+const aspectNames=['측면','후면','옥상','광장','정면'];
 function setAspect(index){
  aspect=index;
  aspectButton.hidden=!halls.has(selector.value);
  aspectButton.textContent=aspectNames[index];
 }
 aspectButton.onclick=()=>{
- const next=(aspect+1)%4;
+ const next=(aspect+1)%aspectNames.length;
  reset();
  if(next){
   setAspect(next);
-  angle=[0,1.13,Math.PI+.32,-.25][next];
-  pitch=[0,.29,.31,1.25][next];
+  angle=[0,1.13,Math.PI+.32,-.25,0][next];
+  pitch=[0,.29,.31,1.25,.69][next];
  }
  dirty=true;
 };
@@ -855,7 +898,8 @@ function draw(){
   const scale=activeId==='ai-center'?0.85:(activeId==='manse-office'?54:38)/width;
   const z=activeId==='hyohaeng-office'?-8:-depth*scale/2;
   const span=activeId==='manse-office'?(cam.aspect>1?82:67):activeId==='ai-center'?39:49;
-  frame=[0,config[3],z,span];
+  const entrySide=['dongtan-office','hyohaeng-office'].includes(activeId)?-1:1;
+  frame=aspect===4?[entrySide*4,1,13.3,cam.aspect>1?42:40]:[0,config[3],z,span];
  }
  const [x,y,z,w]=frame||[0,near&&activeId.startsWith('street-')?Math.min(config[3],3.4):config[3],activeId==='stadium'?-14:0,config[0]];
  const d=w/(.865*Math.min(cam.aspect,1.25)*zoom);
@@ -905,7 +949,7 @@ if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
  if(selector.value.startsWith('visit-'))$('#cityWalk').click();
 }
 if(halls.has(selector.value)&&!walk.active&&!visit?.parking){
- const target=['front','side','rear','roof'].indexOf(params.get('view'));
+ const target=['front','side','rear','roof','plaza'].indexOf(params.get('view'));
  for(let i=0;i<target;i++)aspectButton.click();
 }
 if(params.get('detail')==='1'&&!walk.active&&!visit?.parking)$('#near').click();
