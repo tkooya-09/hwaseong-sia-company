@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SIA · 화성의 하늘</title>
+<link rel="stylesheet" href="./market.css?v=sky7">
+<style>
+body{margin:0;background:#132744;color:white;font:16px system-ui}
+#world{display:block;width:100vw;height:100dvh}
+.skyControls{box-shadow:0 8px 38px #091e3830;backdrop-filter:blur(12px)}
+#skyChoices select{padding:4px;font-size:clamp(12px,3.5vw,14px)}
+#skyExit{font-size:13px;background:#abeedc;color:#123b3f}
+#skyDrag{cursor:grab}#skyDrag:active{cursor:grabbing}
+#return{color:white;position:fixed;top:14px;left:14px;background:#132744ad;padding:10px;border-radius:12px;text-decoration:none}
+body.skyLook #return{visibility:visible!important;z-index:2147483647}
+#help{position:absolute;top:38%;left:10%;width:80%;text-align:center}
+</style></head>
+<body><canvas id="world" aria-label="화성의 하늘 파노라마"></canvas>
+<a href="./" id="return">← 시아드라이브</a><div id="help">하늘을 불러오는 중…</div>
+<script type="module">
+import * as T from './src/game/three.module.js'
+import {skyView} from './src/sky.js?v=green37'
+import {dayClock} from './src/daily.js'
+const canvas=document.querySelector('#world'),help=document.querySelector('#help')
+if(self!==top)document.querySelector('#return').remove()
+try{
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(74,1,.05,1400)
+ const renderer=new T.WebGLRenderer({canvas,antialias:true})
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
+ const day=dayClock(),sky=skyView(day)
+ const open=document.querySelector('#skyOpen'),exit=document.querySelector('#skyExit')
+ open.click()
+ exit.textContent='드라이브에 적용'
+ const [time,season,weather]=document.querySelectorAll('#skyChoices select')
+ weather.querySelector('option[value="auto"]').remove()
+ function settings(){
+  const params=new URLSearchParams({time:time.value,season:season.value,weather:weather.value})
+  document.documentElement.dataset.sky=params.toString()
+  return params
+ }
+ document.querySelector('#skyChoices').addEventListener('change',settings)
+ settings()
+ exit.onclick=()=>{
+  const url=new URL('./dongtan.html?models=on&v=sky39',location.href)
+  for(const [key,value] of settings())url.searchParams.set(key,value)
+  if(self===top)location.assign(url)
+  else window.open(url,'_blank','noopener,noreferrer')
+ }
+ window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.stopImmediatePropagation();if(self===top)location.assign('./');else open.click()}
+ },true)
+ function resize(){
+  if(!innerWidth||!innerHeight)return
+  camera.aspect=innerWidth/innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(innerWidth,innerHeight,false)
+ }
+ resize();addEventListener('resize',resize)
+ let last=-100
+ function draw(t){
+  requestAnimationFrame(draw)
+  if(document.hidden||!innerWidth||!innerHeight||t-last<32)return
+  last=t
+  camera.position.set(0,0,0)
+  sky.update(scene,camera,day.phase(),sky.weather,t/1000,null,null,false)
+  renderer.render(scene,camera)
+ }
+ help.remove()
+ requestAnimationFrame(draw)
+}catch(error){
+ document.body.classList.remove('skyLook')
+ help.textContent='하늘을 표시할 수 없습니다. WebGL을 지원하는 브라우저에서 열어 주세요.'
+ console.error(error)
+}
+</script></body></html>
