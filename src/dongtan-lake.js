@@ -21,16 +21,23 @@ export function rippleSurface(geometry,night=false,scale=1){
    vec2 p=wp.xz*scale;
    vec2 r=vec2(dot(p,vec2(.34,.09)),dot(p,vec2(.12,1.7)));
    float w=wave(r+clock*vec2(.28,.75))+.41*wave(r*2.21-clock*.61);
-   float fade=1./(1.+length(fwidth(r))*.18);
-   w*=fade;
+   float fade=1.-smoothstep(.25,2.4,length(fwidth(r)));
+   // Filter ripples below pixel size and retain broad swells offshore.
+   vec2 q=p*vec2(.013,.042);
+   float swell=wave(q+vec2(.055,-.12)*clock)*(1.-smoothstep(.35,2.,length(fwidth(q))));
+   w=w*fade+.26*swell;
    vec3 view=normalize(cameraPosition-wp);
    float glint=pow(clamp(.5+.5*w,0.,1.),9.);
    vec3 day=mix(vec3(.015,.21,.235),vec3(.195,.43,.56),clamp(.82-view.y+.17*w,0.,1.));
    vec3 dusk=mix(vec3(.009,.019,.07),vec3(.016,.155,.21),.38+.23*w);
-   float lights=pow(.5+.5*sin(p.x*.91+w*.85+sin(p.x*.27)),8.);
-   dusk+=lights*vec3(.22,.14,.15)*(.4+.32*w);
+   float horizon=pow(1.-clamp(abs(view.y),0.,1.),4.);
+   vec3 reflected=reflect(-view,normalize(vec3(.045*w,1.,.08*swell)));
+   float moon=pow(max(dot(normalize(reflected.xz+vec2(.0001)),vec2(.6,-.8)),0.),72.);
+   dusk=mix(vec3(.004,.018,.042),dusk,.44+.56*horizon);
+   dusk+=vec3(.012,.017,.035)*horizon+vec3(.14,.23,.33)*moon*horizon*(.3+.55*glint+.15*w);
+   float detail=1.-smoothstep(.22,2.,fwidth(p.x)*2.73);
    float lamp=pow(.5+.5*cos(p.x*2.73+w*2.5),5.);
-   dusk+=vec3(.06,.15,.22)*lamp*.8;
+   dusk+=vec3(.07,.13,.17)*lamp*detail*.58;
    gl_FragColor=vec4(mix(day,dusk,night)+glint*mix(.23,.095,night),1.);
    #include <colorspace_fragment>
   }`
