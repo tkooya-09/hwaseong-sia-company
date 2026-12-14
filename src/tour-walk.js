@@ -1,6 +1,6 @@
 import {footMap} from './foot-map.js?v=loop12';
 import {plan,advance,tours} from './tour-routes.js';
-import {companion} from './tour-actor.js?v=light1';
+import {companion} from './tour-actor.js?v=pace30';
 import {pathAt} from './scenic-trails.js';
 // Tourist scenes use their own local metres. Keep the car on its road graph.
 const areas={
@@ -146,6 +146,7 @@ export function walkingUI(canvas,selector,notify){
   const x=side+Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   const y=forward+down('ArrowUp','KeyW')-down('ArrowDown','KeyS');
   const strength=Math.hypot(x,y);
+  const pace=Number($('pace30').value);
   let speed=0;
   if(strength>.12){
    if(auto||trail){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';}
@@ -157,9 +158,19 @@ export function walkingUI(canvas,selector,notify){
    if(auto){
     speed=1;
     if(trail){
-     const next=advance(trail,p,dt);
-     if(next){heading=next.yaw;speed=next.speed;}
-     else speed=0;
+     // Spend the frame distance along each leg. Keep floor checks at 15 cm.
+     speed=0;
+     let left=pace*dt;
+     for(let i=0;i<128&&left>1e-5;i++){
+      const next=advance(trail,p,dt);
+      if(!next){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';break;}
+      const [tx,tz]=trail.points[trail.index],a=p.x,b=p.z;
+      const part=Math.min(left,Math.hypot(tx-a,tz-b));
+      heading=next.yaw;
+      current.step(Math.sin(heading-p.yaw),Math.cos(heading-p.yaw),part/3.8);
+      left-=part;
+      if(Math.hypot(p.x-a,p.z-b)<1e-6)break;
+     }
     }else heading??=p.yaw;
    }
   }
@@ -169,7 +180,7 @@ export function walkingUI(canvas,selector,notify){
   }
   // Look independently during a drag, then ease back when walking resumes.
   const offset=(heading??p.yaw)-p.yaw;
-  current.step(speed*Math.sin(offset),speed*Math.cos(offset),dt);
+  if(speed)current.step(speed*Math.sin(offset),speed*Math.cos(offset),dt*pace/3.8);
   if(auto&&dt>0&&Math.hypot(oldX-p.x,oldZ-p.z)<.0001){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';}
   if(!inside&&!p.carSide)footMap(current,p.x,p.z,p.yaw);
   if(!inside&&chase&&hero.ready){hero.update(cam,p,p.x-oldX,p.z-oldZ,dt);return;}
