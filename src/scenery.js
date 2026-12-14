@@ -2,7 +2,7 @@ import {streetModels,streetScene} from './street-exhibits.js?v=street10'
 import {localScene,exhibits} from './landmark-tour.js?v=gallery11';
 import {visitHall} from './hall-visit.js?v=guide12';
 let visit;
-import {buildHall,halls} from './hall-models.js?v=gallery11';
+import {buildHall,halls} from './hall-models.js?v=facade13';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=light1';
@@ -612,7 +612,7 @@ function plaza(s){
   box((j+k)%2?'#c7c7bf':'#d1cfc5',j*3,.014,k*3,2.98,.12,2.98);
  for(const side of [-1,1]){
   for(let k=0;k<(halls.has(s.id)?3:6);k++){
-   tree(side*(16+k%2),k*5-3,4.8+rand()*2);
+   tree(side*(16+k%2),k*5+(halls.has(s.id)?1:-3),4.8+rand()*2);
    box('#607073',side*12,.36,k*4,2,.68,3.8);
    ball('#67924d',side*12,.88,k*4,2.16,1.1,3.94);
   }
@@ -641,7 +641,7 @@ function plaza(s){
   $('p').textContent=detail+' · 주차 동선과 내부는 게임용 재구성';
   if(parent===window)$('#depart').textContent='여기서 출발';
   for(const side of [-1,1]){
-   for(let i=0;i<4;i++)tree(side*(22+i%2),3-i*5,4.8+i*.3);
+   for(let i=0;i<4;i++)tree(side*((stadium?31:22)+i%2),3-i*5,4.8+i*.3);
   }
   return;
  }
@@ -743,8 +743,25 @@ if(tabs)tabs.onclick=e=>{
 const arrival=new URLSearchParams(location.search).has('arrival');
 const selector=$('select');
 for(const s of places)selector.add(new Option(s.name,s.id));
-let near=false;
-function reset(){near=false;$('#near').textContent=closeups[selector.value]?.[6]||'가까이';angle=config[2];pitch=config[1];zoom=1;setSpin(false);}
+let near=false,aspect=0;
+const aspectButton=$('#aspect');
+const aspectNames=['측면','후면','옥상','정면'];
+function setAspect(index){
+ aspect=index;
+ aspectButton.hidden=!halls.has(selector.value);
+ aspectButton.textContent=aspectNames[index];
+}
+aspectButton.onclick=()=>{
+ const next=(aspect+1)%4;
+ reset();
+ if(next){
+  setAspect(next);
+  angle=[0,1.13,Math.PI+.32,-.25][next];
+  pitch=[0,.29,.31,1.25][next];
+ }
+ dirty=true;
+};
+function reset(){setAspect(0);near=false;$('#near').textContent=closeups[selector.value]?.[6]||'가까이';angle=config[2];pitch=config[1];zoom=1;setSpin(false);}
 let sweepOrigin=0,sweepTime=0;
 function setSpin(b){if(b){sweepOrigin=angle;sweepTime=0;}spin=b;$('#spin').setAttribute('aria-pressed',String(b));$('#spin').textContent=b?'회전 정지':'자동 회전';}
 function show(id){
@@ -831,7 +848,15 @@ const closeups={
  garden:[0,3.1,3.81,14,.27,.15,'온실 입구'],
 };
 function draw(){
- const frame=near&&closeups[activeId];
+ // Orbit the building centre instead of the street edge for elevation studies.
+ let frame=near&&closeups[activeId];
+ if(aspect&&halls.has(activeId)){
+  const [,,,width,depth]=halls.get(activeId);
+  const scale=activeId==='ai-center'?0.85:(activeId==='manse-office'?54:38)/width;
+  const z=activeId==='hyohaeng-office'?-8:-depth*scale/2;
+  const span=activeId==='manse-office'?(cam.aspect>1?82:67):activeId==='ai-center'?39:49;
+  frame=[0,config[3],z,span];
+ }
  const [x,y,z,w]=frame||[0,near&&activeId.startsWith('street-')?Math.min(config[3],3.4):config[3],activeId==='stadium'?-14:0,config[0]];
  const d=w/(.865*Math.min(cam.aspect,1.25)*zoom);
  const elevation=Math.max(pitch,(.5-.5*Math.cos(angle))*.55);
@@ -852,7 +877,7 @@ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>pointer
 canvas.onwheel=e=>{e.preventDefault();adjust(Math.exp(-e.deltaY*.001));};
 $('#near').onclick=()=>{
  if(near){reset();dirty=true;return;}
- near=true;setSpin(false);angle=config[2]+.22;pitch=.12;zoom=1.68;
+ setAspect(0);near=true;setSpin(false);angle=config[2]+.22;pitch=.12;zoom=1.68;
  const frame=closeups[selector.value];
  if(frame){angle=frame[4];pitch=frame[5];zoom=1;}
  if(selector.value==='lake')pitch=.16;
@@ -878,6 +903,10 @@ const params=new URLSearchParams(location.search);
 if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
  walk.start(selector.value);
  if(selector.value.startsWith('visit-'))$('#cityWalk').click();
+}
+if(halls.has(selector.value)&&!walk.active&&!visit?.parking){
+ const target=['front','side','rear','roof'].indexOf(params.get('view'));
+ for(let i=0;i<target;i++)aspectButton.click();
 }
 if(params.get('detail')==='1'&&!walk.active&&!visit?.parking)$('#near').click();
 let last=0;
