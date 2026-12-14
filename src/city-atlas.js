@@ -31,6 +31,7 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
  const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d'),info=panel.querySelector('[role=status]');
  const [mode,all,close,minus,plus,go]=panel.querySelectorAll('button');
  for(const b of panel.querySelectorAll('button'))b.style.cssText='display:inline-block;min-width:42px;height:42px;border:0;background:#104b51;color:white;border-radius:12px;padding:0 12px;font:700 14px system-ui';
+ if(!makeRelief)mode.style.display='none';
  const outline=new Path2D();ring.forEach(([x,y],i)=>i?outline.lineTo(x,y):outline.moveTo(x,y));outline.closePath();
  let relief,tilt=1,tilted=true,tap;
  const labels=[];
@@ -59,7 +60,7 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
    busy.push([x,y]);labels.push([x,y-10,a,b]);ctx.strokeStyle='white';ctx.strokeText(name,x,y-9);ctx.fillStyle='#143d44';ctx.fillText(name,x,y-9);
    ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill();
   }
-  const [a,b]=position();ctx.beginPath();ctx.arc(ox+(a-cx)*s,oy+(b-cy)*s*tilt,5,0,7);ctx.strokeStyle='white';ctx.stroke();ctx.fillStyle='#1663dc';ctx.fill();
+  const [a,b]=position();if(Number.isFinite(a)){ctx.beginPath();ctx.arc(ox+(a-cx)*s,oy+(b-cy)*s*tilt,5,0,7);ctx.strokeStyle='white';ctx.stroke();ctx.fillStyle='#1663dc';ctx.fill()}
   ctx.strokeStyle='#c04824';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ox,oy,7,0,7);ctx.stroke();
  }
  function redraw(){if(!raf)raf=requestAnimationFrame(draw)}

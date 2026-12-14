@@ -1,5 +1,5 @@
 import {cityRelief} from './city-relief.js?v=44'
-import {cityAtlas,baseRoads} from './city-atlas.js?v=44'
+import {cityAtlas,baseRoads} from './city-atlas.js?v=45'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=grade26'
@@ -1059,7 +1059,16 @@ async function start(){
   for(const el of document.querySelectorAll('button'))el.textContent=el.textContent.replace(/동탄역|동탄구청/,'병점역');
  }
  const region=byeongjeom?await (await fetch('./data/byeongjeom-map.json')).json():null;
- const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});
+ let renderer;
+ try{renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'})}
+ catch(error){
+  if(racing)throw error;
+  const boundary=await fetch('./data/hwaseong-boundary.geojson').then(r=>r.json()).catch(()=>null);
+  const open=cityAtlas($('world'),boundary?.geometry?.coordinates?.[0],local,()=>[NaN,NaN],()=>loadRegion(local),()=>{},()=>{},()=>false);
+  $('msg').textContent='WebGL을 시작할 수 없어 전체 도로 지도를 표시합니다.';
+  const show=document.createElement('button');show.textContent='화성시 지도 열기';show.onclick=open;$('msg').append(show);
+  await open();return;
+ }
  const phone=matchMedia('(max-width:900px)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,phone?(racing?1.2:1.5):2));renderer.outputColorSpace=T.SRGBColorSpace;
  const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer,region).catch(()=>null)]);
  texture.imagery=imagery;texture.roofSheet=makeRoofSheet(T);texture.home=homeSheet(T);
