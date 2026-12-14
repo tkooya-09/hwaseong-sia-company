@@ -117,7 +117,21 @@ export function buildHall(id,street=false){
   sign(name.split('').join(' '),x,4.36,z+4.17,Math.min(w,10),1.02,bg,'#fff');
   for(let k=0;k<4;k++)box('#bcc3c2',x,.08+k*.09,z+3.5-k*.4,w+1,.16+k*.18,4.4-k*.8);
  }
- function wing(x,z,w,d,n,stone,glass,pitch=4,spacing=2.5){
+ // Recessed reveals, transoms and projecting drip edges, batched with each wing.
+ function sideWindow(x,y,z,a,w,h,tint,shade){
+  box(ink,x+a*.08,y,z,.16,h+.14,w+.16);
+  pane(tint,x+a*.17,y,z,.055,h,w);
+  box(silver,x+a*.22,y+h*.21,z,.09,.074,w+.11);
+  box(white,x+a*.19,y-h*.5-.08,z,.51,.13,w+.29);
+  if(shade)box('#a6b8b9',x+a*.213,y+h*.36,z,.04,h*.24,w-.05);
+ }
+ function vent(x,y,z,width,depth){
+  for(const a of [-1,1]){
+   for(let j=0;j<5;j++)box('#758792',x,y+j*.17,z+a*(depth/2+.02),width-.29,.08,.09,0,.27*a);
+   box('#c4cecd',x+a*(width*.5-.16),y+.36,z,.11,1.16,depth+.16);
+  }
+ }
+ function wing(x,z,w,d,n,stone,glass,pitch=4,spacing=2.5,outer=0){
   const h=n*pitch;
   box(stone,x,h/2,z-d/2,w,h,d);
   box(silver,x,h+.15,z-d/2,w+.35,.32,d+.35);
@@ -129,11 +143,11 @@ export function buildHall(id,street=false){
     const count=Math.max(1,Math.round(w/spacing)),step=w/count;
     box(glass,x,y,edge+a*.08,w-.46,pitch*.65,.16);
     // Vary blind height and reflection by floor and bay, deterministically.
-    if(a===1)for(let u=0;u<count;u++){
+    for(let u=0;u<count;u++){
      const X=x-w/2+step*(u+.5),j=(u*37+f*23+Math.round(x)*7+420)%13;
      const k=j%4;
-     pane(['#648795','#64939b','#6d9ba3','#567c88'][k],X,y-.28,edge+.165,step*.83,pitch*.45,.028);
-     if(j<5)box(j%2?'#aebcbb':'#96a8a7',X,y+pitch*.28-.14*j,edge+.214,step*.77,.26+j*.28,.044);
+     pane(['#648795','#64939b','#6d9ba3','#567c88'][k],X,y-.28,edge+a*.165,step*.83,pitch*.45,.028);
+     if(j<5)box(j%2?'#aebcbb':'#96a8a7',X,y+pitch*.28-.14*j,edge+a*.214,step*.77,.26+j*.28,.044);
     }
     for(let i=0;i<count;i++){
      const X=x-w/2+step*(i+.5);
@@ -147,10 +161,18 @@ export function buildHall(id,street=false){
     box(silver,x,y-.63,edge+a*.24,w-.3,.075,.12);
     box(stone,x,y+pitch*.345,edge+a*.18,w+.13,.2,.55);
     const side=x+a*w/2;
-    for(let j=1;j<d-1;j+=2.5)box(glass,side+a*.06,y,z-j-.65,.15,pitch*.62,1.62);
+    if(id!=='cityhall'||outer===3*a)
+     for(let j=1;j<d-1;j+=2.5)sideWindow(side,y,z-j-.65,a,1.62,pitch*.62,
+      f%2?'#537e8d':'#69939b',(j*2+f)%3===0);
    }
   }
+  for(const a of [-1,1]){
+   box(white,x,h+.57,z-d/2+a*(d/2-.09),w+.26,.36,.21);
+   box(silver,x+a*(w/2-.06),h+.57,z-d/2,.22,.36,d);
+  }
   for(let i=-1;i<=1;i++){
+   vent(x+i*3,h+.57,z-d*.53,2.65,2.42);
+   for(let j=-2;j<=2;j++)box('#a9bac0',x+i*3+j*.4,h+1.69,z-d*.53,.08,.075,2.08);
    box('#abb6bb',x+i*3,h+.94,z-d*.53,2.65,1.3,2.42);
    box(steel,x+i*3,h+1.62,z-d*.53,2.32,.09,2.06);
   }
@@ -184,11 +206,19 @@ export function buildHall(id,street=false){
    }
   }
   for(let f=0;f<4;f++){
-   for(let j=-6;j<=6;j++)box(glass,j*2.29,2+4*f,-Z-.06,1.38,2.1,.16);
-   for(const a of [-1,1])for(let j=-4;j<=3;j++)box(glass,a*16.05,2+4*f,j*2.55,.15,2.27,1.19);
+   for(let j=-6;j<=6;j++){
+    const x=j*2.29,y=2+4*f;
+    box(ink,x,y,-Z-.08,1.54,2.35,.17);
+    pane((j+f)%2?'#508295':'#7ba2ae',x,y,-Z-.19,1.36,2.15,.08);
+    box(silver,x,y+.45,-Z-.25,1.39,.09,.12);
+    box(tile,x,y-1.18,-Z-.25,1.78,.15,.47);
+   }
+   box(navy,0,3.89+4*f,-Z-.11,32,.19,.26);
+   for(const a of [-1,1])for(let j=-4;j<=3;j++)sideWindow(a*16,2+4*f,j*2.55,a,1.19,2.27,'#64909f',(j+f)%3===0);
   }
   box(steel,0,16.06,-1,28,.14,20);
   for(let i=-1;i<=1;i++){
+   vent(i*5,16.34,-5,4,3);
    box('#cdd4d6',i*5,16.72,-5,4,1.4,3);
    for(const k of [-1,1])pole(steel,i*5+k,17.45,-5,1.53,.15,1.53);
   }
@@ -236,7 +266,7 @@ export function buildHall(id,street=false){
   for(let i=-3;i<=3;i++){
    const a=i*.105,r=143,x=r*Math.sin(a),z=Z+r*(Math.cos(a)-1);
    const g=new T.Group(),save=items.get('box')?.length||0,glassStart=items.get('pane')?.length||0;
-   wing(0,0,15.2,22,Math.abs(i)===3?4:5,'#e7e5dc','#2b706f',4.05,2.16);
+   wing(0,0,15.2,22,Math.abs(i)===3?4:5,'#e7e5dc','#2b706f',4.05,2.16,i);
    g.rotation.y=a;g.position.set(x,0,z);g.updateMatrix();
    for(const [m]of items.get('box').slice(save))m.premultiply(g.matrix);
    for(const [m]of items.get('pane').slice(glassStart))m.premultiply(g.matrix);
@@ -334,6 +364,11 @@ export function buildHall(id,street=false){
    arc('#d7dcdd',5,3,width+.24,10,6.1);
    arc('#28495a',2.7,-.13,width*.93,4.78,.32);
    arc('#698894',7.4,-.16,width*.92,2.9,.33);
+   // Perimeter gallery railing, with continuous handrail and glazed wind panels.
+   arc('#38556a',11.93,-2.04,width+.42,.13,.16);
+   arc('#82a7b4',11.27,-1.97,width-.18,.91,.12);
+   arc(silver,11.34,-2.04,.13,1.32,.18);
+   arc(white,11.34,-2.04,width+.38,.075,.16);
    arc('#abb9bf',h*.48,1,.72,h*.96,1.52);
    arc('#e6edef',10.13,.5,width+.4,1.25,5.5);
    arc('#b8c6ce',h-.31,11,width+.72,1.1,34,.15);
