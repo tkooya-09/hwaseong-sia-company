@@ -194,6 +194,19 @@ export function buildHall(id,street=false){
   sign('화 성 시 청',0,19.94,Z+3.52,13,2,white,'#185378');
   for(const k of [-1,1])for(let j=0;j<4;j++)pole(white,k*(9+j*3.7),2.24,Z+1.04,.57,4.48,.57);
   lobby(Z+2.2,13,'#2c6865');
+  // Projecting green sun shades and two banks of stone sill panels.
+  for(let i=-2;i<=2;i++)if(i){
+   const yaw=.105*i
+   for(let f=1;f<5;f++){
+    const r=143+1.12
+    box('#317972',r*Math.sin(yaw),4.05*f-.28,Z+r*Math.cos(yaw)-143,14.82,.19,1.51,yaw)
+    box('#d6ddce',r*Math.sin(yaw),4.05*f,Z+r*Math.cos(yaw)-143,14.82,.34,.52,yaw)
+   }
+  }
+  for(const s of [-1,1])for(let j=0;j<5;j++){
+   box('#c9cebf',s*(10+j*3.7),.46,Z+4.5,2.8,.88,1.9)
+   solid('orb','#44744c',s*(10+j*3.7),1.16,Z+4.5,2.59,1.09,1.69)
+  }
   const X=-19,z=Z+13;
   pole('#958c7d',X,.49,z,6,.98,6);
   for(let i=-1;i<=1;i++)box('#b0a38d',X+i*.91,7,z,.8,15-Math.abs(i)*2,.8);
