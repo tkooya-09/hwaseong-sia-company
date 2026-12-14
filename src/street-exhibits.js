@@ -11,8 +11,11 @@ export const streetModels=[
  ['industrial','산업단지 공장','금속 패널과 지붕 채광창',30,3],
  ['warehouse','물류창고','하역장과 셔터',34,2]
 ].map(([kind,name,description,w,n])=>({id:'street-'+kind,name,description,w,n,style:kind,exhibit:true}))
+// Typical floor pitch and block depth in metres for the generic examples.
+export const streetSizes={apartments:[3.12,15],commercial:[3.7,16],retail:[3.65,19],school:[3.6,14],university:[3.8,22],hospital:[4.1,26],industrial:[4.5,27],warehouse:[5.5,32]};
 export function streetScene(s,{box,cyl,ball,textSign,tree,ground,skyline,flowers}){
- const {w,n,style:k}=s,h=n*3.18;
+ const {w,n,style:k}=s;
+ const [pitch,depth]=streetSizes[k]||[3.18,12],h=n*pitch;
  const sign='#17495a',metal='#475967',white='#ebece6',sides=[-1,1];
  const B=(c,...args)=>box('#'+c,...args)
  const block=k==='industrial'||k==='warehouse',shop=k==='commercial'||k==='retail',tower=k==='apartments';
@@ -104,25 +107,25 @@ export function streetScene(s,{box,cyl,ball,textSign,tree,ground,skyline,flowers
   return
  }
  const color=block?'#c2ccd0':tower?'#e1ded4':k==='school'?'#bd876c':white;
- box(color,0,h/2,-6,w,h,12);
- box(metal,0,h+.12,-6,w+.41,.26,12.53);
- box('#8a9796',0,h+.29,-6,w-.54,.12,11.64);
+ box(color,0,h/2,-depth/2,w,h,depth);
+ box(metal,0,h+.12,-depth/2,w+.41,.26,depth+.53);
+ box('#8a9796',0,h+.29,-depth/2,w-.54,.12,depth-.36);
  for(const a of sides){
   for(let i=0;i<n;i++){
-   const y=1.76+i*3.18;
+   const y=pitch*(i+.54);
    if(!block||i===n-1){
-    box('#385563',0,y,a===1?.046:-12.046,w-.52,1.97,.105);
+    box('#385563',0,y,a===1?.046:-depth-.046,w-.52,1.97,.105);
     for(let j=0;j<Math.floor(w/1.72);j++){
      const x=(j+.5)*w/Math.floor(w/1.72)-w*.5;
-     box(color,x,y,a===1?.124:-12.124,.124,2.08,.17);
-     if((i*3+j*7)%7<2)box('#97b4bb',x+.41,y+.48,a===1?.119:-12.119,.61,.91,.042);
+     box(color,x,y,a===1?.124:-depth-.124,.124,2.08,.17);
+     if((i*3+j*7)%7<2)box('#97b4bb',x+.41,y+.48,a===1?.119:-depth-.119,.61,.91,.042);
     }
-    box('#c6d1cf',0,y-.99,a===1?.183:-12.18,w+.11,.12,.32);
+    box('#c6d1cf',0,y-.99,a===1?.183:-depth-.18,w+.11,.12,.32);
    }
-   for(let j=0;j<5;j++)box('#496777',a*(w*.5+.035),y,-1.55-j*2.23,.12,1.84,1.21);
+   for(let j=0;j<Math.floor(depth/2.23);j++)box('#496777',a*(w*.5+.035),y,-1.55-j*2.23,.12,1.84,1.21);
   }
   if(block){
-   for(let j=0;j<14;j++)box('#a4b0b2',a*(w*.5+.15),h/2,-.52-j*.84,.159,h,.118);
+   for(let j=0;j<Math.floor(depth/.84);j++)box('#a4b0b2',a*(w*.5+.15),h/2,-.52-j*.84,.159,h,.118);
   }
  }
  facade(B,k,w,h,shop?1:block?2:5,true);
