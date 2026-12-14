@@ -1,3 +1,4 @@
+import {facade} from './frontage-kit.js?v=street10'
 // OSM-derived matches and illustrative scenery. All dimensions are game metres.
 import * as T from './game/three.module.js'
 const white='f5f1e5',glass='315c73',steel='7d909b',ink='233643',brick='ab5839',jade='236e66'
@@ -25,10 +26,15 @@ function batch(){
 }
 export function architecture(){
  const pool=batch()
+ let trimLeft=720
  function detail(row,site,civic,clear){
   const [ring,h]=row
-  if(!site&&(!civic||civic.kind&&!civic.school))return
-  const [kind,name,full]=site||[civic.school?'school':'office',civic.name,1]
+  const type=row[3]?.[0]
+  const plain=!site&&!civic
+  const campus=civic?.kind==='대학'
+  if(plain&&(trimLeft<=0||!['apartments','commercial','retail','industrial','warehouse'].includes(type)||row.streetShops?.length||row.businessNames?.size||row[4]||row[3]?.[1]==='롯데백화점'))return
+  if(!site&&civic?.kind&&!civic.school&&!campus)return
+  const [kind,name,full]=site||[plain?type:campus?'university':civic.school?'school':'office',civic?.name,1]
   const school=kind==='school',clinic=kind==='hospital'||kind==='hallym',church=kind==='chapel'||kind==='namyang',temple=kind==='temple'
   const accent=school?'c68a3e':clinic?'00869b':church?brick:temple?'973d2d':'1d6577'
   let best=0,main=0,sum=0
@@ -38,6 +44,23 @@ export function architecture(){
    if(L>best){best=L;main=i}
   }
   if(best<4||!sum)return
+  if(plain||campus){
+   if(best<9||h<3.5)return
+   const [x,z]=ring[main],[u,v]=ring[(main+1)%ring.length]
+   const a=Math.atan2(z-v,u-x)+(sum>0?Math.PI:0),X=(x+u)/2,Z=(z+v)/2
+   const B=pool.at(X,Z,a)
+   // Only project onto a facade if its outer edge stays clear of the carriageway.
+   const samples=Math.ceil(best/2)
+   for(let i=0;i<=samples;i++){
+    const t=i/samples
+    if(clear&&!clear(x+(u-x)*t+Math.sin(a)*.52,z+(v-z)*t+Math.cos(a)*.52,1.17))return
+   }
+   const seed=Math.abs(Math.round(7*x+11*z))
+   const pieces=[]
+   facade((...args)=>pieces.push(args),kind,best-.32,h,seed)
+   if(pieces.length<=trimLeft){for(const args of pieces)B(...args);trimLeft-=pieces.length}
+   return
+  }
   for(let i=0;i<ring.length;i++){
    const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],L=Math.hypot(u-x,v-z)
    const front=i===main
@@ -77,6 +100,7 @@ export function architecture(){
     }
    }
    if(!front)continue
+   if(full&&(school||clinic)&&L>=9)facade(B,kind,L-.32,h,Math.abs(Math.round(X+Z)))
    const W=Math.min(7,L*.55),height=Math.min(3.33,h*.69)
    if(!full){B(accent,0,height,.31,Math.min(3,W),.72,.22)}
    else{
@@ -133,6 +157,9 @@ function roadside(pool,[kind,x,z,a,L]){
    for(const y of [6.37,6.93,7.41])B('50646b',0,y,.49,.69,.07,.69,1)
    B('486580',0,2.25,-.16,.21,.34,.044)
   }else{
+   B('a9b8be',0,5.81,-2.01,.09,.052,4.12)
+   for(const y of [1.76,2.92,5.63])B('526770',0,y,0,.315,.112,.315,1)
+   B('d7dee0',0,2.51,.146,.16,.35,.041)
    // Extra mast fixtures are unlit. The traffic controller owns active lenses.
    B(steel,0,5.66,-2.01,.13,.14,4.22)
    B(steel,0,5.37,-1.29,.07,.06,2.68,0,0,.22)
