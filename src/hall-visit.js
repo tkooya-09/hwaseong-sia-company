@@ -79,7 +79,43 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
  floor.disabled=floors.length===1;
  const n=stadium?9:deck?4:6;
  box('#515b65',0,.05,20.5,extent*2,.12,13.4);
- box('#515b65',side*(extent+5),.05,23.5,10.1,.12,7.4);
+ // Continue the entry lane into a two-way frontage road outside the visitor lot.
+ const road=side*(extent+13.5);
+ box('#505b64',side*(extent+4.5),.048,23.5,9.02,.12,7.4);
+ box('#414e58',road,.05,23.5,9,.12,280);
+ for(const a of [-1,1]){
+  box('#e7b43e',road+a*.12,.127,23.5,.085,.018,280);
+  if(a===side)box('#f8f5eb',road+a*4.18,.13,23.5,.11,.018,280);
+  else for(const q of [-1,1])box('#f8f5eb',road+a*4.18,.13,23.5+q*72,.11,.018,136);
+  // Kerbs and inset storm grates stop short of the crossing.
+  box('#c4c5ba',a*(extent+1.45)/2,.16,13.76,extent-1.45,.17,.27);
+  for(let j=5;j<extent;j+=7){
+   box('#27343c',a*j,.124,14.01,.95,.018,.22);
+   for(let k=-4;k<=4;k++)box('#879398',a*j+.1*k,.137,14.01,.04,.015,.23);
+  }
+  const x=side*(extent+4.5),z=23.5+a*1.73,dir=a*side;
+  box('#f9f8ed',x,.136,z,2.36,.02,.16);
+  for(const k of [-1,1])box('#f9f8ed',x+dir*.81,.136,z+k*.28,.97,.02,.16,k*dir*.64);
+  box('#c3c7c1',x,.16,23.5+a*3.74,8.96,.18,.24);
+ }
+ for(let j=0;j<4;j++)box('#fff7da',side*(extent+1.15+j*2.12),.133,23.5,1.08,.02,.09);
+ box('#fbf9ef',side*(extent+8.3),.145,25.24,.22,.022,3.15);
+ // The bay opposite the moving car is always clear. Mark its transfer strip.
+ const ax=-side*3;
+ box('#286ca5',ax,.132,17.04,2.79,.016,4.53);
+ const mark=textSign('',ax-side*.29,.158,17.12,1.66,1.66,'#286ca5','#ffffff');
+ mark.rotation.x=-Math.PI/2;
+ // Draw in normalized coordinates so mobile emoji fonts cannot replace or squash the marking.
+ const canvas=mark.material.map.image,pen=canvas.getContext('2d');
+ pen.scale(canvas.width/100,canvas.height/100);
+ pen.strokeStyle=pen.fillStyle='#ffffff';pen.lineCap=pen.lineJoin='round';pen.lineWidth=7;
+ pen.beginPath();pen.arc(38,15,9,0,Math.PI*2);pen.fill();
+ pen.beginPath();pen.arc(37,64,24,.36,Math.PI*1.42);pen.stroke();
+ pen.beginPath();pen.moveTo(39,29);pen.lineTo(44,53);pen.lineTo(66,53);pen.lineTo(80,79);pen.lineTo(90,75);
+ pen.moveTo(42,37);pen.lineTo(63,37);pen.stroke();
+ mark.material.map.needsUpdate=true;
+ for(let i=0;i<11;i++)box('#f5f7f3',ax+side*1.04,.15,15.19+i*.37,.67,.015,.083,-side*.52);
+ box('#f5f7f3',ax+side*.69,.15,17.04,.075,.015,4.51);
  for(let j=-n;j<=n;j++){
   const x=j*3;
   if(j!==0){
@@ -135,6 +171,16 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
  }
  if(deck){
   box('#c7cccf',0,3.68,16.8,28,.37,5.9);
+  for(const a of [-1,1]){
+   box('#536876',0,3.73,16.8+a*2.94,28.16,.51,.16);
+   box('#e6e9e9',0,3.96,16.8+a*3.04,28.26,.11,.18);
+   box('#5c6f79',0,3.34,16.8+a*2.44,27.9,.34,.28);
+  }
+  for(let j=-6;j<=6;j++){
+   box('#98a8af',j*2.2,3.91,16.8,.09,.11,5.78);
+   box('#657681',j*2.2,3.4,16.8,.16,.18,5.38);
+   if(j%2===0)box('!#fff4d9',j*2.2,3.27,16.8,.17,.085,1.94);
+  }
   for(let j=-4;j<=4;j+=2)for(const z of [14.4,19.3])if(j){
    box('#e3e5e2',j*3+.5*Math.sign(j)*3,1.8,z,.38,3.5,.38);
    box('#c64137',j*3+.5*Math.sign(j)*3,1.4,z,.4,.4,.4);
