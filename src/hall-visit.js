@@ -2,12 +2,12 @@ import * as T from './game/three.module.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 // Representative departments from the city's public floor guides. Local paths are game coordinates.
 const offices={
- 'ai-center':[37.200207,126.8299881,8.5*.85,'#193574',['서버실','관제센터','AI스마트전략실 AI허브','대중교통과 첨단산업과 교통정책과 AI랩']],
+ 'ai-center':[37.200207,126.8299881,8.5,'#193574',['서버실','관제센터','AI스마트전략실 AI허브','대중교통과 첨단산업과 교통정책과 AI랩']],
  cityhall:[37.200554,126.829867,0,'#146359',['징수과 세정과 장애인복지과 위생정책과','중앙회의실 정책기획관 행정지원과','정보통신과 홍보담당관 균형발전과 통합돌봄과','건축과 기후환경정책과 자치분권과','대회의실 안전정책과 복지정책과 도시정책과']],
  'dongtan-office':[37.19678,127.096186,0,'#973a3f',['그린파킹파크 로비','트램건설추진단','차량등록2팀 NH농협은행','돌봄복지과 가정보육과 도시환경과','민원여권과 세무과','안전건설과 도시건축과','자치행정과 경제교통과 중회의실 구청장실','대회의실 직원식당']],
  'manse-office':[37.135046,126.924616,0,'#185382',['민원토지과 자치행정과 경제교통과 안전건설과 돌봄복지과 환경관리과 세무1과 도시건축과 허가민원1과']],
- 'byeongjeom-office':[37.2085,127.035905,-1.61,'#226663',['민원토지과 자치행정과 도시건축과','세무과 안전건설과 경제환경과','돌봄복지과 대강당']],
- 'hyohaeng-office':[37.208963,126.958883,-2.67,'#37546b',['민원토지과 세무과 전자민원발급실 농협','안전건설과 돌봄복지과 도시건축과 소회의실','자치행정과 구청장실 경제환경과 중회의실','대회의실 구내식당']]
+ 'byeongjeom-office':[37.2085,127.035905,-3,'#226663',['민원토지과 자치행정과 도시건축과','세무과 안전건설과 경제환경과','돌봄복지과 대강당']],
+ 'hyohaeng-office':[37.208963,126.958883,-4,'#37546b',['민원토지과 세무과 전자민원발급실 농협','안전건설과 돌봄복지과 도시건축과 소회의실','자치행정과 구청장실 경제환경과 중회의실','대회의실 구내식당']]
 };
 const el=id=>document.getElementById(id);
 function dispose(group){
@@ -80,7 +80,15 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
  const n=stadium?9:deck?4:6;
  box('#515b65',0,.05,20.5,extent*2,.12,13.4);
  // Continue the entry lane into a two-way frontage road outside the visitor lot.
- const road=side*(extent+13.5);
+ // Keep the road beside the whole campus even when the visitor parking row is short.
+ const setback=({cityhall:62,'dongtan-office':52,'manse-office':139,'byeongjeom-office':45,'hyohaeng-office':38})[id]||extent+13.5;
+ const road=side*setback,extension=setback-extent-13.5;
+ if(extension>0){
+  const mid=side*(extent+9+extension/2);
+  box('#505b64',mid,.048,23.5,extension,.12,7.4);
+  for(const k of [-1,1])box('#c3c7c1',mid,.16,23.5+3.74*k,extension,.18,.24);
+  for(let j=0;j<extension-1;j+=4)box('#fff7da',side*(extent+9.8+j),.133,23.5,1.55,.02,.09);
+ }
  box('#505b64',side*(extent+4.5),.048,23.5,9.02,.12,7.4);
  box('#414e58',road,.05,23.5,9,.12,280);
  for(const a of [-1,1]){
@@ -99,7 +107,7 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
   box('#c3c7c1',x,.16,23.5+a*3.74,8.96,.18,.24);
  }
  for(let j=0;j<4;j++)box('#fff7da',side*(extent+1.15+j*2.12),.133,23.5,1.08,.02,.09);
- box('#fbf9ef',side*(extent+8.3),.145,25.24,.22,.022,3.15);
+ box('#fbf9ef',side*(setback-5.2),.145,25.24,.22,.022,3.15);
  // The bay opposite the moving car is always clear. Mark its transfer strip.
  const ax=-side*3;
  box('#286ca5',ax,.132,17.04,2.79,.016,4.53);
@@ -150,8 +158,9 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
  }
  for(let j=0;j<14;j++)box('#f8f6ec',0,.13,14.4+j*.89,2.35,.018,.41);
  // Aim each tile along the approach, including the offset AI entrance.
- const landing={cityhall:2.78,'ai-center':4.96,'dongtan-office':3.15,
-  'byeongjeom-office':3.54,'hyohaeng-office':4.67,'manse-office':1.28}[id];
+ const landing={cityhall:3.4,'ai-center':1.58,'dongtan-office':2.5,
+  'byeongjeom-office':2.4,'hyohaeng-office':2.8,'manse-office':1.7}[id];
+ const approach=landing+1.34;
  const dz=14.12-landing,len=Math.hypot(door,dz),yaw=-Math.atan2(door,dz);
  const count=Math.ceil(len/.41),step=len/count;
  for(let n=0;n<count;n++){
@@ -224,11 +233,11 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
   btn.textContent='밖으로 나가기';
  }
  floor.onchange=moveIndoor;
- const near=()=>Math.hypot(walk.pos.x-door,walk.pos.z-5)<1.65;
+ const near=()=>Math.hypot(walk.pos.x-door,walk.pos.z-approach)<1.65;
  btn.onclick=()=>{
   walk.stop();
   if(inside){
-   reset();Object.assign(walk.pos,{x:door,z:5.6,yaw:Math.PI,pitch:.04});
+   reset();Object.assign(walk.pos,{x:door,z:approach,yaw:Math.PI,pitch:.04});
   }else if(near())moveIndoor();
   else guide=!guide;
  };
@@ -244,7 +253,7 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
    if(inside)return inside;
    const p=walk.pos;
    if(guide){
-    const dx=door-p.x,dz=p.z-5.1;
+    const dx=door-p.x,dz=p.z-approach;
     p.yaw=Math.atan2(dx,dz);p.pitch=.09;
     const d=Math.min(1,dt*4.6/Math.max(.001,Math.hypot(dx,dz)));
     p.x+=dx*d;p.z-=dz*d;if(near())guide=false;
