@@ -90,7 +90,7 @@ export function westStudio(scene,data){
  entries.sort((a,b)=>a.rank-b.rank)
  let count=0,fieldPlaced=false
  for(const {ring,h,row,kind} of entries){
-  if(count>=3)break
+  if(count>=(entries.length>12?6:4))break
   const field=kind==='field'
   if(field&&fieldPlaced)continue
   const plot=site(ring,field,data.clear)

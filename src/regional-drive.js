@@ -66,7 +66,9 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
    mesh.setMatrixAt(mesh.count++,obj.matrix);
   };
  }
- const pave=batch(0x525961);
+ const pave=batch(0x525961,box,22000);
+ const centre=batch(0xe1b84f,box,4600),margin=batch(0xe1e3d9,box,9000);
+ const node=batch(0x525961,new T.CylinderGeometry(1,1,1,10),7000);
  batches[0].userData.roadBase=true;
  finish(batches[0].material,'road');
  const horizon=texture.ridges?.(scene)??skyline(T,scene);
@@ -81,8 +83,8 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
   if(key(a,b)===last)return scene;
   last=key(a,b);ground.position.set(a*tile,0,b*tile);
   for(const m of batches)m.count=0;
-  const seen=new Set();
-  for(let r=0;r<=5;r++)for(let i=a-r;i<=a+r;i++)for(let j=b-r;j<=b+r;j++){
+  const seen=new Set(),joins=new Map();
+  for(let r=0;r<=8;r++)for(let i=a-r;i<=a+r;i++)for(let j=b-r;j<=b+r;j++){
    if(Math.max(Math.abs(i-a),Math.abs(j-b))!==r)continue;
    for(const e of cells.get(key(i,j))||[]){
     if(seen.has(e))continue;
@@ -90,7 +92,21 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
     const [x,z]=points[e.a],[u,v]=points[e.b],dx=u-x,dz=v-z,L=Math.hypot(dx,dz);
     const m=(x+u)/2,p=(z+v)/2,yaw=Math.atan2(dx,dz);
     pave(m,.05,p,e.width,.1,L+1.2,yaw);
+    if(batches[0].count>=22000)continue;
+    for(const index of [e.a,e.b])joins.set(index,Math.max(joins.get(index)||0,e.width/2));
+    // Low-detail markings sit below the near-field asphalt as it streams in.
+    if(e.width>=7&&L>6&&r<=6){
+     const end=Math.min(e.width*.42,L*.29);
+     if(e.forward&&e.backward)centre(m,.109,p,.18,.012,L-2*end,yaw);
+     for(const side of [-1,1]){
+      const off=side*(e.width/2-.3)/L;
+      margin(m+dz*off,.108,p-dx*off,.15,.01,L-2*end,yaw);
+     }
+    }
    }
+  }
+  for(const [index,radius] of joins){
+   const [u,v]=points[index];node(u,.049,v,radius,.1,radius);
   }
   for(const mesh of batches)mesh.instanceMatrix.needsUpdate=true;
   return scene;

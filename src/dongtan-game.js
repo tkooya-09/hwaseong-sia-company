@@ -1,10 +1,11 @@
-import {cityAtlas,baseRoads} from './city-atlas.js?v=43'
+import {cityRelief} from './city-relief.js?v=44'
+import {cityAtlas,baseRoads} from './city-atlas.js?v=44'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=grade26'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
-import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=build42'
+import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=atlas44'
 import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js?v=green37'
 import {commuters} from './commute.js?v=routine33'
@@ -56,7 +57,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=routine33';
+import {loadRegion,regionalScene} from './regional-drive.js?v=atlas44';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -555,6 +556,15 @@ function city(scene,data,texture){
    if(kind==='apartments'&&length>12){
     for(let y=3.2;y<h-.4;y+=6.4)quad(bands,new T.Color('#c0bab0'),[x,y,z],[u,y,v],[u,y+.21,v],[x,y+.21,z]);
    }
+   if(data.district&&x< -6000&&factory&&j===mainEdge&&length>12&&h>5.5&&!frontage){
+    const at=(t,y,r)=>[x+(u-x)*t+(v-z)*winding*r/length,y,z+(v-z)*t-(u-x)*winding*r/length];
+    const seam=new T.Color('#dfe4e0'),glass=new T.Color('#578098');
+    for(let k=1;k<length-3;k+=4.5){
+     const l=k/length,r=(k+2.9)/length;
+     quad(bands,glass,at(l,h-1.3,.13),at(r,h-1.3,.13),at(r,h-.54,.13),at(l,h-.54,.13));
+     quad(bands,seam,at(l,h-1.36,.16),at(r,h-1.36,.16),at(r,h-1.26,.16),at(l,h-1.26,.16));
+    }
+   }
    if(factory&&length>4&&!frontage&&h>=4.5){
     works(bands,quad,x,z,u,v,h,winding,data.clear,kind==="warehouse"||/물류|창고|배송/.test(name||""),j!==mainEdge||length<=9)
    }else if(factory&&j===mainEdge&&length>9&&!frontage){
@@ -598,6 +608,17 @@ function city(scene,data,texture){
      const a=mid-half,b=mid+half,slot=door?3:(seed+k+level)%3;
      const l=(slot+.008)/4,r=(slot+.992)/4;
      quad(homes,white,at(a,lo,.075),at(b,lo,.075),at(b,hi,.075),at(a,hi,.075),[[l,0],[r,0],[r,1],[l,1]]);
+     if(data.district&&x< -6000&&j===mainEdge){
+      const trim=new T.Color('#eee7d7'),wood=new T.Color('#775846'),r=.09/length;
+      for(const side of [a,b])quad(bands,trim,at(side-r,lo,.11),at(side+r,lo,.11),at(side+r,hi,.11),at(side-r,hi,.11));
+      if(door){
+       quad(bands,wood,at(a,.15,.10),at(b,.15,.10),at(b,.15,.48),at(a,.15,.48));
+       quad(bands,wood,at(a,.15,.48),at(b,.15,.48),at(b,.3,.48),at(a,.3,.48));
+       quad(bands,trim,at(a,.3,.1),at(b,.3,.1),at(b,.3,.48),at(a,.3,.48));
+      }else{
+       quad(bands,accent,at(mid-r*.5,lo,.10),at(mid+r*.5,lo,.10),at(mid+r*.5,hi,.10),at(mid-r*.5,hi,.10));
+      }
+     }
      if(!door&&(j===mainEdge||level===0)){
       const sill=new T.Color('#e1ddd1')
       quad(bands,sill,at(a,lo,.06),at(b,lo,.06),at(b,lo,.23),at(a,lo,.23))
@@ -1663,7 +1684,8 @@ async function start(){
  }
  if(!racing)cityAtlas(windshield,hwaseongRing,local,()=>local(driver.point),cityNetwork,
   (center,net)=>{if(walking?.state)return;changeView('map');mapCenter=center;atlasRoads=net},
-  ()=>{drag=null;keys.clear();touches.clear()},()=>!walking?.state);
+  ()=>{drag=null;keys.clear();touches.clear()},()=>!walking?.state,
+  (ring,net,refresh,visible)=>cityRelief(T,renderer,ring,net,data,refresh,visible));
  let walkingScene=scene,previousView
  walking=race?null:onFoot(windshield,()=>{
   previousView=cockpit?'cockpit':'chase'
