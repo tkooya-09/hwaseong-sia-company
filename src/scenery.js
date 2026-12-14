@@ -1,8 +1,8 @@
 import {streetModels,streetScene} from './street-exhibits.js?v=street10'
-import {localScene,exhibits} from './landmark-tour.js?v=places9';
+import {localScene,exhibits} from './landmark-tour.js?v=gallery11';
 import {visitHall} from './hall-visit.js?v=plaza7';
 let visit;
-import {buildHall,halls} from './hall-models.js?v=places9';
+import {buildHall,halls} from './hall-models.js?v=gallery11';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=light1';
@@ -629,6 +629,19 @@ function plaza(s){
   const model=buildHall(s.id),scale=tech ? .85 : (stadium?54:38)/w;
   model.scale.setScalar(scale);model.position.z=-d*scale/2;
   scene.add(model);
+  box('#929792',0,.04,6,38.96,.03,14.99);
+  // Continue the parking crossing's last guide tile to the stair landing.
+  const [door,landing]=({cityhall:[0,2.78],'ai-center':[7.225,4.96],
+   'dongtan-office':[0,3.15],'byeongjeom-office':[-1.61,3.54],
+   'hyohaeng-office':[-2.67,4.67],'manse-office':[0,1.28]})[s.id];
+  const dx=door*.1,dz=5.33-landing,len=Math.hypot(dx,dz),yaw=-Math.atan2(dx,dz);
+  const count=Math.ceil(len/.41),step=len/count;
+  for(let n=0;n<count;n++){
+   const u=(n+.5)/count,x=door-dx*u,z=landing+dz*u;
+   box('#e7ae40',x,.09,z,.38,.034,step-.018,yaw);
+   for(const off of [-.12,0,.12])
+    box('#f5c75d',x+off*Math.cos(yaw),.114,z-off*Math.sin(yaw),.042,.015,step-.06,yaw);
+  }
   // A low stone wayfinder beside the path, clear of the entrance and parked cars.
   const tint=tech?'#193574':town?'#165e59':district?'#942d3d':'#234e69';
   box('#929996',-5,.21,10,5.5,.33,1.14);
@@ -743,8 +756,9 @@ const arrival=new URLSearchParams(location.search).has('arrival');
 const selector=$('select');
 for(const s of places)selector.add(new Option(s.name,s.id));
 let near=false;
-function reset(){near=false;$('#near').textContent='가까이';angle=config[2];pitch=config[1];zoom=1;setSpin(false);}
-function setSpin(b){spin=b;$('#spin').setAttribute('aria-pressed',String(b));$('#spin').textContent=b?'회전 정지':'자동 회전';}
+function reset(){near=false;$('#near').textContent=closeups[selector.value]?.[6]||'가까이';angle=config[2];pitch=config[1];zoom=1;setSpin(false);}
+let sweepOrigin=0,sweepTime=0;
+function setSpin(b){if(b){sweepOrigin=angle;sweepTime=0;}spin=b;$('#spin').setAttribute('aria-pressed',String(b));$('#spin').textContent=b?'회전 정지':'자동 회전';}
 function show(id){
  const s=places.find(p=>p.id===id)||sights[0];id=s.id;
  visit?.close();visit=null;updateTabs(id);
@@ -809,12 +823,33 @@ function show(id){
 }
 let dirty=true;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true;}
+// Focus on the built entrance in plaza coordinates instead of the plot centroid.
+// x, y, z, horizontal framing, initial yaw, elevation, label.
+const closeups={
+ cityhall:[0,1.55,1.57,10.7,.14,.127,'정문'],
+ 'ai-center':[7.225,3.04,2.46,14.1,-.18,.15,'정문'],
+ 'dongtan-office':[0,2.09,1.99,14.7,.17,.18,'정문'],
+ 'hyohaeng-office':[-2.67,3.28,3.16,15.4,.17,.18,'정문'],
+ 'byeongjeom-office':[-1.61,2.31,2.19,13.4,-.15,.17,'정문'],
+ 'manse-office':[0,1.14,.86,8.32,.09,.095,'동측 입구'],
+ gukhwa:[-1.85,1.94,-5.2,16.8,-.22,.16,'선착장'],
+ baekmi:[2.2,1.69,-4,17.3,.26,.22,'어촌마을'],
+ goldcoast:[1,1.59,-2.1,16.9,.79,.18,'해안 데크'],
+ redlight:[0,4.4,-4,16.7,.27,.16,'등대'],
+ ippa:[6.3,4.31,-5,17.3,-.4,.24,'홍암과 등대'],
+ seohae:[-11,8.4,-7,18.3,.36,.21,'승강장'],
+ temple:[0,4,3.1,14.1,.28,.097,'단청'],
+ royal:[0,4.03,9.2,12,.25,.12,'홍살문'],
+ garden:[0,3.1,3.81,14,.27,.15,'온실 입구'],
+};
 function draw(){
- const d=config[0]/(.865*Math.min(cam.aspect,1.25)*zoom);
+ const frame=near&&closeups[activeId];
+ const [x,y,z,w]=frame||[0,near&&activeId.startsWith('street-')?Math.min(config[3],3.4):config[3],activeId==='stadium'?-14:0,config[0]];
+ const d=w/(.865*Math.min(cam.aspect,1.25)*zoom);
  const elevation=Math.max(pitch,(.5-.5*Math.cos(angle))*.55);
- const y=near&&activeId==='manse-office'?1.35:near&&activeId.startsWith('street-')?Math.min(config[3],3.4):config[3],r=d*Math.cos(elevation);
- cam.position.set(r*Math.sin(angle),y+d*Math.sin(elevation),r*Math.cos(angle)+(activeId==='stadium'?-14:0));
- cam.lookAt(0,y,activeId==='stadium'?-14:0);renderer.render(scene,cam);
+ const r=d*Math.cos(elevation);
+ cam.position.set(x+r*Math.sin(angle),y+d*Math.sin(elevation),z+r*Math.cos(angle));
+ cam.lookAt(x,y,z);renderer.render(scene,cam);
 }
 const pointers=new Map();
 const distance=()=>{const [a,b]=[...pointers.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0;};
@@ -830,12 +865,8 @@ canvas.onwheel=e=>{e.preventDefault();adjust(Math.exp(-e.deltaY*.001));};
 $('#near').onclick=()=>{
  if(near){reset();dirty=true;return;}
  near=true;setSpin(false);angle=config[2]+.22;pitch=.12;zoom=1.68;
- if(halls.has(selector.value)){
-  angle=.06;pitch=.095;
-  const stadium=selector.value==='manse-office';
-  zoom=stadium?2.6:1.92;
-  
- }
+ const frame=closeups[selector.value];
+ if(frame){angle=frame[4];pitch=frame[5];zoom=1;}
  if(selector.value==='lake')pitch=.16;
  $('#near').textContent='전경';dirty=true;
 };
@@ -860,13 +891,20 @@ if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
  walk.start(selector.value);
  if(selector.value.startsWith('visit-'))$('#cityWalk').click();
 }
+if(params.get('detail')==='1'&&!walk.active&&!visit?.parking)$('#near').click();
 let last=0;
 function tick(t){
  requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active&&!visit?.parking))return;
  if(!dirty&&t-last<32)return;
  if(street.active){street.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(store.active){store.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
- if(spin)angle+=Math.min(.1,(t-last)/1000)*.2;
+ if(spin){
+  const dt=Math.min(.1,(t-last)/1000);
+  sweepTime+=dt;
+  // Keep the entrance visible throughout the close-up sweep.
+  if(near&&closeups[activeId])angle=sweepOrigin+.42*Math.sin(sweepTime*.38);
+  else angle+=dt*.2;
+ }
  for(const f of anim)f(t*.001);
  if(visit?.parking){visit.camera(cam,t);renderer.render(scene,cam);}
  else if(walk.active){
