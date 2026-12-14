@@ -1,0 +1,21 @@
+#step-out,#walking button,#walking .footbar{font:700 14px system-ui;color:white;background:#123247ee;border:1px solid #ffffff57;border-radius:15px;box-shadow:0 3px 10px #10283822;touch-action:none;user-select:none}
+#step-out{position:fixed;left:var(--edge,10px);top:calc(var(--top,8px) + 111px);min-height:40px;width:76px;z-index:7;background:#0c7668}
+body:not(.toolsOn) #nearStores{display:none}
+body.toolsOn #nearStores{display:block;top:auto;bottom:8px;left:10px;z-index:20}
+body:is(.mapOn,.toolsOn,.skyLook,.hallFront,.racing,.kakao-drive) #step-out,body:has(#coastNav) #step-out{display:none}
+body.walking>:not(#world,#walking,#market){display:none!important}
+#walking{position:fixed;inset:0;pointer-events:none;z-index:30;font-family:system-ui}
+#walking [hidden]{display:none!important}
+#walking button{pointer-events:auto;padding:10px;min-height:45px;cursor:pointer}
+#walking button:active{background:#198a76}
+#walking .footbar,#walking .footpad,#door{position:absolute;display:flex;align-items:center;gap:6px;left:50%;transform:translateX(-50%);width:min(94vw,490px);box-sizing:border-box}
+#walking .footbar{top:max(8px,env(safe-area-inset-top));padding:4px 5px 4px 12px;font-size:12px}
+#walking b{color:#95f7d4;white-space:nowrap;font-size:14px}
+#ride{margin-left:auto;white-space:nowrap}
+#walking :is(#ride,#enter-shop){background:#007460}
+#walking .footpad{bottom:max(11px,env(safe-area-inset-bottom));justify-content:space-between}
+#walking [data-move]{font-size:24px;width:min(17vw,65px);height:58px}
+#walking #pace{border-radius:30px;padding:7px;font-size:13px;min-width:48px}
+#door{bottom:calc(max(11px,env(safe-area-inset-bottom)) + 73px);justify-content:center}
+#enter-shop{max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#walking #enter-shop:disabled{background:#4e5961}

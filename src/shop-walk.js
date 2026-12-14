@@ -8,7 +8,8 @@ import {buildCar} from '../sculta/live.js'
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search)
 const district=params.get('district')==='byeongjeom'?'byeongjeom':'dongtan'
 const embedded=parent!==window
-$('leave').textContent=embedded?'주행으로':params.has('row')?'지도에서 보기':'제작소로'
+if(embedded&&params.has('walk'))$('leave').style.display='none'
+$('leave').textContent=embedded?(params.has('walk')?'거리로':'주행으로'):params.has('row')?'지도에서 보기':'제작소로'
 let exit='./dongtan.html?district='+district
 $('leave').onclick=()=>{if(embedded)parent.postMessage('endVisit',location.origin);else location.href=exit}
 async function start(){
@@ -20,6 +21,7 @@ async function start(){
   ;[name,address]=record;id=shopType(name);exit+='&businessBuilding='+record[2]
  }else if(!name)throw Error('업종을 확인해 주세요.')
  else exit='./sculta/?q='+encodeURIComponent(name)
+ if(params.has('walk')&&embedded&&params.has('shopName'))name=params.get('shopName').slice(0,80)
  const group=Math.floor(id/10),dining=group>=1&&group<=3,service=group===5||group===7||group===9
  const hue=palette[group]||'#396574',kind=shops[id]||'일반 매장'
  $('name').textContent=name
@@ -170,7 +172,7 @@ async function start(){
  scene.add(bus)
  const people=crowd(scene,12,'시민'),bag=B('#ce8d4c',0,0,0,.352,.432,.207)
  const activity=$('activity'),hint=$('hint'),action=$('action'),watch=$('watch')
- const held=new Set(),pos=new T.Vector3(0,1.62,6.08)
+ const held=new Set(),pos=new T.Vector3(0,1.62,params.has("walk")&&embedded?-.68:6.08)
  let yaw=0,pitch=.033,auto=null,t=0,tracking=false,door=0,last=performance.now(),visitor=false
  const day=dayClock(),picker=selector(day),panorama=skyView(day,true)
  if(embedded)day.listen(()=>parent.postMessage({siaTime:day.mode},location.origin))

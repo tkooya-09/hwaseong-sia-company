@@ -117,24 +117,24 @@ export function roadsideTrees(parent){
  function update(groups,x,z){
   clear()
   const nearby=[]
-  for(const {k,planes} of groups){
-   if(planes.length!==3)continue
+  for(const {k,planes,park} of groups){
+   if(planes.length!==(park?2:3))continue
    const arr=planes[0].instanceMatrix.array
    for(let i=0;i<planes[0].count;i++){
     const X=arr[i*16+12],Z=arr[i*16+14],d=(X-x)**2+(Z-z)**2
-    if(d<32**2)nearby.push({k,planes,i,X,Z,d,h:arr[i*16+5]})
+    if(d<32**2)nearby.push({k,planes,i,X,Z,d,level:arr[i*16+13]-arr[i*16+5]/2,h:arr[i*16+5],park})
    }
   }
   nearby.sort((a,b)=>a.d-b.d)
   let used=0
-  for(const {k,planes,i,X,Z,h} of nearby.slice(0,5)){
+  for(const {k,planes,i,X,Z,h,level,park} of nearby.slice(0,7)){
    const spec=request(k)
    if(!spec)continue
    let tree=pool[used]
    if(!tree){tree=new T.Mesh(spec.g,material);tree.receiveShadow=true;tree.castShadow=true;parent.add(tree);pool.push(tree)}
    tree.visible=true;tree.geometry=spec.g;tree.userData.studioKind=k
    const b=spec.g.boundingBox,scale=h/(b.max.y-b.min.y)
-   tree.scale.setScalar(scale);tree.position.set(X,-b.min.y*scale,Z);tree.rotation.y=Z
+   tree.scale.setScalar(scale);tree.layers.set(park?2:0);tree.position.set(X,level-b.min.y*scale,Z);tree.rotation.y=Z
    for(const mesh of planes){
     const original=new T.Matrix4()
     mesh.getMatrixAt(i,original);hidden.push({mesh,i,original})

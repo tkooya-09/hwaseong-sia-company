@@ -1,3 +1,4 @@
+import {fitting} from './traffic-detail.js?v=41'
 import {crossingPeople} from './crossing-people.js?v=walk26';
 import * as T from './game/three.module.js';
 
@@ -50,6 +51,9 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    const width=edge.width||7,arm=Math.min(width*.42,5),right=width*.5+.5;
    const setback=Math.min(8,edge.length*.55),px=x-dx*setback-dz*right,pz=z-dz*setback+dx*right;
    shape('pole',pole,0x657378,px,2.8,pz);
+   for(const [i,[c,u,y,t,w,height,d]] of fitting(12).entries()){
+    shape('mount'+i,()=>new T.BoxGeometry(w,height,d),'#'+c,px+u*Math.cos(h)-t*dx,y+.16,pz+u*dx+t*Math.cos(h),-h)
+   }
    shape('arm',bar,0x69787d,px+dz*arm*.5,5.48,pz-dx*arm*.5,-h,arm);
    const hx=px+dz*arm,hz=pz-dx*arm;
    shape('case',housing,0x222c30,hx,5.25,hz,-h);

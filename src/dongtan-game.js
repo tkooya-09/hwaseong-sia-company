@@ -3,14 +3,15 @@ import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=grade26'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
-import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=audit287'
+import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=foot41'
 import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js?v=green37'
 import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
-import {shopPicker} from './shop-picker.js?v=sky7'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=city32'
+import {shopPicker} from './shop-picker.js?v=foot41'
+import {onFoot} from './on-foot.js?v=41'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=foot41'
 import {assignModels,drawModels} from './sculta-overlay.js?v=sync1';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
@@ -51,7 +52,7 @@ import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {boardingSigns} from './dongtan-boarding.js';
 import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=district-survey';
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
-import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
+import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
 import {loadRegion,regionalScene} from './regional-drive.js?v=routine33';
 import * as T from './game/three.module.js';
@@ -61,8 +62,8 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=grade26';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=grade26';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=grade4';
+import {stationTraffic} from './station-traffic.js?v=foot41';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=foot41';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -617,6 +618,23 @@ function city(scene,data,texture){
   }
   streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
   if(siaEnabled)shopFront(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs,scene,data.clear);
+  if(siaEnabled){
+   const row=data.buildings[i]
+   const styleKey=civicSite?.school?'school':row.apartmentSign||kind==='apartments'?'apartment':row.tenants?.length||row.streetShops?.length?'retail':null
+   if(styleKey&&h>3.3&&winding){
+    let edge=row.streetShops?.[0]?.edge??ring.indexOf(row.shopEdge),best=0
+    if(edge<0||edge>=ring.length){
+     for(const [j,[x,z]] of ring.entries()){
+      const [a,b]=ring[(j+1)%ring.length],len=Math.hypot(x-a,z-b)
+      if(len>best){best=len;edge=j}
+     }
+    }
+    if(edge>=0&&edge<ring.length){
+     const [x,z]=ring[edge],[u,v]=ring[(edge+1)%ring.length]
+     if(Math.hypot(x-u,z-v)>6)(scene.userData.frontDetails??=[]).push({row,edge,x:(x+u)/2,z:(z+v)/2,kind:styleKey})
+    }
+   }
+  }
   businessPanels(data.buildings[i],signs);
   realBudget-=realNameBoards(data.buildings[i],i,e=>signs.push(e),realBudget);
   const apartment=data.buildings[i].apartmentSign;
@@ -814,6 +832,12 @@ function city(scene,data,texture){
     const start=near?pathStart:Math.max(pathStart,pathEnd-2.7),end=Math.min(start+2.7,pathEnd);
     if(end-start>=1.5){
     const bansong=[a,b].some(([x,z])=>(x===-2552&&z===200)||(x===-2565&&z===204));
+    if(siaEnabled&&!bridge&&width>=6){
+     const side=near?-1:1
+     const [x,,z]=frame((start+end)/2,side*(width/2+.57),.29)
+     if(data.clear(x,z,.28)&&data.open?.(x,z)!==false)
+      (scene.userData.footCrossings??=[]).push({x,z,yaw:Math.atan2(dx,dz)+(near?0:Math.PI)})
+    }
     const paint=bansong?new T.Color('#f2bf3d'):crossingPaint;
     for(let offset=-width/2+1;offset<width/2-.5;offset+=1.1)strip(.30,.205,paint,start,end,offset);
     const t=near?end+.85:start-1.25;
@@ -869,9 +893,10 @@ function city(scene,data,texture){
   }
   group.castShadow=true;group.receiveShadow=true;scene.add(group);return group;
  }
- drawGreen(T,data,texture,instances);
+ const parkCanopy=drawGreen(T,data,texture,instances);
+ if(siaEnabled)scene.userData.gardenSites=(data.grass||[]).filter(([x,z,seed])=>seed%3===0&&data.clear(x,z,1)).map(([x,z,seed])=>[x,z,seed,texture.groundHeight(x,z)+.04]);
  const canopy=[{k:76,planes:[]},{k:68,planes:[]}]
- if(siaEnabled)scene.userData.studioTrees=canopy
+ if(siaEnabled)scene.userData.studioTrees=[...canopy,{k:76,planes:parkCanopy,park:true}]
  for(const angle of [0,Math.PI/3,Math.PI*2/3]){
   // Korean streets are usually planted with one species per street: ginkgo or zelkova.
   for(const ginkgo of [false,true]){
@@ -882,6 +907,7 @@ function city(scene,data,texture){
    if(sheet)canopy[Number(ginkgo)].planes.push(sheet)
   }
  }
+ if(siaEnabled)scene.userData.lampSites=texture.tunnelFree?lamps.filter(texture.tunnelFree):lamps
  instances(lamps,new T.CylinderGeometry(.08,.14,7,6),0x66747a,([x,z],i,o)=>o.position.set(x,3.5,z));
  instances(lamps,new T.CylinderGeometry(.24,.3,.6,8),0x55605f,([x,z],i,o)=>o.position.set(x,.3,z));
  instances(lamps,new T.BoxGeometry(.07,.09,1),0x66747a,([x,z,nx,nz],i,o)=>{o.position.set(x+nx*.45,6.96,z+nz*.45);o.rotation.y=Math.atan2(nx,nz);});
@@ -1241,7 +1267,7 @@ async function start(){
  if(!driver.position)throw Error('출발 차도');
  const scan=siaEnabled&&!racing?roadTour(siteData,driver):null
  const day=dayClock(),workers=racing?null:commuters(scene,data,day)
- if(!racing)shopPicker(recordsForWalk,()=>local(driver.point),day,workers);
+ const visitShop=racing?null:shopPicker(recordsForWalk,()=>local(driver.point),day,workers);
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const moveTraffic=cityTraffic(local,data.boarding);
  const eastTraffic=stationTraffic(scene,network,data.points,records,racing||westStart||approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
@@ -1408,7 +1434,8 @@ async function start(){
  let snapCamera=true,regionView,visualHeading;
  const cameraGoal=new T.Vector3(),lookGoal=new T.Vector3(),lookPoint=new T.Vector3();
  const alias={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',' ':'brake'};
- onkeydown=e=>{if(e.target.closest?.("#siteReview"))return;if(document.querySelector("#market[open]"))return;if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
+ let walking=null
+ onkeydown=e=>{if(walking?.state)return;if(e.target.closest?.("#siteReview"))return;if(document.querySelector("#market[open]"))return;if(e.target.closest?.('select,input,textarea')||(e.key===' '&&driver.speed<.1&&!driver.pendingTurn&&e.target.closest?.('button,a')))return;const k=alias[e.key]||e.key.toLowerCase();if(overview&&e.key.startsWith("Arrow")&&moves[k]){e.preventDefault();panStep(k);return;}if(['w','a','s','d','shift','brake'].includes(k)){e.preventDefault();if(!e.repeat)signal(k);keys.add(k);}else if(!e.repeat&&k==='n')$('night').click();else if(!e.repeat&&k==='v')$('view').click();};
  onkeyup=e=>keys.delete(alias[e.key]||e.key.toLowerCase());onblur=()=>{keys.clear();touches.clear();if(document.querySelector('#sight-view[open]'))return;driver.requestTurn(0);driver.halt();};
  let notice=0,areaCheckAt=0;
  $('reset').onclick=()=>{if(driver.roads.regional){const u=new URL(location.href);u.searchParams.delete('go');u.searchParams.delete('travel');location.assign(u);return;}faceForward();driver.heading=start?.[2]??0;driver.place(spawn);snapCamera=true;};
@@ -1634,6 +1661,18 @@ async function start(){
   button('주행',()=>{scenic=false;coastNav.remove();setTour(true)})
   document.body.append(coastNav)
  }
+ let walkingScene=scene,previousView
+ walking=race?null:onFoot(windshield,()=>{
+  previousView=cockpit?'cockpit':'chase'
+  signal('brake');setCruise(false);setTour(false);stopBlock()
+  keys.clear();touches.clear();brakeToStop=false
+  driver.halt();driver.assistUntil=0;driver.requestTurn(0)
+  showFront(null);changeView('chase')
+  const [x,z]=local(driver.point)
+  return {x,z,yaw:driver.heading,scene:walkingScene,level:elevation(driver.position.edge,driver.position.t)}
+ },()=>{
+  keys.clear();touches.clear();driver.halt();changeView(previousView)
+ },visitShop,day)
  function frame(t){
   if(document.querySelector('#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
@@ -1642,6 +1681,8 @@ async function start(){
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));
   if((held('s')||held('brake'))&&cruise)setCruise(false);
   const dt=Math.max(.001,Math.min(.1,(t-prev)/1000));
+  walking?.move(dt,t,walkingScene)
+  const foot=walking?.state
   const startDistance=driver.distance,startYaw=driver.heading;
   const manual=held('d')||held('a');
   const lean=tilt(overview||driver.loadingTrip||driver.destinationDrive||driver.touring||blockTrip||!$('kakao-panel').hidden||held('brake')||manual||driver.pendingTurn);
@@ -1673,7 +1714,7 @@ async function start(){
    driver.tripLimitKmh=Number(tripSpeed.value);
    const avoid=(cruise||driver.destinationDrive||driver.touring||blockTrip)&&!steering&&!held('brake')&&!held('s');
    driver.followLimit=avoid?moveTraffic.followLimit(driver,driver.heading):Infinity;
-   driver.pedals(slice,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise,!lean,avoid?moveTraffic.avoid:null);
+   if(!foot)driver.pedals(slice,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise,!lean,avoid?moveTraffic.avoid:null);
    if(blockTrip&&(blockTrip.end-driver.distance<.12||driver.blocked)){const name=blockTrip.name;stopBlock();notice=t+5500;$('msg').hidden=false;$('msg').textContent=name+' 앞 정차 · 같은 위치에서 실사 주행으로 전환할 수 있어요.';}
    if(driver.blocked||driver.tourRelocated||(tripStart&&(!driver.target||!driver.destinationDrive||driver.distance>=driver.destinationEnd)))break;
   }
@@ -1713,7 +1754,7 @@ async function start(){
   const regional=driver.roads.regional;
   // The city and regional networks share the Dongtan street geometry.
   // Keep the detailed city until the car leaves it, without replacing the route.
-  const [east,south]=local(driver.point);
+  const [east,south]=foot?[foot.x,foot.z]:local(driver.point);
   if(regional&&!byeongjeom&&!westLoading&&east<500&&east> -11500)void loadWest();
   const westActive=regional&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050;
   const inDongtan=byeongjeom?(east< -2400&&east> -9950&&south> -3980&&south<1050):east>=-5330&&east<3987&&Math.abs(south)<3447;
@@ -1730,9 +1771,10 @@ async function start(){
   const [x,z]=local(driver.point),dx=Math.sin(visualHeading),dz=-Math.cos(visualHeading);
   if(scenic&&(gazeYaw||gazePitch||driver.speed>.05||driver.touring||overview||cockpit||driver.destinationDrive)){scenic=false;coastNav.remove()}
   const view=scenic?coastalViews[vista]:null
-  const [focusX,focusZ]=view?[view[1],view[3]]:overview&&mapCenter?mapCenter:[x,z];
+  const [focusX,focusZ]=foot?[foot.x,foot.z]:view?[view[1],view[3]]:overview&&mapCenter?mapCenter:[x,z];
 
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
+  walkingScene=activeScene
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
   drawRivers(activeScene,focusX,focusZ)
@@ -1799,7 +1841,7 @@ async function start(){
   if(driver.beachLook&&Math.hypot(x+42428,z-3962)<230){
    cameraGoal.set(-42464,23,3884);lookGoal.set(-42499,1,4005);
   }
-  if(!race)nearHall(x,z);
+  if(!race&&!foot)nearHall(x,z);
   if(front&&(driver.speed>.05||overview||scenic||driver.loadingTrip||driver.lakeLook||driver.beachLook||document.body.classList.contains('kakao-drive')))showFront(null);
   if(front){entranceView(front,camera.aspect,cameraGoal,lookGoal);car.visible=false;snapCamera=true}
   if(view){cameraGoal.set(view[1],view[2],view[3]);lookGoal.set(view[4],view[5],view[6]);car.visible=false}
@@ -1809,6 +1851,12 @@ async function start(){
    const [photoX,photoZ]=local(panoLocation);
    lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;
    cameraGoal.x=photoX;cameraGoal.z=photoZ;
+  }
+  if(foot){
+   const rise=foot.level*Math.max(0,1-Math.hypot(foot.x-x,foot.z-z)/40)
+   cameraGoal.set(foot.x,1.83+rise,foot.z)
+   lookGoal.set(foot.x+Math.sin(foot.yaw),cameraGoal.y+Math.tan(foot.pitch),foot.z-Math.cos(foot.yaw))
+   snapCamera=true
   }
   if(factor>1||snapCamera||eye||regional||surface||driver.lakeLook||driver.beachLook){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
   else{
@@ -1820,13 +1868,13 @@ async function start(){
   $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
   if(hwaseongRing&&t>areaCheckAt){areaCheckAt=t+500;const inside=insideHwaseong(driver.point,hwaseongRing),chip=$('area-chip');if(chip.dataset.inside!==String(inside)){chip.dataset.inside=String(inside);chip.textContent=inside?'화성시':'화성시 밖';chip.hidden=false;}}
   // A little wider view at speed, like real peripheral blur, only behind the car.
-  const fov=(cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
+  const fov=(foot?75:cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
-  if(!race){drawNav(t);syncRoadview(t);}
+  if(!race&&!foot){drawNav(t);syncRoadview(t);}
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}
   const baseY=camera.position.y
   panorama?.update(activeScene,camera,day.phase(),driver.conditions?.weather||'clear',t*.001,sun,skyLight,!overview&&surface> -6)
-  const terrainPitch=relief(activeScene,camera,x,z,dx,dz,front||scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation)
+  const terrainPitch=relief(activeScene,camera,foot?.x??x,foot?.z??z,dx,dz,front||scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation)
   const incline=terrainPitch===undefined?undefined:terrainPitch+Math.tan(pitch)
   if(incline!==undefined&&Math.abs(incline)>=.009&&innerWidth>=540)$('speed').textContent+=' '+(incline>0?'↗':'↘')+Math.round(Math.abs(incline)*100)+'%'
   gradeDatum(activeScene)

@@ -1,4 +1,4 @@
-import {shelterDetails} from './frontage-kit.js?v=street10'
+import {fitting} from './traffic-detail.js?v=41'
 // Illustrative designs for regional tiles. Geometry is generated once per recipe,
 // merged into one draw per site, and fitted inside the source footprint.
 import * as T from './game/three.module.js'
@@ -214,16 +214,13 @@ export function surveyMesh(records){
   if(item){
    const [type,x,z,angle]=item
    const B=(c,u,y,t,w,height,d)=>block(c,x+u*Math.cos(angle)+t*Math.sin(angle),y+.17,z-u*Math.sin(angle)+t*Math.cos(angle),w,height,d,angle)
-   if(type==='bench'||type==='shelter'){
+   if(type==='shelter'||type==='bicycle_parking'){
+    const scale=type==='shelter'?.73:1.15
+    for(const [c,u,y,t,w,h,d] of fitting(type==='shelter'?10:16))B(c,u*scale,y,t*scale,w*scale,h,d*scale)
+   }else if(type==='bench'){
     for(const s of [-1,1])B(iron,s*.64,.29,0,.09,.57,.48)
     for(let i=0;i<3;i++)B(timber,0,.56,i*.17-.17,1.78,.09,.15)
     B(timber,0,.89,-.23,1.76,.36,.07)
-    if(type==='shelter'){
-     shelterDetails(B)
-     for(const s of [-1,1])B(iron,s*1.22,1.23,-.48,.1,2.46,.12)
-     B(glass,0,1.43,-.53,2.4,1.7,.045);B(green,0,2.47,0,2.74,.21,1.37)
-     B(white,0,2.48,.69,1.3,.13,.03)
-    }
    }else if(type==='bus_stop'){
     B(iron,0,.136,0,.38,.27,.38)
     B('dee7e6',0,1.53,0,.53,1.06,.079)
@@ -235,11 +232,6 @@ export function surveyMesh(records){
     B(iron,0,1.26,0,.084,2.52,.084);B(green,0,2.46,0,.7,.67,.13)
     B(white,0,2.47,0,.42,.35,.15);B('2977ae',0,1.51,0,.45,.81,.11)
     for(let j=0;j<4;j++)B(white,0,1.72-j*.12,0,.37,.05,.14)
-   }else if(type==='bicycle_parking'){
-    for(let j=-3;j<=3;j++){
-     for(const s of [-1,1])B(iron,j*.4,.36,s*.34,.055,.72,.06)
-     B(iron,j*.4,.73,0,.055,.06,.74)
-    }
    }else if(type==='telephone'){
     B(iron,0,1.13,-.28,.8,2.25,.08);B(glass,0,1.7,-.19,.71,.86,.1)
     B('4595ad',0,2.28,0,.94,.16,.78);B(white,0,1.33,0,.47,.38,.25)

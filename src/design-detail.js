@@ -356,15 +356,58 @@ export function publicDetail(root,s,hall=false){
    for(const side of [-1,1]){
     const count=n-(side===(s.variant%2?1:-1)?1:0);
     const b=face(side*(w/2-2),1.36);
-    for(let f=1;f<=count;f++){
-     b('#9d6446',0,f*3.32-.19,.21,5.86,.27,.45,'wood');
-     b(trim,0,f*3.32,.29,6.08,.1,.66);
-    }
-    for(let j=0;j<4;j++)b('#b5845e',2.27+j*.132,count*1.66,.32,.076,count*3.32,.48,'wood');
+    schoolWing(b,count,3.32);
    }
    for(let j=-10;j<=10;j++)front(bronze,j*.272,n*3.32+2.19,.71,.096,.24,.67,'wood');
   }
  }
  flush();
  return root;
+}
+
+function schoolWing(b,count,pitch){
+ for(let f=1;f<=count;f++){
+  b('#9d6446',0,f*pitch-.19,.21,5.86,.27,.45,'wood');
+  b(trim,0,f*pitch,.29,6.08,.1,.66);
+ }
+ for(let j=0;j<4;j++)b('#b5845e',2.27+j*.132,count*pitch/2,.32,.076,count*pitch,.48,'wood');
+}
+
+// Apply studio components to the actual street wall, without replacing the footprint or its signs.
+export function streetDetail(batch,row,edge,kind){
+ const [ring,height]=row,[x,z]=ring[edge],[u,v]=ring[(edge+1)%ring.length];
+ const w=Math.hypot(u-x,v-z);
+ if(w<5||height<3.3)return;
+ const area=ring.reduce((sum,[a,b],i)=>{const q=ring[(i+1)%ring.length];return sum+a*q[1]-q[0]*b},0);
+ const yaw=Math.atan2(z-v,u-x)+(area>0?Math.PI:0);
+ const wall=batch.face((x+u)/2,(z+v)/2,yaw);
+ if(kind==='school'){
+  const floors=Math.min(8,Math.max(1,Math.round(height/3.6)));
+  for(const side of w>14?[-1,1]:[1]){
+   const off=side*Math.max(0,w/2-3.2);
+   schoolWing((c,t,...args)=>wall(c,t+off,...args),floors,height/floors);
+  }
+  if(w>=12)entry(wall,3.5);
+ }else if(kind==='apartment'){
+  const count=Math.min(4,Math.floor(w/3.5)),floors=Math.round(height/3.1)
+  for(let n=1;n<=Math.min(5,floors-1);n++)for(let i=0;i<count;i++)
+   opening(wall,(i-(count-1)/2)*3.5,(n+.5)*height/floors,2.26,1.57,i+n*7,true);
+  entry(wall,2.7);
+ }else{
+  // Leave the tenant's entrance, awning and lettering unobstructed.
+  const bays=Math.min(6,Math.max(1,Math.floor(w/3.6)));
+  for(let j=0;j<=bays;j++){
+   const u=(j/bays-.5)*(w-.18)
+   wall(metal,u,1.45,.21,.085,2.86,.21,'metal')
+   wall(bronze,u,1.5,.33,.042,2.44,.04,'wood')
+  }
+  if(height>4.15){
+   wall(metal,0,3.92,.33,w,.12,.66,'metal')
+   wall('#f8df99',0,3.84,.59,w*.94,.04,.065)
+  }
+  for(let i=0;i<bays;i++){
+   const u=(i+.5-bays/2)*w/bays
+   for(const k of [-1,1])wall(pale,u+k*.105,1.29,.37,.036,.53,.058,'metal')
+  }
+ }
 }

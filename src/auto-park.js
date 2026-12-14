@@ -1,3 +1,4 @@
+import {fitting} from './traffic-detail.js?v=41'
 import {tripWorld,ticket} from './parking-trip.js?v=street6';
 import {buildLevels,rampPose,walker} from './garage-walk.js?v=trip4';
 import * as T from './game/three.module.js';
@@ -81,8 +82,11 @@ export function parkScene(host,lot,done,floor=2){
  const approach=floors?floors*4+1:0;
  if(floors)buildLevels(scene,box,floors);
  const arm=new T.Group();arm.position.set(-2.7,1,8);scene.add(arm);
- box(yellow,-2.7,.65,8,.48,1.3,.48);box(white,2.5,0,0,5,.13,.13,arm);
- for(let i=0;i<6;i++)box(0xdc4430,.36+i*.8,0,0,.33,.15,.15,arm);
+ for(const [c,x,y,z,w,h,d] of fitting(19)){
+  const moving=x>0&&y>=.94
+  if(moving)box('#'+c,x*5/3,y-1,z,w*5/3,h,d,arm)
+  else box('#'+c,-2.7+x*5/3,y,8+z,w,h,d)
+ }
  // Batch fixed geometry by material for mobile GPUs.
  for(const material of materials.values()){
   const group=scene.children.filter(o=>o.material===material);

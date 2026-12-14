@@ -1,6 +1,7 @@
 import * as T from './game/three.module.js'
-import {driveModel,types} from '../sculta/live.js'
-import {roadsideTrees} from './drive-hd.js?v=sync1'
+import {gallery} from './street-gallery.js?v=41'
+import {driveModel,types,sculpt} from '../sculta/live.js'
+import {roadsideTrees} from './drive-hd.js?v=foot41'
 import {crowd} from './crossing-people.js?v=sync1'
 
 // Synthetic scenery, never used by routing, traffic or destination search.
@@ -45,7 +46,7 @@ const templates=new Map()
 // Collapse per-material pieces into one vertex-coloured geometry per fixture.
 function fixture(i){
  if(templates.has(i))return templates.get(i)
- const obj=driveModel(120+i)
+ const obj=i<0?sculpt({k:120+i,n:1,hd:true}):driveModel(120+i)
  const pos=[],norm=[],colors=[],idx=[]
  for(const {geometry:g,material:m} of obj.children){
   const start=pos.length/3
@@ -68,6 +69,7 @@ export function streetLife(){
  const group=new T.Group(),props=new T.Group(),walkers=crowd(group,18,'보도 산책자')
  group.name='거리 풍경 · 가상 배치'
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide})
+ const updateGallery=gallery(group,fixture,material)
  const trees=roadsideTrees(group)
  const visitors=crowd(group,12,'상점 방문객과 이웃')
  const dialogue=new T.Group(),bubbles=[];group.add(dialogue,props)
@@ -86,10 +88,11 @@ export function streetLife(){
  }
  let shops=[],routes=[],previous='',time=-1,serial=0
  function refresh(scene,x,z){
-  const paths=[],areas=[],canopies=[];shops=[]
+  const paths=[],areas=[],canopies=[],blocks=[];shops=[]
   function visit(o){
    if(!o.visible||o===group)return
    for(const q of o.userData.shopDoors||[])if(dist(q,x,z)<95**2)shops.push(q)
+   if(o.userData.surveyPlot)blocks.push(o)
    if(o.userData.studioTrees)canopies.push(...o.userData.studioTrees)
    if(o.userData.walkways){
     const area=o.userData.streetArea
@@ -101,6 +104,7 @@ export function streetLife(){
    }else if(o.isGroup||o.isScene)for(const child of o.children)visit(child)
   }
   visit(scene)
+  updateGallery(blocks,x,z)
   trees.update(canopies,x,z)
   paths.sort((m,n)=>dist(m.path,x,z)-dist(n.path,x,z))
   const boxes=[],parks=[]

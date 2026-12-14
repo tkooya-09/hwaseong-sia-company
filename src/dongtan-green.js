@@ -17,10 +17,11 @@ export function drawGreen(T,data,texture,instances){
   const size=(kind==='orchard'?4.2:6.3)+(seed%41)/12;
   o.position.set(x,texture.groundHeight(x,z)+size/2,z);o.scale.set(size*.77,size,1);o.rotation.y=(seed%157)/25+turn;
  };
+ const planes=[];
  for(const turn of [0,Math.PI/2]){
   const mesh=instances(data.canopy,new T.PlaneGeometry(1,1),0xe2e9ca,
    ([x,z,seed,kind],i,o)=>canopy(x,z,seed,kind,o,turn),{map:texture.tree,alphaTest:.5,side:T.DoubleSide});
-  if(mesh){mesh.castShadow=false;mesh.layers.set(2);}
+  if(mesh){planes.push(mesh);mesh.castShadow=false;mesh.layers.set(2);}
  }
  const shrub=instances(data.shrubs,new T.IcosahedronGeometry(1,data.district?1:0),0x64814f,([x,z,seed],i,o)=>{
   const s=data.district?.46+(seed%13)/21:.7+(seed%13)/13;o.position.set(x,texture.groundHeight(x,z)+s*.48,z);o.scale.set(s,s*.7,s*.83);o.rotation.y=seed%31;
@@ -33,4 +34,5 @@ export function drawGreen(T,data,texture,instances){
   const s=(kind==='grass'?.65:1.1)+(seed%7)/14;o.position.set(x,texture.groundHeight(x,z)+.05,z);o.scale.setScalar(s);o.rotation.y=seed%31;
  },{side:T.DoubleSide});
  if(tufts)tufts.castShadow=false;
+ return planes;
 }

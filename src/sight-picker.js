@@ -1,6 +1,6 @@
 import {facilities} from './facilities.js?v=school196';
 import {guide,visits,tasting} from './town-guide.js?v=school196';
-import {parkingPicker} from './parking.js?v=street6';
+import {parkingPicker} from './parking.js?v=foot41';
 import {lots} from './parking-data.js?v=street6';
 import {civic} from './civic-places.js?v=school196';
 import {westernDistricts} from './western-drive.js';
