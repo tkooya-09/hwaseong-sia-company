@@ -112,7 +112,7 @@ export function westStudio(scene,data){
 
 // Supplemental objects streamed in the same coordinate system as the drive.
 // Source and checks are recorded in data/sia-survey.md.
-export function surveyLayer(){
+export function surveyLayer(lots=[]){
  const tiles=new Map(),visible=new Map(),size=240,group=new T.Group()
  const key=(x,z)=>x*1e5+z
  function put(x,z,item){
@@ -120,9 +120,12 @@ export function surveyLayer(){
   if(!tiles.has(id))tiles.set(id,[])
   tiles.get(id).push(item)
  }
+ for(const lot of lots){put(lot[1],lot[2],{item:lot});mappedFarms.push([lot[1],lot[2]])}
  fetch('./data/sia-survey.json?v=west453').then(r=>r.json()).then(([buildings,objects])=>{
   for(const [ring,h,kind] of buildings){mappedFarms.push(ring[0]);put(...ring[0],{ring,h,kind})}
   for(const item of objects)put(item[1],item[2],{item})
+  for(const m of visible.values()){group.remove(m);m.geometry.dispose();m.material.dispose()}
+  visible.clear();last=null
  }).catch(e=>console.warn('추가 경관 자료',e))
  let last=null
  return (scene,x,z)=>{
@@ -158,6 +161,55 @@ export function surveyMesh(records){
   for(const i of unit.index.array)idx.push(i+base)
  }
  for(const {item,ring,h,kind} of records){
+  if(item&&item.length===6){
+   const [type,x,z,w,d,a]=item,c=Math.cos(a),s=Math.sin(a)
+   const B=(col,u,y,t,W,H,D)=>block(col,x+u*c+t*s,y,z-u*s+t*c,W,H,D,a)
+   const yard=type==='dock'||type==='factory'||type==='cargo'||type==='farm'
+   B(yard?'939897':'8a713f',0,.07,0,w,.12,d)
+   if(yard){
+    if(type==='cargo'){
+     for(let j=-1;j<=1;j++){
+      const u=j*3
+      B(['b06543','406877','647e87'][j+1],u,1.43,0,2.45,2.6,5.7)
+      for(const k of [-1,1]){
+       for(let t=-2.6;t<=2.6;t+=.48)B('88969a',u+k*1.23,1.42,t,.058,2.4,.077)
+       B('d3d3c5',u+k*.56,1.45,2.89,.065,2.45,.07)
+      }
+     }
+    }else{
+     const h=type==='farm'?3.4:type==='dock'?6.3:7.8,F=d*.1,W=w-.9
+     B('d0d4d1',0,h/2+.13,-d*.18,W,h,d*.56)
+     B(type==='farm'?'994d38':'375974',0,h+.24,-d*.18,W+.52,.28,d*.59)
+     B('42687a',0,h-.65,F+.07,W,.61,.19)
+     const bays=Math.floor(W/4.7)
+     for(let j=0;j<bays;j++){
+      const u=W*((j+.5)/bays-.5),H=Math.min(h*.62,4.1)
+      B(iron,u,H/2+.16,F+.12,3.5,H,.22)
+      for(let i=1;i<=6;i++)B('9da7a5',u,.18+i*H/7,F+.25,3.13,H/8,.04)
+      B('375974',u,H+.42,F+.68,4,.13,1.56)
+      for(const v of [-1,1])B('e4b447',u+v*1.9,.62,F+.81,.13,1,.14)
+      B(white,u,.15,F+d*.2,.085,.025,d*.31)
+     }
+     for(let j=-1;j<=1;j++){
+      B('afbaba',j*W*.32,h+.78,-d*.18,1.3,.85,1.32)
+      B(iron,j*W*.32,h+1.23,-d*.18,1,.09,1)
+     }
+     for(const side of [-1,1])for(let j=0;j<5;j++)B(glass,side*W/2,h*.63,-d*.4+j*d*.1,.09,1,d*.073)
+    }
+   }else{
+    const rice=type==='paddy'
+    B(rice?'8bada1':'7e6339',0,.16,0,w-.52,.065,d-.52)
+    for(let i=-w/2+.85;i<w/2-.5;i+=type==='orchard'?3:1.1){
+     if(type==='orchard'){
+      for(let j=-d/2+1.4;j<d/2-1;j+=3){B(timber,i,.98,j,.2,1.62,.2);B('527c37',i,2,j,1.95,1.63,1.92)}
+     }else{
+      B(rice?'a5ae4c':'557e39',i,.44,0,.79,.5,d-1.2)
+      B(rice?'d9bf58':'80a346',i,.73,0,.46,.13,d-1.5)
+     }
+    }
+   }
+   continue
+  }
   if(item){
    const [type,x,z,angle]=item
    const B=(c,u,y,t,w,height,d)=>block(c,x+u*Math.cos(angle)+t*Math.sin(angle),y+.17,z-u*Math.sin(angle)+t*Math.cos(angle),w,height,d,angle)
@@ -260,4 +312,25 @@ export function surveyMesh(records){
  const mesh=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
  mesh.name='화성시 추가 경관';mesh.receiveShadow=true
  return mesh
+}
+// Keep source row indices stable for routing and labels. Replace only render copies.
+export function displayRows(rows,district,fix){
+ const output=[]
+ for(const [i,row] of rows.entries()){
+  const change=fix?.[district+'-'+i]
+  if(!change||Math.hypot(row[0][0][0]-change[0][0],row[0][0][1]-change[0][1])>.02){
+   output.push(row);continue
+  }
+  for(const [index,[ring,...holes]] of change[1].entries()){
+   // Original facade-edge references are invalid after cutting the outline.
+   const copy=[ring,row[1],row[2],index?[row[3]?.[0]||'building','']:row[3],null,row[5]]
+   copy.holes=holes
+   if(!index){
+    copy.businessNames=row.businessNames
+    copy.apartmentSign=row.apartmentSign
+   }
+   output.push(copy)
+  }
+ }
+ return output
 }
