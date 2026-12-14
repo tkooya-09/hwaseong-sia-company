@@ -122,11 +122,11 @@ export function localScene(s,{box,ball,cyl,disk,line,rock,ground,water,forest,tr
  }
  if(has('mary')){
   for(const a of sides){
-   for(let j=0;j<55;j++)disk(j%4?'#ae593f':'#914334',a*4.27,.18+.342*j,-3,7.72,.335,7.72);
-   disk('#743c30',a*4.27,18.93,-3,7.87,.21,7.87);
+   for(let j=0;j<125;j++)disk(j%4?'#ae593f':'#914334',a*6.28,.199+.398*j,-5.35,11.84,.395,11.84);
+   disk('#743c30',a*6.28,49.875,-5.35,12,.25,12);
    for(let i=-4;i<=4;i++){
     const u=i*.183;
-    box('#542e27',a*4.27+sin(u)*3.87,16.55,-3+cos(u)*3.87,.21,3.79,.17,u);
+    box('#542e27',a*6.28+sin(u)*5.93,43.4,-5.35+cos(u)*5.93,.31,10.8,.34,u);
    }
    box('#934433',a*10.52,3.4,-7,6.15,6.8,11);
    for(let j=0;j<7;j++){
@@ -135,6 +135,8 @@ export function localScene(s,{box,ball,cyl,disk,line,rock,ground,water,forest,tr
    }
    for(let j=0;j<12;j++)box('#713a2b',a*13.64,3.31,-2-j*.84,.28,6.48,.25);
   }
+  box('#8c4735',0,7.8,-24,24,15.6,30);
+  for(let j=-4;j<=4;j++)box('#bbc5c2',j*2.47,15.76,-24,1.47,.34,28);
   box('#402d27',0,6,-5.3,9,12,3);
   for(let j=-5;j<=5;j++)box('#866051',j*.49,5.78,-3.72,.09,11.51,.13);
   box('#dad1ba',0,13,-3.9,.19,4,.19);box('#dad1ba',0,13.7,-3.9,1.8,.19,.19);
