@@ -318,6 +318,60 @@ export function buildHall(id,street=false){
   lobby(Z+.5,17,'#153b57');
   sign('만 세 구 청',0,5.77,Z+4.75,16.9,2.2,'#123a57','#fff');
  }
+ // Distinct rooflines and front elevations. Dimensions are illustrative.
+ if(id==='cityhall'){
+  for(const side of [-1,1]){
+   for(let i=1;i<=3;i++){
+    const a=side*i*.105,h=i===3?16.2:20.25;
+    for(let j=-3;j<=3;j++){
+     const t=a+j*.0147;
+     box('#bfd0c6',143.54*Math.sin(t),h+.37,Z-143+143.54*Math.cos(t),2.14,.59,.55,t);
+     box('#52736f',143.7*Math.sin(t),h+.09,Z-143+143.7*Math.cos(t),2.14,.12,.52,t);
+    }
+   }
+   for(let j=0;j<4;j++){
+    const u=side*(9+j*3.7);
+    pole('#a1aaa4',u,.24,Z+1.04,.88,.48,.88);
+    pole('#deded4',u,4.29,Z+1.04,.91,.28,.91);
+   }
+   box('#366660',side*6.48,11.92,Z+3.14,.25,13.64,.34);
+  }
+ }else if(id==='manse-office'){
+  for(let i=0;i<96;i++){
+   const a=i*Math.PI/48,c=Math.cos(a),s=Math.sin(a),r=Math.atan2(125*s,88*c);
+   const y=20+10*c*c;
+   box('#526673',125*s+6*Math.sin(r),y-3.62,88*c+6*Math.cos(r),Math.hypot(125*c,88*s)*Math.PI/48+.3,.55,.57,r);
+   for(const side of [-1,1])box('#f3f5ef',125*s+4*Math.sin(r),y-6.2,88*c+4*Math.cos(r),.32,7,.46,r,.52,side*.49);
+   if(i%4===0)box('#345b7f',125*s-25*Math.sin(r),y+2,88*c-25*Math.cos(r),6.2,.5,1.8,r);
+  }
+ }else if(id==='dongtan-office'){
+  for(const a of [-1,1])for(let j=0;j<7;j++){
+   const y=2+j*3.78;
+   for(let i=0;i<4;i++)box('#802b35',a*(W/2+1.12),y,-D*.36+i*.82,.3,3.55,.23);
+   box('#8298a0',a*(W/2+.74),y+1.8,1,1,.22,32);
+  }
+  for(let i=0;i<14;i++)box('#bfc7c4',17.9+.63*i,1.82,Z+1.84,.07,3.21,.11);
+ }else if(id==='byeongjeom-office'){
+  for(let j=-5;j<5;j++)for(let k=1;k<=2;k++){
+   const x=6.38*j+3.19;
+   if(Math.abs(x+3)>6.35){
+    box('#608b86',x,4.04*k-.35,Z+.53,5.86,.21,.95);
+    box('#f7f4ec',x,4.04*k-.17,Z+.91,5.9,.16,.3);
+   }
+  }
+ }else if(id==='hyohaeng-office'){
+  for(let j=0;j<5;j++){
+   const u=-7.15+1.56*j;
+   box('#9daeb6',u-.68,9.98,Z+1.73,.103,9.96,.45);
+   for(let k=0;k<3;k++)box('#527889',u,6.56+3.31*k,Z+1.605,1.17,.95,.07);
+  }
+  for(let i=0;i<8;i++)box('#bec8ca',9+i*1.27,8.55,Z+.46,.22,7.75,.73);
+ }else if(id==='ai-center'){
+  for(let k=0;k<12;k++){
+   const a=-(k+.5)*Math.PI/24;
+   for(const y of [4.57,8.55,12.56])box('#d7e1df',-12+4.2*Math.sin(a),y,Z-4+4.2*Math.cos(a),.58,.17,.36,a);
+  }
+ }
  if(street){
   const stadium=id==='manse-office',deck=id==='dongtan-office';
   const side=deck||id==='hyohaeng-office'?-1:1;
