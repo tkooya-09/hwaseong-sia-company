@@ -192,7 +192,7 @@ export function streetFlow(net,local,stops=[]){
    e=out.edge;s=out.sign;distance+=e.length;
   }
  }
- function step(x,z,h,dt,time){
+ function step(x,z,h,dt,time,tide){
   refresh-=dt;
   if(refresh<=0||!fleet.length){populate(x,z,h);refresh=.42;}
   for(const v of fleet){
@@ -202,6 +202,11 @@ export function streetFlow(net,local,stops=[]){
   for(let i=fleet.length-1;i>=0;i--){
    const v=fleet[i],dx=Math.sin(v.h),dz=-Math.cos(v.h);
    let cap=Math.min(v.limit*(conditions?.pace??1),boardBus(v,stops,time));
+   if(tide?.closed){
+    if(v.x> -41140&&v.x< -39738&&v.z>2490&&v.z<2830){fleet.splice(i,1);continue}
+    const stop=Math.max(0,tide.gap(v.x,v.z,v.h)-length(v)/2)
+    cap=Math.min(cap,Math.sqrt(6*stop),stop/dt)
+   }
    const j=v.junction;
    if(j&&v.pass?.node!==j.node){
     const {rule,gap,node}=j;
@@ -248,7 +253,7 @@ export function streetFlow(net,local,stops=[]){
   }
   return fleet;
  }
- return (x,z,h,dt,time,profile)=>{
+ return (x,z,h,dt,time,profile,tide)=>{
   if(profile!==conditions){conditions=profile;refresh=0;}
   if(conditions&&fleet.length>conditions.capacity){
    for(let i=fleet.length-1;i>=0&&fleet.length>conditions.capacity;i--){
@@ -257,7 +262,7 @@ export function streetFlow(net,local,stops=[]){
    }
   }
   const count=Math.max(1,Math.ceil(dt/.05));
-  for(let k=1;k<=count;k++)step(x,z,h,Math.max(.00001,dt/count),time-(count-k)*dt/count);
+  for(let k=1;k<=count;k++)step(x,z,h,Math.max(.00001,dt/count),time-(count-k)*dt/count,tide);
   return fleet;
  };
 }
@@ -289,11 +294,11 @@ export function cityTraffic(local,stops=[]){
  const detailed=enabled?actors(group,5):null
  const riders=crowd(group,8,'정류장 승객')
  let network,step,fleet=[];
- function draw(scene,driver,x,z,h,dt,clock){
+ function draw(scene,driver,x,z,h,dt,clock,tide){
   if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local,stops);}
   if(group.parent!==scene)scene.add(group);
   bodies.count=tires.count=hull.count=lamps.count=windows.count=0;
-  fleet=step(x,z,h,dt,clock,driver.conditions);
+  fleet=step(x,z,h,dt,clock,driver.conditions,tide);
   riders.reset();detailed?.reset()
   for(const v of fleet){
    const a=v.x-x,b=v.z-z;
