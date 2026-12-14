@@ -7,7 +7,7 @@ import {buildHall,halls} from './hall-models.js?v=facade13';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=light1';
-import {walkStore} from './walk-store.js';
+import {walkStore} from './walk-store.js?v=visit26';
 import {buildTrails,pathAt} from './scenic-trails.js';
 import {skies,reflectSky,grove,meadow} from './park-nature.js?v=light1';
 let activeId='',trees=[];
@@ -431,6 +431,7 @@ function base(id){
   scene.traverse(o=>{if(o.isMesh){if(!o.userData.woods)o.material.map?.dispose();o.material.dispose();if(!o.isInstancedMesh||o.userData.hall)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}});
   sun.shadow.dispose();
  }
+ $('#shops26').hidden=true;$('#meteo26').hidden=true;
  atmosphere25=null;$('#facility25').hidden=true;$('#facility25').textContent='편의시설';delete canvas.dataset.services;delete canvas.dataset.weather;
  $('#life24').hidden=true;$('#watch24').hidden=true;$('#watch24').textContent='산책 보기';delete canvas.dataset.visitors;delete canvas.dataset.season;
  $('#nature23').hidden=true;delete canvas.dataset.rockClusters;$('#access22').hidden=true;$('#access22').textContent='진입부';delete canvas.dataset.approach;delete canvas.dataset.groveAdded;land=null;delete canvas.dataset.relief;$('#terrain21').hidden=true;$('#grade21').hidden=true;
@@ -1899,7 +1900,45 @@ $('#nature23').onclick=()=>{
 
 // Local gallery weather. Reuse the existing sky, lights and camera rather than
 // mounting a second renderer. Particle geometry is shared by rain and snow.
-let climate25='auto',atmosphere25=null;
+let climate25='live',atmosphere25=null;
+const forecast26=new Map();
+function localSky26(id){
+ const now=Date.now()/1000,day=(now+32400)%86400;
+ const rec=forecast26.get(id),data=rec?.data;
+ const current=data&&Math.abs(data.current.time-now)<5400?data.current:null;
+ const rise=current?data.daily.sunrise[0]:now-day+7*3600;
+ const set=current?data.daily.sunset[0]:now-day+18*3600;
+ const dark=now<rise-1200||now>set+1200;
+ const dusk=!dark&&(now<rise+1500||now>set-2100);
+ const code=current?.weather_code;
+ const mode=[71,73,75,77,85,86].includes(code)?'snow':code>=51?'rain':code>=45?'fog':'clear';
+ const label=code>=95?'뇌우':mode==='clear'?['맑음','대체로 맑음','구름 조금','흐림'][code]:({rain:'비',fog:'안개',snow:'눈'})[mode];
+ const stamp=new Date((now+32400)*1000).toISOString().slice(11,16);
+ $('#meteo26').textContent='화성 '+stamp+' · '+(current?label+' '+Math.round(current.temperature_2m)+'°C':rec?.pending?'날씨 연결 중':'날씨 미수신 · 시간만 반영')+' · Open-Meteo';
+ return {mode,dark,dusk,cover:(current?.cloud_cover||0)*.007,phase:Math.max(0,Math.min(1,(now-rise)/(set-rise)))};
+}
+async function refresh26(){
+ const target=atmosphere25,id=activeId;
+ if(!target||climate25!=='live'||!heights[id])return;
+ const rec=forecast26.get(id)||{};
+ if(rec.pending||Date.now()<rec.next){target.sync();return;}
+ rec.pending=true;forecast26.set(id,rec);target.sync();
+ const [lon,lat]=heights[id],ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),8500);
+ try{
+  const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,weather_code,cloud_cover&daily=sunrise,sunset&timezone=Asia%2FSeoul&timeformat=unixtime&forecast_days=1',{signal:ctrl.signal,credentials:'omit'});
+  if(!r.ok)throw Error();
+  const data=await r.json(),c=data.current;
+  if(![c.time,c.weather_code,c.temperature_2m,c.cloud_cover,data.daily.sunrise[0],data.daily.sunset[0]].every(Number.isFinite)||Math.abs(c.time-Date.now()/1000)>5400)throw Error();
+  rec.data=data;rec.next=Date.now()+900000;
+ }catch{rec.next=Date.now()+120000;}
+ finally{
+  clearTimeout(timeout);rec.pending=false;
+  if(climate25==='live'&&id===activeId)atmosphere25?.sync();
+ }
+}
+setInterval(()=>{if(!document.hidden)refresh26()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh26()});
+
 function sky25(id){
  const dome=scene.children.find(o=>o.material?.uniforms?.dusk&&o.material.uniforms.sky);
  const fill=scene.children.find(o=>o.isHemisphereLight);
@@ -1912,7 +1951,7 @@ function sky25(id){
   .replace('normalize(vec3(-25.,12.,-88.))','sunDir')
   .replace('gl_FragColor=vec4(c,1.);',`
     float l=dot(c,vec3(.24,.64,.12));
-    c=mix(c,vec3(.55,.64,.73)*(.42+.52*l),overcast);
+    c=mix(c,vec3(.55,.64,.73)*(.42+.52*l),overcast*(1.-.91*dark));
     if(dusk>.5){
      float glow=exp(-disk*3.6);
      c=mix(c,vec3(.99,.29,.077),.54*glow);
@@ -1941,15 +1980,17 @@ function sky25(id){
  const particles=new T.Mesh(g,mat);particles.frustumCulled=false;particles.renderOrder=1000;scene.add(particles);
  let fog=0,wind=1,elapsed=0,evening=false,sunAngle=0;
  function sync(){
-  const mode=climate25,isDefault=mode==='auto',rain=mode==='rain',flakes=mode==='snow',mist=mode==='fog';
-  evening=mode==='sunset';snow.value=Number(flakes);
+  const live=climate25==='live'?localSky26(id):null,dark=!!live?.dark;
+  $('#meteo26').hidden=!live;
+  const mode=live?.mode||climate25,isDefault=mode==='auto',rain=mode==='rain',flakes=mode==='snow',mist=mode==='fog';
+  evening=mode==='sunset'||!!live?.dusk;snow.value=Number(flakes);
   year24.snowCover.value=Number(flakes);year24.wet.value=Number(rain);
   for(const o of scene.children){
    const v=o.material?.uniforms;
-   if(v?.evening&&v?.night){v.evening.value=+(evening||isDefault&&initial.dusk);v.night.value=+(isDefault&&initial.dark);}
-   if(o.isPointLight)o.visible=isDefault||evening||rain;
+   if(v?.evening&&v?.night){v.evening.value=+(evening||isDefault&&initial.dusk);v.night.value=+(dark||isDefault&&initial.dark);}
+   if(o.isPointLight)o.visible=dark||isDefault&&!!initial.dark||evening||rain;
   }
-  cloud.value=rain?.91:mist?.79:flakes?.59:0;
+  cloud.value=rain?.91:mist?.79:flakes?.59:live?.cover||0;
   particles.visible=rain||flakes;g.instanceCount=flakes?1150:1920;
   wind=rain?3.4:flakes?1.9:mist?.48:1;
   fog=mist?.018:rain?.0044:flakes?.0055:evening?.00135:0;
@@ -1970,7 +2011,17 @@ function sky25(id){
    sunAngle=metric.focus?metric.view[5]+angle+.082:Math.atan2(cam.position.x,cam.position.z)+.24;
    elapsed=0;
   }else sunDir.value.set(-25,12,-88).normalize();
-  canvas.dataset.weather=mode;$('#weather25').value=mode;dirty=true;
+  if(live){
+   if(dark){
+    u.dark.value=1;u.tint.value.set(.05,.08,.21);scene.fog.color.set(0x182b45);sun.intensity=.29;sun.color.set(0xb7ccff);
+    fill.color.set(0xa5bff9);fill.groundColor.set(0x7889a6);fill.intensity=.94;
+   }else if(!evening){
+    const a=Math.PI*live.phase;
+    sunDir.value.set(Math.cos(a),Math.sin(a),.45).normalize();
+    sun.position.copy(sunDir.value).multiplyScalar(56);sun.intensity*=1-.64*live.cover;
+   }
+  }
+  renderer.shadowMap.needsUpdate=true;canvas.dataset.weather=mode;$('#weather25').value=climate25;dirty=true;
  }
  let prev=0;
  anim.push(t=>{
@@ -1988,16 +2039,119 @@ function sky25(id){
   const height=metric.focus?metric.view[4]:level===2?metric.span:level===1?4:98;
   scene.fog.density=Math.max(scene.fog.density,Math.min(fog,(climate25==='fog'?1.23:.65)*Math.min(1,cam.aspect)/Math.max(1,height)));
  }};
- sync();
+ sync();queueMicrotask(refresh26);
 }
 $('#weather25').onchange=e=>{
  climate25=e.target.value;
  if(metric?.focus&&climate25==='sunset')pitch=.059-metric.view[6];
  else if(metric?.focus)pitch=0;
- atmosphere25?.sync();
+ atmosphere25?.sync();refresh26();
 };
 
 // Example visitor services at the gallery entrance, not POIs in the road data.
+// Nearest named OSM examples by approximate anchor, not surveyed storefronts.
+const nearby26={
+ "botongc": [
+  2102,
+  "바링고 빈스",
+  "w470147834"
+ ],
+ "botongm": [
+  2085,
+  "세븐일레븐",
+  "n12096410196"
+ ],
+ "centralc": [
+  352,
+  "더벤티",
+  "n7025049365"
+ ],
+ "centralm": [
+  562,
+  "CU",
+  "n6398111210"
+ ],
+ "dangseongc": [
+  1960,
+  "이야기마을 찻집",
+  "w469595524"
+ ],
+ "dangseongm": [
+  2738,
+  "세븐일레븐",
+  "n4637515825"
+ ],
+ "fossilc": [
+  4061,
+  "거러카페",
+  "n11496775979"
+ ],
+ "fossilm": [
+  4285,
+  "CU 송산모아미래도점",
+  "n11496749051"
+ ],
+ "gardenc": [
+  2917,
+  "투썸플레이스",
+  "n9590178198"
+ ],
+ "gardenm": [
+  1007,
+  "GS25",
+  "n10690481076"
+ ],
+ "lakec": [
+  271,
+  "스타벅스",
+  "n14233093734"
+ ],
+ "lakem": [
+  644,
+  "GS25",
+  "n13190175670"
+ ],
+ "pinebeachc": [
+  1071,
+  "야자수마을",
+  "w1158585428"
+ ],
+ "pinebeachm": [
+  921,
+  "이마트24",
+  "n10213876089"
+ ],
+ "royalc": [
+  528,
+  "바링고 빈스",
+  "w470147834"
+ ],
+ "royalm": [
+  806,
+  "미니스톱",
+  "w665581023"
+ ],
+ "wetlandc": [
+  2065,
+  "요거프레소",
+  "n4638924747"
+ ],
+ "wetlandm": [
+  1569,
+  "GS25 영화점",
+  "w472819565"
+ ],
+ "yeoulc": [
+  499,
+  "에센츠",
+  "n11956485278"
+ ],
+ "yeoulm": [
+  545,
+  "CU",
+  "n12193743808"
+ ]
+};
 function shops25(id,road,pos,block){
  const dest=scene,tour=metric,rot=road.yaw;
  const market=pos(-35,2.14,1.2),stop=pos(-31.9,1.45,8.4);
@@ -2019,7 +2173,7 @@ function shops25(id,road,pos,block){
   block('#304a48',x,1.78,4.3,.116,3.01,.116);
   block('#304a48',x,3.28,4.3,.58,.12,.56);
   block('!#ffe8af',x,3.1,4.3,.32,.25,.33);
-  if(night){
+  {
    const lamp=new T.PointLight(0xffd293,18,8,2);lamp.position.copy(pos(x,2.86,4.3));dest.add(lamp);
   }
  }
@@ -2044,9 +2198,62 @@ function shops25(id,road,pos,block){
    ball(j%2?'#ffcb74':'#f39b9c',p.x,p.y+.24,p.z,.24,.2,.26);
   }
  }
- const prefix=({yeoul:'여울',garden:'꽃담',royal:'솔숲',lake:'호수',central:'공원',wetland:'갈대',pinebeach:'해송',fossil:'들녘',botong:'물빛',dangseong:'산성'})[id];
- signs(prefix+' 카페',-42.35,3.74,2.59,6.28,.97,'#3d5441');
- signs('편의점',-34.54,3.74,2.59,6.28,.97,'#16505c');
+ const [title,color,flower,roof]={
+  yeoul:['여울', '#245b59','#f8d381','wave'],
+  central:['센트럴','#803f31','#fc999d','brick'],
+  lake:['호수','#224973','#a9dbff','wave'],
+  royal:['융건릉','#375050','#ffcccb','tile'],
+  garden:['우리꽃','#526e33','#ed8fc4','glass'],
+  wetland:['비봉습지','#5c6334','#e6c994','reed'],
+  pinebeach:['궁평해송','#186579','#f6e5b7','sail'],
+  fossil:['공룡알','#934d33','#ffe4ab','stone'],
+  dangseong:['당성','#4b4640','#df986e','tile'],
+  botong:['보통리','#355063','#bcb3db','reed']
+ }[id];
+ tour.titles26=[title+' 편의점',title+' 카페'];
+ const links=$('#shops26 div');links.replaceChildren();
+ for(const k of ['c','m']){
+  const [d,n,key]=nearby26[id+k],a=document.createElement('a');
+  a.href='https://www.openstreetmap.org/'+(key[0]==='w'?'way':'node')+'/'+key.slice(1);
+  a.target='_blank';a.rel='noopener';a.textContent=n+' 약 '+(d<1000?Math.round(d/10)*10+'m':(d/1000).toFixed(1)+'km');
+  links.append(a);
+ }
+ for(const [j,x] of [-34.54,-42.35].entries()){
+  signs(tour.titles26[j],x,4.06,2.78,6.66,1.12,color);
+  block(color,x,4.72,2.41,7.36,.19,.95);
+  for(const side of [-1,1]){
+   block(roof==='tile'?'#74392e':color,x+side*3.41,1.97,2.64,.18,3.24,.18);
+   block('#d8c9a9',x+side*3.41,.6,2.64,.34,.55,.34);
+  }
+  if(roof==='tile'||roof==='glass'){
+   const tile=roof==='tile';
+   for(const side of [-1,1]){
+    const p=pos(x,5.46,side*1.48);
+    add('box',tile?'#354249':'#7996a9',p.x,p.y,p.z,7.52,.14,3.28,rot,side*.38);
+    for(let i=-12;i<=12;i++){
+     const q=pos(x+i*.305,5.56,side*1.48);
+     add('box',tile?'#55616b':'#f1ebdd',q.x,q.y,q.z,.064,.09,3.32,rot,side*.38);
+    }
+   }
+   block(color,x,6.14,0,7.6,.23,.23);
+  }else if(roof==='brick'||roof==='stone'){
+   for(let i=0;i<4;i++)for(let b=0;b<10;b++)
+    block((b+i)%3?color:roof==='brick'?'#a86046':'#b7845e',x+(b-4.5)*.69+(i%2)*.22,4.89+i*.17,2.31,.67,.155,.43);
+  }else{
+   for(let i=0;i<24;i++){
+    const p=pos(x+(i-11.5)*.297,3.21,2.95);
+    const h=roof==='wave'?.26*Math.sin(i*.42):roof==='sail'?.04*Math.abs(i-12):.11*(i%2);
+    block(roof==='reed'?'#a88250':color,x+(i-11.5)*.297,5.09+h,2.31,.235,.64+h*2,.31);
+    add('box',i%2?color:'#fff0d9',p.x,p.y,p.z,.296,.08,1.11,rot,.19);
+   }
+  }
+ }
+ for(let i=0;i<22;i++){
+  const p=pos(-47+i*.98,1.27,-5.74);
+  const h=roof==='reed'?1.24+.46*Math.cos(i):.42+.23*Math.sin(i*3);
+  cyl('#628445',p.x,p.y+h/2,p.z,.027,h,.027);
+  ball(flower,p.x,p.y+h,p.z,.23,roof==='reed'?.55:.28,.24);
+ }
  signs('공공화장실',-27.89,3.03,.85,3.68,.64,'#294d63');
  signs('버스 승차대',-32.7,3.08,9.65,3.76,.49,'#20645a');
  signs('P',-24.03,2.33,6.86,.61,.61,'#154b89');
@@ -2077,7 +2284,7 @@ $('#facility25').onclick=()=>{
  const stage=metric.view===metric.stores?1:metric.view===metric.stop?2:0;
  metric.view=[metric.stores,metric.stop,highlights18[activeId]][stage];
  setPlay(false);metric.focus=true;angle=0;pitch=climate25==='sunset'?.059-metric.view[6]:0;zoom=1;dirty=true;
- resetReliefLabel();$('#facility25').textContent=['승차대','명소 보기','편의시설'][stage];
+ resetReliefLabel();$('#shops26').hidden=stage!==0;$('#facility25').textContent=['승차대','명소 보기','편의시설'][stage];
  $('#featureName').hidden=false;$('#featureName').textContent=metric.view[0];
  $('#feature').textContent='산책 경로';$('#rest20').textContent='쉼터 보기';
  if(climate25==='sunset')atmosphere25.sync();
@@ -3003,6 +3210,7 @@ $('#rest20').onclick=()=>{
  $('#feature').textContent='산책 경로';$('#rest20').textContent=rest?'명소 보기':'쉼터 보기';
 };
 function resetReliefLabel(){
+ $('#shops26').hidden=true;
  $('#facility25').textContent='편의시설';
  $('#watch24').textContent='산책 보기';
  resetNature23();
@@ -3305,7 +3513,7 @@ function draw(){
 const pointers=new Map();
 const distance=()=>{const [a,b]=[...pointers.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0;};
 function adjust(k){zoom=Math.max(.73,Math.min(2.6,zoom*k));dirty=true;}
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});setSpin(false);};
+canvas.onpointerdown=e=>{if(store.active)return;canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});setSpin(false);};
 canvas.onpointermove=e=>{
  const p=pointers.get(e.pointerId);if(!p)return;const old=distance();
  if(pointers.size===1){if(study?.geo)$('#planView').textContent='북쪽 위로';angle-=(e.clientX-p.x)*.008;pitch=T.MathUtils.clamp(pitch+(e.clientY-p.y)*.006,metric?(level===1?-.65:-.37):.07,metric?(level===2?.34:.81):1.38);}
@@ -3336,6 +3544,10 @@ $('#walk').onclick=()=>{if(metric)show(selector.value,false);if(visit){setSpin(f
 $('#skipPark').onclick=()=>visit?.finish();
 const street=nearbyWalk(canvas,walk,selector);
 const store=walkStore(canvas,walk);
+document.querySelectorAll('#shops26 button').forEach((btn,i)=>btn.onclick=()=>{
+ if(!metric?.stores||store.active)return;
+ setPlay(false);setSpin(false);store.enter(1-i,metric.titles26[1-i]);
+});
 const params=new URLSearchParams(location.search);
 resize();addEventListener('resize',resize);show(params.get('id'),!arrival&&params.get('walk')!=='1'&&params.get('detail')!=='1');
 if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
@@ -3353,7 +3565,7 @@ if(!walk.active&&!visit?.parking){
 if(!study&&params.get('detail')==='1'&&!walk.active&&!visit?.parking)$('#near').click();
 let last=0;
 function tick(t){
- requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active&&!visit?.parking))return;
+ requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active&&!store.active&&!visit?.parking))return;
  if(!dirty&&t-last<32)return;
  if(street.active){street.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(store.active){store.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
