@@ -7,6 +7,7 @@ function drawShop(building,shop,draw,signs){
  const [ring,height]=building;
  const a=ring[shop.edge],b=ring[(shop.edge+1)%ring.length];
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+ if(length<.25||height<=1.8)return;
  const side=Math.sign(ring.reduce((sum,p,i)=>{const q=ring[(i+1)%ring.length];return sum+p[0]*q[1]-q[0]*p[1];},0));
  const dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
  const width=Math.min(length*(shop.widthFraction??.9),shop.style==='warehouse'?30:15);
@@ -44,7 +45,23 @@ function drawShop(building,shop,draw,signs){
   rect(shop.trim,l,l+.09,.08,sill,.26);
   rect('#9da9a7',l+.1,r-.1,sill*.72,sill*.72+.05,.27);
  }
+ if(width>1.64&&sill>1.59&&shop.style!=='stairs'){
+  const m=(Math.floor(bays/2)+.5)*width/bays;
+  rect('#364449',0,width,.05,.16,.283);
+  rect('#cfdbd9',0,width,sill-.14,sill-.084,.309);
+  for(const a of [-1,1]){
+   const u=m+a*.09;
+   rect('#e6e3d4',u-.019,u+.019,.88,1.4,.322);
+  }
+  rect('#d7ded9',m-.018,m+.018,.18,sill-.17,.318);
+ }
  if(shop.style==='awning'){
+  const n=Math.max(5,Math.ceil(width/.45));
+  for(let j=0;j<n;j++){
+   const l=width*j/n,r=width*(j+1)/n,c=j%2?'#fbefd7':'#9c4636';
+   draw(c,at(l,sill-.07,.48),at(r,sill-.07,.48),at(r,sill+.2,.28),at(l,sill+.2,.28));
+   rect(c,l,r,sill-.23,sill-.065,.49);
+  }
   rect('#bd554a',0,width,sill-.19,sill+.02,.47);
   rect('#fff1ce',.12,.32,.25,sill-.22,.30);
  }
