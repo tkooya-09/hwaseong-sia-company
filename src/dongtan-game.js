@@ -20,7 +20,7 @@ if(siaButton){
  siaButton.onclick=()=>{const u=new URL(location.href);u.searchParams.set('models',siaEnabled?'off':'on');location.assign(u)};
 }
 import {lowBeam} from './night-drive.js?v=light8';
-import {halls,buildHall} from './hall-models.js?v=road3';
+import {halls,detailedHall,entranceView} from './hall-models.js?v=hall40';
 import {openView as showOffice} from './sight-view.js?v=campus2';
 import {windshield as createWindshield} from './windshield.js?v=live7';
 import {travelConditions} from './travel-conditions.js?v=sky7';
@@ -1154,7 +1154,7 @@ async function start(){
    let mesh=officeMeshes.get(id);
    if(Math.hypot(east-x,south-z)>970){if(mesh?.parent)mesh.removeFromParent();continue;}
    if(!mesh){
-    mesh=buildHall(id,true);mesh.position.set(east,.17,south);mesh.rotation.y=yaw;
+    mesh=detailedHall(id,true);mesh.position.set(east,.17,south);mesh.rotation.y=yaw;
     officeMeshes.set(id,mesh);
    }
    if(mesh.parent!==parent)parent.add(mesh);
@@ -1439,11 +1439,25 @@ async function start(){
  const drawNav=initNavigation(data,navigation.names,roads,driver,local,westStart?null:imagery?.canvas,panBounds,data.destinations);
  const hallButton=document.createElement('button');
  hallButton.id='hall-preview';hallButton.type='button';hallButton.hidden=true;
- document.body.append(hallButton);
+ const access=document.createElement('div'),frontButton=document.createElement('button');
+ access.id='hall-access';frontButton.type='button';frontButton.id='hall-front';access.hidden=true;
+ access.append(hallButton,frontButton);document.body.append(access);
+ let front=null,requestFront=siaURL.searchParams.get('front')==='1';
+ function showFront(id){
+  if(front||id)faceForward();
+  front=id;
+  frontButton.textContent=id?'주행 화면':'정문 보기';
+  frontButton.setAttribute('aria-pressed',String(!!id));
+  document.body.classList.toggle('hallFront',!!id);
+ }
+ frontButton.onclick=()=>showFront(front?null:viewedHall);
+ addEventListener('keydown',e=>{if(front&&e.key==='Escape')showFront(null)});
+ windshield.addEventListener('pointerdown',()=>{if(front)showFront(null)},true);
  let viewedHall=null;
  hallButton.onclick=()=>{
   if(!viewedHall)return;
   const id=viewedHall;
+  if(front)showFront(null);
   showOffice({id,name:halls.get(id)[5]},place=>{
    const item=Array.from($('destination').options).find(o=>o.text===place.name);
    if(item){$('destination').value=item.value;$('destination').dispatchEvent(new Event('change'));}
@@ -1458,7 +1472,8 @@ async function start(){
    }
   }
   if(id===viewedHall)return;
-  viewedHall=id;hallButton.hidden=!id;
+  viewedHall=id;access.hidden=hallButton.hidden=!id;
+  showFront(requestFront?id:null);requestFront=false;
   if(id)hallButton.textContent=halls.get(id)[5]+' 주차 · 하차';
  }
  const tripSpeed=addTripSpeed($('trip-controls'),120);
@@ -1784,6 +1799,9 @@ async function start(){
   if(driver.beachLook&&Math.hypot(x+42428,z-3962)<230){
    cameraGoal.set(-42464,23,3884);lookGoal.set(-42499,1,4005);
   }
+  if(!race)nearHall(x,z);
+  if(front&&(driver.speed>.05||overview||scenic||driver.loadingTrip||driver.lakeLook||driver.beachLook||document.body.classList.contains('kakao-drive')))showFront(null);
+  if(front){entranceView(front,camera.aspect,cameraGoal,lookGoal);car.visible=false;snapCamera=true}
   if(view){cameraGoal.set(view[1],view[2],view[3]);lookGoal.set(view[4],view[5],view[6]);car.visible=false}
   const panoLocation=syncRoadview.comparePosition?.();
   wipe(rain&&cockpit&&surface> -6.15&&!panoLocation&&!document.body.classList.contains('kakao-drive'),t*.001,driver.speed,driver.rainHeavy);
@@ -1804,11 +1822,11 @@ async function start(){
   // A little wider view at speed, like real peripheral blur, only behind the car.
   const fov=(cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
-  if(!race){nearHall(x,z);drawNav(t);syncRoadview(t);}
+  if(!race){drawNav(t);syncRoadview(t);}
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}
   const baseY=camera.position.y
   panorama?.update(activeScene,camera,day.phase(),driver.conditions?.weather||'clear',t*.001,sun,skyLight,!overview&&surface> -6)
-  const terrainPitch=relief(activeScene,camera,x,z,dx,dz,scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation)
+  const terrainPitch=relief(activeScene,camera,x,z,dx,dz,front||scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation)
   const incline=terrainPitch===undefined?undefined:terrainPitch+Math.tan(pitch)
   if(incline!==undefined&&Math.abs(incline)>=.009&&innerWidth>=540)$('speed').textContent+=' '+(incline>0?'↗':'↘')+Math.round(Math.abs(incline)*100)+'%'
   gradeDatum(activeScene)

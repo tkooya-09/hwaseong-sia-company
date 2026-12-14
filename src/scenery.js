@@ -3,7 +3,7 @@ import {streetSizes,streetModels,streetScene} from './street-exhibits.js?v=unit1
 import {localScene,exhibits} from './landmark-tour.js?v=unit16';
 import {visitHall} from './hall-visit.js?v=unit16';
 let visit;
-import {buildHall,halls} from './hall-models.js?v=facade13';
+import {detailedHall as buildHall,halls} from './hall-models.js?v=hall40';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=pace30';

@@ -217,6 +217,19 @@ export function buildHall(id,street=false){
    for(const a of [-1,1])for(let j=-4;j<=3;j++)sideWindow(a*16,2+4*f,j*2.55,a,1.19,2.27,'#64909f',(j+f)%3===0);
   }
   box(steel,0,16.06,-1,28,.14,20);
+  // Continue the facade around the return seen from the one-way approach.
+  for(const y of [4.03,8.04,12.05,15.91]){
+   box(navy,16.07,y,0,.18,y===4.03?.54:.24,D+.08);
+   box(silver,16.15,y+.19,0,.15,.055,D);
+  }
+  for(const z of [-11.8,-8.93,-6.38,-3.83,-1.28,1.27,3.82,6.37,8.92,11.82])
+   box('#c6ced0',16.035,8,z,.085,15.75,.045);
+  box('#2a4256',16.1,.23,0,.24,.46,D);
+  box(navy,16.17,4.08,.4,.35,1.25,10.9);
+  sign('화성시 AI혁신센터',16.36,4.08,.4,10.7,1.18,navy,white,Math.PI/2);
+  box(navy,16.18,2.1,10.58,.42,4.2,2.56);
+  sign('HAI',16.41,2.74,10.58,2.28,1.14,navy,white,Math.PI/2);
+  sign('정문  ←',16.41,1.57,10.58,2.28,.66,navy,white,Math.PI/2);
   for(let i=-1;i<=1;i++){
    vent(i*5,16.34,-5,4,3);
    box('#cdd4d6',i*5,16.72,-5,4,1.4,3);
@@ -470,6 +483,33 @@ export function buildHall(id,street=false){
   }
  }
  if(street){
+  if(id==='ai-center'){
+   // Keep the forecourt inside the road loop, with a clear path to the steps and garage.
+   box('#6c777d',-2,.027,19.75,10,.054,14.5);
+   for(const side of [-1,1])box('#dfdfd6',-1.5+side*3.3,.067,22,.09,.02,7.4);
+   for(let j=0;j<10;j++)for(let i=0;i<10;i++)
+    box((i+j)%2?'#cdc9bf':'#d9d6cc',3.75+i*1.5,.045,13.25+j*1.5,1.479,.09,1.479);
+   for(let j=0;j<17;j++)for(let i=0;i<3;i++)
+    box((i+j)%2?'#bebeb6':'#cdcbc2',16.5+i,.043,-11.75+j*1.5,.984,.086,1.479);
+   for(let i=0;i<15;i++)box('#dfad4e',8.5,.104,18.9+i*.57,.34,.036,.55);
+   for(const z of [20.5,25.4]){
+    for(const x of [4,16.5]){
+     box('#959d9c',x,.31,z,1.22,.62,3.36);
+     box('#e8e6da',x,.62,z,1.33,.11,3.45);
+     for(let i=-1;i<=1;i++)solid('orb',i?'#548348':'#7fa64d',x,.93,z+i,1.24,i?.82:1.12,1.37);
+    }
+    for(const v of [-1,1])box(steel,14.85,.28,z+v*.91,.56,.46,.11);
+    for(let j=0;j<4;j++)box('#986745',14.55+j*.18,.53,z,.16,.11,2.48);
+    pole(steel,12.7,1.6,z,.11,3.2,.11);
+    pole('#fff8d5',12.7,3.22,z,.32,.53,.32);
+    pole('#193574',12.7,3.53,z,.45,.08,.45);
+   }
+   for(let j=0;j<4;j++){
+    const z=-9+j*5.8;
+    box('#c2c5bf',19.64,.3,z,1.18,.6,4.1);
+    for(let i=-1;i<=1;i++)solid('orb',i?'#49754e':'#75a55b',19.64,.84,z+1.3*i,1.24,.91,1.53);
+   }
+  }
   const stadium=id==='manse-office',deck=id==='dongtan-office';
   const side=deck||id==='hyohaeng-office'?-1:1;
   const bays=id==='ai-center'?3:stadium?16:deck?4:id==='cityhall'?8:5;
@@ -499,4 +539,17 @@ export function buildHall(id,street=false){
   m.userData.hall=true;m.castShadow=m.receiveShadow=true;root.add(m);
  }
  return root;
+}
+
+import {publicDetail} from './design-detail.js?v=hall40';
+export function detailedHall(id,street=false){
+ return publicDetail(buildHall(id,street),{id},true);
+}
+export function entranceView(id,aspect,position,target){
+ const [x,z,yaw,w,d]=halls.get(id);
+ const height=({'ai-center':17,cityhall:24,'dongtan-office':33,'byeongjeom-office':13,'hyohaeng-office':17,'manse-office':42})[id];
+ const distance=Math.max(w*.58/aspect,height*.85)/Math.tan(57*Math.PI/360);
+ const side=w*.16,depth=d/2+distance;
+ position.set(x+Math.cos(yaw)*side+Math.sin(yaw)*depth,height*.65+distance*.13,z-Math.sin(yaw)*side+Math.cos(yaw)*depth);
+ target.set(x+Math.sin(yaw)*d/2,height*.48,z+Math.cos(yaw)*d/2);
 }
