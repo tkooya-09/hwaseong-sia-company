@@ -6,7 +6,7 @@ let visit;
 import {buildHall,halls} from './hall-models.js?v=facade13';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
-import {nearbyWalk} from './nearby-walk.js?v=light1';
+import {nearbyWalk} from './nearby-walk.js?v=city29';
 import {walkStore} from './walk-store.js?v=visit26';
 import {buildTrails,pathAt} from './scenic-trails.js';
 import {skies,reflectSky,grove,meadow} from './park-nature.js?v=light1';
@@ -3709,7 +3709,7 @@ function draw(){
 const pointers=new Map();
 const distance=()=>{const [a,b]=[...pointers.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0;};
 function adjust(k){zoom=Math.max(.73,Math.min(2.6,zoom*k));dirty=true;}
-canvas.onpointerdown=e=>{if(store.active)return;canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});setSpin(false);};
+canvas.onpointerdown=e=>{if(store.active||street.active)return;canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});setSpin(false);};
 canvas.onpointermove=e=>{
  const p=pointers.get(e.pointerId);if(!p)return;const old=distance();
  if(pointers.size===1){if(study?.geo)$('#planView').textContent='북쪽 위로';angle-=(e.clientX-p.x)*.008;pitch=T.MathUtils.clamp(pitch+(e.clientY-p.y)*.006,metric?(level===1?-.65:-.37):.07,metric?(level===2?.34:.81):1.38);}
@@ -3776,9 +3776,10 @@ if(!walk.active&&!visit?.parking){
  else if(params.get('compare')==='size')modelButton.click();
 }
 if(!study&&params.get('detail')==='1'&&!walk.active&&!visit?.parking)$('#near').click();
+if(params.has('street'))street.open(params.get('street')||selector.value);
 let last=0;
 function tick(t){
- requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active&&!atlas.active&&!store.active&&!visit?.parking))return;
+ requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!street.active&&!walk.active&&!atlas.active&&!store.active&&!visit?.parking))return;
  if(!dirty&&t-last<32)return;
  if(street.active){street.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
  if(atlas.active){atlas.draw();last=t;return;}
