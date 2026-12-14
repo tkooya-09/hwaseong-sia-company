@@ -41,18 +41,18 @@ export function shopPicker(records,position,day,workers){
  dialog.onclose=()=>{if(frame)back()}
  function visit(r){
   frame=document.createElement('iframe');frame.title='상점 산책'
-  frame.src='./shop.html?'+new URLSearchParams(r.row===undefined?{type:r.id}:{district:r.region,row:r.row})
-  const skyParams=new URL(frame.src)
+  const url='./shop.html?v=46&'+new URLSearchParams(r.row===undefined?{type:r.id}:{district:r.region,row:r.row})
+  const skyParams=new URL(url,location.href)
   if(direct){
    skyParams.searchParams.set('walk','1')
-   skyParams.searchParams.set('time',day.mode)
+   skyParams.searchParams.set('time',r.dayVisit?'1':day.mode)
    if(r.row===undefined){
-    skyParams.searchParams.set('type',String(Math.max(0,r.id)))
+    skyParams.searchParams.set('type',String(r.id>=0?r.id:65))
     skyParams.searchParams.set('shopName',r.name.slice(0,80))
    }
   }
-  skyParams.searchParams.set('season',document.querySelector('#skyChoices select[aria-label="계절"]').value)
-  const current=document.querySelector('#weather').value
+  skyParams.searchParams.set('season',document.querySelector('#skyChoices select[aria-label="계절"]')?.value||'0')
+  const current=document.querySelector('#weather')?.value||'auto'
   skyParams.searchParams.set('weather',current==='auto'?document.body.dataset.skyWeather||'clear':current)
   frame.src=skyParams.href
   body.hidden=true;dialog.classList.add('visiting');close.textContent=direct?'거리로':'목록으로';dialog.append(frame)
@@ -60,7 +60,7 @@ export function shopPicker(records,position,day,workers){
  }
  window.addEventListener('message',e=>{
   if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow)return
-  if(e.data==='endVisit')dialog.close()
+  if(e.data==='endVisit')back()
   if(['auto','0','1','2','3'].includes(e.data?.siaTime))day.set(e.data.siaTime)
  })
  const norm=s=>s.replace(/\s/g,'').toLowerCase()

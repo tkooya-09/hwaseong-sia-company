@@ -1,3 +1,4 @@
+import {bay} from './coast-map.js'
 // Keep a single low-cost road surface under the streamed detail blocks.
 export function baseRoads(T,scene,data){
  const vertices=[];
@@ -19,19 +20,21 @@ export function baseRoads(T,scene,data){
  return mesh;
 }
 
-export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDrag,canVisit,makeRelief){
+export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDrag,canVisit,makeRelief,alt=()=>0){
  const ring=(boundary||[[126.50,37.31],[127.17,37.0]]).map(local);
  const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);
  const x0=Math.min(...xs),y0=Math.min(...ys),dx=Math.max(...xs)-x0,dy=Math.max(...ys)-y0;
  const mx=x0+dx/2,my=y0+dy/2;
  const panel=document.createElement('dialog');
  panel.id='city-atlas';panel.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;background:#dceceb;color:#123c43';
- panel.innerHTML='<canvas aria-label="화성시 전체 도로 지도" style="width:100%;height:100%;touch-action:none;display:block"></canvas><div style="position:absolute;top:12px;left:14px;font:800 18px system-ui">화성시 ↑</div><div style="position:absolute;right:10px;top:8px"><button>2D</button> <button>전체</button> <button>닫기</button></div><div style="position:absolute;bottom:14px;width:100%;text-align:center;font:600 12px system-ui"><div style="margin-bottom:8px" role="status"></div><button>−</button> <button>＋</button> <button>중앙 지역 3D 보기</button><div style="margin-top:6px">© OpenStreetMap contributors · 건물 높이 일부 추정</div></div>';
+ panel.innerHTML='<canvas aria-label="화성시 전체 도로 지도" style="width:100%;height:100%;touch-action:none;display:block"></canvas><div style="position:absolute;top:12px;left:14px;font:800 18px system-ui">화성시 ↑</div><div style="position:absolute;right:10px;top:8px"><button>2D</button> <button>전체</button> <button>닫기</button></div><div style="position:absolute;bottom:14px;width:100%;text-align:center;font:600 12px system-ui"><div style="margin-bottom:8px" role="status"></div><button>−</button> <button>＋</button> <button>중앙 지역 3D 보기</button><div style="margin-top:6px;font-size:10px">© OpenStreetMap contributors · SRTM 120m · 건물 높이 추정</div></div>';
  document.body.append(panel);
  const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d'),info=panel.querySelector('[role=status]');
  const [mode,all,close,minus,plus,go]=panel.querySelectorAll('button');
  for(const b of panel.querySelectorAll('button'))b.style.cssText='display:inline-block;min-width:42px;height:42px;border:0;background:#104b51;color:white;border-radius:12px;padding:0 12px;font:700 14px system-ui';
  if(!makeRelief)mode.style.display='none';
+ const sea=new Path2D()
+ for(const r of bay.sea){r.forEach(([x,y],i)=>i?sea.lineTo(x,y):sea.moveTo(x,y));sea.closePath()}
  const outline=new Path2D();ring.forEach(([x,y],i)=>i?outline.lineTo(x,y):outline.moveTo(x,y));outline.closePath();
  let relief,tilt=1,tilted=true,tap;
  const labels=[];
@@ -47,20 +50,22 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
   const ox=w/2,oy=(h-48)/2;
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#dceceb';ctx.fillRect(0,0,w,h);
   if(tilt<1)relief(ctx,w,h,cx,cy,s,tilt);
+  if(paths)info.textContent=tilt<1?'중앙 고도 약 '+Math.round(alt(cx,cy))+'m · 지명 터치로 확대':'지명 터치로 확대 · 한 손가락으로 이동';
+  const lift=(x,y)=>tilt===1?0:Math.sqrt(1-tilt*tilt)*s*(alt(x,y)-alt(cx,cy));
   ctx.save();ctx.translate(ox,oy);ctx.scale(s,s*tilt);ctx.translate(-cx,-cy);
-  if(boundary&&tilt===1){ctx.fillStyle='#ecf2df';ctx.fill(outline)}
+  if(boundary&&tilt===1){ctx.fillStyle='#ecf2df';ctx.fill(outline);ctx.fillStyle='#77b5c6';ctx.fill(sea,'evenodd')}
   if(paths&&tilt===1)paths.forEach((path,i)=>{ctx.strokeStyle=i?'#566f7c':'#9eb1af';ctx.lineWidth=(i?1.05:.49)/s;ctx.stroke(path)});
   if(boundary){ctx.lineWidth=1.7/s;ctx.strokeStyle='#087869';ctx.stroke(outline)}
   ctx.restore();
   ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.lineWidth=4;
   const busy=[];labels.length=0;
   for(const [name,lng,lat] of places){
-   const [a,b]=local([lng,lat]),x=ox+(a-cx)*s,y=oy+(b-cy)*s*tilt;
+   const [a,b]=local([lng,lat]),x=ox+(a-cx)*s,y=oy+(b-cy)*s*tilt-lift(a,b);
    if(busy.some(([u,v])=>Math.abs(x-u)<59&&Math.abs(y-v)<24))continue;
    busy.push([x,y]);labels.push([x,y-10,a,b]);ctx.strokeStyle='white';ctx.strokeText(name,x,y-9);ctx.fillStyle='#143d44';ctx.fillText(name,x,y-9);
    ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill();
   }
-  const [a,b]=position();if(Number.isFinite(a)){ctx.beginPath();ctx.arc(ox+(a-cx)*s,oy+(b-cy)*s*tilt,5,0,7);ctx.strokeStyle='white';ctx.stroke();ctx.fillStyle='#1663dc';ctx.fill()}
+  const [a,b]=position();if(Number.isFinite(a)){ctx.beginPath();ctx.arc(ox+(a-cx)*s,oy+(b-cy)*s*tilt-lift(a,b),5,0,7);ctx.strokeStyle='white';ctx.stroke();ctx.fillStyle='#1663dc';ctx.fill()}
   ctx.strokeStyle='#c04824';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ox,oy,7,0,7);ctx.stroke();
  }
  function redraw(){if(!raf)raf=requestAnimationFrame(draw)}

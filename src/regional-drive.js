@@ -1,5 +1,6 @@
+import {repair} from './road-repairs.js?v=46'
 import {finish} from './surface-light.js?v=sky6';
-import {islandView} from './jebu-shore.js?v=voyage6';
+import {islandView} from './jebu-shore.js?v=46';
 import {skyline} from './streetscape.js';
 import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=routine33';
 import * as T from './game/three.module.js';
@@ -9,9 +10,12 @@ export async function loadRegion(local){
  const res=await fetch('./data/hwaseong-roads.json.gz');
  if(!res.ok)throw Error('도로 다운로드 실패');
  const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
+ const patches=repair(data,local);
  const roads=new RoadNetwork(data);
  roads.regional=true;
- applyProfile(roads,await streetProfile(data));
+ const profile=await streetProfile(data);
+ for(const [a,b] of patches)profile.widths.set(a*1000000+b,[5,1]);
+ applyProfile(roads,profile);
  // Optional names use the original hwaseong-roads way indices, not edge indices.
  fetch('./data/drive-roads.gz').then(async response=>{
   if(!response.ok)return;

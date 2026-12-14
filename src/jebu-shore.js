@@ -24,8 +24,26 @@ export function islandView(scene){
  group.add(crag);
  const animate=marine(group),islands=islandDetails(group);
  const n=coast.west.length;
+ // Contour-following shallow water and wet sand. Heights are game units, not a tide prediction.
+ function band(from,to,color,opacity,y){
+  const vertices=[];
+  for(let i=0;i<n-1;i++){
+   const [x,z]=coast.west[i],[a,b]=coast.west[i+1];
+   const pt=(index,u,v,d)=>[u-d*(1+.11*Math.sin(index*.15)+.05*Math.sin(index*.71)),y,v];
+   const l=pt(i,x,z,from),r=pt(i,x,z,to),L=pt(i+1,a,b,from),R=pt(i+1,a,b,to);
+   vertices.push(...l,...r,...L,...L,...r,...R);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  const m=new T.Mesh(geometry,new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide}));
+  m.renderOrder=2;group.add(m);
+ }
+ band(-2,1,0xb39466,.48,.083);
+ band(1,7,0x8bd4c3,.54,.084);
+ band(7,20,0x58b8b5,.46,.082);
+ band(20,49,0x449da8,.26,.081);
  const foam=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({transparent:true,opacity:.62,color:0xf0ffff,depthWrite:false}),2*n);
- foam.frustumCulled=false;group.add(foam);
+ foam.renderOrder=3;foam.frustumCulled=false;group.add(foam);
  const shade=new T.InstancedMesh(new T.ConeGeometry(1.85,.95,12),new T.MeshLambertMaterial(),22);
  const poles=new T.InstancedMesh(new T.CylinderGeometry(.046,.046,2.4,6),new T.MeshLambertMaterial({color:0x836746}),22);
  o.rotation.set(0,0,0);o.scale.setScalar(1);
@@ -47,7 +65,11 @@ export function islandView(scene){
   o.rotation.set(-Math.PI/2,0,0);
   for(let i=0;i<n*2;i++){
    const [a,b]=coast.west[i%n],k=i<n?0:1;
-   o.position.set(a-1.6-k*4+Math.sin(t*.89+i*.32)*1.15,.094,b);o.scale.set(.8+.52*Math.sin(t+i*.43),7.9,1);o.updateMatrix();foam.setMatrixAt(i,o.matrix);
+   const [u,v]=coast.west[Math.min(n-1,i%n+1)];
+   const wave=t*.94+b*.023+k*2.4;
+   o.rotation.set(-Math.PI/2,0,Math.atan2(u-a,v-b));
+   o.position.set((a+u)/2-2.3-k*5+Math.sin(wave)*1.8,.096,(b+v)/2);
+   o.scale.set(.65+.42*Math.sin(wave+.8),Math.max(.1,Math.hypot(u-a,v-b)*1.03),1);o.updateMatrix();foam.setMatrixAt(i,o.matrix);
   }
   foam.instanceMatrix.needsUpdate=true;
  };

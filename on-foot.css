@@ -3,7 +3,7 @@
 body:not(.toolsOn) #nearStores{display:none}
 body.toolsOn #nearStores{display:block;top:auto;bottom:8px;left:10px;z-index:20}
 body:is(.mapOn,.toolsOn,.skyLook,.hallFront,.racing,.kakao-drive) #step-out,body:has(#coastNav) #step-out{display:none}
-body.walking>:not(#world,#walking,#market){display:none!important}
+body.walking>:not(#world,#walking,#market,#city-atlas){display:none!important}
 #walking{position:fixed;inset:0;pointer-events:none;z-index:30;font-family:system-ui}
 #walking [hidden]{display:none!important}
 #walking button{pointer-events:auto;padding:10px;min-height:45px;cursor:pointer}
@@ -19,3 +19,10 @@ body.walking>:not(#world,#walking,#market){display:none!important}
 #door{bottom:calc(max(11px,env(safe-area-inset-bottom)) + 73px);justify-content:center}
 #enter-shop{max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #walking #enter-shop:disabled{background:#4e5961}
+
+#guide{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 62px);left:50%;transform:translateX(-50%);display:flex;width:min(94vw,490px);gap:5px}
+#guide button{white-space:nowrap;min-height:40px;padding:8px;font-size:12px}
+#walking #aim{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;background:#114f52ef}
+#walk-status{font-size:11px}
+#walking #enter-shop{background:#096654;border:2px solid #9ef7d5}
+@media(max-height:390px){#guide{top:58px}#walking .footbar{top:2px}#walking .footbar button{min-height:35px}#walking .footpad{bottom:4px}#door{bottom:68px}}

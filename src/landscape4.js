@@ -86,7 +86,8 @@ export function works(batch,quad,x,z,u,v,h,side,clear,warehouse,secondary){
   plate('#fff2bf',mid-.65,mid+.65,top+.17,top+.28,depth+.01)
  }
 }
-function alt(x,z){
+export function alt(x,z){
+ if(!heights)return 0
  const a=Math.min(W-1.001,Math.max(0,(x+54000)/120)),b=Math.min(H-1.001,Math.max(0,(z+18000)/120))
  const i=Math.floor(a),j=Math.floor(b),k=j*W+i,t=a-i,s=b-j
  return 2*((heights[k]*(1-t)+heights[k+1]*t)*(1-s)+(heights[k+W]*(1-t)+heights[k+W+1]*t)*s)

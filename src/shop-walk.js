@@ -1,3 +1,4 @@
+import {companion} from './koriyo-walk.js?v=46'
 import {skyView} from './sky.js'
 import {dayClock,selector,register,hours,times} from './daily.js'
 import * as T from './game/three.module.js'
@@ -172,9 +173,12 @@ async function start(){
  scene.add(bus)
  const people=crowd(scene,12,'시민'),bag=B('#ce8d4c',0,0,0,.352,.432,.207)
  const activity=$('activity'),hint=$('hint'),action=$('action'),watch=$('watch')
+ const koriyo=companion()
  const held=new Set(),pos=new T.Vector3(0,1.62,params.has("walk")&&embedded?-.68:6.08)
  let yaw=0,pitch=.033,auto=null,t=0,tracking=false,door=0,last=performance.now(),visitor=false
+ let streetClock;try{if(embedded&&params.has('walk'))streetClock=sessionStorage.getItem('siaDay')}catch{}
  const day=dayClock(),picker=selector(day),panorama=skyView(day,true)
+ try{if(streetClock)sessionStorage.setItem('siaDay',streetClock)}catch{}
  if(embedded)day.listen(()=>parent.postMessage({siaTime:day.mode},location.origin))
  document.querySelector('.line').prepend(picker)
  let phase=-1,open=true
@@ -292,6 +296,15 @@ async function start(){
   }else{
    camera.position.copy(pos);camera.position.y+=Math.sin(t*11)*.024*Math.min(1,Math.hypot(dx,dz))
    camera.rotation.set(-pitch,-yaw,0,'YXZ')
+  }
+  if(params.has('walk')&&embedded){
+   const bx=pos.x-Math.sin(yaw)*2.1,bz=pos.z+Math.cos(yaw)*2.1
+   const visible=!tracking&&Math.abs(pitch)<.53&&[.25,.5,.75,1].every(f=>valid(pos.x+(bx-pos.x)*f,pos.z+(bz-pos.z)*f))
+   if(koriyo(scene,pos.x,.03,pos.z,yaw,visible)){
+    camera.position.set(bx,2.04,bz)
+    camera.lookAt(pos.x+Math.sin(yaw),1.12-Math.tan(pitch)*3,pos.z-Math.cos(yaw))
+   }
+   if(!tracking&&pos.z>1.65){parent.postMessage('endVisit',location.origin);return}
   }
   const inside=pos.z<0
   action.textContent=auto?'멈추기':inside?'밖으로 걷기':open?'매장 안으로 걷기':'낮으로 바꿔 입장'

@@ -1,8 +1,10 @@
-import {cityRelief} from './city-relief.js?v=44'
-import {cityAtlas,baseRoads} from './city-atlas.js?v=45'
+import {repair} from './road-repairs.js?v=46'
+import {companion} from './koriyo-walk.js?v=46'
+import {cityRelief} from './city-relief.js?v=46'
+import {cityAtlas,baseRoads} from './city-atlas.js?v=46'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
-import {install,identify,works,relief,resetRelief,waterways,ridges} from './landscape4.js?v=grade26'
+import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=46'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=atlas44'
@@ -11,8 +13,8 @@ import {skyView,tintTrees} from './sky.js?v=green37'
 import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
-import {shopPicker} from './shop-picker.js?v=foot41'
-import {onFoot} from './on-foot.js?v=41'
+import {shopPicker} from './shop-picker.js?v=46'
+import {onFoot} from './on-foot.js?v=46'
 import {buildingSite} from './building-link.js?v=42'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=build42'
 import {assignModels,drawModels} from './sculta-overlay.js?v=build42';
@@ -57,7 +59,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=atlas44';
+import {loadRegion,regionalScene} from './regional-drive.js?v=46';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -66,7 +68,7 @@ import {DongtanCar} from './dongtan-car.js?v=grade26';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=foot41';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=foot41';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=46';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -1083,6 +1085,7 @@ async function start(){
 
  const response=await fetch(byeongjeom?'./data/byeongjeom-city.gz':'./data/dongtan-game.gz');if(!response.ok)throw Error('지도 데이터');
  const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+ if(byeongjeom)repair(data);
  let navigation,records;
  if(byeongjeom){
   const {loadDistrictBuildings}=await import('./byeongjeom-buildings.js?v=signs');
@@ -1237,7 +1240,7 @@ async function start(){
    if(!res.ok)throw Error('병점구 지도');
    const west=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
    const {loadDistrictBuildings}=await import('./byeongjeom-buildings.js?v=signs');
-   await loadDistrictBuildings(west.buildings);
+   repair(west);await loadDistrictBuildings(west.buildings);
    await applyDistrictSurvey(west,'byeongjeom').then(()=>applyMappedNames(west.buildings,'byeongjeom')).then(rows=>recordsForWalk.push(...assignShops(west.buildings,'byeongjeom',rows))).catch(e=>console.warn('병점 상가',e));
    west.buildings.forEach((row,i)=>attachSign(row,i,extra.byeongjeom));
    west.crossings=new Set(west.crossings.map(p=>p.join(',')));
@@ -1694,7 +1697,8 @@ async function start(){
  if(!racing)cityAtlas(windshield,hwaseongRing,local,()=>local(driver.point),cityNetwork,
   (center,net)=>{if(walking?.state)return;changeView('map');mapCenter=center;atlasRoads=net},
   ()=>{drag=null;keys.clear();touches.clear()},()=>!walking?.state,
-  (ring,net,refresh,visible)=>cityRelief(T,renderer,ring,net,data,refresh,visible));
+  (ring,net,refresh,visible)=>cityRelief(T,renderer,ring,net,data,refresh,visible,alt),alt);
+ const koriyo=companion();
  let walkingScene=scene,previousView
  walking=race?null:onFoot(windshield,()=>{
   previousView=cockpit?'cockpit':'chase'
@@ -1706,7 +1710,7 @@ async function start(){
   return {x,z,yaw:driver.heading,scene:walkingScene,level:elevation(driver.position.edge,driver.position.t)}
  },()=>{
   keys.clear();touches.clear();driver.halt();changeView(previousView)
- },visitShop,day)
+ },visitShop,day,recordsForWalk)
  function frame(t){
   if(document.querySelector('#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
@@ -1790,9 +1794,9 @@ async function start(){
   // Keep the detailed city until the car leaves it, without replacing the route.
   const browsing=overview&&mapCenter&&!foot;
   const [east,south]=foot?[foot.x,foot.z]:browsing?mapCenter:local(driver.point);
-  if(browsing&&!regional&&!atlasRoads&&!atlasPending&&t>atlasRetry&&(east< -4350||east>3200||Math.abs(south)>2500||byeongjeom))
+  if((browsing||foot)&&!regional&&!atlasRoads&&!atlasPending&&t>atlasRetry&&(east< -4350||east>3200||Math.abs(south)>2500||byeongjeom))
    cityNetwork().then(net=>{atlasRoads=net}).catch(()=>{atlasRetry=performance.now()+15000});
-  const sceneRoads=regional?driver.roads:browsing?atlasRoads:null;
+  const sceneRoads=regional?driver.roads:(browsing||foot)?atlasRoads:null;
   if(sceneRoads&&!byeongjeom&&!westLoading&&east<500&&east> -11500)void loadWest();
   const westActive=sceneRoads&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050;
   const inDongtan=byeongjeom?(east< -2400&&east> -9950&&south> -3980&&south<1050):east>=-5330&&east<3987&&Math.abs(south)<3447;
@@ -1890,10 +1894,18 @@ async function start(){
    lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;
    cameraGoal.x=photoX;cameraGoal.z=photoZ;
   }
+  if(!foot)koriyo(null,0,0,0,0,false)
   if(foot){
    const rise=foot.level*Math.max(0,1-Math.hypot(foot.x-x,foot.z-z)/40)
+   const back=walking.followDistance()
+   const show=koriyo(activeScene,foot.x,.21+rise,foot.z,foot.yaw,back>=1.2)
    cameraGoal.set(foot.x,1.83+rise,foot.z)
    lookGoal.set(foot.x+Math.sin(foot.yaw),cameraGoal.y+Math.tan(foot.pitch),foot.z-Math.cos(foot.yaw))
+   if(show){
+    const ux=Math.sin(foot.yaw),uz=-Math.cos(foot.yaw)
+    cameraGoal.set(foot.x-ux*back,1.73+rise+back*.26,foot.z-uz*back)
+    lookGoal.set(foot.x+ux*1.45,rise+1.2+Math.tan(foot.pitch)*(back+1.45),foot.z+uz*1.45)
+   }
    snapCamera=true
   }
   if(factor>1||snapCamera||eye||regional||surface||driver.lakeLook||driver.beachLook){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
