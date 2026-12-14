@@ -1,3 +1,4 @@
+import {streetModels,streetScene} from './street-exhibits.js?v=street10'
 import {localScene,exhibits} from './landmark-tour.js?v=places9';
 import {visitHall} from './hall-visit.js?v=plaza7';
 let visit;
@@ -65,9 +66,10 @@ function flush(){
 }
 function textSign(str,x,y,z,w,h,bg='#162e2e',fg='#ffde89',vertical=false){
  const c=document.createElement('canvas');c.width=vertical?128:768;c.height=vertical?1024:160;
+ if(!vertical&&activeId.startsWith('street-'))c.width=Math.round(160*w/h);
  const pen=c.getContext('2d');pen.fillStyle=bg;pen.fillRect(0,0,c.width,c.height);pen.fillStyle=fg;pen.textBaseline='middle';pen.textAlign='center';
  if(vertical){pen.font='700 69px serif';[...str].forEach((s,i)=>pen.fillText(s,64,65+900*i/(str.length-1)));}
- else{pen.font='700 108px serif';pen.fillText(str,384,84,730);}
+ else{pen.font=activeId.startsWith('street-')?'700 117px sans-serif':'700 108px serif';pen.fillText(str,c.width/2,84,c.width*.95);}
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
  const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));o.position.set(x,y,z);scene.add(o);return o;
 }
@@ -713,9 +715,10 @@ function plaza(s){
  box('#78878a',-8,.8,4.8,4.35,1.61,.38);
 }
 
-const places=[...sights,...publicPlaces,...exhibits];
+const places=[...sights,...publicPlaces,...exhibits,...streetModels];
 const ids=items=>items.map(s=>s.id);
 const lists={
+ street:ids(streetModels),
  scenic:[...ids(sights),...ids(exhibits),'stadium',...ids(publicPlaces.filter(p=>p.id.startsWith('visit-')))],
  main:[...halls.keys()],
  local:ids(publicPlaces.filter(p=>p.name.endsWith(' 행정복지센터'))),
@@ -763,7 +766,12 @@ function show(id){
  }
  if((s.gu||s.kind)&&!halls.has(id)&&!s.school)config=[42,.275,.19,6.4];
  reset();base(id);
- if(extra){
+ if(s.style&&s.id.startsWith('street-')){
+  config=s.style==='shelter'?[10,.18,.29,1.51]:s.style==='junction'?[26,.61,.48,1.9]:[Math.max(s.w*1.46,s.n*6.18),.29,.32,s.n*1.75];
+  reset();scene.fog.density=.0034;
+  streetScene(s,{box,cyl,ball,textSign,tree,ground,skyline,flowers});
+  grove(scene,trees,night);
+ }else if(extra){
   config=id==='mary'?[39,.24,.27,9.7]:id==='seohae'?[39,.25,.25,5.6]:id==='seawall'?[36,.59,.72,1.45]:[35,.35,.2,3.6];
   if(['visit-dongtan6','complex','visit-namyang-office'].includes(id))config=[41,.26,.32,6.9];
   reset();
@@ -804,7 +812,7 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 function draw(){
  const d=config[0]/(.865*Math.min(cam.aspect,1.25)*zoom);
  const elevation=Math.max(pitch,(.5-.5*Math.cos(angle))*.55);
- const y=near&&activeId==='manse-office'?1.35:config[3],r=d*Math.cos(elevation);
+ const y=near&&activeId==='manse-office'?1.35:near&&activeId.startsWith('street-')?Math.min(config[3],3.4):config[3],r=d*Math.cos(elevation);
  cam.position.set(r*Math.sin(angle),y+d*Math.sin(elevation),r*Math.cos(angle)+(activeId==='stadium'?-14:0));
  cam.lookAt(0,y,activeId==='stadium'?-14:0);renderer.render(scene,cam);
 }
