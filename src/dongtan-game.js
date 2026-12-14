@@ -1,8 +1,9 @@
-import {aerialCamera} from './aerial.js?v=47'
+import {highCountry} from './high-country.js?v=48'
+import {aerialCamera} from './aerial.js?v=48'
 import {repair} from './road-repairs.js?v=46'
 import {companion} from './koriyo-walk.js?v=46'
 import {cityRelief} from './city-relief.js?v=46'
-import {cityAtlas,baseRoads} from './city-atlas.js?v=47'
+import {cityAtlas,baseRoads} from './city-atlas.js?v=48'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=46'
@@ -60,7 +61,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=46';
+import {loadRegion,regionalScene} from './regional-drive.js?v=48';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -1070,7 +1071,7 @@ async function start(){
   const open=cityAtlas($('world'),boundary?.geometry?.coordinates?.[0],local,()=>[NaN,NaN],()=>loadRegion(local),()=>{},()=>{},()=>false);
   $('msg').textContent='WebGL을 시작할 수 없어 전체 도로 지도를 표시합니다.';
   const show=document.createElement('button');show.textContent='화성시 지도 열기';show.onclick=open;$('msg').append(show);
-  await open();return;
+  await open(siaURL.searchParams.get('view'));return;
  }
  const phone=matchMedia('(max-width:900px)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,phone?(racing?1.2:1.5):2));renderer.outputColorSpace=T.SRGBColorSpace;
  const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer,region).catch(()=>null)]);
@@ -1690,7 +1691,7 @@ async function start(){
   button('주행',()=>{scenic=false;coastNav.remove();setTour(true)})
   document.body.append(coastNav)
  }
- let atlasRoads,atlasPending,atlasRetry=0;
+ let atlasRoads,atlasPending,atlasRetry=0,backdrop;
  function cityNetwork(){
   if(driver.roads.regional)return Promise.resolve(driver.roads);
   return atlasPending??=loadRegion(local).catch(e=>{atlasPending=null;throw e});
@@ -1706,7 +1707,23 @@ async function start(){
  const atlasButton=document.createElement('button')
  atlasButton.id='city-overview';atlasButton.textContent='화성시 전체'
  atlasButton.onclick=()=>{if(document.body.classList.contains('toolsOn'))$('pocketTools')?.click();openAtlas()}
- $('overhead').after(atlasButton)
+ const seaButton=document.createElement('button')
+ seaButton.id='sea-view';seaButton.textContent='제부도 바다'
+ async function showSea(){
+  if(document.body.classList.contains('toolsOn'))$('pocketTools')?.click()
+  seaButton.disabled=true;seaButton.textContent='바다 준비 중'
+  try{
+   atlasRoads=driver.roads.regional?driver.roads:await cityNetwork()
+   if(walking?.state||document.querySelector('dialog[open]'))return
+   changeView('map');mapCenter=[-42220,3550]
+   aerial.frameSea(windshield.clientWidth/Math.max(1,windshield.clientHeight))
+  }catch(e){
+   $('msg').hidden=false;$('msg').textContent='서해안 도로를 불러오지 못했습니다. 다시 눌러 주세요.';notice=performance.now()+3500
+  }finally{seaButton.disabled=false;seaButton.textContent='제부도 바다'}
+ }
+ seaButton.onclick=showSea
+ $('overhead').after(seaButton,atlasButton)
+ if(siaURL.searchParams.get('view')==='sea')void showSea()
  }
  const koriyo=companion();
  let walkingScene=scene,previousView
@@ -1802,11 +1819,13 @@ async function start(){
   const regional=driver.roads.regional;
   // The city and regional networks share the Dongtan street geometry.
   // Keep the detailed city until the car leaves it, without replacing the route.
+  aerial.tick(dt)
+  const elevated=overview&&aerial.height>1450
   const browsing=overview&&mapCenter&&!foot;
   const [east,south]=foot?[foot.x,foot.z]:browsing?mapCenter:local(driver.point);
-  if((browsing||foot)&&!regional&&!atlasRoads&&!atlasPending&&t>atlasRetry&&(east< -4350||east>3200||Math.abs(south)>2500||byeongjeom))
+  if((browsing||foot||elevated)&&!regional&&!atlasRoads&&!atlasPending&&t>atlasRetry&&(elevated||east< -4350||east>3200||Math.abs(south)>2500||byeongjeom))
    cityNetwork().then(net=>{atlasRoads=net}).catch(()=>{atlasRetry=performance.now()+15000});
-  const sceneRoads=regional?driver.roads:(browsing||foot)?atlasRoads:null;
+  const sceneRoads=regional?driver.roads:(browsing||foot||elevated)?atlasRoads:null;
   if(sceneRoads&&!byeongjeom&&!westLoading&&east<500&&east> -11500)void loadWest();
   const westActive=sceneRoads&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050;
   const inDongtan=byeongjeom?(east< -2400&&east> -9950&&south> -3980&&south<1050):east>=-5330&&east<3987&&Math.abs(south)<3447;
@@ -1825,7 +1844,12 @@ async function start(){
   const view=scenic?coastalViews[vista]:null
   const [focusX,focusZ]=foot?[foot.x,foot.z]:view?[view[1],view[3]]:overview&&mapCenter?mapCenter:[x,z];
 
-  const activeScene=wideScene?regionView(focusX,focusZ):scene;
+  const activeScene=wideScene?regionView(focusX,focusZ,overview?aerial.height:0):scene;
+  if(elevated&&sceneRoads){
+   backdrop??=highCountry(T,sceneRoads,alt)
+   if(backdrop.parent!==activeScene)activeScene.add(backdrop)
+   backdrop.visible=true
+  }else if(backdrop)backdrop.visible=false
   walkingScene=activeScene
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
@@ -1881,9 +1905,9 @@ async function start(){
    const yaw=visualHeading+gazeYaw;
    lookGoal.set(cameraGoal.x+Math.sin(yaw)*ahead,cameraGoal.y+Math.tan(gazePitch)*ahead,cameraGoal.z-Math.cos(yaw)*ahead);
   }
-  aerial.tick(dt)
-  const clip=overview?3:.15
-  if(camera.near!==clip){camera.near=clip;camera.updateProjectionMatrix()}
+  const clip=overview?Math.max(3,aerial.height*.06):.15
+  const far=overview?Math.max(5500,aerial.height*2.6):5500
+  if(camera.near!==clip||camera.far!==far){camera.near=clip;camera.far=far;camera.updateProjectionMatrix()}
   if(overview)camera.layers.disable(2);else camera.layers.enable(2);
   if(overview){
    const hill=wideScene||westActive?0:texture.groundHeight(focusX,focusZ);

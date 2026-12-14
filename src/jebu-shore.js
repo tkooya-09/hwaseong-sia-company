@@ -10,6 +10,14 @@ export function islandView(scene){
  const group=new T.Group();scene.add(group);
  const ocean=rippleSurface(shape(bay.sea),false,.64);
  ocean.position.y=.055;group.add(ocean);
+ // The shore is cut from the mapped sea polygon, including its island holes.
+ ocean.material.uniforms.elevated={value:0};
+ ocean.material.fragmentShader='uniform float elevated;\n'+ocean.material.fragmentShader.replace('#include <colorspace_fragment>',`
+  float depthBand=smoothstep(0.,1.,.52+.23*sin(wp.x*.0012+wp.z*.00063)+.11*swell+.00007*(-42200.-wp.x));
+  vec3 openWater=mix(vec3(.055,.43,.51),vec3(.013,.17,.36),depthBand);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,openWater,elevated*(1.-night)*.83);
+  #include <colorspace_fragment>`);
+ ocean.renderOrder=-7;
  for(const polygon of coast.beaches){
   const sand=new T.Mesh(flat(polygon),new T.MeshLambertMaterial({color:0xd9b981,side:T.DoubleSide}));
   sand.rotation.x=-Math.PI/2;sand.position.y=.079;sand.receiveShadow=true;group.add(sand);
@@ -53,8 +61,10 @@ export function islandView(scene){
   o.position.y=1.27;o.updateMatrix();poles.setMatrixAt(i,o.matrix);
  }
  group.add(shade,poles);
- return (x,z)=>{
-  group.visible=x< -27500&&z> -11800&&z<20000;
+ return (x,z,height=0)=>{
+  const margin=height*1.3;
+  group.visible=x< -27500+margin&&z> -11800-margin&&z<20000+margin;
+  ocean.material.uniforms.elevated.value=T.MathUtils.smoothstep(height,500,2800);
   if(!group.visible)return;
   const t=performance.now()*.001;
   ocean.material.uniforms.clock.value=t;

@@ -81,8 +81,8 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
  go.onclick=()=>{if(roads){visit([cx,cy],roads);panel.close()}};
  const fingers=new Map();
  panel.onclose=()=>{fingers.clear()};
- async function open(){
-  go.hidden=!canVisit();go.style.display=go.hidden?'none':'inline-block';cancelDrag();fingers.clear();cx=mx;cy=my;k=1;panel.showModal();draw();
+ async function open(focus){
+  go.hidden=!canVisit();go.style.display=go.hidden?'none':'inline-block';cancelDrag();fingers.clear();cx=mx;cy=my;k=1;if(focus==='sea'){cx=-42220;cy=3550;k=11}panel.showModal();draw();
   if(paths)return;
   go.disabled=true;info.textContent='화성시 도로를 불러오는 중…';
   try{

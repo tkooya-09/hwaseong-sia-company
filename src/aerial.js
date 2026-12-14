@@ -1,6 +1,6 @@
 // Retain the street camera's azimuth and framing at the original zoom stop.
 export function aerialCamera(canvas,active,canZoom,enter,cancel){
- const base=Math.hypot(450,380),limit=1500,points=new Map()
+ const base=Math.hypot(450,380),limit=10000,points=new Map()
  let range=base,goal=base,start=0,startingRange=base
  const gap=()=>{const [a,b]=points.values();return Math.hypot(a[0]-b[0],a[1]-b[1])}
  function setRange(v){
@@ -37,9 +37,10 @@ export function aerialCamera(canvas,active,canZoom,enter,cancel){
  },{passive:false})
  return {
   reset(){range=goal=base},
+  frameSea(aspect){range=goal=Math.min(limit,Math.max(5100,3500/Math.max(.35,aspect)))},
   get scale(){return range/base},
   get height(){return Math.sqrt(range*range-this.offset*this.offset)},
-  get offset(){return 450-195*(range-base)/(limit-base)},
+  get offset(){return range<=1500?450-195*(range-base)/(1500-base):255+(range-1500)*.07},
   tick(dt){
    if(!active()){range=goal=base;return}
    range+=(goal-range)*(1-Math.exp(-15*dt))

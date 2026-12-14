@@ -1,6 +1,6 @@
 import {repair} from './road-repairs.js?v=46'
 import {finish} from './surface-light.js?v=sky6';
-import {islandView} from './jebu-shore.js?v=46';
+import {islandView} from './jebu-shore.js?v=48';
 import {skyline} from './streetscape.js';
 import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=routine33';
 import * as T from './game/three.module.js';
@@ -56,7 +56,7 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
  const scene=new T.Scene(),{cells,points,tile,key}=roads.streetIndex;
  const skyFill=new T.HemisphereLight(0xe2f0ff,0xe4d1b9,1.22);
  scene.add(skyFill);
- const ground=new T.Mesh(new T.PlaneGeometry(6000,6000,64,64),new T.MeshLambertMaterial({color:0x93af74}));
+ const ground=new T.Mesh(new T.PlaneGeometry(36000,36000,64,64),new T.MeshLambertMaterial({color:0x93af74}));
  finish(ground.material,'grass');ground.rotation.x=-Math.PI/2;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
  const drawIsland=islandView(scene);
  const obj=new T.Object3D(),box=new T.BoxGeometry(),batches=[];
@@ -75,11 +75,13 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
  const node=batch(0x525961,new T.CylinderGeometry(1,1,1,10),7000);
  batches[0].userData.roadBase=true;
  finish(batches[0].material,'road');
- const horizon=texture.ridges?.(scene)??skyline(T,scene);
+ const skylineGroup=new T.Group();scene.add(skylineGroup);
+ const horizon=texture.ridges?.(skylineGroup)??skyline(T,skylineGroup);
  const drawDetail=districtDetail(scene,roads,city,{...texture,groundHeight:()=>0});
  let last=null;
- return (x,z)=>{
-  drawDetail(x,z);horizon(x,z);drawIsland(x,z);
+ return (x,z,height=0)=>{
+  skylineGroup.visible=height<1100;
+  drawDetail(x,z);if(skylineGroup.visible)horizon(x,z);drawIsland(x,z,height);
   scene.backgroundIntensity=source.backgroundIntensity;scene.environmentIntensity=source.environmentIntensity;
   skyFill.intensity=source.backgroundIntensity<.5?.55:1.22;
   scene.background=source.background;scene.environment=source.environment;scene.fog=source.fog;
