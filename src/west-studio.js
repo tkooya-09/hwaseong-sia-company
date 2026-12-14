@@ -1,3 +1,4 @@
+import {shelterDetails} from './frontage-kit.js?v=street10'
 // Illustrative designs for regional tiles. Geometry is generated once per recipe,
 // merged into one draw per site, and fitted inside the source footprint.
 import * as T from './game/three.module.js'
@@ -218,11 +219,19 @@ export function surveyMesh(records){
     for(let i=0;i<3;i++)B(timber,0,.56,i*.17-.17,1.78,.09,.15)
     B(timber,0,.89,-.23,1.76,.36,.07)
     if(type==='shelter'){
+     shelterDetails(B)
      for(const s of [-1,1])B(iron,s*1.22,1.23,-.48,.1,2.46,.12)
      B(glass,0,1.43,-.53,2.4,1.7,.045);B(green,0,2.47,0,2.74,.21,1.37)
      B(white,0,2.48,.69,1.3,.13,.03)
     }
    }else if(type==='bus_stop'){
+    B(iron,0,.136,0,.38,.27,.38)
+    B('dee7e6',0,1.53,0,.53,1.06,.079)
+    B('ffb244',0,.74,0,.102,.16,.102)
+    for(const a of [-1,1]){
+     B(iron,a*.119,2.27,0,.074,.064,.16)
+     B('25595f',a*.105,2.52,0,.165,.121,.159)
+    }
     B(iron,0,1.26,0,.084,2.52,.084);B(green,0,2.46,0,.7,.67,.13)
     B(white,0,2.47,0,.42,.35,.15);B('2977ae',0,1.51,0,.45,.81,.11)
     for(let j=0;j<4;j++)B(white,0,1.72-j*.12,0,.37,.05,.14)
