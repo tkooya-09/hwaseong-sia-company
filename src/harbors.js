@@ -92,7 +92,14 @@ function cableway(root,add){
   }
  }
  root.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(lines),new T.LineBasicMaterial({color:0x243b4a})))
- return t=>{for(const [cab,s,i] of cars)cab.position.copy(point(((i*.5+s*t*.012)%6+6)%6,s))}
+ return t=>{
+  const progress=root.parent?.userData.liftTrip
+  for(const [cab,s,i] of cars){
+   const coupled=progress!=null&&s===1
+   cab.visible=!(coupled&&i===0)
+   cab.position.copy(point(((i*.5+(coupled?progress*6:s*t*.012))%6+6)%6,s))
+  }
+ }
 }
 export function marine(root){
  const concrete=inst(root),add=concrete.add,columns=inst(root,new T.CylinderGeometry(.48,.5,1,18))
