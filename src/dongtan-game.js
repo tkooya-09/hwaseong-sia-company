@@ -25,7 +25,7 @@ import {travelConditions} from './travel-conditions.js?v=sky7';
 import {finish,carLight} from './surface-light.js?v=hd3';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
-import {gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=sky6';
+import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=bay5';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
@@ -50,7 +50,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=street2';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=land4';
+import {loadRegion,regionalScene} from './regional-drive.js?v=bay5';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -927,6 +927,13 @@ const racing=document.documentElement.classList.contains('racing');
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
 // Midpoints on the connected road graph, facing down the departure street.
 const westStart=!byeongjeom&&new Map([
+ ['jebu',['제부항',126.62701129,37.17549350,0.27830]],
+ ['beach',['제부도 해안',126.61774492,37.16479158,-0.12435]],
+ ['cable',['제부도 바닷길',126.63672912,37.17636584,-2.14751]],
+ ['bridge',['수영교',126.95114221,37.24063132,-0.09990]],
+ ['tunnel',['구봉터널',126.70359142,37.19029633,1.95223]],
+ ['flyover',['병점육교',127.03240632,37.20991951,-2.00304]],
+ ['port',['전곡항',126.65318510,37.18720266,-2.49284]],
  ['works',['산업시설 탐방',126.9737004,37.1325466,-.357]],
  ['ai-center',['AI혁신센터',126.8299881,37.200207,.84]],
  ['cityhall',['화성시청',126.8298665,37.2005537,.84]],
@@ -1209,7 +1216,7 @@ async function start(){
  let updateTraffic=eastTraffic;
  if(westRoad){
   const origin=local(spawn),points=roads.streetIndex.points,signals=[];
-  if(regionName!=='산업시설 탐방')placeBoard(origin,driver.heading,westRoad.edge.width);
+  if(['화성시청','AI혁신센터','효행구청','만세구청'].includes(regionName))placeBoard(origin,driver.heading,westRoad.edge.width);
   // Game signals at nearby multi-way junctions. Keep adjacent split nodes together.
   for(let i=0;i<roads.outgoing.length;i++){
    const exits=roads.outgoing[i],p=points[i];
@@ -1495,6 +1502,26 @@ async function start(){
  if(race?.weather==='night'||(!race&&new URLSearchParams(location.search).get('night')==='1'))$('night').click();
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
+ const coastalViews=[
+  ['제부도등대',-42036,18,2338,-42083,5,2289],
+  ['제부 마리나',-41759,23,2584,-41674,2,2517],
+  ['해상 케이블카',-40991,51,2639,-40868,39,2537],
+  ['전곡항',-39476,23,1422,-39418,1,1341],
+  ['갯벌',-39266,21,2003,-39125,0,1882],
+  ['제부 해변',-42518,21,4912,-42439,7,4842]]
+ let scenic=!racing&&westStart&&['jebu','beach','cable','port'].includes(siaURL.searchParams.get('office'))&&siaURL.searchParams.get('view')==='shore'
+ let vista=({beach:5,port:3,cable:2})[siaURL.searchParams.get('office')]||0
+ const coastNav=document.createElement('div');coastNav.id='coastNav'
+ if(scenic){
+  coastNav.style.cssText='position:fixed;z-index:12;bottom:calc(102px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;background:#102e3eee;border-radius:15px;padding:5px;white-space:nowrap'
+  const button=(label,action)=>{const b=document.createElement('button');b.textContent=label;b.onclick=action;b.style.cssText='padding:7px clamp(5px,1.5vw,11px);border-radius:10px;color:white;font:600 14px system-ui;background:#214859;border:0;min-height:40px';coastNav.append(b);return b}
+  function jump(dir){vista=(vista+dir+coastalViews.length)%coastalViews.length;title.textContent=coastalViews[vista][0]}
+  button('‹ 이전',()=>jump(-1))
+  const title=button(coastalViews[vista][0],()=>jump(1));title.style.background='#047768'
+  button('다음 ›',()=>jump(1))
+  button('주행',()=>{scenic=false;coastNav.remove();setTour(true)})
+  document.body.append(coastNav)
+ }
  function frame(t){
   if(document.querySelector('#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
@@ -1576,7 +1603,9 @@ async function start(){
    visualHeading+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-12*dt));
   }
   const [x,z]=local(driver.point),dx=Math.sin(visualHeading),dz=-Math.cos(visualHeading);
-  const [focusX,focusZ]=overview&&mapCenter?mapCenter:[x,z];
+  if(scenic&&(driver.speed>.05||driver.touring||overview||cockpit||driver.destinationDrive)){scenic=false;coastNav.remove()}
+  const view=scenic?coastalViews[vista]:null
+  const [focusX,focusZ]=view?[view[1],view[3]]:overview&&mapCenter?mapCenter:[x,z];
 
   const activeScene=wideScene?regionView(focusX,focusZ):scene;
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
@@ -1642,6 +1671,7 @@ async function start(){
   if(driver.beachLook&&Math.hypot(x+42428,z-3962)<230){
    cameraGoal.set(-42464,23,3884);lookGoal.set(-42499,1,4005);
   }
+  if(view){cameraGoal.set(view[1],view[2],view[3]);lookGoal.set(view[4],view[5],view[6]);car.visible=false}
   const panoLocation=syncRoadview.comparePosition?.();
   wipe(rain&&cockpit&&surface> -6.15&&!panoLocation&&!document.body.classList.contains('kakao-drive'),t*.001,driver.speed,driver.rainHeavy);
   if(cockpit&&panoLocation){
@@ -1665,8 +1695,10 @@ async function start(){
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}
   const baseY=camera.position.y
   panorama?.update(activeScene,camera,day.phase(),driver.conditions?.weather||'clear',t*.001,sun,skyLight,!overview&&surface> -6)
-  const incline=relief(activeScene,camera,x,z,dx,dz,overview||race||driver.lakeLook||driver.beachLook||panoLocation)
+  const terrainPitch=relief(activeScene,camera,x,z,dx,dz,scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation)
+  const incline=terrainPitch===undefined?undefined:terrainPitch+Math.tan(pitch)
   if(incline!==undefined&&Math.abs(incline)>=.009&&innerWidth>=540)$('speed').textContent+=' '+(incline>0?'↗':'↘')+Math.round(Math.abs(incline)*100)+'%'
+  gradeDatum(activeScene)
   renderer.render(activeScene,camera)
   if(incline!==undefined)resetRelief(activeScene)
   camera.position.y=baseY
