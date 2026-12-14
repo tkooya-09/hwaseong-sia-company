@@ -1,6 +1,6 @@
-import {streetModels,streetScene} from './street-exhibits.js?v=street10'
-import {localScene,exhibits} from './landmark-tour.js?v=gallery11';
-import {visitHall} from './hall-visit.js?v=plaza14';
+import {streetSizes,streetModels,streetScene} from './street-exhibits.js?v=unit16'
+import {localScene,exhibits} from './landmark-tour.js?v=unit16';
+import {visitHall} from './hall-visit.js?v=unit16';
 let visit;
 import {buildHall,halls} from './hall-models.js?v=facade13';
 import {finish} from './surface-light.js';
@@ -11,9 +11,9 @@ import {buildTrails,pathAt} from './scenic-trails.js';
 import {skies,reflectSky,grove,meadow} from './park-nature.js?v=light1';
 let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=plaza7';
-import {architecture} from './public-architecture.js?v=places9';
+import {architecture} from './public-architecture.js?v=unit16';
 import {publicPlaces} from './arrival-places.js?v=school196';
-import {walkingUI} from './tour-walk.js?v=campus2';
+import {walkingUI} from './tour-walk.js?v=unit16';
 import {lakeStores} from './lake-shops.js';
 import {rippleSurface} from './dongtan-lake.js?v=plaza7';
 import * as T from './game/three.module.js';
@@ -90,7 +90,10 @@ function tree(x,z,h=5,y=0,autumn=false){
 function forest(r=22,autumn=false){
  for(let i=0;i<135;i++){const a=rand()*6.28,d=r+rand()*17;if(Math.cos(a)>.58)continue;tree(Math.sin(a)*d,Math.cos(a)*d,3+rand()*6,0,autumn&&rand()<.53);}
 }
-function ground(c='#94af60'){box(c,0,-.55,0,290,1,290);}
+function ground(c='#94af60'){
+ const size=['stadium','manse-office'].includes(activeId)?1150:420;
+ box(c,0,-.55,0,size,1,size);
+}
 function water(c){
  sea=rippleSurface(new T.PlaneGeometry(360,360),night,2.35);scene.add(sea);reflectSky(sea,activeId==='gung'||activeId==='jebu');
  anim.push(t=>{sea.material.uniforms.clock.value=t;});
@@ -133,7 +136,7 @@ function flowers(x,z,n,r=2,y=0){
 function hills(){
  // Continuous ridgelines, with lighter distant slopes and shaded valleys.
  for(let k=0;k<2;k++){
-  const pos=[],colors=[],tri=[],n=240,r=86+k*45;
+  const pos=[],colors=[],tri=[],n=240,r=(canvas.dataset.campus?224:86)+k*45;
   for(let i=0;i<=n;i++){
    const a=i*2*Math.PI/n;
    const rise=11+4*k+4.5*Math.sin(a*4+k)+3.5*Math.sin(7*a+2*k)+1.5*Math.cos(18*a)+.63*Math.sin(39*a);
@@ -165,7 +168,7 @@ function base(id){
  scene.add(new T.HemisphereLight(night?'#a7c7ff':'#dfedff',night?'#63445a':'#e0c6a1',night?1.32:1.21));
  sun=new T.DirectionalLight(sunset?'#ffbc80':night?'#a9cbff':'#fff0d7',night?.86:2.34);sun.position.set(-22,sunset?16:34,18);sun.castShadow=true;
  Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:116});sun.shadow.mapSize.setScalar(innerWidth<920?1024:2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.035;scene.add(sun);
- if(!document.body.classList.contains('metric'))hills();
+ if(!document.body.classList.contains('metric')&&!['stadium','manse-office'].includes(id))hills();
 }
 // A compact interpretation of the lakeside retail promenade.
 function cafes(){
@@ -348,6 +351,24 @@ function parks(id){
  }
 }
 function lighthouse(x,z){
+ if(activeId==='ippa'){
+  disk('#d1ccc4',x,.34,z,7,.68,7);
+  cyl('#eee9df',x,11.6,z,4.5,22,4.5);
+  for(let j=0;j<6;j++){
+   box('#355261',x,3.8+j*3.22,z+2.24,.61,1.34,.13);
+   disk('#a6b3b9',x,5.2+j*3.22,z,4.66,.13,4.66);
+  }
+  disk('#475b68',x,22.58,z,6.31,.33,6.31);
+  cyl('#ffdfa0',x,23.86,z,2.71,2.28,2.71);
+  for(let j=0;j<12;j++){
+   const a=j*Math.PI/6;
+   cyl('#344957',x+Math.sin(a)*1.39,23.86,z+Math.cos(a)*1.39,.095,2.28,.095);
+   cyl('#859497',x+Math.sin(a)*2.94,23.25,z+Math.cos(a)*2.94,.1,1.13,.1);
+  }
+  add('cone','#435c6b',x,25.5,z,3.7,1,3.7);
+  box('#344b50',x,1.68,z+2.22,1.1,2.14,.24);
+  return;
+ }
  disk('#b5aaa0',x,.55,z,5,1.1,5);
  cyl('#b92c28',x,2,z,2.68,2.4,2.68);
  cyl('#d43b31',x,4,z,2.13,6.2,2.13);
@@ -549,12 +570,16 @@ function heritage(id){
  }
  box('#b3afa3',0,.52,0,w+2,1.1,8.6);
  for(let i=0;i<6;i++)box('#c5bfb4',0,.13+i*.16,6-i*.34,4.2,.25,.38);
- box('#873827',0,3,-.55,w-3,4,4.6);
+ // The listed hall area is 98.90 m². Preserve its front entrance at z=1.75.
+ const depth=royal?4.6:98.9/(w-3);
+ const mid=1.75-depth/2;
+ if(!royal)$('p').textContent='대웅보전 98.90 ㎡ 기준 · 가로세로 비율 추정';
+ box('#873827',0,3,mid,w-3,4,depth);
  for(let s of [-1,1])for(let j=0;j<5;j++){const x=(j-2)*(w-3)/4;
-  cyl('#d4c9ad',x,1.25,s*2.8,.75,.4,.75);cyl('#982f23',x,3.43,s*2.8,.45,4.3,.45);
-  for(let k=0;k<4;k++)box(k%2?'#33887a':'#923727',x,4.82+k*.2,s*2.8,.61+k*.34,.18,.65+k*.29);
+  cyl('#d4c9ad',x,1.25,(s>0?2.8:-depth+1.8),.75,.4,.75);cyl('#982f23',x,3.43,(s>0?2.8:-depth+1.8),.45,4.3,.45);
+  for(let k=0;k<4;k++)box(k%2?'#33887a':'#923727',x,4.82+k*.2,(s>0?2.8:-depth+1.8),.61+k*.34,.18,.65+k*.29);
  }
- for(let j=0;j<4;j++)box(['#22736b','#ad3824','#efaa57','#1f6456'][j],0,5+j*.18,0,w-1,.18,6.44);
+ for(let j=0;j<4;j++)box(['#22736b','#ad3824','#efaa57','#1f6456'][j],0,5+j*.18,mid+.55,w-1,.18,depth+1.84);
  for(let i=-8;i<=8;i++){
   const x=i*(w-2)/17;
   box('#26756d',x,5.52,3.69,.23,.18,1.8,0,-.14);ball('#ffcb6a',x,5.62,4.6,.19,.19,.11);
@@ -568,42 +593,321 @@ function heritage(id){
   for(let s of [-1,1])for(const z of [4,6])cyl('#953523',s*2.53,2.94,z,.4,3.95,.4);
   roof(0,5.1,5.22,7,5.8,1.32);
  }
- roof(0,5.98,0,w+1,9.52,2.38);
+ roof(0,5.98,mid+.55,w+1,depth+4.92,2.38);
 }
 // Horizontal framing at the subject, eye elevation, azimuth, focus height.
 const views={lake:[30,.36,2.96,2.5],yeoul:[22,.44,.16,1],central:[35,.49,.22,1],jebu:[24,.26,-.25,5],gung:[24,.24,.38,2],marina:[41,.56,-.46,2],fossil:[17,.73,.19,1],wetland:[19,.25,.17,1.2],garden:[32,.28,.41,3.6],royal:[24,.44,.58,3],temple:[23,.22,.39,4],jeam:[22,.23,-.31,3.9]};
 // Illustrative public plazas. Dimensions other than recorded floor counts are approximate.
+// Oriented bounding rectangles (long and short sides in metres), selected by point-in-polygon.
+// Derived from the project's simplified local building layers. Includes shared buildings.
+// © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
+// Seo et al. CC BY 4.0, https://doi.org/10.5281/zenodo.19059275 (projected & simplified).
+const mappedBounds={
+ "dongtan1": [29.5, 21.9],
+ "dongtan2": [44.3, 21.8],
+ "dongtan3": [54.8, 16.6],
+ "dongtan4": [103.0, 74.1],
+ "dongtan5": [37.0, 20.0],
+ "dongtan6": [44.2, 43.3],
+ "dongtan7": [138.3, 38.2],
+ "dongtan8": [48.6, 31.8],
+ "dongtan9": [113.5, 57.4],
+ "gibae": [49.1, 35.2],
+ "ujeong-office": [56.3, 34.1],
+ "hyangnam-office": [39.6, 14.7],
+ "mado-office": [36.4, 23.7],
+ "songsan-office": [41.9, 23.5],
+ "seosin-office": [42.2, 20.3],
+ "paltan-office": [45.3, 24.6],
+ "jangan-office": [75.5, 74.8],
+ "yanggam-office": [73.4, 63.9],
+ "saesol-office": [62.5, 38.1],
+ "maesong-office": [56.5, 26.3],
+ "jinan-office": [54.9, 18.8],
+ "byeongjeom1-office": [55.6, 22.6],
+ "byeongjeom2-office": [30.7, 23.1],
+ "banwol-office": [16.3, 12.4],
+ "hwasan-office": [44.9, 22.8],
+ "site-central": [71.9, 51.5],
+ "site-namyang": [49.8, 39.3],
+ "site-byeongjeom": [58.2, 56.9],
+ "site-jinan": [62.9, 26.9],
+ "site-wangbae": [55.0, 28.0],
+ "site-noeul": [92.3, 56.0],
+ "site-ieum": [92.8, 28.6],
+ "site-dawon": [75.4, 33.5],
+ "site-songrin": [69.3, 58.6],
+ "site-dubit": [30.6, 25.1],
+ "site-moon": [60.4, 24.3],
+ "site-spring": [92.5, 44.0],
+ "site-mado": [36.4, 23.7],
+ "site-seosin": [42.2, 20.3],
+ "site-yanggam": [73.4, 63.9],
+ "site-paltan": [45.3, 24.6],
+ "site-hoyeon": [32.2, 29.9],
+ "site-balan": [45.6, 26.5],
+ "site-complex": [84.5, 33.0],
+ "site-station": [82.6, 76.3],
+ "site-patrol1": [26.9, 9.2],
+ "site-patrol8": [21.0, 11.0],
+ "site-patrol9": [30.4, 17.0],
+ "site-patrol17": [13.4, 12.4],
+ "site-patrol18": [17.8, 10.1],
+ "site-patrol22": [16.8, 11.0],
+ "site-fire-east": [40.8, 30.0],
+ "site-rescue0": [14.7, 13.6],
+ "site-rescue1": [71.2, 8.7],
+ "site-rescue3": [27.8, 18.9],
+ "site-rescue4": [76.9, 56.5],
+ "site-rescue7": [35.0, 33.0],
+ "site-council": [66.9, 40.5],
+ "site-annex": [76.5, 15.3],
+ "site-tax": [39.0, 26.0],
+ "site-health-north": [36.7, 36.6],
+ "site-mail0": [58.8, 29.6],
+ "site-mail1": [26.0, 21.0],
+ "site-mail3": [13.1, 10.9],
+ "site-mail4": [33.9, 19.8],
+ "site-mail5": [20.3, 16.9],
+ "site-mail6": [42.7, 13.4],
+ "site-mail11": [14.4, 11.7],
+ "site-mail14": [21.2, 16.8],
+ "site-mail15": [83.0, 50.8],
+ "site-mail16": [38.1, 28.6],
+ "school-갈담초등학교": [79.6, 55.0],
+ "school-갈천초등학교": [57.0, 17.7],
+ "school-고정초등학교": [52.3, 10.0],
+ "school-구봉초등학교": [84.7, 52.0],
+ "school-기산중학교": [82.9, 55.7],
+ "school-기산초등학교": [88.9, 31.4],
+ "school-기안중학교": [82.3, 67.9],
+ "school-기안초등학교": [68.3, 16.1],
+ "school-나루고등학교": [82.7, 56.3],
+ "school-남양고등학교": [66.0, 14.5],
+ "school-남양중학교": [67.2, 44.2],
+ "school-남양초등학교": [94.4, 21.9],
+ "school-노진초등학교": [71.3, 21.9],
+ "school-늘봄초등학교": [92.5, 44.0],
+ "school-능동고등학교": [101.2, 54.9],
+ "school-능동초등학교": [88.6, 67.8],
+ "school-다올초등학교": [95.2, 79.5],
+ "school-다원중학교": [69.0, 58.0],
+ "school-다원초등학교": [105.6, 54.9],
+ "school-대양초등학교": [98.2, 73.2],
+ "school-도이초등학교": [89.6, 52.3],
+ "school-동양초등학교": [76.8, 61.6],
+ "school-동탄고등학교": [87.0, 62.3],
+ "school-동탄국제고등학교": [106.7, 53.9],
+ "school-동탄목동중학교": [84.8, 56.1],
+ "school-동탄목동초등학교": [100.9, 87.7],
+ "school-동탄중앙고등학교": [100.6, 81.2],
+ "school-동탄중앙초등학교": [110.5, 72.5],
+ "school-동탄중학교": [69.4, 57.5],
+ "school-동탄초등학교": [91.0, 82.0],
+ "school-동학중학교": [93.2, 18.5],
+ "school-동학초등학교": [101.6, 26.4],
+ "school-동화초등학교": [90.3, 51.2],
+ "school-두레자연고등학교": [42.9, 16.1],
+ "school-두레자연중학교": [32.5, 13.8],
+ "school-마도초등학교": [64.1, 10.3],
+ "school-무봉초등학교": [140.9, 76.1],
+ "school-바른중학교": [85.0, 65.0],
+ "school-반석초등학교": [68.5, 53.2],
+ "school-반송고등학교": [109.5, 57.4],
+ "school-반송중학교": [87.6, 61.4],
+ "school-반송초등학교": [134.2, 67.5],
+ "school-발안바이오과학고등학교": [90.6, 16.5],
+ "school-발안중학교": [100.5, 48.9],
+ "school-발안초등학교": [115.2, 25.8],
+ "school-방교중학교": [95.0, 78.0],
+ "school-방교초등학교": [88.0, 88.0],
+ "school-배양초등학교": [75.0, 63.9],
+ "school-병점고등학교": [97.5, 42.7],
+ "school-병점중학교": [77.7, 58.9],
+ "school-봉담고등학교": [91.0, 41.2],
+ "school-봉담중학교": [73.9, 43.5],
+ "school-봉담초등학교": [129.0, 69.5],
+ "school-비봉고등학교": [98.7, 48.8],
+ "school-비봉초등학교": [109.4, 17.6],
+ "school-사창초등학교": [93.9, 10.8],
+ "school-삼괴고등학교": [98.5, 19.0],
+ "school-삼괴중학교": [55.4, 18.1],
+ "school-상봉초등학교": [72.7, 61.4],
+ "school-상신초등학교": [80.0, 54.9],
+ "school-새봄초등학교": [92.3, 56.0],
+ "school-새솔고등학교": [118.6, 70.8],
+ "school-서경초등학교": [93.7, 51.4],
+ "school-서신중학교": [84.0, 24.6],
+ "school-서신초등학교": [74.0, 21.4],
+ "school-서연고등학교": [63.1, 62.4],
+ "school-서연중학교": [90.8, 77.2],
+ "school-서연초등학교": [98.9, 55.8],
+ "school-석우중학교": [75.7, 55.6],
+ "school-석천초등학교": [86.9, 22.1],
+ "school-솔빛중학교": [99.7, 48.2],
+ "school-솔빛초등학교": [89.7, 74.4],
+ "school-송라초등학교": [74.3, 15.5],
+ "school-송린중학교": [111.3, 62.5],
+ "school-송린초등학교": [83.1, 62.9],
+ "school-송산고등학교": [97.4, 14.0],
+ "school-송산중학교": [80.1, 34.8],
+ "school-송산초등학교": [124.4, 21.6],
+ "school-송화초등학교": [91.1, 27.6],
+ "school-수기초등학교": [68.8, 44.4],
+ "school-수영초등학교": [78.9, 47.6],
+ "school-수현중학교": [79.0, 73.4],
+ "school-수현초등학교": [83.9, 62.7],
+ "school-숲속초등학교": [94.3, 46.2],
+ "school-신남초등학교": [120.1, 73.2],
+ "school-신동고등학교": [93.8, 73.7],
+ "school-신백중학교": [115.0, 53.6],
+ "school-안녕초등학교": [82.4, 54.2],
+ "school-안용중학교": [130.3, 21.7],
+ "school-안화고등학교": [79.1, 57.5],
+ "school-안화중학교": [86.5, 40.0],
+ "school-안화초등학교": [89.4, 66.2],
+ "school-여울초등학교": [85.0, 71.0],
+ "school-영천초등학교": [60.0, 54.0],
+ "school-예당초등학교": [81.9, 55.5],
+ "school-예솔초등학교": [84.6, 55.8],
+ "school-예원초등학교": [102.1, 84.9],
+ "school-와우고등학교": [36.5, 28.1],
+ "school-와우초등학교": [90.9, 62.0],
+ "school-왕배초등학교": [107.0, 85.0],
+ "school-우정초등학교": [60.7, 31.6],
+ "school-율목초등학교": [103.9, 52.8],
+ "school-이산고등학교": [106.2, 81.2],
+ "school-이산중학교": [77.7, 57.0],
+ "school-이솔고등학교": [83.8, 66.8],
+ "school-이솔초등학교": [87.0, 86.0],
+ "school-장명초등학교": [61.0, 15.3],
+ "school-장안여자중학교": [106.3, 10.9],
+ "school-정남중학교": [76.4, 56.5],
+ "school-정남초등학교": [100.8, 15.6],
+ "school-정림초등학교": [86.9, 13.3],
+ "school-정현고등학교": [83.4, 58.3],
+ "school-정현초등학교": [88.1, 76.5],
+ "school-제암초등학교": [86.5, 55.8],
+ "school-진안중학교": [83.1, 41.6],
+ "school-진안초등학교": [82.8, 65.7],
+ "school-청계중학교": [94.2, 65.8],
+ "school-청룡초등학교": [52.5, 16.0],
+ "school-청림중학교": [87.0, 61.0],
+ "school-청림초등학교": [86.0, 58.0],
+ "school-청목초등학교": [86.8, 58.4],
+ "school-청원초등학교": [75.8, 19.8],
+ "school-치동초등학교": [87.0, 65.0],
+ "school-태안초등학교": [76.3, 74.8],
+ "school-팔탄초등학교": [78.7, 20.2],
+ "school-팔탄초등학교대방분교장": [83.5, 15.7],
+ "school-푸른중학교": [96.7, 52.0],
+ "school-푸른초등학교": [82.0, 63.0],
+ "school-하길고등학교": [113.6, 54.2],
+ "school-하길초등학교": [83.7, 80.3],
+ "school-학동초등학교": [83.9, 73.6],
+ "school-한마음초등학교": [93.1, 68.1],
+ "school-한백고등학교": [97.3, 87.6],
+ "school-한백중학교": [107.2, 90.7],
+ "school-한백초등학교": [84.3, 76.1],
+ "school-한울초등학교": [99.7, 52.0],
+ "school-해운초등학교": [50.7, 22.2],
+ "school-행정초등학교": [109.5, 73.0],
+ "school-향남고등학교": [78.9, 35.9],
+ "school-향남중학교": [83.5, 52.3],
+ "school-향남초등학교": [68.7, 15.0],
+ "school-현민초등학교": [95.2, 59.2],
+ "school-호연초등학교": [88.1, 55.5],
+ "school-홍익디자인고등학교": [81.3, 53.4],
+ "school-화남초등학교": [75.1, 62.6],
+ "school-화담고등학교": [99.5, 37.3],
+ "school-화담중학교": [80.1, 69.2],
+ "school-화도중학교": [52.7, 18.1],
+ "school-화산초등학교": [100.8, 31.3],
+ "school-화성고등학교": [58.1, 26.3],
+ "school-화성금곡초등학교": [77.3, 76.1],
+ "school-화성동화중학교": [59.7, 18.6],
+ "school-화성매송초등학교": [105.2, 39.5],
+ "school-화성바른초등학교": [84.6, 78.0],
+ "school-화성반월고등학교": [37.6, 24.1],
+ "school-화성반월중학교": [93.3, 55.7],
+ "school-화성반월초등학교": [99.7, 79.4],
+ "school-화성벌말초등학교": [102.8, 73.3],
+ "school-화성세정중학교": [103.0, 76.6],
+ "school-화성신동초등학교": [74.6, 73.4],
+ "school-화성월문초등학교": [52.4, 15.1],
+ "school-화성장안초등학교": [91.5, 14.4],
+ "school-화성청계초등학교": [79.1, 68.5],
+ "school-화성화수초등학교": [81.8, 17.1],
+ "school-화원초등학교": [105.3, 81.2],
+ "school-활초초등학교": [69.6, 15.4],
+ "school-효행초등학교": [94.5, 86.1]
+};
+let focusZ=0;
+function dimensions(width,depth,height,source){
+ const label=[width,depth,height].map(n=>Number(n.toFixed(1))).join(' × ')+' m';
+ canvas.dataset.modelSize=label;
+ $('p').textContent=source+' · '+label+' (폭·깊이·높이)';
+}
+function scaledOffice(s){
+ flush();
+ const start=scene.children.length;
+ function fitShell(doorX,entry){
+  flush();
+  const shell=new T.Group();
+  for(const m of scene.children.slice(start))shell.add(m);
+  scene.add(shell);
+  const bounds=new T.Box3().setFromObject(shell),size=bounds.getSize(v(0,0,0));
+  if(!(size.x>0&&size.z>0&&size.y>0))return;
+  const school=s.school,university=s.kind==='대학',small=s.name.endsWith('우체국')||s.name.endsWith('파출소');
+  const width=school?74:university?62:small?size.x:Math.max(32,size.x);
+  const depth=school?19:university?26:small?14:19;
+  const mapped=mappedBounds[s.id];
+  const [w,d]=mapped||[width,depth];
+  const scaleX=w/size.x,scaleZ=d/size.z,scaleY=(school?3.6:s.kind==='소방'?4:3.8)/3.32;
+  shell.scale.set(scaleX,scaleY,scaleZ);
+  // Keep the front facade at the promenade, extending deep floor plates backwards.
+  shell.position.z=(1-scaleZ)*Math.min(.9,bounds.max.z);
+  shell.position.x=-(bounds.min.x+bounds.max.x)*scaleX/2;
+  const height=bounds.max.y*scaleY;
+  dimensions(w,d,height,mapped?'지도 외곽 · 높이 추정':'용도별 추정');
+  const span=Math.max(school?85:40,w*1.29,d*1.27,height*1.94);
+  focusZ=school?Math.min(10,(52-d)*.5):-d*.34;
+  config=[span,school?.41:.29,.19,Math.max(3,height*.41)];
+  reset();
+  scene.fog.density=Math.min(.004,.22/span);
+  return {x:doorX*scaleX+shell.position.x,z:entry};
+ }
+ architecture(s,{box,line,ball,disk,roof,textSign,fitShell,plan:s.school?(mappedBounds[s.id]||[74,19]):null});
+}
 function schoolyard(s){
  ground('#8bad6f');
- architecture(s,{box,line,ball,disk,roof,textSign});
- // Entrance promenade, track, grass field and white markings.
- box('#e1d5c1',0,.012,4,42,.12,8);
- box('#bc6348',0,.016,18,38,.12,21);
- for(let i=0;i<12;i++)box(i%2?'#5b996a':'#579262',-14.85+i*2.7,.025,18,2.7,.12,16);
+ scaledOffice(s);
+ const L=s.kind==='초등학교'?60:72,W=L/2,Z=11+W/2;
+ box('#e1d5c1',0,.012,4,L+14,.12,8);
+ box('#bc6348',0,.016,Z,L+12,.12,W+8);
+ for(let j=0;j<12;j++)box(j%2?'#5b996a':'#579262',L*((j+.5)/12-.5),.025,Z,L/12,.12,W+1);
  const stripe=(x,z,w,d)=>box('#f6f7dc',x,.102,z,w,.025,d);
- stripe(0,18,.09,14);
- for(const sign of [-1,1]){
-  stripe(0,18+7*sign,30,.11);stripe(sign*15,18,.11,14);
-  stripe(sign*11.7,18,.09,7);
-  for(const z of [-3.5,3.5])stripe(sign*13.35,18+z,3.3,.1);
-  for(let i=0;i<3;i++)stripe(0,18+sign*(8.4+.81*i),37,.07);
-  const x=15*sign;
-  for(const dz of [-2,2]){
-   box('#f7f8ee',x,1.15,18+dz,.14,2.16,.14);
-   line('#e0e9e4',[x,2.2,18+dz],[x+sign*1.25,.12,18+dz],.08);
+ stripe(0,Z,.11,W);
+ for(const a of [-1,1]){
+  const x=a*L/2;
+  stripe(0,Z+a*W/2,L,.11);stripe(x,Z,.11,W);
+  stripe(x-6*a,Z,.11,14);
+  for(const b of [-1,1]){
+   stripe(x-3*a,Z+b*7,6,.11);
+   box('#f7f8ee',x,1.25,Z+b*3,.12,2.32,.12);
+   line('#e0e9e4',[x,2.41,Z+b*3],[x+1.6*a,.12,Z+b*3],.08);
   }
-  box('#fffdfa',x,2.2,18,.15,.14,4.13);
-  for(let i=-6;i<=6;i++)line('#dce6de',[x,2.18,18+i*.31],[x+sign*1.25,.12,18+i*.31],.024);
-  for(let i=0;i<7;i++)tree(sign*(21+i%2),-4+i*5,4.2+(s.variant+i)%3);
-  for(let i=0;i<3;i++)box('#e0bb86',sign*(19.5+i*.6),.22+i*.36,15,.65,.38,10);
+  for(let i=0;i<3;i++)stripe(0,Z+a*(W/2+1+i*1.05),L+9,.09);
+  box('#fffdfa',x,2.41,Z,.12,.12,6.12);
+  for(let j=-9;j<=9;j++)line('#dce6de',[x,2.4,Z+j/3],[x+a*1.6,.12,Z+j/3],.022);
+  for(let i=0;i<8;i++)tree(x+a*9,6+i*6,5+(s.variant+i)%4);
+  for(let i=0;i<3;i++)box('#e0bb86',x+a*(6+i*.66),.22+i*.36,Z,.65,.38,16);
  }
- for(let i=0;i<36;i++){
-  const p=j=>[Math.cos(j*Math.PI/18)*2.8,.109,18+Math.sin(j*Math.PI/18)*2.8];
-  line('#f5f6e1',p(i),p(i+1),.07);
- }
+ const point=j=>[Math.cos(j*Math.PI/18)*5,.109,Z+Math.sin(j*Math.PI/18)*5];
+ for(let j=0;j<36;j++)line('#f5f6e1',point(j),point(j+1),.09);
 }
 function civicCourt(side,tint){
- const x=side*9,z=8;
+ const x=side*(activeId==='ai-center'&&side>0?10.3:9),z=8;
  // Timber seating, backrest and powder-coated supports face the parking walk.
  for(let j=-2;j<=2;j++)box('#a98362',x,.55,z+j*.135,2.84,.09,.113);
  for(let j=0;j<3;j++)box('#956748',x,.74+j*.15,z-.32-j*.023,2.84,.119,.08,0,-.14);
@@ -649,7 +953,7 @@ function plaza(s){
    continue;
   }
   for(let k=0;k<6;k++){
-   tree(side*(16+k%2),k*5-3,4.8+rand()*2);
+   tree(side*(16+k%2),k*5+3,4.8+rand()*2);
    box('#607073',side*12,.36,k*4,2,.68,3.8);
    ball('#67924d',side*12,.88,k*4,2.16,1.1,3.94);
   }
@@ -663,8 +967,12 @@ function plaza(s){
  }
  if(halls.has(s.id)){
   const [,,,w,d,,detail]=halls.get(s.id),stadium=s.id==='manse-office';
-  const model=buildHall(s.id),scale=tech ? .85 : (stadium?54:38)/w;
-  model.scale.setScalar(scale);model.position.z=-d*scale/2;
+  const model=buildHall(s.id);
+  model.position.z=-d/2-4.5;
+  focusZ=model.position.z;
+  const envelope=new T.Box3().setFromObject(model).getSize(v(0,0,0));
+  dimensions(envelope.x,envelope.z,envelope.y,'드라이브 공용 모형 · 추정');
+  scene.fog.density=.19/config[0];
   scene.add(model);
   box('#929792',0,.04,6,38.96,.03,14.99);
   // A low stone wayfinder beside the path, clear of the entrance and parked cars.
@@ -681,10 +989,10 @@ function plaza(s){
   textSign(s.name,-4.85,1.31,10.36,4.82,.84,'#f3efe5',tint);
   textSign(tech?'정문   ↗':stadium?'동측 출입구   ↗':'정문   ↑',-4.85,.65,10.36,4.82,.46,tint,'white');
   visit=visitHall(s.id,s.name,scene,walk,{box,textSign,tree});
-  $('p').textContent=detail+' · 주차 동선과 내부는 게임용 재구성';
+  $('p').textContent=detail+' · '+$('p').textContent;
   if(parent===window)$('#depart').textContent='여기서 출발';
   for(const side of [-1,1]){
-   for(let i=0;i<4;i++)tree(side*((stadium?31:district?20:22)+i%2),3-i*5,4.8+i*.3);
+   for(let i=0;i<4;i++)tree(side*(w*.5+5+i%2),3-i*5,4.8+i*.3);
   }
   return;
  }
@@ -705,7 +1013,7 @@ function plaza(s){
   for(let j=0;j<8;j++)box('#f3bb48',0,.094,21.74-j*.46,.42,.034,.43);
  }
  if(!s.area&&s.id!=='stadium'){
-  architecture(s,{box,line,ball,disk,roof,textSign});
+  scaledOffice(s);
   return;
  }
  if(s.id==='stadium'){
@@ -767,7 +1075,8 @@ const lists={
  main:[...halls.keys()],
  local:ids(publicPlaces.filter(p=>p.name.endsWith(' 행정복지센터'))),
  agency:ids(publicPlaces.filter(p=>p.kind&&!p.school)),
- other:ids(publicPlaces.filter(p=>p.school||p.area&&!p.id.startsWith('visit-')))
+ schools:ids(publicPlaces.filter(p=>p.school)),
+ other:ids(publicPlaces.filter(p=>p.area&&!p.id.startsWith('visit-')))
 };
 const tabs=document.querySelector('#collections');
 function updateTabs(id){
@@ -1061,6 +1370,8 @@ function renderMetric(){
  const yaw=(level===2?0.16:Math.atan2(q.x-p.x,p.z-q.z)+(t>.999?Math.PI:0)-(loop&&level===0?.81:0))+angle;
  const high=level===2;
  const radius=high?span*1.26/Math.min(1,cam.aspect)/zoom:level===1?0:(loop?125:72)/zoom;
+ updateRuler(Math.max(1,radius));
+ $('#ruler').hidden=level===1;
  const clip=high?radius*.18:level===1?.15:2;
  if(cam.near!==clip){cam.near=clip;cam.updateProjectionMatrix();}
  const elevation=high?Math.max(.24,1.18+pitch):level===1?pitch:.38+pitch;
@@ -1087,8 +1398,8 @@ $('#scaleView').onclick=()=>show(selector.value,!metric);
 
 function show(id,wide=true){
  const s=places.find(p=>p.id===id)||sights[0];id=s.id;
- metric=null;playing=false;delete canvas.dataset.metric;delete canvas.dataset.route;
- cam.near=.15;cam.far=460;cam.updateProjectionMatrix();
+ $('#ruler').hidden=false;focusZ=0;delete canvas.dataset.modelSize;metric=null;playing=false;delete canvas.dataset.metric;delete canvas.dataset.route;
+ cam.near=.15;cam.far=1450;cam.updateProjectionMatrix();
  const useMetric=wide&&!!metrics[id];
  document.body.classList.toggle('metric',useMetric);
  $('#scaleView').hidden=!metrics[id];$('#scaleView').textContent=useMetric?'근접 모형':'실제 규모';
@@ -1107,9 +1418,11 @@ function show(id,wide=true){
  config=s.school?[49,.34,.15,5]:s.kind==='대학'?[43,.22,.12,8]:views[id]||[id==='cityhall'?46:id==='dongtan-office'?45:33,.23,.13,id==='cityhall'||id==='dongtan-office'?8:5];
  if(halls.has(id)){
   const stadium=id==='manse-office';
-  config=id==='ai-center'?[42,.23,.12,5.3]:stadium?[59,.39,.16,3.2]:[43,.19,.15,id==='dongtan-office'?6.6:id==='cityhall'?3.25:3.8];
+  const [,,,w,d]=halls.get(id);
+  config=[Math.max(49,w*1.3,d*1.49),stadium?.55:.26,.18,stadium?12:id==='dongtan-office'?13:id==='cityhall'?9:6];
  }
  if((s.gu||s.kind)&&!halls.has(id)&&!s.school)config=[42,.275,.19,6.4];
+ if(halls.has(id)||s.kind||s.gu||id==='mary')canvas.dataset.campus='1';else delete canvas.dataset.campus;
  reset();base(id);
  if(useMetric){
   metricScene(id);angle=pitch=0;zoom=1;
@@ -1117,19 +1430,32 @@ function show(id,wide=true){
  }
  if(s.style&&s.id.startsWith('street-')){
   config=s.style==='shelter'?[10,.18,.29,1.51]:s.style==='junction'?[26,.61,.48,1.9]:[Math.max(s.w*1.46,s.n*6.18),.29,.32,s.n*1.75];
+  if(s.style==='junction')$('p').textContent='도로 폭 9 m · 예시 모형';
+  if(s.style==='shelter')$('p').textContent='승차대 지붕 높이 약 2.6 m · 예시 모형';
+  if(streetSizes[s.style]){
+   const [pitch,d]=streetSizes[s.style];
+   dimensions(s.w,d,s.n*pitch,'용도별 추정 · 본체');
+   config[0]=Math.max(config[0],s.n*pitch*2.12,d*1.62);
+   config[3]=s.n*pitch*.48;focusZ=-d*.41;
+  }
   reset();scene.fog.density=.0034;
   streetScene(s,{box,cyl,ball,textSign,tree,ground,skyline,flowers});
   grove(scene,trees,night);
  }else if(extra){
-  config=id==='mary'?[39,.24,.27,9.7]:id==='seohae'?[39,.25,.25,5.6]:id==='seawall'?[36,.59,.72,1.45]:[35,.35,.2,3.6];
+  config=id==='mary'?[101,.17,.27,23]:id==='ippa'?[53,.23,.19,11]:id==='seohae'?[39,.25,.25,5.6]:id==='seawall'?[36,.59,.72,1.45]:[35,.35,.2,3.6];
   if(['visit-dongtan6','complex','visit-namyang-office'].includes(id))config=[41,.26,.32,6.9];
   reset();
+  if(id==='mary')$('p').textContent='대성당 높이 50 m · 폭과 배치 추정';
+  if(id==='ippa')$('p').textContent='등대 높이 약 26 m · 지형 재구성';
   localScene(s,{box,ball,cyl,disk,line,rock,ground,water,forest,tree,flowers,textSign,roof,lighthouse,skyline,rand,scene,anim,T});
   grove(scene,trees,night);
  }else if(id==='stadium'){
-  ground();config=[64,.76,.38,1.7];reset();
-  const model=buildHall('manse-office');model.scale.setScalar(.19);model.position.z=-14;scene.add(model);
+  ground();config=[345,.83,.27,10];reset();scene.fog.density=.0005;
+  const model=buildHall('manse-office');model.position.z=-96;focusZ=-96;scene.add(model);
+  const bounds=new T.Box3().setFromObject(model).getSize(v(0,0,0));
+  dimensions(bounds.x,bounds.z,bounds.y,'주경기장 외곽 추정');
  }else if(publicPlaces.includes(s)){scene.fog.density=.004;plaza(s);}else if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
+ if((s.area||s.exhibit||views[id])&&!s.style&&!['ippa','mary','temple'].includes(id))$('p').textContent+=' · 모형 치수 추정';
  if(views[id]){buildTrails(id,{box,cyl,ball});grove(scene,trees,night);meadow(scene,id,anim);}
  if(views[id])closeDetails(id,{box,ball,rock,cyl,disk,line,scene,rand,anim});
  // Give every site a foreground and a human-scale point of reference.
@@ -1161,36 +1487,46 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 // Focus on the built entrance in plaza coordinates instead of the plot centroid.
 // x, y, z, horizontal framing, initial yaw, elevation, label.
 const closeups={
- cityhall:[0,1.55,1.57,10.7,.14,.127,'정문'],
- 'ai-center':[7.225,3.04,2.46,14.1,-.18,.15,'정문'],
- 'dongtan-office':[0,2.09,1.99,14.7,.17,.18,'정문'],
- 'hyohaeng-office':[-2.67,3.28,3.16,15.4,.17,.18,'정문'],
- 'byeongjeom-office':[-1.61,2.31,2.19,13.4,-.15,.17,'정문'],
- 'manse-office':[0,1.14,.86,8.32,.09,.095,'동측 입구'],
+ stadium:[0,1,-96,148,.1,.96,'경기장'],
+ cityhall:[0,3.8,.1,24,.14,.127,'정문'],
+ 'ai-center':[8.5,3.3,-1,16.5,-.18,.15,'정문'],
+ 'dongtan-office':[0,4.5,-.8,29,.17,.18,'정문'],
+ 'hyohaeng-office':[-4,4.9,-.4,22,.17,.18,'정문'],
+ 'byeongjeom-office':[-3,4,-.6,23,-.15,.17,'정문'],
+ 'manse-office':[0,5.2,-1.4,37,.09,.095,'동측 입구'],
  gukhwa:[-1.85,1.94,-5.2,16.8,-.22,.16,'선착장'],
  baekmi:[2.2,1.69,-4,17.3,.26,.22,'어촌마을'],
  goldcoast:[1,1.59,-2.1,16.9,.79,.18,'해안 데크'],
  redlight:[0,4.4,-4,16.7,.27,.16,'등대'],
- ippa:[6.3,4.31,-5,17.3,-.4,.24,'홍암과 등대'],
+ ippa:[8,21,-4,16.5,-.4,.24,'홍암과 등대'],
  seohae:[-11,8.4,-7,18.3,.36,.21,'승강장'],
  temple:[0,4,3.1,14.1,.28,.097,'단청'],
  royal:[0,4.03,9.2,12,.25,.12,'홍살문'],
  garden:[0,3.1,3.81,14,.27,.15,'온실 입구'],
 };
+function updateRuler(d){
+ const metresPerPixel=2*d*Math.tan(cam.fov*Math.PI/360)/innerHeight;
+ const range=metresPerPixel*85,step=10**Math.floor(Math.log10(range));
+ const units=(range/step>=5?5:range/step>=2?2:1)*step;
+ const el=$('#ruler');
+ el.style.width=(units/metresPerPixel)+'px';
+ const label=+units.toPrecision(3)+' m';
+ if(el.textContent!==label)el.textContent=label;
+}
 function draw(){
  if(metric)return renderMetric();
  // Orbit the building centre instead of the street edge for elevation studies.
  let frame=near&&closeups[activeId];
  if(aspect&&halls.has(activeId)){
   const [,,,width,depth]=halls.get(activeId);
-  const scale=activeId==='ai-center'?0.85:(activeId==='manse-office'?54:38)/width;
-  const z=activeId==='hyohaeng-office'?-8:-depth*scale/2;
-  const span=activeId==='manse-office'?(cam.aspect>1?82:67):activeId==='ai-center'?39:49;
+  const z=-depth/2-4.5;
+  const span=Math.max(config[0],1.28*Math.hypot(width,depth));
   const entrySide=['dongtan-office','hyohaeng-office'].includes(activeId)?-1:1;
   frame=aspect===4?[entrySide*4,1,13.3,cam.aspect>1?42:40]:[0,config[3],z,span];
  }
- const [x,y,z,w]=frame||[0,near&&activeId.startsWith('street-')?Math.min(config[3],3.4):config[3],activeId==='stadium'?-14:0,config[0]];
+ const [x,y,z,w]=frame||[0,near&&activeId.startsWith('street-')?Math.min(config[3],3.4):config[3],near?0:focusZ,config[0]];
  const d=w/(.865*Math.min(cam.aspect,1.25)*zoom);
+ updateRuler(d);
  const elevation=Math.max(pitch,(.5-.5*Math.cos(angle))*.55);
  const r=d*Math.cos(elevation);
  cam.position.set(x+r*Math.sin(angle),y+d*Math.sin(elevation),z+r*Math.cos(angle));
