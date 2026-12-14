@@ -17,7 +17,7 @@ export function streetScene(s,{box,cyl,ball,textSign,tree,ground,skyline,flowers
  const B=(c,...args)=>box('#'+c,...args)
  const block=k==='industrial'||k==='warehouse',shop=k==='commercial'||k==='retail',tower=k==='apartments';
  const junction=k==='junction',stop=k==='shelter';
- ground('#8baf68');skyline();
+ ground('#8baf68');if(!junction)skyline();
  const roadZ=stop||junction?-4.5:24;
  box('#505b61',0,.009,roadZ,135,.07,9);
  for(const a of sides){
@@ -25,12 +25,12 @@ export function streetScene(s,{box,cyl,ball,textSign,tree,ground,skyline,flowers
   box('#f4f1df',0,.064,roadZ+a*4.12,135,.018,.13);
   for(let j=-12;j<=12;j++){
    box('#efede3',j*5,.063,roadZ+a*2.17,2.46,.012,.093);
-   box('#a5aaa7',j*5,.112,roadZ+a*4.46,4.98,.21,.21);
+   if(!junction||a===1||Math.abs(j)>1)box('#a5aaa7',j*5,.112,roadZ+a*4.46,4.98,.21,.21);
   }
  }
  for(let i=-8;i<=8;i++)for(let j=0;j<15;j++)box((i+j)%2?'#c9c8bc':'#d2d1c6',i*2,.032,j*1.3+.67,1.985,.099,1.29)
  for(const a of sides)for(let j=0;j<6;j++){
-  tree(a*(w*.61+3),j*5-9,4.3+j%3);
+  if(!(stop||junction)||j>1)tree(a*(w*.61+3),j*5-9,4.3+j%3);
   if(!block)flowers(a*9,4+j*2.4,18,.74);
  }
  if(stop||junction){
@@ -54,7 +54,29 @@ export function streetScene(s,{box,cyl,ball,textSign,tree,ground,skyline,flowers
    cyl(metal,3.19,1.54,2,.113,3.1,.113);
    textSign('BUS',3.19,2.8,2.09,1.21,.46,'#056c7b','#ffffff');
   }else{
-   box('#505b61',0,.093,-20,9,.061,40);
+   box('#505b61',0,.093,-60,9,.061,120);
+   for(const a of sides){
+    box('#b8b7ae',a*6.54,.045,-64.65,4,.16,110.8);
+    box('#e1b151',a*.12,.139,-69.45,.096,.01,100.9);
+    box('#f2efe1',a*4.06,.138,-78.23,.118,.021,83.49);
+    box('#b4b4af',a*4.59,.18,-78.23,.28,.29,83.49);
+    for(let j=0;j<10;j++){
+     const z=-24-j*10.5,h=8+(j*7+(a+1)*3)%12;
+     const X=a*14;
+     box(j%2?'#ddd6c9':'#b9c7cb',X,h/2,z,10,h,9.89);
+     for(let i=0;i<Math.floor(h/3);i++){
+      box('#436272',X,1.73+i*3,z+5,9.52,1.74,.16);
+      box('#466171',X-a*5.03,1.73+i*3,z,.139,1.79,9.27);
+     }
+     for(const t of [-3,-1,1,3])box('#d0d7d3',X-a*5.16,h/2,z+t,.27,h,.17);
+     box('#788888',X,h,z,10.32,.37,9.9);
+     tree(a*7.84,z-3.2,4.6+j%3);
+     cyl(metal,a*5.14,3.3,z,.119,6.56,.119);
+     box(metal,a*4.38,6.52,z,1.7,.13,.13);
+     box('!#fff9db',a*3.88,6.39,z,.78,.11,.28);
+     for(const t of [0,5])box('#eeefe6',a*2.11,.142,-38-j*10+t, .106,.022,2.21);
+    }
+   }
    for(const a of sides){
     box('#f2efe1',a*4.06,.137,-23,.118,.021,27);
     box('#b4b4af',a*4.59,.183,-23,.28,.29,27);
