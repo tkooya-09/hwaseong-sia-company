@@ -320,7 +320,7 @@ export class DongtanCar extends MapDriver {
         leg=next.edge;dir=next.sign;metres+=leg.length;
       }
     }
-    const gap=this.reverse?Infinity:(this.signalGap??Infinity);
+    const gap=Math.min(this.reverse?Infinity:(this.signalGap??Infinity),this.crossingGap?.(this.point,this.heading)??Infinity);
     const signalLimit=Math.min(Math.sqrt(2*3*gap),dt>0?gap/dt:Infinity);
     const oldSign=this.sign;
     this.recordManualTravel??=edge=>{
