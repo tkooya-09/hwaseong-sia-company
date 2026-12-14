@@ -6,7 +6,7 @@ export function shape([outer,...holes]){
  s.holes=holes.map(h=>new T.Path(path(h)))
  return new T.ShapeGeometry(s)
 }
-const inst=(parent,geo=new T.BoxGeometry())=>{
+export const inst=(parent,geo=new T.BoxGeometry())=>{
  const parts=[],o=new T.Object3D()
  return {
   add(c,x,y,z,w,h,d,yaw=0,roll=0,pitch=0){
