@@ -139,6 +139,7 @@ export class DongtanCar extends MapDriver {
     return true;
   }
   inTourArea(edge){
+    if(this.roads.tourExcluded?.has(edge))return false;
     const area=this.roads.tourArea;
     return !area||(area[edge.a]&&area[edge.b]);
   }
