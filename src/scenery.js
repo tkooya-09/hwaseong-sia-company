@@ -1,3 +1,4 @@
+import {references,footprints,makeSite} from './site-scale.js?v=compare17';
 import {streetSizes,streetModels,streetScene} from './street-exhibits.js?v=unit16'
 import {localScene,exhibits} from './landmark-tour.js?v=unit16';
 import {visitHall} from './hall-visit.js?v=unit16';
@@ -1396,10 +1397,88 @@ $('#playRoute').onclick=()=>{if(progress>=metric.length)progress=0;if(level===2)
 $('#heightView').onclick=()=>{level=(level+1)%3;angle=pitch=0;zoom=1;if(level===2)setPlay(false);$('#heightView').textContent=['눈높이','전체','조감'][level];dirty=true;};
 $('#scaleView').onclick=()=>show(selector.value,!metric);
 
+const referencePair=references(),modelButton=$('#compareSize'),siteButton=$('#compareSite');
+let study=null,restoreWide=false;
+function closeStudy(){
+ if(!study)return;
+ referencePair.removeFromParent();
+ study.geo?.close();
+ study=null;
+ document.body.classList.remove('studying','mapStudy');
+ for(const b of [modelButton,siteButton])b.setAttribute('aria-pressed','false');
+ $('#studyInfo').replaceChildren();
+ $('#ruler').hidden=false;
+}
+function changeStudy(mode){
+ const current=places.find(item=>item.id===selector.value);
+ if(study?.mode===mode){
+  closeStudy();
+  if(restoreWide)show(current.id);else reset();
+  dirty=true;return;
+ }
+ if(!study)restoreWide=!!metric;
+ if(metric)show(current.id,false);
+ closeStudy();reset();
+ const map=mode==='site',info=$('#studyInfo');
+ study={mode};angle=map?.31:.12;pitch=map?.72:.16;zoom=1;
+ document.body.classList.add('studying');
+ document.body.classList.toggle('mapStudy',map);
+ (map?siteButton:modelButton).setAttribute('aria-pressed','true');
+ if(map){
+  const height=Number(canvas.dataset.modelSize.split(' × ')[2].split(' ')[0]);
+  const {id,point}=current;
+  const world=new T.Scene();world.background=new T.Color('#e0e6e0');
+  world.add(new T.HemisphereLight('#ffffff','#d1dcd8',1.78));
+  const light=new T.DirectionalLight('#fff4d7',2.24);light.position.set(-4,8,3);world.add(light);
+  const status=document.createElement('span');
+  status.textContent='도로 불러오는 중';
+  const geo=makeSite(current,height,msg=>{status.textContent=msg;dirty=true;});
+  study.geo=geo;study.world=world;world.add(geo.root);
+  const {area,center,span}=geo;
+  study.frame=[center.x,center.y*.75,center.z,span];
+  const [w,d]=mappedBounds[id]||hallPlans[id];
+  const note=document.createElement('span');
+  note.textContent='지도 외곽 '+w+' × '+d+' m · 중정 포함 약 '+Math.round(area).toLocaleString('ko-KR')+' ㎡';
+  const link=document.createElement('a');
+  link.href='https://www.openstreetmap.org/?mlat='+point[1]+'&mlon='+point[0]+'#map=18/'+point[1]+'/'+point[0];
+  link.target='_blank';link.rel='noopener noreferrer';link.textContent='© OpenStreetMap 기여자 ↗';
+  const source=document.createElement('a');
+  source.textContent='자료 출처';source.href='https://github.com/tkooya-09/hwaseong-sia-company/blob/main/data/region/README.md';
+  source.target='_blank';source.rel='noopener noreferrer';
+  const original=document.createElement('span');
+  original.textContent='모형 '+canvas.dataset.modelSize+' · 높이 추정';
+  info.append(note,document.createElement('br'),original,document.createElement('br'),'격자 10 m · ',status,document.createElement('br'),link,'  ·  ',source);
+  $('#planView').textContent='북쪽 위로';
+ }else{
+  const id=current.id;
+  const x=({'ai-center':5.25,cityhall:1.95,'dongtan-office':1.95,'manse-office':1.95,'hyohaeng-office':1.6,'byeongjeom-office':1.6})[id]||0;
+  const z=current.school?6.8:halls.has(id)?6.7:id==='stadium'?2:id==='lake'?16:id==='marina'?12:id==='jebu'?17:current.style?9:8.2;
+  const y=({lake:.5,marina:.86,jebu:.24,gung:1.2,wetland:1,royal:.39})[id]??.102;
+  referencePair.position.set(x,y+.15,z);
+  angle=-.13;pitch=.225;
+  scene.add(referencePair);
+  study.frame=[x,2.16,z-1,13.4];
+  info.textContent='비교 기준  ·  사람 1.70 m  ·  승용차 길이 4.60 m  ·  눈금봉 2 m';
+ }
+ dirty=true;
+}
+modelButton.onclick=()=>changeStudy('size');
+siteButton.onclick=()=>changeStudy('site');
+$('#planView').onclick=()=>{
+ const top=pitch<1.56||angle!==0;
+ pitch=top?Math.PI/2-.0001:.72;angle=top?0:.31;zoom=1;
+ $('#planView').textContent=top?'입체 보기':'북쪽 위로';dirty=true;
+};
+$('#studyOut').onclick=()=>adjust(.8);$('#studyIn').onclick=()=>adjust(1.25);
+$('#studyClose').onclick=()=>changeStudy(study.mode);
+const hallPlans={cityhall:[141.4,36.3],'ai-center':[33.3,30.6],'byeongjeom-office':[71.9,16.2],'dongtan-office':[84.5,39]};
+
 function show(id,wide=true){
+ closeStudy();
  const s=places.find(p=>p.id===id)||sights[0];id=s.id;
  $('#ruler').hidden=false;focusZ=0;delete canvas.dataset.modelSize;metric=null;playing=false;delete canvas.dataset.metric;delete canvas.dataset.route;
  cam.near=.15;cam.far=1450;cam.updateProjectionMatrix();
+ siteButton.hidden=!footprints[id];
  const useMetric=wide&&!!metrics[id];
  document.body.classList.toggle('metric',useMetric);
  $('#scaleView').hidden=!metrics[id];$('#scaleView').textContent=useMetric?'근접 모형':'실제 규모';
@@ -1524,13 +1603,13 @@ function draw(){
   const entrySide=['dongtan-office','hyohaeng-office'].includes(activeId)?-1:1;
   frame=aspect===4?[entrySide*4,1,13.3,cam.aspect>1?42:40]:[0,config[3],z,span];
  }
- const [x,y,z,w]=frame||[0,near&&activeId.startsWith('street-')?Math.min(config[3],3.4):config[3],near?0:focusZ,config[0]];
- const d=w/(.865*Math.min(cam.aspect,1.25)*zoom);
+ const [x,y,z,w]=study?.frame||frame||[0,near&&activeId.startsWith('street-')?Math.min(config[3],3.4):config[3],near?0:focusZ,config[0]];
+ const d=w*(study?.geo&&cam.aspect>1?1.29:1)/(.865*Math.min(cam.aspect,1.25)*zoom);
  updateRuler(d);
  const elevation=Math.max(pitch,(.5-.5*Math.cos(angle))*.55);
  const r=d*Math.cos(elevation);
  cam.position.set(x+r*Math.sin(angle),y+d*Math.sin(elevation),z+r*Math.cos(angle));
- cam.lookAt(x,y,z);renderer.render(scene,cam);
+ cam.lookAt(x,y,z);renderer.render(study?.world||scene,cam);
 }
 const pointers=new Map();
 const distance=()=>{const [a,b]=[...pointers.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0;};
@@ -1538,7 +1617,7 @@ function adjust(k){zoom=Math.max(.73,Math.min(2.6,zoom*k));dirty=true;}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});setSpin(false);};
 canvas.onpointermove=e=>{
  const p=pointers.get(e.pointerId);if(!p)return;const old=distance();
- if(pointers.size===1){angle-=(e.clientX-p.x)*.008;pitch=T.MathUtils.clamp(pitch+(e.clientY-p.y)*.006,metric?(level===1?-.65:-.37):.07,metric?(level===2?.34:.81):1.38);}
+ if(pointers.size===1){if(study?.geo)$('#planView').textContent='북쪽 위로';angle-=(e.clientX-p.x)*.008;pitch=T.MathUtils.clamp(pitch+(e.clientY-p.y)*.006,metric?(level===1?-.65:-.37):.07,metric?(level===2?.34:.81):1.38);}
  p.x=e.clientX;p.y=e.clientY;if(old>2)adjust(distance()/old);dirty=true;
 };
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
@@ -1576,7 +1655,11 @@ if(halls.has(selector.value)&&!walk.active&&!visit?.parking){
  const target=['front','side','rear','roof','plaza'].indexOf(params.get('view'));
  for(let i=0;i<target;i++)aspectButton.click();
 }
-if(params.get('detail')==='1'&&!walk.active&&!visit?.parking)$('#near').click();
+if(!walk.active&&!visit?.parking){
+ if(params.get('compare')==='site'&&footprints[selector.value])siteButton.click();
+ else if(params.get('compare')==='size')modelButton.click();
+}
+if(!study&&params.get('detail')==='1'&&!walk.active&&!visit?.parking)$('#near').click();
 let last=0;
 function tick(t){
  requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!walk.active&&!visit?.parking))return;
