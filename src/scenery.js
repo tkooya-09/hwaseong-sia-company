@@ -1,6 +1,6 @@
 import {streetModels,streetScene} from './street-exhibits.js?v=street10'
 import {localScene,exhibits} from './landmark-tour.js?v=gallery11';
-import {visitHall} from './hall-visit.js?v=plaza7';
+import {visitHall} from './hall-visit.js?v=guide12';
 let visit;
 import {buildHall,halls} from './hall-models.js?v=gallery11';
 import {finish} from './surface-light.js';
@@ -630,18 +630,6 @@ function plaza(s){
   model.scale.setScalar(scale);model.position.z=-d*scale/2;
   scene.add(model);
   box('#929792',0,.04,6,38.96,.03,14.99);
-  // Continue the parking crossing's last guide tile to the stair landing.
-  const [door,landing]=({cityhall:[0,2.78],'ai-center':[7.225,4.96],
-   'dongtan-office':[0,3.15],'byeongjeom-office':[-1.61,3.54],
-   'hyohaeng-office':[-2.67,4.67],'manse-office':[0,1.28]})[s.id];
-  const dx=door*.1,dz=5.33-landing,len=Math.hypot(dx,dz),yaw=-Math.atan2(dx,dz);
-  const count=Math.ceil(len/.41),step=len/count;
-  for(let n=0;n<count;n++){
-   const u=(n+.5)/count,x=door-dx*u,z=landing+dz*u;
-   box('#e7ae40',x,.09,z,.38,.034,step-.018,yaw);
-   for(const off of [-.12,0,.12])
-    box('#f5c75d',x+off*Math.cos(yaw),.114,z-off*Math.sin(yaw),.042,.015,step-.06,yaw);
-  }
   // A low stone wayfinder beside the path, clear of the entrance and parked cars.
   const tint=tech?'#193574':town?'#165e59':district?'#942d3d':'#234e69';
   box('#929996',-5,.21,10,5.5,.33,1.14);
