@@ -21,7 +21,11 @@ export function sidewalkRun(block,frame,side,width,depth,lo,hi){
  if(length<6)return
  const seed=hash(Math.round(start[0]*10),Math.round(start[2]*10))
  const a=dx/length,b=dz/length
- const route={x:start[0]+dx*.5,z:start[2]+dz*.5,a,b,side,depth,width,length,seed}
+ const at=(t,d)=>{
+  const [x,,z]=frame((lo+hi)/2+t*(hi-lo-2.8)/length,offset+d*side,.3)
+  return {x,z}
+ }
+ const route={at,x:start[0]+dx*.5,z:start[2]+dz*.5,a,b,side,depth,width,length,seed}
  ;(block.userData.walkways??=[]).push(route)
 }
 const rect=ring=>{
@@ -91,16 +95,16 @@ export function streetLife(){
   const locations=[],jobs=[],walk=[]
   for(const {path:p,area} of paths){
    const {a,b,side,depth,width,length,seed}=p
-   const at=(t,d)=>({x:p.x+a*t-b*d*side,z:p.z+b*t+a*d*side})
+   const at=p.at
    const open=(q,r)=>area.clear(q.x,q.z,r)&&area.open?.(q.x,q.z)!==false&&!boxes.some(box=>contains(box,q.x,q.z,r))
    if(walk.length<18&&length>7&&dist(p,x,z)<(74+length*.5)**2){
     // Walk the longest unobstructed part, turning before poles and tree trunks.
     let start=0,longest=0,center=0
     for(let u=0;u<=length;u+=.75){
-     if(!open(at(u-length/2,0),.23))start=u+.75
+     if(!open(at(u-length/2,0),.45))start=u+.75
      if(u-start>longest){longest=u-start;center=(u+start-length)/2}
     }
-    if(longest>=5.25)walk.push({...p,...at(center,0),length:longest-.5})
+    if(longest>=5.25)walk.push({...p,...at(center,0),center,length:longest-.65})
    }
    if(jobs.length>=48)continue
    const steps=Math.max(1,Math.floor(length/16))
@@ -154,14 +158,24 @@ export function streetLife(){
   }
   walkers.reset()
   for(const p of routes){
-   const rate=1.06+p.seed%7*.071,L=p.length,one=L/rate,period=one+.86
-   const u=(clock+(p.seed%431)*.29)%(2*period),dir=u<period?1:-1,step=u%period
-   const position=dir*(Math.min(step,one)*rate-L*.5)
-   const X=p.x+p.a*position,Z=p.z+p.b*position
-   const turn=Math.max(0,(step-one)/.86)
-   const yaw=Math.atan2(p.a*dir,p.b*dir)+Math.PI*turn
-   walkers.person(X,.295,Z,yaw,p.seed,step*rate*5.23,Math.max(0,Math.min(1,step*4,(one-step)*4)),(X-x)**2+(Z-z)**2<35**2)
+   const {x:X,z:Z,yaw,phase}=walkPose(p,clock)
+   walkers.person(X,.295,Z,yaw,p.seed,phase,1,(X-x)**2+(Z-z)**2<35**2)
   }
   walkers.finish()
  }
+}
+
+// A narrow continuous loop keeps both lanes on the clear side of the curb.
+export function walkPose(p,clock){
+ const speed=1.06+p.seed%7*.071,r=Math.min(.205,p.depth*.125)
+ const L=p.length-2*r,half=L+Math.PI*r
+ const distance=(clock+(p.seed%431)*.29)*speed
+ function sample(d){
+  const u=d%(half*2),sign=u<half?1:-1,v=u%half
+  const theta=Math.max(0,v-L)/r
+  const t=sign*(Math.min(v,L)-L/2+r*Math.sin(theta))
+  return p.at(p.center+t,sign*r*Math.cos(theta))
+ }
+ const q=sample(distance),ahead=sample(distance+.035)
+ return {...q,yaw:Math.atan2(ahead.x-q.x,ahead.z-q.z),phase:distance*5.23}
 }

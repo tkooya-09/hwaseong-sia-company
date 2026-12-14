@@ -43,7 +43,67 @@ export function sculpt({k,n=1,color,hd=true,f,solar,balcony}){
  }
  const dark='211d20',milk='fff4dc',eye='101215',pink='e59285'
  let scale=[1,1,1]
- if(k===452){
+ if(k===453){
+  // Ten families, each with independent length, deflection and road cross-section.
+  const kind=Math.floor((n-1)/10),v=(n-1)%10,pi=Math.PI
+  const length=[44,44,58,58,76,76,96,96,88,110][kind]+v*3.5
+  const count=hd?120:52,lanes=kind>=8?4:2,lane=3.15+.08*(v%4)
+  const edge=lanes*lane/2+.65,dir=kind%2?1:-1
+  const angle=([24,24,62,62,40,40,126,126,52,32][kind]+v*(kind===6||kind===7?4:2.5))*pi/180
+  const samples=[]
+  function bearing(t){
+   if(kind===4||kind===5||kind===8)return dir*angle*Math.sin(pi*t)**2
+   if(kind===9)return angle*Math.sin(2*pi*t)
+   return dir*angle*(t-.5)
+  }
+  let x=0,z=0
+  for(let j=0;j<=count;j++){
+   const t=j/count,yaw=bearing(t)
+   if(j){const mid=bearing((j-.5)/count);x+=length/count*Math.sin(mid);z+=length/count*Math.cos(mid)}
+   samples.push({x,z,yaw})
+  }
+  const mid=samples[count/2]
+  function at(t,w,h){
+   const f=t*count,i=Math.min(count-1,Math.floor(f)),q=f-i,A=samples[i],B=samples[i+1],yaw=bearing(t)
+   return [A.x+(B.x-A.x)*q-mid.x+w*Math.cos(yaw),h,A.z+(B.z-A.z)*q-mid.z-w*Math.sin(yaw)]
+  }
+  function ribbon(c,l,r,y,h,start=0,end=1){
+   const g=new T.BufferGeometry(),pos=[],idx=[],N=Math.max(1,Math.ceil((end-start)*count))
+   for(let i=0;i<=N;i++){
+    const t=start+(end-start)*i/N
+    pos.push(...at(t,l,y),...at(t,l,h),...at(t,r,h),...at(t,r,y))
+    const j=i*4
+    if(i)for(let a=0;a<4;a++){
+     const b=(a+1)%4
+     idx.push(j-4+a,j+a,j+b,j-4+a,j+b,j-4+b)
+    }
+   }
+   const j=4*N
+   idx.push(0,1,2,0,2,3,j,j+2,j+1,j,j+3,j+2)
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();add(c,g)
+  }
+  ribbon('535b64',-edge,edge,0,.21)
+  for(const s of sides){
+   ribbon('f5f3e9',s*(edge-.32)-.075,s*(edge-.32)+.075,.21,.223)
+   function margin(c,l,r,y,h){ribbon(c,s>0?l:-r,s>0?r:-l,y,h)}
+   if(kind<6||kind===8){
+    margin('c4c7c9',edge,edge+.24,0,.37)
+    margin('b89c86',edge+.24,edge+2.12,0,.34)
+    margin('efbc4b',edge+.69,edge+.96,.34,.352)
+    if(hd)for(let u=1;u<length;u+=1.5)box('927e6e',...at(u/length,s*(edge+1.18),.344),1.86,.006,.03,0,bearing(u/length))
+   }else{
+    margin('949e80',edge,edge+1.1,0,.19)
+    margin('a4afb6',edge+.55,edge+.67,.77,.96)
+    for(let u=1;u<length;u+=3){
+     const t=u/length
+     box('636f7b',...at(t,s*(edge+.61),.56),.11,.76,.11,0,bearing(t))
+     box('ffbc3d',...at(t,s*(edge+.61),1),.15,.08,.13,0,bearing(t))
+    }
+   }
+   ribbon(paint||'f7b536',s*.135-.06,s*.135+.06,.21,.225)
+   if(lanes===4)for(let u=1;u<length;u+=7)ribbon('fffaf0',s*lane-.08,s*lane+.08,.21,.224,u/length,Math.min(1,(u+3.4)/length))
+  }
+ }else if(k===452){
   const v=(n-1)%25,autumn=v%2===0,rural=n<=25
   const earth='9e7346',reed='bfa568',stone='b8b6a8',pole='a3a299',ink='343c43'
   box('799447',0,-.2,0,76,.4,60)

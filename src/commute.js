@@ -67,6 +67,29 @@ export function locate(r,f){
  const dist=r.length*f,e=r.edges.find(e=>dist<=e.start+e.d)||r.edges.at(-1)
  return {x:e.x+e.dx*(dist-e.start),z:e.z+e.dz*(dist-e.start),e}
 }
+// Join offset sidewalks around corners without teleporting between their normals.
+export function footPose(route,f){
+ const d=route.length*f,edges=route.edges
+ let i=edges.findIndex(e=>d<=e.start+e.d)
+ if(i<0)i=edges.length-1
+ const e=edges[i],u=d-e.start
+ const edgePoint=(e,t)=>[e.x+e.dx*t-e.dz*e.offset,e.z+e.dz*t+e.dx*e.offset]
+ const left=i>0&&u<e.d/2?i-1:i
+ if(left>=0&&left+1<edges.length){
+  const a=edges[left],b=edges[left+1],r=Math.min(a.d*.48,b.d*.48,Math.max(a.offset,b.offset)+1.2),delta=d-b.start
+  if(Math.abs(delta)<r){
+   const p=edgePoint(a,a.d-r),q=edgePoint(b,r),t=(delta/r+1)/2,v=1-t
+   const reach=Math.min(r,Math.hypot(q[0]-p[0],q[1]-p[1])*.43)
+   const axes=['dx','dz'].map((axis,j)=>{
+    const m=p[j]+reach*a[axis],n=q[j]-reach*b[axis]
+    return [v**3*p[j]+3*v*v*t*m+3*v*t*t*n+t**3*q[j],v*v*(m-p[j])+2*v*t*(n-m)+t*t*(q[j]-n)]
+   })
+   return {x:axes[0][0],z:axes[1][0],yaw:Math.atan2(axes[0][1],axes[1][1])}
+  }
+ }
+ const [x,z]=edgePoint(e,u)
+ return {x,z,yaw:Math.atan2(e.dx,e.dz)}
+}
 export function commuters(scene,data,day){
  const all=routes(data),people=crowd(scene,24,'출퇴근 시민')
  let last=-1,start=0,index=0,canvas,info,base
@@ -83,8 +106,8 @@ export function commuters(scene,data,day){
   for(let i=0;i<all.length&&count<24;i++){
    const s=state(i),e=s.e
    if(s.f===0||s.f===1||(s.x-x)**2+(s.z-z)**2>175**2)continue
-   const sign=s.phase===0?1:-1
-   people.person(s.x-e.dz*e.offset,.28,s.z+e.dx*e.offset,Math.atan2(sign*e.dx,sign*e.dz),i,t*7,1,(s.x-x)**2+(s.z-z)**2<36**2)
+   const pose=footPose(all[i],s.f)
+   people.person(pose.x,.28,pose.z,pose.yaw+(s.phase===0?0:Math.PI),i,(s.phase===0?s.f:1-s.f)*all[i].length*5.23,1,(s.x-x)**2+(s.z-z)**2<36**2)
    count++
   }
   people.finish()

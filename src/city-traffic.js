@@ -294,11 +294,15 @@ export function cityTraffic(local,stops=[]){
  const detailed=enabled?actors(group,5):null
  const riders=crowd(group,8,'정류장 승객')
  let network,step,fleet=[];
- function draw(scene,driver,x,z,h,dt,clock,tide){
+ function simulate(driver,x,z,h,dt,clock,tide){
+  if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local,stops);}
+  fleet=step(x,z,h,dt,clock,driver.conditions,tide)
+ }
+ function draw(scene,driver,x,z,h,dt,clock,tide,advanced=false){
   if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local,stops);}
   if(group.parent!==scene)scene.add(group);
   bodies.count=tires.count=hull.count=lamps.count=windows.count=0;
-  fleet=step(x,z,h,dt,clock,driver.conditions,tide);
+  if(!advanced)simulate(driver,x,z,h,dt,clock,tide);
   riders.reset();detailed?.reset()
   for(const v of fleet){
    const a=v.x-x,b=v.z-z;
@@ -364,6 +368,10 @@ export function cityTraffic(local,stops=[]){
   }
   riders.finish()
   for(const m of [bodies,tires,hull,lamps,windows]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+ }
+ draw.advance=(driver,dt,clock)=>{
+  const [x,z]=local(driver.point)
+  simulate(driver,x,z,driver.heading,dt,clock)
  }
  draw.followLimit=(driver,h)=>{
   if(network!==driver.roads||!driver.conditions)return Infinity;

@@ -1,3 +1,4 @@
+import {trimDistance} from './road-curves.js'
 import {MapDriver} from './map-drive.js?v=record-travel';
 import {turnAngle} from './road-network.js';
 import {offsetMetres} from './map-motion.js';
@@ -232,8 +233,9 @@ export class DongtanCar extends MapDriver {
   corner(inEdge,inSign,outEdge,outSign){
     const a=inEdge.heading+(inSign<0?Math.PI:0),b=outEdge.heading+(outSign<0?Math.PI:0);
     const angle=Math.abs(turnAngle(b,a));
-    if(angle<.09||angle>2.85)return null;
-    const radius=Math.min(inEdge.length*.45,outEdge.length*.45,(inEdge.width||6)*.65,(outEdge.width||6)*.65,9);
+    if(angle<.06||angle>2.85)return null;
+    const w=Math.min(inEdge.width||6,outEdge.width||6)
+    const radius=Math.min(trimDistance(inEdge.length,outEdge.length,w,angle),w*.99/Math.max(.2,Math.sin(angle/2)));
     return {a,b,radius,node:this.roads.point(inEdge,inSign>0?1:0)};
   }
   bendPose(edge,steer){
@@ -241,7 +243,7 @@ export class DongtanCar extends MapDriver {
     const passed=(sign>0?t:1-t)*edge.length,remaining=edge.length-passed;
     let bend=this.lastCorner,along=passed;
     if(!bend||passed>=bend.radius){
-      if(remaining>9)return null;
+      if(remaining>14)return null;
       const h=edge.heading+(sign<0?Math.PI:0);
       const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
       const next=this.destinationDrive?this.target?.find(leg=>leg.edge!==edge):this.touring?this.tourExit(exits,h):(this.pendingTurn&&this.findBranch(exits,h,this.pendingTurn))||

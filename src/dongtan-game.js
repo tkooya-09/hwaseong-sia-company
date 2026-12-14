@@ -4,11 +4,11 @@ import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=audit287'
 import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js'
-import {commuters} from './commute.js?v=sync1'
+import {commuters} from './commute.js?v=bends1'
 import {dayClock} from './daily.js'
 import {assignShops,shopFront} from './shop-map.js?v=sync1'
 import {shopPicker} from './shop-picker.js?v=sky7'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=sync1'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=bends1'
 import {assignModels,drawModels} from './sculta-overlay.js?v=sync1';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
@@ -29,12 +29,13 @@ import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=sync1';
+import {cityTraffic} from './city-traffic.js?v=bends1';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
 import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v=auto12';
 import {startDetail} from './dongtan-start.js?v=hd3';
+import {simulationStep,roadBends,roundedFrame,sections} from './road-curves.js'
 import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
 import {applyMappedNames,businessPanels} from './mapped-names.js?v=life1';
 import {applyDistrictSurvey} from './district-survey.js';
@@ -55,10 +56,10 @@ import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=road3';
+import {DongtanCar} from './dongtan-car.js?v=bends1';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=road3';
+import {stationTraffic} from './station-traffic.js?v=bends1';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=grade4';
 
 const $=id=>document.getElementById(id);
@@ -662,7 +663,9 @@ function city(scene,data,texture){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
    const nx=-dz/len,nz=dx/len;
    const trimA=data.junctions.get(nodes[j-1])||0,trimB=data.junctions.get(nodes[j])||0;
-   const frame=roadFrame(a,b,data.join(nodes[j-1],nodes[j]),data.join(nodes[j],nodes[j-1]),width);
+   const I=nodes[j-1],J=nodes[j]
+   const flatFrame=roadFrame(a,b,data.bends?.has(I)?0:data.join(I,J),data.bends?.has(J)?0:data.join(J,I),width)
+   const frame=roundedFrame(flatFrame,data.points,I,J,data.bends)
    const pathStart=Math.min(len,trimA),pathEnd=Math.max(0,len-trimB);
    const stationBlock=Math.hypot(a[0],a[1])<780;
    function strip(r,h,color,start=0,end=len,offset=0){
@@ -671,8 +674,10 @@ function city(scene,data,texture){
      if(end<=start)return;
     }
     const pt=(t,w)=>frame(t,w+offset,h);
+    sections(frame,start,end,(start,end)=>{
     const corners=[pt(start,-r),pt(start,r),pt(end,r),pt(end,-r)];
     quad(color===surfaceColor?pavement:color===pave?sidewalk:road,color,...corners,corners.map(([x,,z])=>[x/4,z/4]));
+    })
    }
    if(!bridge && width>=(data.district?6.5:7) && len>=18&&!texture.levels?.hasSpan(a,b)){
     for(let t=12;t<len-5;t+=29){
@@ -691,14 +696,16 @@ function city(scene,data,texture){
      if(stationBlock || style==='local'||width>=7){
       const corner=(t,w)=>frame(t,w,.28);
       const near=side*width/2,far=near+side*depth;
-      quad(tiled,new T.Color('#f4f0e8'),corner(pathStart,near),corner(pathStart,far),corner(pathEnd,far),corner(pathEnd,near),[[0,0],[0,depth/3],[ (pathEnd-pathStart)/3,depth/3],[(pathEnd-pathStart)/3,0]]);
-      const span=pathEnd-pathStart;
-      if(!bridge&&span>5&&depth>2){
+      sections(frame,pathStart,pathEnd,(l,r)=>{
+      const span=r-l,uv=(l-pathStart)/3
+      quad(tiled,new T.Color('#f4f0e8'),corner(l,near),corner(l,far),corner(r,far),corner(r,near),[[uv,0],[uv,depth/3],[uv+span/3,depth/3],[uv+span/3,0]]);
+      if(!bridge&&pathEnd-pathStart>5&&depth>2){
        const offset=near+side*1.23,edge=offset+side*.34;
        const point=(t,w)=>frame(t,w,.292);
-       quad(guidance,white,point(pathStart,offset),point(pathStart,edge),point(pathEnd,edge),point(pathEnd,offset),
-        [[0,0],[0,1],[span/1.36,1],[span/1.36,0]]);
+       quad(guidance,white,point(l,offset),point(l,edge),point(r,edge),point(r,offset),
+        [[uv*3/1.36,0],[uv*3/1.36,1],[(r-pathStart)/1.36,1],[(r-pathStart)/1.36,0]]);
       }
+      })
      }else strip(depth/2,.28,pave,pathStart,pathEnd,side*(width/2+depth/2));
      if(!bridge&&pathEnd-pathStart>16&&width>=7){
       const t=pathStart+3.1,offset=side*(width/2-.53);
@@ -708,7 +715,7 @@ function city(scene,data,texture){
      strip(.14,.285,new T.Color('#c6c7bf'),pathStart,pathEnd,side*(width/2-.14));
      const w=side*width/2;
      const curb=(t,y)=>frame(t,w,y);
-     quad(sidewalk,pave,curb(pathStart,.13),curb(pathEnd,.13),curb(pathEnd,.28),curb(pathStart,.28));
+     sections(frame,pathStart,pathEnd,(l,r)=>quad(sidewalk,pave,curb(l,.13),curb(r,.13),curb(r,.28),curb(l,.28)));
     }
    }
    if(bridge&&pathEnd>pathStart){
@@ -780,6 +787,7 @@ function city(scene,data,texture){
   }
  }
  for(const [id,width] of roadNodes){
+  if(data.bends?.has(id))continue
   const [x,z]=data.points[id];const ring=Array.from({length:10},(_,i)=>[x+Math.cos(i*Math.PI/5)*width/2,z+Math.sin(i*Math.PI/5)*width/2]);
   surface(pavement,ring,.15,asphalt);
  }
@@ -858,7 +866,7 @@ function city(scene,data,texture){
 // Keep only nearby blocks on the GPU, sharing one facade atlas across the district.
 let detail={fix:{},lots:[]}
 function streamCity(scene,data,texture,area){
- const clear=roadClearance(data),join=streetJoins(data.points,data.roads);
+ const bends=roadBends(data,texture.levels),clear=roadClearance(data),join=streetJoins(data.points,data.roads);
  const blocks=new Map(),loaded=new Map(),size=440;
  const degree=new Map(),widthAt=new Map(),junctions=new Map();
  for(const [,nodes,w] of data.roads){
@@ -869,7 +877,7 @@ function streamCity(scene,data,texture,area){
  for(const [id,count] of degree)if(count>=3)junctions.set(id,widthAt.get(id)*.52);
  function block([x,z]){
   const key=Math.floor(x/size)+','+Math.floor(z/size);
-  if(!blocks.has(key))blocks.set(key,{clear,join,junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],boarding:[],streamQuads:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
+  if(!blocks.has(key))blocks.set(key,{clear,join,bends,junctions,crossings:data.crossings,points:data.points,lamps:[],canopy:[],shrubs:[],grass:[],boarding:[],streamQuads:[],roads:[],paths:[],buildings:[],parks:[],water:[]});
   return blocks.get(key);
  }
  if(siaEnabled)scene.userData.siaModels=assignModels(data,area,block);
@@ -1226,7 +1234,7 @@ async function start(){
    signals.push(p);
   }
   const westTraffic=stationTraffic(lightGroup,roads,points,{signals},null,origin);
-  updateTraffic=(time,car)=>Math.abs(car.point[0]-spawn[0])<.012&&Math.abs(car.point[1]-spawn[1])<.01?westTraffic(time,car):eastTraffic(time,car);
+  updateTraffic=(time,car,render)=>Math.abs(car.point[0]-spawn[0])<.012&&Math.abs(car.point[1]-spawn[1])<.01?westTraffic(time,car,render):eastTraffic(time,car,render);
   $('tour').disabled=false;
   $('next-block').disabled=true;
  }
@@ -1464,10 +1472,18 @@ async function start(){
    driver.touring=false;driver.requestTurn(0);limit.value=savedLimit;saveTour();
   }
   driver.speedLimitKmh=Number(limit.value);quickLimit.value=limit.value;
-  $('tour').setAttribute('aria-pressed',String(on));
+  showRate();$('tour').setAttribute('aria-pressed',String(on));
   $('tour').textContent=on?'탐방 종료':'자동 탐방 · 점검';
  }
- $('tour-rate').onchange=()=>$('tour-rate').blur();
+ const rate=$('tour-rate'),inlineRate=rate.cloneNode(true)
+ inlineRate.id='drive-rate';inlineRate.setAttribute('aria-label','자동주행 배속')
+ $('auto-bar').append(inlineRate)
+ let normalRate='1',tourRate=rate.value
+ function showRate(){inlineRate.value=rate.value=driver.touring?tourRate:normalRate}
+ for(const select of [rate,inlineRate])select.onchange=()=>{
+  normalRate=tourRate=select.value;showRate();select.blur()
+ }
+ showRate()
  $('tour').onclick=()=>setTour(!driver.touring);
  if(!racing&&siaURL.searchParams.get('patrol')==='1')setTour(true);
  $('cruise').onclick=()=>{setTour(false);setCruise(!cruise);};
@@ -1536,26 +1552,34 @@ async function start(){
   const lean=tilt(overview||driver.loadingTrip||driver.destinationDrive||driver.touring||blockTrip||!$('kakao-panel').hidden||held('brake')||manual||driver.pendingTurn);
   if(race)race.update(dt);
   const steering=race?race.steering:manual?Number(held('d'))-Number(held('a')):lean;
-  $('auto-bar').hidden=!!(driver.touring||blockTrip||overview);
+  $('auto-bar').hidden=!!(blockTrip||overview||race);
+  inlineRate.hidden=!(cruise||driver.destinationDrive||driver.touring)
   const onTrip=Boolean(driver.destinationDrive);
-  if(tripQuick.hidden===onTrip||quick.hidden!==onTrip){
-   quick.hidden=quickLimit.hidden=onTrip;tripQuick.hidden=!onTrip;
-  }
+  quick.hidden=quickLimit.hidden=!!(onTrip||driver.touring);tripQuick.hidden=!onTrip;
   const frameClock=clock;
-  const steps=race||panorama?.active||review?.paused?0:driver.touring?Number($('tour-rate').value):1;
+  const auto=(driver.touring||onTrip||cruise)&&!manual&&!held('brake')&&!held('s')&&!driver.loadingTrip
+  const factor=auto?Number(rate.value):1
+  const {steps,slice}=simulationStep(dt,factor,race||panorama?.active||review?.paused)
+  const accelerated=steps>1
+  const tripStart=driver.destinationDrive
   let traffic,waiting;
   for(let step=0;step<steps;step++){
-   clock+=dt;
-   traffic=updateTraffic(clock,driver);
+   clock+=slice
+   if(accelerated)moveTraffic.advance(driver,slice,clock)
+   traffic=updateTraffic(clock,driver,!accelerated);
    waiting=traffic && traffic.color!=='green' && !driver.reverse;
    const blockGap=blockTrip?Math.max(0,blockTrip.end-driver.distance):Infinity;
    driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap,driver.destinationDrive?Math.max(0,driver.destinationEnd-driver.distance)+.001:Infinity);
    driver.tripLimitKmh=Number(tripSpeed.value);
    const avoid=(cruise||driver.destinationDrive||driver.touring||blockTrip)&&!steering&&!held('brake')&&!held('s');
    driver.followLimit=avoid?moveTraffic.followLimit(driver,driver.heading):Infinity;
-   driver.pedals(dt,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise,!lean,avoid?moveTraffic.avoid:null);
+   driver.pedals(slice,steering,held('w')||cruise||driver.touring||Boolean(blockTrip),held('s'),held('brake'),held('shift'),cruise,!lean,avoid?moveTraffic.avoid:null);
    if(blockTrip&&(blockTrip.end-driver.distance<.12||driver.blocked)){const name=blockTrip.name;stopBlock();notice=t+5500;$('msg').hidden=false;$('msg').textContent=name+' 앞 정차 · 같은 위치에서 실사 주행으로 전환할 수 있어요.';}
-   if(driver.blocked)break;
+   if(driver.blocked||driver.tourRelocated||(tripStart&&(!driver.target||!driver.destinationDrive||driver.distance>=driver.destinationEnd)))break;
+  }
+  if(accelerated){
+   traffic=updateTraffic(clock,driver,true)
+   waiting=traffic&&traffic.color!=='green'&&!driver.reverse
   }
   if(driver.tourRelocated){
    driver.tourRelocated=false;snapCamera=true;
@@ -1598,7 +1622,7 @@ async function start(){
   const prepareRegion=regional&&(wideScene||east< -8350||south>2600||east>3200||south< -2600||east< -4750&&south>300);
   if(prepareRegion&&!regionView)regionView=regionalScene(driver.roads,local,scene,car,sun,city,texture);
   if(prepareRegion&&!wideScene)regionView(east,south);
-  if(!regional||snapCamera)visualHeading=driver.heading;
+  if(!regional||snapCamera||factor>1)visualHeading=driver.heading;
   else{
    const d=driver.heading-visualHeading;
    visualHeading+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-12*dt));
@@ -1620,7 +1644,7 @@ async function start(){
   drawGrades(activeScene,driver.roads,focusX,focusZ,clock,night,driver.conditions?.weather);
   const surface=elevation(driver.position.edge,driver.position.t);
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
-  if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,clock-frameClock,clock);
+  if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,clock-frameClock,clock,undefined,accelerated);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   workers?.render(focusX,focusZ,clock)
   cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2);
@@ -1680,7 +1704,7 @@ async function start(){
    lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;
    cameraGoal.x=photoX;cameraGoal.z=photoZ;
   }
-  if(snapCamera||cockpit||regional||surface||driver.lakeLook||driver.beachLook){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
+  if(factor>1||snapCamera||cockpit||regional||surface||driver.lakeLook||driver.beachLook){camera.position.copy(cameraGoal);lookPoint.copy(lookGoal);}
   else{
    camera.position.lerp(cameraGoal,1-Math.exp(-6*dt));
    lookPoint.lerp(lookGoal,1-Math.exp(-10*dt));

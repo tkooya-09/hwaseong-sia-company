@@ -118,11 +118,11 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
  }
  const people=crossingPeople(scene,sites);
  let tick=-1;
- return (seconds,driver)=>{
-  people(seconds,driver.point);
-  if(tick!==Math.floor(seconds)){
+ return (seconds,driver,render=true)=>{
+  if(render)people(seconds,driver.point);
+  if(render&&tick!==Math.floor(seconds)){
    tick=Math.floor(seconds);
-   lights.forEach(({color,rule},i)=>bulbs.setColorAt(i,phase(tick+rule.offset,rule.axis)===color?colors[color]:colors.off));
+   lights.forEach(({color,rule},i)=>bulbs.setColorAt(i,phase(Math.floor(seconds)+rule.offset,rule.axis)===color?colors[color]:colors.off));
    if(bulbs.instanceColor)bulbs.instanceColor.needsUpdate=true;
   }
   const roads=driver.roads||network;
@@ -137,7 +137,7 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
     const rule=edge.signalRules?.get(sign);
     if(rule){
      const gap=distance+edge.length*(sign>0?1-from:from)-rule.setback;
-     if(gap>=-.02&&gap<Math.max(65,driver.speed**2/6+25))return {color:phase(tick+rule.offset,rule.axis),gap:Math.max(0,gap)};
+     if(gap>=-.02&&gap<Math.max(65,driver.speed**2/6+25))return {color:phase(Math.floor(seconds)+rule.offset,rule.axis),gap:Math.max(0,gap)};
     }
     distance+=edge.length*Math.abs(leg.end-from);
     if(distance>Math.max(85,driver.speed**2/6+45))break;
@@ -151,7 +151,7 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    const rule=edge.signalRules?.get(sign);
    if(rule){
     const gap=distance-rule.setback;
-    if(gap>=-.02 && gap<65)return {color:phase(tick+rule.offset,rule.axis),gap:Math.max(0,gap)};
+    if(gap>=-.02 && gap<65)return {color:phase(Math.floor(seconds)+rule.offset,rule.axis),gap:Math.max(0,gap)};
    }
    const exits=roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
    if(exits.length!==1)break;
