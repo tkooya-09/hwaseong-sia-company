@@ -228,6 +228,12 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
      box(0x607f88,span,1.46,.15,1.18);
      box(0x99b3b6,span,1.54,.17,.11);
      box(0x8ebecd,span,2.69,.07,1.32);
+     // Frame the upper glazing, cap the sill and break up the lower panels.
+     box(0x405869,span,2.08,.16,.092);
+     box(0xbad2d5,span,3.21,.09,.064);
+     if(step>2.6)for(const k of [-.49,.49]){
+      add(0x627883,px-span*dz+k*dx*step,y+2.69+k*(b-a),pz+span*dx+k*dz*step,.14,1.37,.07,dx,dz,0);
+     }
      box(0xcbdcdd,span,3.4,.21,.14);
      box(0x536c7c,span,2.1,.24,2.68,.15,0);
      if(i%7===3){
@@ -254,6 +260,12 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
      box(0xf2fcff,side*(r-.95),wall+5.29,.76,.13,.28,0);
     }
    }else if(covered){
+    // Recessed seams between precast wall panels and a high lighting tray.
+    if(i%2===0){
+     box(0x63747b,side*(r-.24),3.42,.058,2.15,.064,0);
+     box(0xe3e6dd,side*(r-.245),3.44,.059,.07,step*.63);
+    }
+    if(i%4===0)box(0x40586a,side*r*.68,5.21,.63,.065,.125,0);
     box(0x233c4c,side*(r-.24),.25,.19,.19)
     box(0x8cabb0,side*(r-.24),4.61,.12,.14)
     box(0x79e5c5,side*(r-.28),.99,.065,.07,step*.62)
@@ -297,6 +309,13 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
     for(let stripe=0;stripe<5;stripe++)box(stripe%2?0x364551:0xffca57,side*(r-.19),.43+stripe*.44,.26,.42,1.07,0)
     box(0x79e5c5,side*r*.35,4.7,.68,.1,.45,0)
    }
+   // Return the cladding around each entrance, leaving the sign plane clear.
+   for(const k of [-1,1]){
+    box(0x6b7f86,k*(r+.58),3.1,.16,6.31,1.39,0);
+    for(let j=0;j<4;j++)box(0xa6ada9,k*(r+.37),2.57+.79*j,.53,.7,1.31,0);
+    box(0x476978,k*(r+.28),5.96,.83,.31,1.55,0);
+    box(0xdce6e0,k*(r+.28),6.19,.86,.12,1.67,0);
+   }
    box(0xd4c7a7,0,5.62,w+.56,1.62,.5,0);
    for(const k of [-1,1])box(0xd4c7a7,k*r,2.58,.55,5.2,.55,0);
    if(!(yeoul&&pz>600)&&(dir===1?e.forward:e.backward))
@@ -308,6 +327,13 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
    if(i%5===0||portal)box(0x677887,0,5.18,w,.23,.28);
    if(portal)box(0x79e5c5,0,5.01,w*.62,.12,.3);
   }else if(!tunnel&&h>3&&i%6===3&&allowPier(px,pz)){
+   // Pier plinth, edge chamfers and bearing seats inside the approved pier envelope.
+   box(0x9ca8a8,0,-h+.41,2.12,.27,2.08,0);
+   for(const side of [-1,1]){
+    box(0x708088,side*.68,-h/2-.21,.14,h-.85,1.78,0);
+    box(0x586a73,side*w*.28,-1.08,.86,.16,1.81,0);
+    box(0xc7cec9,side*w*.28,-1.24,.96,.18,1.84,0);
+   }
    box(0x657680,0,-h+.05,2.55,.5,2.55,0)
    box(0xb7bdb8,0,-1.34,Math.min(w*.61,4.3),.46,1.81,0)
    for(const k of [-1,1])box(0x364551,k*w*.28,-.63,.65,.31,1.53,0)
