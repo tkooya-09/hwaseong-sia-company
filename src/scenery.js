@@ -253,6 +253,7 @@ function base(id){
   scene.traverse(o=>{if(o.isMesh){if(!o.userData.woods)o.material.map?.dispose();o.material.dispose();if(!o.isInstancedMesh||o.userData.hall)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}});
   sun.shadow.dispose();
  }
+ delete canvas.dataset.park;$('#rest20').hidden=true;$('#rest20').textContent='쉼터 보기';
  delete canvas.dataset.woods;delete canvas.dataset.closePlants;activeId=id;trees=[];seed=731;scene=new T.Scene();groups=new Map();anim=[];night=id==='lake';const sunset=['gung','jebu','seawall','pinebeach'].includes(id);
  const haze=night?'#35476c':sunset?'#ffdbac':'#e4efe9';
  scene.background=new T.Color(haze);scene.fog=new T.FogExp2(haze,night?.0085:.008);
@@ -1340,6 +1341,143 @@ function seaDetails(value){
   cyl('#475c61',x,3.06,z,.11,4.77,.11);
  }
 }
+// Park furniture is drawn from the same catalogue as the studio.
+function parkDetails(id,route,h){
+ if(!wooded.has(id))return;
+ const dest=scene,batches=new Map(),counts={bench:0,lamp:0,rock:0,flower:0};
+ const addModel=(k,x,y,z,a,s=1,n=3)=>{
+  const key=k+'-'+n;
+  if(!batches.has(key))batches.set(key,{k,n,poses:[]});
+  const o=new T.Object3D();o.position.set(x,y,z);o.rotation.y=a;o.scale.setScalar(s);o.updateMatrix();
+  batches.get(key).poses.push(o.matrix);
+  counts[k===13?'bench':k===333?'rock':k===80?'flower':'lamp']++;
+ };
+ const reserves=[],lamps=[];
+ if(night){
+  const glowLamp=new T.PointLight(0xffcd87,19,8,2);
+  dest.add(glowLamp);
+  anim.push(()=>{
+   let near=Infinity;
+   for(const bulb of lamps){
+    const d=cam.position.distanceToSquared(bulb);
+    if(d<near){near=d;glowLamp.position.copy(bulb);}
+   }
+  });
+ }
+ function nook(x,z,a,y){
+  const c=Math.cos(a),s=Math.sin(a);
+  const place=(k,u,w,scale,n,turn=0,lift=0)=>addModel(k,x+u*c+w*s,y+lift,z-u*s+w*c,a+turn,scale,n);
+  box('#846c52',x,y-.17,z,7.5,.31,3.8,a);
+  for(let j=-9;j<=9;j++)box('#c8aa80',x+j*.39*c,y-.025,z-j*.39*s,.38,.05,3.74,a);
+  place(13,0,-.42,1,4);
+  place(210,2.82,-.87,1,3,Math.PI);
+  for(const d of [-1,1]){
+   const u=d*2.28;
+   box('#81543e',x+u*c+.44*s,y+.19,z-u*s+.44*c,1.95,.38,.9,a);
+   box('#473a32',x+u*c+.44*s,y+.392,z-u*s+.44*c,1.87,.04,.82,a);
+   for(let j=-3;j<=3;j++)for(let r=0;r<2;r++)place(80,u+j*.244,.25+r*.36,1.13+.17*Math.sin(j*7+r),d>0?3:8,j*2.4+r,.41);
+   for(let j=0;j<3;j++)place(333,d*(1.57+j*.64),-2.12,.24+j*.058,3,j*1.7,-.39);
+  }
+  if(night){
+   lamps.push(v(x+1.43*c-.87*s,y+2.99,z-1.43*s-.87*c));
+   const glow=new T.Mesh(new T.PlaneGeometry(6,5),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:'varying vec2 p;void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec2 p;void main(){gl_FragColor=vec4(1.,.65,.24,.44*pow(max(0.,1.-length(p)*2.),2.));}'
+   }));
+   glow.rotation.x=-Math.PI/2;glow.position.set(x+1.43*c,y+.016,z-1.43*s);dest.add(glow);
+  }
+  reserves.push([x,z]);
+  if(!metric.rest)metric.rest=['산책로 쉼터',x,y+1.18,z,8.7,a+.23,.22];
+ }
+ if(id==='pinebeach'){
+  for(let j=-6;j<=6;j++)nook(-21,j*120,Math.PI/2,.22);
+ }else if(id==='wetland'){
+  // Keep the raised deck and its guard rails intact. Place seating on dry ground.
+  for(let j=0;j<8;j++){
+   const p=route.getPoint(j/8).multiplyScalar(1.24);
+   const a=Math.atan2(-p.x,-p.z);
+   nook(p.x,p.z,a,.23);
+   box('#cbb893',p.x+Math.sin(a)*3.1,.13,p.z+Math.cos(a)*3.1,2.55,.17,2.9,a);
+  }
+ }else{
+  const total=Math.ceil(route.getLength()/130);
+  for(let j=0;j<total;j++){
+   const t=(j+.05)/total,p=route.getPoint(t),q=route.getPoint(t+.0003);
+   const out=v(p.z-q.z,0,q.x-p.x).normalize();
+   if(id!=='lake'&&out.dot(p)<0)out.negate();
+   p.addScaledVector(out,3.56);
+   nook(p.x,p.z,Math.atan2(-out.x,-out.z),h+.015);
+  }
+ }
+ if(id!=='wetland'&&id!=='pinebeach'){
+  const length=route.getLength();
+  for(let i=19;i<length;i+=37){
+   const p=route.getPoint(i/length),q=route.getPoint((i+1)/length);
+   const normal=v(p.z-q.z,0,q.x-p.x).normalize();
+   if(id!=='lake'&&normal.dot(p)<0)normal.negate();
+   const lamp=p.clone().addScaledVector(normal,2.46);
+   if(reserves.some(([u,w])=>(lamp.x-u)**2+(lamp.z-w)**2<48))continue;
+   const a=Math.atan2(-normal.x,-normal.z);
+   addModel(210,lamp.x,.06,lamp.z,a-Math.PI/2);
+   const b=lamp.clone().addScaledVector(q.clone().sub(p).normalize(),2.1);
+   addModel(13,b.x,.06,b.z,a,1,4);
+   reserves.push([b.x,b.z]);
+  }
+ }
+ for(let i=trees.length-1;i>=0;i--){
+  const [x,,z]=trees[i];
+  if(reserves.some(([u,w])=>(x-u)**2+(z-w)**2<26))trees.splice(i,1);
+ }
+ if(id==='central')for(let j=0;j<24;j++){
+  const a=j*Math.PI/12;
+  addModel(13,32*Math.sin(a),.3,32*Math.cos(a),a+Math.PI,1,4);
+  if(j%2===0)addModel(211,34*Math.sin(a+.12),.3,34*Math.cos(a+.12),a+.12);
+ }
+ if(id==='yeoul')for(let j=-38;j<=38;j++)if(Math.abs(j)>1){
+  const z=j*3,x=24*Math.sin(z*.13/7);
+  for(const side of [-1,1]){
+   addModel(333,x+side*9.64,.08,z,j*.7,.23+.08*Math.sin(j*4));
+   if(j%6===0)addModel(210,x+side*17,.08,z,side>0?Math.PI:0);
+  }
+ }
+ if(id==='garden')for(const side of [-1,1])for(let j=0;j<48;j++){
+  const z=14+j*.41;
+  for(let r=0;r<3;r++)addModel(80,side*(4.12+r*.25),.1,z,j*2.4,1.44,side>0?8:3);
+  if(j%16===0)addModel(210,side*5.1,.1,z,side>0?Math.PI:0);
+ }
+ const batch=(geometry,material,poses)=>{
+  const m=new T.InstancedMesh(geometry,material,poses.length);
+  poses.forEach((matrix,i)=>m.setMatrixAt(i,matrix));m.userData.hall=true;dest.add(m);
+ };
+ Promise.all([studioImport??=import('../sculta/sculpt.js'),import('../sculta/models.js')]).then(([{sculpt},{design}])=>{
+  if(dest!==scene)return;
+  for(const {k,n,poses} of batches.values()){
+   if(k===13){
+    const parts=new Map();
+    design({k,n,hd:true},(color,x,y,z,w,h,d)=>{
+     if(!parts.has(color))parts.set(color,[]);
+     const local=new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z);
+     for(const pose of poses)parts.get(color).push(pose.clone().multiply(local));
+    });
+    for(const [color,matrices] of parts)batch(new T.BoxGeometry(),new T.MeshStandardMaterial({color:'#'+color}),matrices);
+   }else{
+    const model=sculpt({k,n,hd:false,color:k===80&&n===8?'노랑':undefined});model.updateMatrixWorld();
+    const base=new T.Box3().setFromObject(model).min.y;
+    model.traverse(o=>{
+     if(!o.isMesh)return;
+     const local=new T.Matrix4().makeTranslation(0,-base,0).multiply(o.matrixWorld);
+     if(k>=210&&k<=211&&o.material.color.getHexString()==='ffdf9e'){
+      o.material.emissive.setHex(0xffce78);o.material.emissiveIntensity=night?2.4:.22;
+     }
+     batch(o.geometry,o.material,poses.map(p=>p.clone().multiply(local)));
+    });
+   }
+  }
+  canvas.dataset.park=JSON.stringify(counts);$('#rest20').hidden=false;dirty=true;
+ }).catch(e=>console.error('Park detail',e));
+}
+
 function metricScene(id){
  const [label,value,type,url]=metrics[id],area=['water','marsh','park'].includes(type);
  const loop=area||type==='loop',wet=type==='marsh',park=type==='park',cable=type==='cable',road=type==='road',field=type==='field',beach=type==='beach',pier=type==='pier';
@@ -1585,7 +1723,7 @@ function metricScene(id){
   }
   for(let j=0;j<24;j++){
    const a=j*Math.PI/12;
-   box('#ab754d',32*Math.sin(a),.71,32*Math.cos(a),4,.34,1,a);
+
    if(j%2===0)tree(39*Math.sin(a),39*Math.cos(a),6+rand()*6);
   }
  }
@@ -1710,7 +1848,7 @@ function metricScene(id){
   for(const k of [-1,1])box('#364357',u.x+.105*k,h+.41,u.z,.14,.82,.18);
   box(colors(['#c86a44','#e9b33c','#496f9f']),u.x,h+1.1,u.z,.46,.66,.28);
   ball('#c89571',u.x,h+1.56,u.z,.29,.34,.31);
-  if(loop&&!wet){
+  if(loop&&!wet&&!wooded.has(id)){
    const t=p.clone().addScaledVector(normal,2.45);
    cyl('#46545c',t.x,2,t.z,.12,4,.12);
    ball('!#fff8d6',t.x,4,t.z,.51,.53,.51);
@@ -1725,6 +1863,7 @@ function metricScene(id){
  canvas.dataset.metric=String(measured);canvas.dataset.route=String(length);
  track.max=length;progress=0;level=0;playing=false;
  metric.view=highlights18[id];metric.focus=true;
+ parkDetails(id,route,h);
  $('#feature').textContent='산책 경로';
  $('#feature').title=metric.view[0];
  $('#featureName').textContent=metric.view[0];
@@ -1736,7 +1875,16 @@ function metricScene(id){
  cam.far=Math.max(6500,span*10);cam.updateProjectionMatrix();
  scene.fog.density=.00115;sun.castShadow=false;
 }
+$('#rest20').onclick=()=>{
+ if(!metric?.rest)return;
+ const rest=metric.view!==metric.rest;
+ metric.view=rest?metric.rest:highlights18[activeId];metric.focus=true;
+ setPlay(false);angle=pitch=0;zoom=1;dirty=true;
+ $('#featureName').hidden=false;$('#featureName').textContent=metric.view[0];
+ $('#feature').textContent='산책 경로';$('#rest20').textContent=rest?'명소 보기':'쉼터 보기';
+};
 function stopFeature(){
+ metric.view=highlights18[activeId];$('#featureName').textContent=metric.view[0];$('#rest20').textContent='쉼터 보기';
  metric.focus=false;$('#featureName').hidden=true;
  $('#feature').textContent='명소 보기';
  angle=pitch=0;zoom=1;dirty=true;
