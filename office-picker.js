@@ -3,7 +3,10 @@
  const start=document.querySelector('.welcome-twin');
  if(start){
   const update=()=>{
-   start.href=list.value;
+   const dest=new URL(list.value,location.href);
+   dest.searchParams.set('models','on');
+   dest.searchParams.set('v','library36');
+   start.href=dest.href;
    const hall=document.getElementById('hall-link');
    if(hall){
     const id=['dongtan-office','byeongjeom-office','cityhall','manse-office','hyohaeng-office','ai-center'][list.selectedIndex];

@@ -34,8 +34,8 @@ export function advance(opt,step,mode){
  }
  if(k===4)return recipe({...opt,n:(n-1+step+limit(k))%limit(k)+1})
  n+=step
- if(n>limit(k))return recipe({k:(k+1)%types.length,n:1})
- if(n<1){k=(k+types.length-1)%types.length;return recipe({k,n:limit(k)})}
+ if(n>(k>=220&&k<320?100:limit(k)))return recipe({k:(k+1)%types.length,n:1})
+ if(n<1){k=(k+types.length-1)%types.length;return recipe({k,n:k>=220&&k<320?100:limit(k)})}
  return recipe({...opt,n})
 }
 export function browser(open,current){
@@ -55,6 +55,7 @@ export function browser(open,current){
   made.textContent='만든 모형 '+recent.length
   made.disabled=!recent.length
   const opt=current()
+  if(opt)document.documentElement.dataset.selection=recipe(opt)
   if(mode==='recent'){
    info.textContent=index()<0?'불러오는 중…':(index()+1)+' / '+recent.length+(local?' · 이 브라우저':' · 현재 화면')
   }else if(opt){

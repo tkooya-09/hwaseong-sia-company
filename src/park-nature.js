@@ -2,7 +2,7 @@ import * as T from './game/three.module.js';
 import {pathAt} from './scenic-trails.js';
 
 const loader=new T.TextureLoader();
-const sky=loader.load('./assets/dongtan/sky.webp');
+const sky=loader.load(new URL('../assets/dongtan/sky.webp',import.meta.url).href);
 sky.colorSpace=T.SRGBColorSpace;
 sky.wrapS=T.RepeatWrapping;
 export function skies(scene,night,sunset,anim){

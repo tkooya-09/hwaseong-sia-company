@@ -1297,7 +1297,7 @@ async function start(){
  const cityLife=siaEnabled?streetLife():null
  let studioFrame
  if(!racing&&siaURL.searchParams.has('studio')){
-  import('./studio-drive.js?v=sync1').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
+  import('./studio-drive.js?v=library36').then(m=>m.useStudio(car,siaURL.searchParams)).then(fn=>{studioFrame=fn}).catch(console.warn)
  }
  const camera=new T.PerspectiveCamera(57,1,.15,5500);
  let night=false;

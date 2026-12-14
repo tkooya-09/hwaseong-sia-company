@@ -1,4 +1,4 @@
-import {types,read,design,buildCar,roadCar,vehicle,sculpted,sculpt,glb,textured} from '../sculta/live.js'
+import {people,types,read,design,buildCar,roadCar,vehicle,sculpted,sculpt,glb,textured} from '../sculta/live.js'
 import * as T from './game/three.module.js'
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js'
 import {init} from '../sculta/engine.js'
@@ -30,12 +30,13 @@ export async function useStudio(car,params){
   actions.append(b);return b
  }
  const query=params.get('studio').slice(0,140),hd=true
- const back=()=>{const u=new URL('./sculta/',location.href);u.searchParams.set('q',query);if(!hd)u.searchParams.set('quality','lite');location.assign(u)}
+ const back=()=>{const u=new URL('/design/',location.href);u.searchParams.set('q',query);if(!hd)u.searchParams.set('quality','lite');location.assign(u)}
  try{
   const opt={...read(query),hd,haul:params.get('haul')==='1'},driving=roadCar(opt.k)||vehicle(opt.k)&&opt.haul,obj=await model(opt)
   obj.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;if(m.material.map&&sculpted(opt.k)){m.material.bumpMap=m.material.map;m.material.bumpScale=opt.k<10?.018:opt.k>=78?.0004:opt.k<65?.001:.004}}})
   let mixer,last=performance.now()
-  if(opt.k>=320&&obj.animations.length){
+  const actor=people.includes(opt.k)
+  if(actor&&obj.animations.length){
    mixer=new T.AnimationMixer(obj)
    mixer.clipAction(obj.animations[0]).play()
    for(const [i,label] of ['숨쉬기','걷기','손 인사'].entries())button(label,()=>{mixer.stopAllAction();mixer.clipAction(obj.animations[i]).play()})
@@ -57,10 +58,10 @@ export async function useStudio(car,params){
    button('여기에 배치',()=>{place=true;enabled=true;toggle();panel.open=false})
    button('좌우 변경',()=>{side*=-1;place=true})
    button('90° 회전',()=>{turn+=Math.PI/2;wrapper.rotation.y+=Math.PI/2})
-   if(opt.k<320){const sizeBtn=button('원래 크기',()=>{actual=!actual;sizeBtn.textContent=actual?'전시 크기':'원래 크기';place=true})}
+   if(!actor){const sizeBtn=button('원래 크기',()=>{actual=!actual;sizeBtn.textContent=actual?'전시 크기':'원래 크기';place=true})}
   }
   button(driving?'차량 전환':'표시 전환',()=>{enabled=!enabled;toggle()})
-  button('제작소로',back)
+  button('디자인 자료실로',back)
   toggle()
   const wheels=obj.children.filter(o=>o.name.startsWith('axle'))
   const rear=obj.getObjectByName('Tail lens')
@@ -76,7 +77,7 @@ export async function useStudio(car,params){
    }else if(place){
     place=false
     const span=Math.max(size.x,size.y,size.z)
-    const scale=actual||opt.k>=320?1:Math.min(1.75,4.5/span)
+    const scale=actual||actor?1:Math.min(1.75,4.5/span)
     wrapper.scale.setScalar(scale)
     const extent=wrapper.scale.x*Math.max(size.x,size.z)
     const ahead=6+extent*1.35,lateral=side*(2.25+extent*.5)
@@ -86,6 +87,6 @@ export async function useStudio(car,params){
    }
   }
  }catch(error){
-  console.warn(error);title.textContent='모형 적용 실패';button('제작소로',back)
+  console.warn(error);title.textContent='모형 적용 실패';button('디자인 자료실로',back)
  }
 }
