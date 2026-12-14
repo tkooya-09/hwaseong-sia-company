@@ -6,7 +6,7 @@ import {civic} from './civic-places.js?v=school196';
 import {westernDistricts} from './western-drive.js';
 import {PLACES} from './twin-data.js';
 import {nearStart} from './office-start.js';
-import {openView} from './sight-view.js?v=atlas27';
+import {openView} from './sight-view.js?v=city29';
 import {driveSights as sights,visit,visited} from './sights.js?v=atlas27';
 
 export function sightPicker({driver,select,destinations,district}){
@@ -19,6 +19,7 @@ export function sightPicker({driver,select,destinations,district}){
  <div id="orgTypes" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:8px 0"></div>
  <p id="orgCount" aria-live="polite"></p><div class="sight-list" id="orgRows"></div>
  </section><section id="travelPanel">
+ <button type="button" id="walkAll29" style="width:100%;margin-bottom:7px;background:#164955;color:white;font-size:14px;padding:12px;border-radius:14px">코리요 화성 산책 · 29개 읍면동 ›</button>
  <button type="button" id="parking-open">Ⓟ 공영주차장 · 가까운 곳 찾기 ›</button>
  <button type="button" id="jebu-drive" style="display:block;width:100%;background:#116655;color:white;text-align:center;padding:13px;border-radius:12px;font-weight:700;margin:8px 0"></button>
  <select id="civic-drive" aria-label="공공기관 선택 후 자동 출발" style="margin-bottom:6px;width:100%;min-height:44px;border:1px solid #89aea6;border-radius:12px;padding:8px;color:#16443d;background:#f3faf7;font-size:16px"><option value="">시청 · 4개 구청 · 29개 읍면동</option></select>
@@ -74,6 +75,7 @@ export function sightPicker({driver,select,destinations,district}){
   const i=destinations.length;areas.set(i,spot);destinations.push([spot.name,spot.point]);select.append(new Option(spot.name,i));
  }
  const parking=parkingPicker(driver,launch,(s,returned)=>openView(s,launch,true,false,returned));
+ dialog.querySelector('#walkAll29').onclick=()=>openView({id:'cityhall',name:'코리요 화성 산책',streetTour:true},launch);
  dialog.querySelector('#parking-open').onclick=parking.open;
  for(const lot of lots){
   const i=destinations.length;areas.set(i,lot);destinations.push([lot.name,lot.point]);
