@@ -1,3 +1,4 @@
+import {gradeNames} from './grade-names.js'
 // Road tags from OpenStreetMap via Geofabrik (ODbL). Heights are game estimates.
 import * as T from './game/three.module.js';
 const key=(a,b)=>a<b?a+';'+b:b+';'+a;
@@ -15,6 +16,7 @@ export function attachLevels(net,local,tags){
  for(const e of net.edges){
   const kind=tags.get(key(ids[e.a],ids[e.b]));
   if(!kind)continue;
+  e.gradeName=gradeNames[key(ids[e.a],ids[e.b])]
   e.level=kind;segments.push(e);
   for(const id of [e.a,e.b]){
    if(!incident.has(id))incident.set(id,[]);
@@ -89,6 +91,27 @@ export function slope(e,t,sign){
 }
 // Remove the surface only at the open cuts. Cross streets over the roof stay visible.
 const slots=12;
+// Transform terrain back to the local road datum for portal cuts.
+const plane=new T.Vector3()
+export function gradeDatum(scene){
+ const m=scene.matrix.elements
+ plane.set(m[1],m[9],m[13])
+}
+function supportClear(net,X,Z,edge){
+ const index=net.streetIndex
+ if(!index)return false
+ const i=Math.floor(X/index.tile),j=Math.floor(Z/index.tile)
+ for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+  for(const road of index.cells.get(a*10000+b)||[]){
+   if(road===edge||road.level<0)continue
+   const [x,z]=index.points[road.a],[u,v]=index.points[road.b],dx=u-x,dz=v-z
+   const t=clamp(((X-x)*dx+(Z-z)*dz)/(dx*dx+dz*dz||1))
+   if(elevation(road,t)>2.6)continue
+   if(Math.hypot(x+t*dx-X,z+t*dz-Z)<(road.width||8)/2+2.5)return false
+  }
+ }
+ return true
+}
 function openings(){
  const holes=Array.from({length:slots},()=>new T.Vector4(0,0,0,-1));
  const axes=holes.map(()=>new T.Vector2());
@@ -104,8 +127,8 @@ function openings(){
   m.onBeforeCompile=function(shader,r){
    original.call(this,shader,r);
    if(!shader.vertexShader.includes('#include <project_vertex>'))return;
-   shader.uniforms.cutPlanes={value:holes};shader.uniforms.cutAxes={value:axes};
-   shader.vertexShader='varying vec3 levelPos;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvec4 gradeSite=vec4(transformed,1.);\n#ifdef USE_INSTANCING\ngradeSite=instanceMatrix*gradeSite;\n#endif\nlevelPos=(modelMatrix*gradeSite).xyz;');
+   shader.uniforms.roadDatum={value:plane};shader.uniforms.cutPlanes={value:holes};shader.uniforms.cutAxes={value:axes};
+   shader.vertexShader='uniform vec3 roadDatum;varying vec3 levelPos;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvec4 gradeSite=vec4(transformed,1.);\n#ifdef USE_INSTANCING\ngradeSite=instanceMatrix*gradeSite;\n#endif\nlevelPos=(modelMatrix*gradeSite).xyz;levelPos.y-=dot(roadDatum,vec3(levelPos.xz,1.));');
    shader.fragmentShader='varying vec3 levelPos;uniform vec4 cutPlanes[12];uniform vec2 cutAxes[12];\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
     #include <clipping_planes_fragment>
     if(levelPos.y<.36&&levelPos.y> -1.){
@@ -135,7 +158,7 @@ export function nightFactor(c){
 export function headlights(night,height,weather){
  return night||height< -1||weather==='tunnel'||weather==='rain';
 }
-export function structure(points,e,add,cuts,sign=()=>{}){
+export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
 
  const [x,z]=points[e.a],[u,v]=points[e.b],len=Math.hypot(u-x,v-z);
  if(!len)return;
@@ -185,6 +208,18 @@ export function structure(points,e,add,cuts,sign=()=>{}){
    box(0x465963,side*(r-.21),.48,.08,.34);
    box(0xffbf43,side*(r-.25),.69,.055,.08);
    if(!tunnel){
+    // Alternating steel screens and open river railings.
+    if(h>.3){
+     box(0x435868,side*(r+.02),-.48,.31,.16)
+     box(0x738790,side*r,1.02,.075,.08)
+     for(const shift of [-.34,.34])add(0x94afb5,px-side*r*dz+dx*step*shift,y+1.02+shift*(b-a),pz+side*r*dx+dz*step*shift,.065,.37,.075,dx,dz,0)
+     if(i%3===1)box(0xfff7d5,side*(r-.14),1.21,.1,.13,.26,0)
+    }
+    if(h>1.7&&w<7.8&&side===1&&i%6===2){
+     box(0x4b626f,r+.08,3.03,.11,6,.12,0)
+     box(0x65818d,r-.66,6.02,1.59,.12,.14,0)
+     box(0xfff7d5,r-1.16,5.92,.71,.09,.32,0)
+    }
     // Longitudinal concrete girders and outward-facing acoustic screens.
     if(h>1.9)box(0x888986,side*r*.64,-.76,.57,.66);
     const outer=e.forward&&e.backward||side===(e.forward?1:-1);
@@ -206,6 +241,12 @@ export function structure(points,e,add,cuts,sign=()=>{}){
     box(0xd4e4e9,side*r,-.07,.29,.09);
     box(0x647989,side*r,.96,.095,.45,.12,0);
    }else if(!covered){
+    box(0x526473,side*(r-.218),.24,.09,.23)
+    if(wall>1.9){
+     box(0xe3e1d5,side*(r-.204),1.54,.03,.58)
+     box(0x517888,side*(r-.23),1.17,.06,.14)
+     box(0x687981,side*(r-.21),wall*.5,.06,wall-.18,.08,0)
+    }
     box(0xd4d8d6,side*r,wall+.14,.15,.14);
     if(i%6===2&&h> -3){
      box(0x697887,side*r,wall+2.7,.13,5.4,.13,0);
@@ -213,6 +254,14 @@ export function structure(points,e,add,cuts,sign=()=>{}){
      box(0xf2fcff,side*(r-.95),wall+5.29,.76,.13,.28,0);
     }
    }else if(covered){
+    box(0x233c4c,side*(r-.24),.25,.19,.19)
+    box(0x8cabb0,side*(r-.24),4.61,.12,.14)
+    box(0x79e5c5,side*(r-.28),.99,.065,.07,step*.62)
+    if(i%8===4){
+     box(0x425968,side*(r-.26),2.25,.12,1.62,1.02)
+     box(0xc84d38,side*(r-.34),2.18,.08,1.15,.72)
+     box(0xfff7d5,side*(r-.385),2.48,.03,.12,.33)
+    }
     if(yeoul){
      box(0x545960,side*(r-.2),3.32,.08,4.44);
      box(0xb4b3aa,side*(r-.24),.58,.14,1.1);
@@ -228,28 +277,40 @@ export function structure(points,e,add,cuts,sign=()=>{}){
    }
    box(0xffda67,side*(r-.26),.78,.06,.17,.23,0);
   }
-  if(!tunnel&&len>=70&&w>=7&&h<.5){
+  if(!tunnel&&len>=36&&w>=5.6&&h<.5){
    for(const dir of [1,-1]){
     if(!(dir>0?e.forward:e.backward)||(dir>0?i!==1:i!==count-2))continue;
     const d=dir*(r+.15);
     box(0x758998,d,3.02,.14,6.04,.14,0);
     box(0x758998,d-dir*1.55,5.96,3.3,.12,.13,0);
-    sign('교량 구간',px-dz*(d-dir*1.62)-dir*dx*.12,y+5.83,pz+dx*(d-dir*1.62)-dir*dz*.12,Math.atan2(-dir*dx,-dir*dz),3.8);
+    sign(e.gradeName||'교량 구간',px-dz*(d-dir*1.62)-dir*dx*.12,y+5.83,pz+dx*(d-dir*1.62)-dir*dz*.12,Math.atan2(-dir*dx,-dir*dz),3.8);
    }
+  }
+  if(!tunnel&&len>18&&((i===0&&!e.rise[0])||(i===count-1&&!e.rise[1]))){
+   box(0x303c45,0,.017,w-.55,.024,.23)
+   box(0x94a6ab,0,.033,w-.55,.012,.05)
   }
   if(portal){
    const dir=a>b?1:-1;
+   for(const side of [-1,1]){
+    box(0x415565,side*(r+.32),2.94,.52,5.91,1.26,0)
+    for(let stripe=0;stripe<5;stripe++)box(stripe%2?0x364551:0xffca57,side*(r-.19),.43+stripe*.44,.26,.42,1.07,0)
+    box(0x79e5c5,side*r*.35,4.7,.68,.1,.45,0)
+   }
    box(0xd4c7a7,0,5.62,w+.56,1.62,.5,0);
    for(const k of [-1,1])box(0xd4c7a7,k*r,2.58,.55,5.2,.55,0);
    if(!(yeoul&&pz>600)&&(dir===1?e.forward:e.backward))
-    sign(yeoul?'여울지하차도':'지하차도',px-dir*dx*.32,y+5.57,pz-dir*dz*.32,Math.atan2(-dir*dx,-dir*dz),Math.min(w*.84,6.5));
+    sign(e.gradeName||(yeoul?'여울지하차도':'지하차도'),px-dir*dx*.32,y+5.57,pz-dir*dz*.32,Math.atan2(-dir*dx,-dir*dz),Math.min(w*.84,6.5));
   }
   if(covered){
    box(0x535e68,0,5.69,w+.36,.46);
    box(0x384451,0,5.41,.64,.15);
    if(i%5===0||portal)box(0x677887,0,5.18,w,.23,.28);
    if(portal)box(0x79e5c5,0,5.01,w*.62,.12,.3);
-  }else if(!tunnel&&h>3&&i%6===3){
+  }else if(!tunnel&&h>3&&i%6===3&&allowPier(px,pz)){
+   box(0x657680,0,-h+.05,2.55,.5,2.55,0)
+   box(0xb7bdb8,0,-1.34,Math.min(w*.61,4.3),.46,1.81,0)
+   for(const k of [-1,1])box(0x364551,k*w*.28,-.63,.65,.31,1.53,0)
    box(0x8d9597,0,-h/2-.24,1.45,h-.4,1.7,0);
    box(0x758389,0,-.82,w*.8,.64,1.85);
   }
@@ -282,7 +343,7 @@ export function gradeScene(local,tags){
    const entries=[],glass=[],signs=[],list=new Set();portals=[];anchorX=Infinity;
    for(let a=col-2;a<=col+2;a++)for(let b=row-2;b<=row+2;b++)
     for(const e of area.cells.get(a*10000+b)||[])list.add(e);
-   for(const e of list)structure(area.exact,e,(...args)=>(args[0]===0x8ebecd?glass:entries).push(args),portals,(...args)=>signs.push(args));
+   for(const e of list)structure(area.exact,e,(...args)=>(args[0]===0x8ebecd?glass:entries).push(args),portals,(...args)=>signs.push(args),(X,Z)=>supportClear(roads,X,Z,e));
    function batch(parts,mat){
     const group=new T.InstancedMesh(unit,mat,parts.length);
     for(const [i,[c,a,h,b,w,height,l,dx,dz,g]] of parts.entries()){
