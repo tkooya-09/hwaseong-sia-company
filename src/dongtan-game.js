@@ -1,3 +1,4 @@
+import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
 import {paint,amber,mode} from './lane-markings.js?v=lines1'
 import {highCountry} from './high-country.js?v=50'
@@ -18,7 +19,9 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=46'
+import {onFoot,wallDistance} from './on-foot.js?v=walk54'
+import {stops as outingStops,origin as outingOrigin} from './roam.js?v=walk54'
+import {outings} from './outing.js?v=walk54'
 import {buildingSite} from './building-link.js?v=42'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=work54'
 import {lines,origin as workOrigin} from './work-lines.js'
@@ -1058,7 +1061,8 @@ if(!racing&&document.getElementById('marking-info')){
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
 // Midpoints on the connected road graph, facing down the departure street.
 const workHour=Number(siaURL.searchParams.get('hour')??Math.floor(Date.now()/3600000+9)%24)
-const westStart=!byeongjeom&&new Map([
+const outingStop=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchParams.get('outing'))
+const westStart=outingStop?[outingStop.name,...outingStop.point,0]:!byeongjeom&&new Map([
  ...lines.filter(r=>r.out===(workHour>=15)).map(r=>[r.id,workOrigin(r)]),
  ['jebu',['제부항',126.62701129,37.17549350,0.27830]],
  ['beach',['제부도 해안',126.61774492,37.16479158,-0.12435]],
@@ -1077,7 +1081,7 @@ const westStart=!byeongjeom&&new Map([
 const regionName=westStart?westStart[0]:byeongjeom?'병점구':'동탄';
 
 async function start(){
- const loadExtra=path=>fetch('./data/'+path+'.json?v=road3').then(r=>r.ok?r.json():{}).catch(()=>({}))
+ const loadExtra=path=>fetch('./data/'+path+'.json?v='+(path==='tour-area'?'walk54':'road3')).then(r=>r.ok?r.json():{}).catch(()=>({}))
  const landscape=Promise.all(['sia-relief','sia-places','sia-rivers'].map(loadExtra))
  const places=loadExtra('roadside'),limits=loadExtra('tour-area')
  if(westStart){
@@ -1266,7 +1270,8 @@ async function start(){
  const stream=streamCity(scene,data,texture,district);
  // The two district exports share the same metre coordinates. Only render
  // the western part of Byeongjeom to avoid duplicate streets in the overlap.
- let westStream,westLoading=false;
+ const detailedCoverage=coverage(data)
+ let westCoverage,westStream,westLoading=false,previousDistrict='';
  async function loadWest(){
   westLoading=true;
   try{
@@ -1283,6 +1288,7 @@ async function start(){
    westernGround.rotation.x=-Math.PI/2;
    westernGround.position.set(-8200,-.04,-1100);westernGround.renderOrder=-11;
    group.add(westernGround);
+   westCoverage=coverage(west)
    const draw=streamCity(group,west,texture,'byeongjeom');
    scene.add(group);
    westStream=(x,z,visible)=>{group.visible=visible;draw(x,z);};
@@ -1319,9 +1325,9 @@ async function start(){
  }
  const roads=westStart||racing?await loadRegion(local):network;
  if(roads.regional&&!tourBounds(roads,await limits)&&hwaseongRing)roads.tourArea=hwaseongTourArea(roads.points,roads.edges,hwaseongRing)
- const westRoad=westStart&&roads.nearest(westStart.slice(1,3),120);
+ const westRoad=outingStop?outingOrigin(roads,outingStop.point):westStart&&roads.nearest(westStart.slice(1,3),120);
  if(westStart&&!westRoad)throw Error('청사 인근 차도를 찾을 수 없습니다.');
- const spawn=westRoad?roads.point(westRoad.edge,westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
+ const spawn=westRoad?roads.point(westRoad.edge,outingStop?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
  let driver=new DongtanCar(spawn,null,roads,westStart?.[3]??start?.[2]??0);
  // A shared ?at= link may point off the drivable network: start at the station instead of failing.
  if(!driver.position&&atStart)driver=new DongtanCar(officeStart,null,network,0);
@@ -1755,7 +1761,10 @@ async function start(){
  let atlasRoads,atlasPending,atlasRetry=0,backdrop;
  function cityNetwork(){
   if(driver.roads.regional)return Promise.resolve(driver.roads);
-  return atlasPending??=loadRegion(local).catch(e=>{atlasPending=null;throw e});
+  return atlasPending??=loadRegion(local).then(async net=>{
+   if(!tourBounds(net,await limits)&&hwaseongRing)net.tourArea=hwaseongTourArea(net.points,net.edges,hwaseongRing)
+   return net
+  }).catch(e=>{atlasPending=null;throw e});
  }
  const aerial=aerialCamera(windshield,()=>overview,
   ()=>!racing&&!walking?.state&&!document.body.matches('.skyLook,.kakao-drive,.hallFront')&&!document.querySelector('dialog[open]'),
@@ -1826,7 +1835,8 @@ async function start(){
  if(siaURL.searchParams.get('view')==='flight')void showSea(true)
  }
  const koriyo=companion();
- let walkingScene=scene,previousView
+ let walkingScene=scene,previousView,outing
+ const outingNote=text=>{notice=performance.now()+4200;$('msg').hidden=false;$('msg').textContent=text}
  walking=race?null:onFoot(windshield,()=>{
   previousView=cockpit?'cockpit':'chase'
   signal('brake');setCruise(false);setTour(false);stopBlock()
@@ -1834,18 +1844,24 @@ async function start(){
   driver.halt();driver.assistUntil=0;driver.requestTurn(0)
   showFront(null);changeView('chase')
   const [x,z]=local(driver.point)
-  return {x,z,yaw:driver.heading,scene:walkingScene,level:elevation(driver.position.edge,driver.position.t)}
- },()=>{
+  return {x,z,net:driver.roads,position:{...driver.position},yaw:driver.heading,scene:walkingScene,level:elevation(driver.position.edge,driver.position.t)}
+ },(resume,metres)=>{
   keys.clear();touches.clear();driver.halt();changeView(previousView)
- },visitShop,day,recordsForWalk)
+  if(resume)outing?.resume(metres)
+  else outing?.cancel()
+ },visitShop,day,recordsForWalk,{notice:outingNote,interrupt:()=>outing?.cancel(),elevation,
+  network:()=>driver.roads.regional?driver.roads:atlasRoads||driver.roads,
+  fit:q=>previousDistrict==='local'?detailedCoverage.fit(q):previousDistrict==='west'?westCoverage.fit(q):q})
+ if(!race)outing=outings({driver,walking,setTour,notice:outingNote,selected:outingStop})
  function frame(t){
-  if(document.querySelector('#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(document.querySelector('#outing-panel[open],#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));
   if((held('s')||held('brake'))&&cruise)setCruise(false);
   const dt=Math.max(.001,Math.min(.1,(t-prev)/1000));
+  outing?.frame(t)
   walking?.move(dt,t,walkingScene)
   const foot=walking?.state
   const startDistance=driver.distance,startYaw=driver.heading;
@@ -1876,7 +1892,7 @@ async function start(){
    traffic=updateTraffic(clock,driver,!accelerated);
    waiting=traffic && traffic.color!=='green' && !driver.reverse;
    const blockGap=blockTrip?Math.max(0,blockTrip.end-driver.distance):Infinity;
-   driver.signalGap=Math.min(waiting?traffic.gap:Infinity,blockGap,driver.destinationDrive?Math.max(0,driver.destinationEnd-driver.distance)+.001:Infinity);
+   driver.signalGap=Math.min(outing?.gap()??Infinity,waiting?traffic.gap:Infinity,blockGap,driver.destinationDrive?Math.max(0,driver.destinationEnd-driver.distance)+.001:Infinity);
    driver.tripLimitKmh=Number(tripSpeed.value);
    const avoid=(cruise||driver.destinationDrive||driver.touring||blockTrip)&&!steering&&!held('brake')&&!held('s');
    driver.followLimit=avoid?moveTraffic.followLimit(driver,driver.heading):Infinity;
@@ -1933,13 +1949,15 @@ async function start(){
   }
   const browsing=overview&&mapCenter&&!foot;
   const [east,south]=foot?[foot.x,foot.z]:browsing?mapCenter:local(driver.point);
-  if((browsing||foot||elevated)&&!regional&&!atlasRoads&&!atlasPending&&t>atlasRetry&&(elevated||east< -4350||east>3200||Math.abs(south)>2500||byeongjeom))
+  if((browsing||foot||elevated)&&!regional&&!atlasRoads&&!atlasPending&&t>atlasRetry&&(foot||elevated||east< -4350||east>3200||Math.abs(south)>2500||byeongjeom))
    cityNetwork().then(net=>{atlasRoads=net}).catch(()=>{atlasRetry=performance.now()+15000});
   const sceneRoads=regional?driver.roads:(browsing||foot||elevated)?atlasRoads:null;
   if(sceneRoads&&!byeongjeom&&!westLoading&&east<500&&east> -11500)void loadWest();
-  const westActive=sceneRoads&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050;
+  const westActive=sceneRoads&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050&&westCoverage(east,south,previousDistrict==='west');
   const inDongtan=byeongjeom?(east< -2400&&east> -9950&&south> -3980&&south<1050):east>=-5330&&east<3987&&Math.abs(south)<3447;
-  const wideScene=sceneRoads&&!inDongtan&&!westActive;
+  const inDetail=inDongtan&&(!sceneRoads||detailedCoverage(east,south,previousDistrict==='local'))
+  const wideScene=sceneRoads&&!inDetail&&!westActive;
+  previousDistrict=wideScene?'region':westActive?'west':'local'
   if(westStream)westStream(east,south,Boolean(westActive));
   const prepareRegion=sceneRoads&&(wideScene||east< -8350||south>2600||east>3200||south< -2600||east< -4750&&south>300);
   if(prepareRegion&&!regionView)regionView=regionalScene(sceneRoads,local,scene,car,sun,city,texture);
@@ -1975,12 +1993,12 @@ async function start(){
   if(!wideScene)stream(focusX,focusZ, !westActive);
   workers?.render(focusX,focusZ,clock)
   cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2,mobility);
-  const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(browsing?focusX:sx,0,browsing?focusZ:sz);sun.position.set(sun.target.position.x-122,135,sun.target.position.z+70);
+  const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(browsing||foot?focusX:sx,0,browsing||foot?focusZ:sz);sun.position.set(sun.target.position.x-122,135,sun.target.position.z+70);
   const looking=!overview&&!view&&!!(gazeYaw||gazePitch)
   const eye=cockpit||looking
   document.body.classList.toggle("inspectSide",looking&&driver.speed<.05)
   car.visible=!eye;car.position.set(x,.23+surface,z);car.rotation.set(-pitch,Math.PI-visualHeading-(race?.slide||0),0,'YXZ');
-  const wet=climate?.(activeScene,night,overview,x,z,surface,t*.001);
+  const wet=climate?.(activeScene,night,overview,foot?.x??x,foot?.z??z,surface,t*.001);
   const rain=(race?.weather??driver.conditions?.weather)==='rain';
   const power=beam(activeScene,dt,driver.position.edge,surface,night,race?.weather??driver.conditions?.weather,wet);
   lightCar(activeScene,power>.5,held('brake')||waiting||(held('s')&&!driver.reverse));
@@ -2051,7 +2069,7 @@ async function start(){
   }
   if(!foot)koriyo(null,0,0,0,0,false)
   if(foot){
-   const rise=foot.level*Math.max(0,1-Math.hypot(foot.x-x,foot.z-z)/40)
+   const rise=foot.rise
    const back=walking.followDistance()
    const show=koriyo(activeScene,foot.x,.21+rise,foot.z,foot.yaw,back>=1.2)
    cameraGoal.set(foot.x,1.83+rise,foot.z)
@@ -2081,7 +2099,7 @@ async function start(){
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}
   const baseY=camera.position.y
   panorama?.update(activeScene,camera,day.phase(),driver.conditions?.weather||'clear',t*.001,sun,skyLight,!overview&&surface> -6)
-  const terrainPitch=relief(activeScene,camera,foot?.x??x,foot?.z??z,dx,dz,front||scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation)
+  const terrainPitch=relief(activeScene,camera,foot?.x??x,foot?.z??z,foot?Math.sin(foot.yaw):dx,foot?-Math.cos(foot.yaw):dz,front||scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation)
   const incline=terrainPitch===undefined?undefined:terrainPitch+Math.tan(pitch)
   if(incline!==undefined&&Math.abs(incline)>=.009&&innerWidth>=540)$('speed').textContent+=' '+(incline>0?'↗':'↘')+Math.round(Math.abs(incline)*100)+'%'
   gradeDatum(activeScene)

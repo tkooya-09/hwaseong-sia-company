@@ -26,3 +26,29 @@ body.walking>:not(#world,#walking,#market,#city-atlas){display:none!important}
 #walk-status{font-size:11px}
 #walking #enter-shop{background:#096654;border:2px solid #9ef7d5}
 @media(max-height:390px){#guide{top:58px}#walking .footbar{top:2px}#walking .footbar button{min-height:35px}#walking .footpad{bottom:4px}#door{bottom:68px}}
+#walk-controls{position:absolute;left:50%;transform:translateX(-50%);width:min(94vw,490px);top:calc(max(8px,env(safe-area-inset-top)) + 109px);display:flex;align-items:center;gap:5px}
+#walk-controls button,#walk-meter{white-space:nowrap;font:700 12px system-ui;padding:8px;min-height:38px}
+#walk-controls button:disabled{opacity:.6}
+#walking #auto-foot{background:#0a7567}
+#walking #auto-foot[aria-pressed=true]{background:#963d30}
+#walk-meter{display:flex;align-items:center;box-sizing:border-box;background:#102d3dd9;color:#ffdf86;border-radius:12px;margin-left:auto}
+@media(max-height:450px){#walk-controls{top:102px}#walk-controls button{min-height:34px}}
+#outing-panel{width:min(86vw,400px);box-sizing:border-box;max-height:88dvh;padding:20px;border:1px solid #446a77;color:#fff;border-radius:20px;background:#0e2936;font:15px/1.55 system-ui;word-break:keep-all}
+#outing-panel::backdrop{background:#011824a6}
+#outing-panel form{float:right}
+#outing-panel button,#outing-panel select{padding:11px;font:700 14px system-ui;background:#204655;color:white;border:1px solid #60939d;border-radius:12px}
+#outing-panel>button,#outing-panel select{width:100%;margin:7px 0}
+#outing-panel #outing-here{background:#8be0ca;color:#132f35;margin-bottom:16px}
+#outing-panel h2{font-size:18px;margin:8px 0}
+#outing-panel p{clear:both;padding-top:10px}
+#outing-panel small{color:#afd3d4}
+#outing-status{position:fixed;left:var(--edge,10px);top:calc(var(--top,8px) + 160px);z-index:7;background:#164336ee;color:#dafff3;font:700 12px system-ui;min-height:38px;border:1px solid #98e6d0aa;border-radius:12px;padding:7px 10px}
+body:is(.toolsOn,.mapOn,.kakao-drive,.skyLook) #outing-status,body.outing-on #tourCheck{display:none!important}
+@media(max-height:450px){#outing-status{top:48px;left:50%;transform:translateX(-50%)}}
+#walk-trace{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(134px + env(safe-area-inset-bottom));width:clamp(92px,28vw,135px);border:2px solid #d9f7ed;border-radius:18px;opacity:.94;pointer-events:none}
+#walking #walk-meter{color:#ffdf86;font-size:12px;min-height:38px}
+#walking #walk-meter:before{content:'⌖';padding-right:4px}
+@media(max-height:485px){#walk-trace{width:76px;bottom:79px;right:7px}}
+/* Civic guidance is still available from the menu while the hall controls are shown. */
+@media(max-width:540px){body:has(#hall-access:not([hidden])) #marking-tag{display:none}}
+#outing-status{max-width:calc(100vw - 24px);font-variant-numeric:tabular-nums}

@@ -1,3 +1,5 @@
+import {traceMap} from './walk-trace.js?v=walk54'
+import {exitSpot,stroll} from './roam.js?v=walk54'
 import {shopType} from './shop-map.js?v=city32'
 import {hours} from './daily.js'
 
@@ -31,28 +33,60 @@ export function shopsAt(row){
  return list
 }
 
-export function onFoot(canvas,park,ride,enter,day,records=[]){
+export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  const hud=document.createElement('section'),out=document.createElement('button')
  out.id='step-out';out.textContent='내리기';out.title='현재 위치에 차를 세우고 걷기'
  hud.id='walking';hud.hidden=true
  hud.innerHTML=`<div class="footbar"><b>코리요</b><span id="walk-status"></span><button id="ride">다시 타기</button></div>
  <div id="guide"><button id="aim">상점 찾기</button><button id="switch-store">다음</button><button id="walk-cam">눈높이</button></div>
- <div id="door" hidden><button id="enter-shop"></button><button id="more-shop">다음 매장</button></div>
+ <div id="walk-controls"><button id="auto-foot" aria-pressed="false">자동 걷기</button><button id="walk-speed">1배</button><button id="walk-return">걸어서 복귀</button><button id="walk-meter" aria-label="산책 경로와 주차 위치 표시" aria-pressed="true"></button></div>
+ <canvas width="240" height="240" id="walk-trace" aria-label="산책 경로 · P는 주차 위치"></canvas>
+ <div id="door"  hidden><button id="enter-shop"></button><button id="more-shop">다음 매장</button></div>
  <div class="footpad"><button data-move="a" aria-label="왼쪽으로 돌기">↶</button><button data-move="d" aria-label="오른쪽으로 돌기">↷</button>
  <button id="pace">뛰기</button><button data-move="s" aria-label="뒤로 걷기">↓</button><button data-move="w" aria-label="앞으로 걷기">↑</button></div>`
  document.body.append(out,hud)
  const get=id=>hud.querySelector('#'+id),keys=new Set(),touch=new Map()
  let walker=null,drag,rows=[],nextScan=0,sceneRef,lastX,lastZ,run=false,choice=0,doors=[],selected=null
+ const trace=get('walk-trace'),drawTrace=traceMap(trace)
+ get('walk-meter').onclick=()=>{trace.hidden=!trace.hidden;get('walk-meter').setAttribute('aria-pressed',String(!trace.hidden))}
+ let history=[],poles=[],route=null,paired=false,distance=0,scale=1,home=null,note=''
+ const auto=get('auto-foot')
+ function manual(){
+  if(paired)options.interrupt?.()
+  route=null;paired=false;note=''
+  auto.textContent='자동 걷기';auto.setAttribute('aria-pressed','false')
+  get('walk-return').disabled=history.length<2
+ }
+ function startAuto(pair=false,returning=false){
+  if(!walker)return
+  clear()
+  paired=pair
+  scale=pair?3:scale
+  get('walk-speed').textContent=scale+'배'
+  const net=options.network?.()||home.net
+  const pos=net===home.net&&Math.hypot(walker.x-walker.px,walker.z-walker.pz)<9?home.position:null
+  route=stroll(net,walker,free,{position:pos,trace:history,returning,limit:pair?80:Infinity,fit:options.fit,elevation:options.elevation})
+  if(!route){manual();note='연결 도로 없음';return}
+  note='';auto.setAttribute('aria-pressed','true')
+  auto.textContent='걷기 정지'
+  get('walk-return').disabled=false
+ }
+ auto.onclick=()=>{if(route)manual();else startAuto()}
+ get('walk-speed').onclick=()=>{scale=scale===1?3:scale===3?10:1;get('walk-speed').textContent=scale+'배'}
+ get('walk-return').onclick=()=>{if(route)route.turn();else if(history.length>1)startAuto(false,true)}
  let targets=[],target=null,follow=true,lastHint=0
  const clear=()=>{keys.clear();touch.clear();drag=null}
  function scan(scene,t){
   if(!walker)return
   const {x,z}=walker
   if(sceneRef===scene&&t<nextScan&&Math.hypot(x-lastX,z-lastZ)<5)return
-  sceneRef=scene;lastX=x;lastZ=z;nextScan=t+650;rows=[];const stores=[]
+  sceneRef=scene;lastX=x;lastZ=z;nextScan=t+500;rows=[];poles=[];const stores=[]
   scene.traverseVisible(group=>{
    const plot=group.userData.surveyPlot
    if(!plot)return
+   for(const [a,b] of group.userData.lampSites||[]){
+    if(Math.abs(a-x)<30&&Math.abs(b-z)<30)poles.push([a,b])
+   }
    for(const row of plot.buildings){
     const box=bounds(row)
     if(x>box.l-450&&x<box.r+450&&z>box.t-450&&z<box.b+450){
@@ -67,7 +101,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[]){
       stores.push({x:a,z:b,box,shop:tenants[0],d:Math.hypot(a-x,b-z)})
      }
     }
-    if(x>box.l-18&&x<box.r+18&&z>box.t-18&&z<box.b+18)rows.push(box)
+    if(x>box.l-30&&x<box.r+30&&z>box.t-30&&z<box.b+30)rows.push(box)
    }
   })
   if(!stores.length){
@@ -95,28 +129,45 @@ export function onFoot(canvas,park,ride,enter,day,records=[]){
  function free(x,z){
   const {px,pz,heading}=walker,dx=x-px,dz=z-pz
   if(Math.abs(dx*Math.cos(heading)+dz*Math.sin(heading))<1.26&&Math.abs(dx*Math.sin(heading)-dz*Math.cos(heading))<2.65)return false
+  if(poles.some(([a,b])=>(x-a)**2+(z-b)**2<.5**2))return false
   return !rows.some(b=>x>b.l-.4&&x<b.r+.4&&z>b.t-.4&&z<b.b+.4&&wallDistance(b.ring,x,z)<.38)
  }
- out.onclick=()=>{
+ function disembark(pair=false){
   if(walker)return
-  const {x,z,yaw,scene,level}=park()
-  walker={x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level}
+  home=park()
+  const {x,z,yaw,scene,level}=home
+  walker={x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level,rise:level}
   sceneRef=null;target=null;lastHint=0;run=false;get("pace").textContent="뛰기";scan(scene,0)
-  for(const distance of [2.2,-2.2,1.55,-1.55]){
-   const a=x+distance*Math.cos(yaw),b=z+distance*Math.sin(yaw)
-   if(free(a,b)){walker.x=a;walker.z=b;break}
+  const spot=exitSpot(walker,free,pair?home.net:null,home.position,options.fit)
+  if(!spot){
+   walker=null;sceneRef=null;ride(false)
+   options.notice?.('하차 공간이 좁아요. 조금 이동한 뒤 다시 내려 주세요.')
+   return false
   }
-  if(walker.x===x&&walker.z===z){walker.x+=3*Math.sin(yaw);walker.z-=3*Math.cos(yaw)}
+  Object.assign(walker,spot)
+  history=[{...spot,y:level}]
+  distance=0;manual();clear()
+  scale=1;get('walk-speed').textContent='1배'
   hud.hidden=false;document.body.classList.add('walking')
   doors=[];choice=0;selected=null;get('door').hidden=true;get('walk-status').textContent='화면을 밀어 둘러보세요'
+  if(pair)startAuto(true)
+  refresh()
+  return true
  }
- get('ride').onclick=()=>{
-  clear();walker=null;rows=[];sceneRef=null;hud.hidden=true
-  document.body.classList.remove('walking');ride()
+ out.onclick=()=>{options.interrupt?.();disembark(false)}
+ function board(continueTrip=false){
+  if(!walker)return
+  const walked=distance
+  if(continueTrip)paired=false
+  manual()
+
+  clear();walker=null;home=null;history=[];rows=[];sceneRef=null;hud.hidden=true
+  document.body.classList.remove('walking');ride(continueTrip,walked)
  }
+ get('ride').onclick=()=>board(false)
  get('pace').onclick=()=>{run=!run;get('pace').textContent=run?'걷기':'뛰기'}
  for(const el of hud.querySelectorAll('[data-move]')){
-  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);touch.set(e.pointerId,el.dataset.move)}
+  el.onpointerdown=e=>{manual();el.setPointerCapture(e.pointerId);touch.set(e.pointerId,el.dataset.move)}
   el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>touch.delete(e.pointerId)
  }
  const names={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}
@@ -125,7 +176,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[]){
   const k=names[e.key]||e.key.toLowerCase()
   if(['w','s','a','d','shift'].includes(k)){
    e.preventDefault();e.stopImmediatePropagation()
-   if(ev==='keydown')keys.add(k);else keys.delete(k)
+   if(ev==='keydown'){if(k!=='shift')manual();keys.add(k)}else keys.delete(k)
   }
  },true)
  window.addEventListener('blur',clear)
@@ -147,7 +198,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[]){
  get('walk-cam').onclick=()=>{follow=!follow;get('walk-cam').textContent=follow?'눈높이':'코리요 보기'}
  function aim(){
   if(!target)return
-  walker.yaw=Math.atan2(target.x-walker.x,walker.z-target.z);walker.pitch=0;refresh()
+  manual();walker.yaw=Math.atan2(target.x-walker.x,walker.z-target.z);walker.pitch=0;refresh()
  }
  get('aim').onclick=aim
  get('switch-store').onclick=()=>{if(targets.length){target=targets[(targets.indexOf(target)+1)%targets.length];aim()}}
@@ -158,7 +209,10 @@ export function onFoot(canvas,park,ride,enter,day,records=[]){
   const d=Math.hypot(x-px,z-pz),angle=Math.atan2(px-x,z-pz)-yaw
   const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
   get('ride').textContent=d<=4?'다시 타기':'차로 복귀'
-  const text=d<4?'상점명을 누르면 그쪽을 봐요':'내 차 '+arrow+' '+Math.round(d)+' m'
+  get('walk-return').disabled=route?.mode==='back'||(!route&&history.length<2)
+  const meter=get('walk-meter')
+  meter.textContent=distance>=1000?(distance/1000).toFixed(2)+' km':Math.floor(distance)+' m'
+  const text=note||(route?(route.mode==='back'?'복귀 중':'자동 산책')+' · 차 '+arrow+' '+Math.round(d)+'m':d<4?'상점명을 누르면 그쪽을 봐요':'내 차 '+arrow+' '+Math.round(d)+' m')
   if(get('walk-status').textContent!==text)get('walk-status').textContent=text
   const guide=get('aim')
   if(target){
@@ -189,6 +243,16 @@ export function onFoot(canvas,park,ride,enter,day,records=[]){
  function move(dt,t,scene){
   if(!walker)return
   scan(scene,t)
+  const x0=walker.x,z0=walker.z
+  if(route&&!drag){
+   const before=route.distance
+   const state=route.move(dt*(run?5.4:2.4)*scale)
+   distance+=route.distance-before
+   if(state==='done'){
+    if(paired){board(true);return}
+    history=[{x:walker.x,z:walker.z,y:walker.rise}];manual();note='내 차 도착'
+   }else if(state==='blocked'){manual();note='길이 막혀 멈췄어요'}
+  }
   const down=k=>keys.has(k)||[...touch.values()].includes(k)
   walker.yaw+=dt*1.9*(Number(down('d'))-Number(down('a')))
   const step=(Number(down('w'))-Number(down('s')))*dt*(run||down('shift')?5.4:2.4)
@@ -198,7 +262,17 @@ export function onFoot(canvas,park,ride,enter,day,records=[]){
    if(free(x,walker.z))walker.x=x
    if(free(walker.x,z))walker.z=z
   }
-  if(t>=lastHint){refresh();lastHint=t+120}
+  if(step){
+   note=''
+   const delta=Math.hypot(walker.x-x0,walker.z-z0)
+   distance+=delta
+   const last=history.at(-1)
+   if(!last||Math.hypot(walker.x-last.x,walker.z-last.z)>.55){
+    history.push({x:walker.x,z:walker.z,y:walker.rise})
+   }
+   walker.rise=Math.sign(walker.rise)*Math.max(0,Math.abs(walker.rise)-delta*.1)
+  }
+  if(t>=lastHint){refresh();drawTrace(walker,history,route?.next,t);lastHint=t+120}
  }
  function followDistance(){
   if(!follow||!walker||Math.abs(walker.pitch)>.62)return 0
@@ -208,5 +282,5 @@ export function onFoot(canvas,park,ride,enter,day,records=[]){
   }
   return 3.3
  }
- return {get state(){return walker},move,followDistance}
+ return {get state(){return walker},get paired(){return paired},move,followDistance,disembark,manual}
 }
