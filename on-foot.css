@@ -87,3 +87,8 @@ body:is(.toolsOn,.mapOn,.kakao-drive,.skyLook) #outing-status,body.outing-on #to
  #walking #door{bottom:8px;width:calc(100vw - 330px);left:46%}
  #walking:has(#door:not([hidden])) :is(#life57,#walk-trace){bottom:100px}
 }
+#actions68{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 158px);left:3vw;display:flex;gap:5px}
+#walking #actions68 button{font-size:13px;padding:7px 13px;min-height:41px;border-radius:18px}
+#walking #jump68{background:#087665}
+#walking #wave68{background:#87502b}
+@media(max-height:485px){#actions68{top:57px;left:auto;right:7px;flex-direction:column}#walking #actions68 button{padding:4px 7px;min-height:33px}#walking #walk-trace{right:78px}#guide{width:min(490px,calc(100vw - 150px))}}

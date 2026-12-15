@@ -7,7 +7,7 @@ import {paint,amber,mode} from './lane-markings.js?v=lines1'
 import {highCountry} from './high-country.js?v=50'
 import {aerialCamera} from './aerial.js?v=51'
 import {repair} from './road-repairs.js?v=46'
-import {companion} from './koriyo-walk.js?v=stride64'
+import {companion} from './koriyo-walk.js?v=friend68'
 import {cityRelief} from './city-relief.js?v=46'
 import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
 import {masonry,roofFits,signCase} from './building-finish.js'
@@ -22,11 +22,11 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=lane67'
+import {onFoot,wallDistance} from './on-foot.js?v=friend68'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=work54'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=friend68'
 import {selectedRun} from './transit55.js'
 import {placeCampus} from './workplace55.js'
 import {lines,origin as workOrigin} from './work-lines.js'
@@ -2180,15 +2180,16 @@ async function start(){
    walking.life.draw(activeScene,cameraGoal,lookGoal,koriyo,t)
    snapCamera=true
   }else if(foot){
+   const px68=foot.x+(foot.offsetX||0),pz68=foot.z+(foot.offsetZ||0)
    const rise=foot.rise+(foot.cameraLift||0)
    const back=walking.followDistance()
-   const show=koriyo(activeScene,foot.x,.21+foot.rise+(foot.ground||0),foot.z,foot.bodyYaw,back>=1.2,foot.neck,foot,dt)
-   cameraGoal.set(foot.x,1.83+rise,foot.z)
-   lookGoal.set(foot.x+Math.sin(foot.yaw),cameraGoal.y+Math.tan(foot.pitch),foot.z-Math.cos(foot.yaw))
+   const show=koriyo(activeScene,px68,.21+(foot.air||0)+.23*(foot.sit||0)+foot.rise+(foot.ground||0),pz68,foot.bodyYaw,back>=1.2,foot.neck,foot,dt)
+   cameraGoal.set(px68,1.83+rise,pz68)
+   lookGoal.set(px68+Math.sin(foot.yaw),cameraGoal.y+Math.tan(foot.pitch),pz68-Math.cos(foot.yaw))
    if(show){
     const ux=Math.sin(foot.yaw),uz=-Math.cos(foot.yaw)
-    cameraGoal.set(foot.x-ux*back,1.73+rise+back*.26,foot.z-uz*back)
-    lookGoal.set(foot.x+ux*1.45,rise+1.2-Math.max(0,3.3-back)*.53+Math.tan(foot.pitch)*(back+1.45),foot.z+uz*1.45)
+    cameraGoal.set(px68-ux*back,1.73+rise+back*.26,pz68-uz*back)
+    lookGoal.set(px68+ux*1.45,rise+1.2-Math.max(0,3.3-back)*.53+Math.tan(foot.pitch)*(back+1.45),pz68+uz*1.45)
    }
    snapCamera=true
   }

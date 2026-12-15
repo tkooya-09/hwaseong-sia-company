@@ -1,3 +1,4 @@
+import {restStops} from './rest68.js'
 import * as T from './game/three.module.js'
 import {ageBand} from './life-cycle.js'
 import {leg} from './mobility.js?v=work54'
@@ -73,6 +74,7 @@ export function streetLife(){
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide})
  const updateGallery=gallery(group,fixture,material)
  const trees=roadsideTrees(group)
+ const placeSeats=restStops(group),social={seats:[],people:[]}
  const visitors=crowd(group,12,'상점 방문객과 이웃')
  const dialogue=new T.Group(),bubbles=[];group.add(dialogue,props)
  function speech(i,label){
@@ -114,7 +116,7 @@ export function streetLife(){
    for(const box of area.bounds)if(contains(box,x,z,153))boxes.push(box)
    for(const box of area.parks)if(contains(box,x,z,153))parks.push(box)
   }
-  const locations=[],jobs=[],walk=[]
+  const locations=[],jobs=[],walk=[],seats=[]
   for(const {path:p,area} of paths){
    const {a,b,side,depth,width,length,seed}=p
    const at=p.at
@@ -127,6 +129,17 @@ export function streetLife(){
      if(u-start>longest){longest=u-start;center=(u+start-length)/2}
     }
     if(longest>=5.25)walk.push({...p,...at(center,0),center,length:longest-.65})
+   }
+   if(seats.length<14&&length>6.5&&depth>=1.5){
+    const offset=Math.min(depth*.34,1.22)
+    for(let i=0,n=Math.ceil(length/14);i<n&&seats.length<14;i++){
+     const t=((i+.5)/n-.5)*length
+     const q=at(t,offset),inward=at(t,offset-1)
+     const seat={...q,fx:inward.x-q.x,fz:inward.z-q.z}
+     if(dist(q,x,z)>65**2||locations.some(p=>dist(p,q.x,q.z)<(p.r+2.5)**2))continue
+     if(![-.82,0,.82,1.75,2.3].every(k=>open({x:q.x+k*seat.fz,z:q.z-k*seat.fx},.36)))continue
+     seats.push(seat);locations.push({...q,r:2.3})
+    }
    }
    if(jobs.length>=48)continue
    const steps=Math.max(1,Math.floor(length/16))
@@ -180,6 +193,7 @@ export function streetLife(){
    }
    p.trip=leg(p,mobility,nearest)
   }
+  placeSeats(seats);social.seats=seats
   routes=walk
   while(props.children.length>jobs.length)props.remove(props.children.at(-1))
   jobs.forEach(({geo,x,z,y,yaw,i},j)=>{
@@ -198,6 +212,8 @@ export function streetLife(){
  }
  return (scene,x,z,clock,hidden=false,mobility)=>{
   if(group.parent!==scene){scene.add(group);previous='';time=-1}
+  scene.userData.walkSocial=hidden?null:social
+  social.people.length=0
   group.visible=!hidden
   if(hidden){trees.clear();previous="";return}
   const tile=[Math.floor(x/12),Math.floor(z/12),mobility?.h,mobility?.walkers].join(',')
@@ -210,6 +226,7 @@ export function streetLife(){
    const pose=p.trip?commutePose(p,clock):walkPose(p,clock)
    if(!pose)continue
    const {x:X,z:Z,yaw,phase}=pose
+   social.people.push({x:X,z:Z,seed:p.seed})
    walkers.person(X,.295,Z,yaw,p.seed,phase,pose.effort??1,(X-x)**2+(Z-z)**2<35**2,p.age)
   }
   walkers.finish()
@@ -235,6 +252,14 @@ export function streetLife(){
    }
   }
   visitors.finish()
+  const reply=social.reply
+  if(reply&&performance.now()<reply.until){
+   const who=social.people.find(p=>p.seed===reply.seed)
+   if(who){
+    const bubble=speech(2,'안녕하세요!')
+    if(bubble){bubble.position.set(who.x,2.45,who.z);bubble.visible=true}
+   }
+  }
  }
 }
 

@@ -1,3 +1,4 @@
+import {closest,across,lowRail,leap} from './rest68.js'
 import {groundMotion} from './foot-ground.js?v=stride64'
 import {dispatch,canBoard} from './pickup.js?v=lane67'
 import {traceMap} from './walk-trace.js?v=free63'
@@ -44,6 +45,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  <div id="walk-controls"><button id="auto-foot" aria-pressed="false">자동 걷기</button><button id="walk-speed">1배</button><button id="walk-return">걸어서 복귀</button><button id="walk-meter" aria-label="산책 경로와 차량 위치 표시" aria-pressed="true"></button></div>
  <canvas width="240" height="240" id="walk-trace" aria-label="산책 경로 · P는 주차 위치"></canvas>
  <div id="door"  hidden><button id="enter-shop"></button><button id="more-shop">다음 매장</button></div>
+ <div id="actions68"><button id="jump68">점프</button><button id="wave68">인사</button><button id="seat68">벤치</button></div>
  <div class="footpad">
  <div id="walk-stick" aria-hidden="true"><span>이동</span></div>
  <div class="walk-arrows">
@@ -56,6 +58,53 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  const trace=get('walk-trace'),drawTrace=traceMap(trace)
  get('walk-meter').onclick=()=>{trace.hidden=!trace.hidden;get('walk-meter').setAttribute('aria-pressed',String(!trace.hidden))}
  let history=[],poles=[],route=null,paired=false,distance=0,scale=1,home=null,note=''
+ let social=null,message='',until=0
+ function tell(text){message=text;until=performance.now()+2300;refresh()}
+ function stand(){
+  if(!walker?.seat)return
+  walker.seat=null
+  get('seat68').textContent='벤치'
+ }
+ function jump(){
+  if(!walker||walker.airTime||life?.locked)return
+  stand()
+  walker.airTime=.001
+ }
+ get('jump68').onclick=jump
+ get('wave68').onclick=()=>{
+  if(!walker||life?.locked)return
+  manual();clear()
+  const who=closest(social?.people||[],walker.x,walker.z,12)
+  walker.wave=1.9
+  if(who){
+   if(!walker.seat){
+    walker.facing=Math.atan2(who.x-walker.x,walker.z-who.z)
+    walker.yaw=walker.facing+.22;walker.pitch=0
+   }
+   social.reply={seed:who.seed,until:performance.now()+2100}
+   tell('시민과 인사했어요!')
+  }else tell('반가워요!')
+ }
+ get('seat68').onclick=()=>{
+  if(!walker||life?.locked)return
+  if(walker.seat){stand();tell('일어났어요');return}
+  if(walker.airTime||pickup)return
+  const s=closest(social?.seats||[],walker.x,walker.z,65)
+  if(!s){tell('보도 근처에서 벤치를 찾아보세요');return}
+  const d=Math.hypot(s.x-walker.x,s.z-walker.z)
+  manual();clear()
+  if(d>2.35){
+   walker.yaw=walker.facing=Math.atan2(s.x-walker.x,walker.z-s.z)
+   tell('앞쪽 벤치까지 '+Math.ceil(d)+'m');return
+  }
+  if(![.25,.5,.75,1].every(t=>free(walker.x+(s.x-walker.x)*t,walker.z+(s.z-walker.z)*t))){
+   tell('벤치 앞쪽으로 다가가세요');return
+  }
+  walker.seat=s;walker.facing=Math.atan2(s.fx,-s.fz)
+  walker.yaw=walker.facing+Math.PI;walker.pitch=0
+  follow=true;get('walk-cam').textContent='눈높이'
+  tell('벤치에서 쉬는 중')
+ }
  const auto=get('auto-foot')
  function manual(){
   if(pickup)pickup.freeLook=true
@@ -65,6 +114,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   get('walk-return').disabled=history.length<2
  }
  function startAuto(pair=false,returning=false){
+  stand()
   if(!walker)return
   clear()
   paired=pair
@@ -155,6 +205,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  }
  function disembark(pair=false,initial=false){
   if(walker)return
+  message="";until=0;social=null
   home=park()
   const {x,z,yaw,scene,level}=home
   walker={kind:options.kind?.()||0,parked:true,x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level,rise:level}
@@ -195,13 +246,14 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   p:()=>walker,day:phase=>day.set(phase),note:text=>{note=text;refresh()},
   stop:()=>{manual();clear()},
   jump:({x,z,yaw=0,rise=0})=>{
-   pickup=null;manual();clear()
+   stand();pickup=null;manual();clear()
    Object.assign(walker,{x,z,yaw,facing:yaw,bodyYaw:yaw,neck:0,pitch:0,rise,approach:null})
    history=[{x,z,y:rise}];sceneRef=null;lastHint=0;target=null
    get('door').hidden=true
   }
  })
  get('ride').onclick=()=>{
+  stand()
   if(!walker)return
   manual();clear()
   if(pickup){
@@ -284,6 +336,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const k=names[e.key]||e.key.toLowerCase()
   if(ev==='keyup')keys.delete(k)
   if(!walker||life?.locked||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select,[contenteditable]')||e.ctrlKey||e.altKey||e.metaKey)return
+  if(k===' '&&!e.target.closest?.('button')){e.preventDefault();if(ev==='keydown'&&!e.repeat)jump();return}
   if(['w','s','a','d','shift'].includes(k)){
    e.preventDefault();e.stopImmediatePropagation()
    if(ev==='keydown'&&!keys.has(k)&&!e.repeat){press(k);keys.add(k)}
@@ -372,7 +425,9 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   auto.disabled=!!pickup
   const meter=get('walk-meter')
   meter.textContent=distance>=1000?(distance/1000).toFixed(2)+' km':Math.floor(distance)+' m'
-  const text=pickup?'오는 중 · '+Math.ceil(walker.approach.remaining)+'m':note||(!walker.parked?(route?'자동 산책 중':'걸어서 탐험해요'):canBoard(walker)?'내 차 도착 · '+Math.ceil(d)+'m':route?(route.mode==='back'?'복귀 중':'자동 산책')+' · 차 '+arrow+' '+Math.round(d)+'m':d<4?'상점명을 누르면 그쪽을 봐요':'내 차 '+arrow+' '+Math.round(d)+' m')
+  const near=closest(social?.seats||[],x,z,2.35)
+  get('seat68').textContent=walker.seat?'일어나기':near?'앉기':'벤치'
+  const text=performance.now()<until?message:walker.seat?'벤치에서 쉬는 중':pickup?'오는 중 · '+Math.ceil(walker.approach.remaining)+'m':note||(!walker.parked?(route?'자동 산책 중':'걸어서 탐험해요'):canBoard(walker)?'내 차 도착 · '+Math.ceil(d)+'m':route?(route.mode==='back'?'복귀 중':'자동 산책')+' · 차 '+arrow+' '+Math.round(d)+'m':d<4?'상점명을 누르면 그쪽을 봐요':'내 차 '+arrow+' '+Math.round(d)+' m')
   if(get('walk-status').textContent!==text)get('walk-status').textContent=text
   const guide=get('aim')
   if(target){
@@ -403,6 +458,14 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  function move(dt,t,scene){
   if(!walker)return
   if(life?.locked){life.move(t);return}
+  social=Math.abs(walker.rise)<.25?scene.userData?.walkSocial:null
+  if(walker.seat&&!social?.seats.some(s=>Math.hypot(s.x-walker.seat.x,s.z-walker.seat.z)<.1))stand()
+  if(walker.airTime){
+   walker.airTime+=dt
+   walker.air=leap(walker.airTime)
+   if(!walker.air)walker.airTime=0
+  }
+  walker.wave=Math.max(0,(walker.wave||0)-dt)
   scan(scene,t)
   approach(dt)
   walker.zoom+=(walker.zoomGoal-walker.zoom)*(1-Math.exp(-15*dt))
@@ -429,12 +492,23 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const speed=Math.min(1,Math.hypot(forward,right))
   const step=speed*dt*(run||down('shift')?5.4:2.4)*scale*stride
   const direction=walker.yaw+Math.atan2(right,forward)
+  if(speed||turn)stand()
   if(speed)walker.facing=direction
+  const stops=social?.seats||[]
+  function canStep(x,z){
+   if(!free(x,z))return false
+   for(const s of stops){
+    const q=across(s,x,z)
+    const old=across(s,walker.x,walker.z)
+    if(Math.abs(q.out)<.39&&Math.abs(q.along)<.94&&(Math.abs(old.out)>=.39||Math.abs(old.along)>=.94))return false
+   }
+   return walker.air>.22||!lowRail(stops,x,z)||lowRail(stops,walker.x,walker.z)
+  }
   const n=Math.max(1,Math.ceil(step/.18))
   if(step)for(let j=0;j<n;j++){
    const x=walker.x+Math.sin(direction)*step/n,z=walker.z-Math.cos(direction)*step/n
-   if(free(x,walker.z))walker.x=x
-   if(free(walker.x,z))walker.z=z
+   if(canStep(x,walker.z))walker.x=x
+   if(canStep(walker.x,z))walker.z=z
   }
   if(step){
    note=''
@@ -446,6 +520,10 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    }
    walker.rise=Math.sign(walker.rise)*Math.max(0,Math.abs(walker.rise)-delta*.1)
   }
+  const ease=1-Math.exp(-10*dt),seat=walker.seat
+  walker.sit=(walker.sit||0)+((seat?1:0)-(walker.sit||0))*ease
+  walker.offsetX=(walker.offsetX||0)+((seat?seat.x-walker.x+seat.fx*.08:0)-(walker.offsetX||0))*ease
+  walker.offsetZ=(walker.offsetZ||0)+((seat?seat.z-walker.z+seat.fz*.08:0)-(walker.offsetZ||0))*ease
   groundMotion(walker,dt,walker.x-x0,walker.z-z0,options.terrain?.(walker.x,walker.z,walker.rise))
   // Turn via the shorter arc. The head anticipates the turn and settles as the body catches up.
   const diff=walker.facing-walker.bodyYaw
