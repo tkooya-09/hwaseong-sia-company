@@ -1,3 +1,4 @@
+import {paint,amber,mode} from './lane-markings.js?v=lines1'
 import {highCountry} from './high-country.js?v=50'
 import {aerialCamera} from './aerial.js?v=51'
 import {repair} from './road-repairs.js?v=46'
@@ -864,17 +865,11 @@ function city(scene,data,texture){
      strip(width/(direction?2:4)-.35,.206,paint,t,t+.4,direction?0:(near?-1:1)*width/4);
     }
    }
-   if(width>=5.5||bridge){
-    for(const side of [-1,1])strip(.075,.183,white,0,len,side*(width/2-.38));
-   }
    const nLanes=lanesFor(direction,width,lanes);
-   {
-    for(let k=1;k<nLanes;k++){
-     const offset=width*(k/nLanes-.5);
-     if(!direction && k===Math.floor(nLanes/2))strip(.10,.18,yellow,0,len,offset);
-     else for(let t=-((phase+8)%10);t<len;t+=10)strip(.08,.19,white,Math.max(0,t),Math.min(t+3,len),offset);
-    }
-   }
+   const crossing=len>6?(data.crossings.has(a.join(','))?1:data.crossings.has(b.join(','))?-1:0):0
+   paint({width,length:len,lanes:nLanes,oneWay:!!direction,bridge,phase,start:pathStart,end:pathEnd,crossing,style:markingStyle},
+    (kind,x,w,lo,hi)=>strip(w/2,.185,amber(kind)?yellow:white,lo,hi,x))
+
   }
  }
  for(const [id,width] of roadNodes){
@@ -1028,6 +1023,33 @@ function streamCity(scene,data,texture,area){
  };
 }
 const racing=document.documentElement.classList.contains('racing');
+const markingStyle=racing?'off':mode(siaURL.searchParams.get('marking'))
+if(!racing&&document.getElementById('marking-info')){
+ const panel=document.createElement('dialog')
+ panel.id='marking-panel'
+ panel.style.cssText='background:#0b2029;border:1px solid #487483;padding:0;border-radius:16px;color:white;width:min(960px,96vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain'
+ panel.innerHTML='<button type="button" style="position:sticky;top:0;display:block;margin-left:auto;z-index:4;padding:10px 18px;border:0;background:#a7f0cd;color:#102822;border-radius:0 0 0 12px;font-weight:bold">닫기 ×</button><div></div>'
+ const root=panel.lastElementChild.attachShadow({mode:'open'})
+ const tag=document.createElement('button')
+ tag.id='marking-tag';tag.type='button';tag.textContent='차선 예시 ⓘ'
+ tag.setAttribute('aria-label','교육용 차선과 주정차 행정 안내')
+ tag.style.cssText='position:fixed;top:calc(var(--top,8px) + 55px);right:var(--edge,10px);z-index:5;font:700 12px system-ui;color:#ffe098;background:#102a3be8;border:1px solid #ffffff38;border-radius:12px;padding:9px 10px'
+ const style=document.createElement('style')
+ style.textContent='body:is(.toolsOn,.mapOn,.skyLook,.kakao-drive) #marking-tag,body:has(#coastNav) #marking-tag{display:none}#marking-panel::backdrop{background:#041720aa}'
+ document.head.append(style)
+ document.body.append(panel)
+ if(markingStyle!=='off')document.body.append(tag)
+ panel.firstElementChild.onclick=()=>panel.close()
+ panel.onkeydown=e=>e.stopPropagation()
+ tag.onclick=document.getElementById('marking-info').onclick=async()=>{
+  if(!root.childElementCount){
+   const {mount}=await import('./lane-guide.js?v=lines1')
+   mount(document,location.href,markingStyle,true,root)
+  }
+  panel.showModal()
+ }
+}
+
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
 // Midpoints on the connected road graph, facing down the departure street.
 const westStart=!byeongjeom&&new Map([
@@ -1809,7 +1831,7 @@ async function start(){
   keys.clear();touches.clear();driver.halt();changeView(previousView)
  },visitShop,day,recordsForWalk)
  function frame(t){
-  if(document.querySelector('#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(document.querySelector('#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
