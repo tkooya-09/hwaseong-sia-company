@@ -1,7 +1,7 @@
 import * as T from './game/three.module.js'
-import {portrait} from './portrait70.js?v=people73'
+import {portrait} from './portrait70.js?v=jobs74'
 import {companion} from './koriyo-walk.js?v=friend68'
-import {selectHero,heroId} from './cast70.js?v=people73'
+import {selectHero,heroId} from './cast70.js?v=jobs74'
 import {heroes,cast,style,hairNames,outfitNames,readLook} from './styles72.js'
 const $=q=>document.querySelector(q),canvas=$('canvas'),frame=parent!==window
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,20)
@@ -72,7 +72,7 @@ $('#apply').onclick=()=>{
  if(frame)parent.postMessage({siaHero:who,h:look?.h,o:look?.o},location.origin)
  else{
   selectHero(who,look?.h,look?.o)
-  location.assign('./dongtan.html?walk=1&travel=1&v=people73&hero='+who)
+  location.assign('./dongtan.html?walk=1&travel=1&v=jobs74&hero='+who)
  }
 }
 $('#back').onclick=()=>{

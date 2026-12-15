@@ -1,4 +1,6 @@
-import {resident} from './neighbors72.js?v=people73'
+import {ageOf,occupation,aidFor,aids} from './jobs74.js'
+import {bandFor} from './people73.js'
+import {resident} from './neighbors72.js?v=jobs74'
 import {sampleFamilies} from './households69.js?v=city71'
 // Design library city1000.js, d4e03c4. Uses the four local road samples.
 // © OpenStreetMap contributors (ODbL), Seo et al. (CC BY 4.0).
@@ -711,11 +713,14 @@ for(const area of areas){
 const members=sampleFamilies(quota,districts,areas)
 const citizens=Array.from({length:10000},(_,i)=>{
  const j=i%10,a=Math.floor(i/10),{fam,relation}=members[i],{g,home}=fam,area=areas[g]
- const age=[6+a%6,12+a%7,40+a%9,67+a%19,41+a%10,32+a%13,30+a%11,31+a%25,21+a%37,33+a%24][j]
+ const age=ageOf(i),job=occupation(i)
  const body=(a*7+j*3+Math.floor(a/10))%5,shape=['가는 체형','작은 체형','보통 체형','넓은 어깨','다부진 체형'][body]
- const title=String(i+1).padStart(4,'0')+' '+jobs[j]+' · '+age+'세'
+ const title=String(i+1).padStart(4,'0')+' '+(job?.name||jobs[j])+' · '+age+'세'
  const town=fam.town,place=zones[town][2],school=j<=1,free=j===3||j===9
- const travel=school?['도보','버스','도보'][a%3]:free?'도보':['자가용','버스','도보','버스'][(i+a)%4]
+ let travel=school?['도보','버스','도보'][a%3]:free?'도보':['자가용','버스','도보','버스'][(i+a)%4]
+ let mode=travel==='도보'?aidFor(i,bandFor(age)):0
+ if(mode===1&&!fam.ids.some(k=>ageOf(k)<12))mode=0
+ if(mode===4)travel='자전거'
  // Trips between simulated home and employment areas. These are not measured flows.
  const hubs=zones.map((r,k)=>({k,dist:Math.hypot(r[0]-zones[town][0],r[1]-zones[town][1]),weight:r[4]}))
   .filter(h=>h.k!==town&&h.dist<14000).sort((a,b)=>a.dist/Math.sqrt(a.weight)-b.dist/Math.sqrt(b.weight))
@@ -729,16 +734,16 @@ const citizens=Array.from({length:10000},(_,i)=>{
  }
  const office=school?area.places[j][1]:choose((i*61+37)%area.pool.length,[home])
  const store=choose((i*31+27)%area.pool.length,[home,office])
- const site=school?area.places[j][0]+' 인근':free?'여가 시설':['','','일터','','사무실','병원','식당','소방서','공사 현장'][j]
- const dep=(school?460:free?545:j===8?375:j===6?550:435)+(a*11+j*7)%36
- const end=(school?860+j*64:free?700:j===6?1170:1030)+(i*13)%47
+ const site=school?area.places[j][0]+' 인근':free?'여가 시설':job.site
+ const dep=(school?460:free?545:job.start)+(a*11+j*7)%36
+ const end=(school?860+j*64:free?700:job.end)+(i*13)%47
  const shop=free||(!school&&(i+a)%3!==1)||school&&a%3===0
  const schedule=[],add=(m,name,act,cat,site)=>schedule.push({m,name,act,cat,site})
  const legs=[]
  function trip(start,from,to,how){
   const path=area.path(from,to),cum=[0]
   for(let x=1;x<path.length;x++)cum.push(cum.at(-1)+hypot(path[x],path[x-1]))
-  const duration=Math.max(10,Math.min(74,Math.ceil((cum.at(-1)+((from===office||to===office)?Math.hypot(zones[work][0]-zones[town][0],zones[work][1]-zones[town][1]):0))/(how==='도보'?71:how==='버스'?205:308))+(how==='버스'?10:4)))
+  const duration=Math.max(10,Math.min(74,Math.ceil((cum.at(-1)+((from===office||to===office)?Math.hypot(zones[work][0]-zones[town][0],zones[work][1]-zones[town][1]):0))/(how==='도보'?(mode===3?48:mode===1||mode===2?59:71):how==='자전거'?198:how==='버스'?205:308))+(how==='버스'?10:4)))
   legs.push({start,finish:start+duration,path,cum,from,to,how})
   return duration
  }
@@ -747,23 +752,23 @@ const citizens=Array.from({length:10000},(_,i)=>{
  add(dep-46,school?'등교 준비':free?'외출 준비':'출근 준비',0,0,place)
  add(dep,school?'등교':free?'외출':'출근',1,1,travel)
  if(travel==='버스')add(dep+3,'버스 탑승',11,1,travel)
- if(travel!=='도보')add(dep+5,'이동 중',travel==='자가용'?4:8,1,travel)
- add(dep+dur-3,'도착지로 걷기',1,1,place)
+ if(travel==='버스'||travel==='자가용')add(dep+5,'이동 중',travel==='자가용'?4:8,1,travel)
+ add(dep+dur-3,mode===2||mode===4?'목적지 접근':'도착지로 걷기',1,1,place)
  add(dep+dur,'아침 인사',12,2,site)
- add(dep+dur+5,school?'수업':free?'산책':'근무',school||j===4?4:free||j===8?1:7,2,site)
- if(!free){add(720+i%18,'점심시간',7,2,site);add(792+i%19,school?'오후 수업':'오후 근무',school||j===4?4:j===8?9:0,2,site)}
+ add(dep+dur+5,school?'수업':free?'산책':job.am,school||j===4?4:free||j===8?1:7,2,site)
+ if(!free){add(720+i%18,'점심시간',7,2,site);add(792+i%19,school?'오후 수업':job.pm,school||j===4?4:j===8?9:0,2,site)}
  add(end,school?'하교':free?'산책 마침':'퇴근',1,1,travel)
  if(travel==='버스')add(end+3,'버스 탑승',11,1,travel)
- if(travel!=='도보')add(end+5,'이동 중',4,1,travel)
+ if(travel==='버스'||travel==='자가용')add(end+5,'이동 중',4,1,travel)
  const arrive=end+trip(end,office,shop?store:home,travel)
  let back=arrive
  if(shop){
   add(arrive,'장보기',1,3,'동네 상점');add(arrive+15,'상품 수령',10,3,'동네 상점')
-  add(arrive+21,'집으로 걷기',1,1,place)
-  back=arrive+21+trip(arrive+21,store,home,'도보')
+  add(arrive+21,mode===4?'자전거로 귀가':mode===2?'집으로 이동':'집으로 걷기',1,1,place)
+  back=arrive+21+trip(arrive+21,store,home,mode===4?'자전거':'도보')
  }
  add(back,'귀가',12,0,place);add(back+6,'집에서 휴식',4,0,place)
- return {town,work,i,j,a,k:320+j,n:a+1,g,age,body,shape,title,travel,place,schedule,fam,relation,legs,office,home,store,shop,site}
+ return {town,work,i,j,a,mode,k:320+j,n:a+1,g,age,body,shape,title,travel,place,schedule,fam,relation,legs,office,home,store,shop,site}
 })
 function currentEvent(p,m){for(let i=p.schedule.length-1;i>=0;i--)if(p.schedule[i].m<=m)return p.schedule[i];return p.schedule[0]}
 function where(p,m){
@@ -780,7 +785,7 @@ function where(p,m){
 }
 
  const offsets=zones.map(r=>r.slice(0,2))
- const roster=citizens.map(p=>({id:p.i,title:p.title,home:p.place,group:p.town,work:zones[p.work][2],body:p.body,relation:p.relation,housing:p.fam.housing,family:p.fam.ids,start:p.legs[0].start,mode:p.travel,age:p.age,
+ const roster=citizens.map(p=>({id:p.i,aid:p.mode,site:p.site,day:p.schedule.map(e=>[e.m,e.name]),title:p.title,home:p.place,group:p.town,work:zones[p.work][2],body:p.body,relation:p.relation,housing:p.fam.housing,family:p.fam.ids,start:p.legs[0].start,mode:p.travel,age:p.age,
   origin:p.fam.offset.map((n,i)=>n+areas[p.g].b[p.home][i]),
   journeys:p.legs.filter(l=>l.how==='버스').map(l=>l.start+3),
   shop:p.shop?{time:p.schedule.find(e=>e.act===10).m,building:p.store,
@@ -797,7 +802,7 @@ function where(p,m){
   const baseX=hx+(wx-hx)*f,baseZ=hz+(wz-hz)*f
   const [x,z]=where(p,time)
   const next=where(p,Math.min(time+.01,leg?.finish??time))
-  const walk=!!leg&&(leg.how==='도보'||ev.act===1||ev.act===11)
+  const walk=!!leg&&(leg.how==='도보'||leg.how==='자전거'||ev.act===1||ev.act===11)
   return {id:p.i,x:x+baseX,z:z+baseZ,angle:Math.atan2(next[0]-x,next[1]-z),walk,moving:!!leg,
    state:ev.name,place:ev.site,age:p.age,cat:ev.cat}
  }
@@ -1045,7 +1050,7 @@ export function install({picker,enter,ground,shops=[]}){
  function bus(v,t){if(service&&!dead)return service.process(v,t)}
  function nearby(id){
   if(models.has(id))return models.get(id)
-  const p=people[id],item=p&&resident(id,p.age,p.body)
+  const p=people[id],item=p&&resident(id,p.age,p.body,p.aid)
   if(!item)return
   if(models.size>=8){
    const old=[...models.keys()].find(k=>!models.get(k).mesh.visible&&!riders.some(r=>r.id===k))
@@ -1103,7 +1108,13 @@ export function install({picker,enter,ground,shops=[]}){
    buttons.append(b)
   }
   buttons.style.flexWrap='wrap'
-  family.append('모의 거주지 · '+people[id].housing,buttons);refresh()
+  const p=people[id],day=document.createElement('details'),label=document.createElement('summary')
+  label.textContent='하루 일정 · '+p.site+' · '+(aids[p.aid]||p.mode)
+  day.append(label)
+  for(const [minute,event] of p.day){
+   const row=document.createElement('div');row.textContent=stamp(minute)+'  '+event;day.append(row)
+  }
+  family.append('모의 거주지 · '+p.home+' '+p.housing+' / 목적지 · '+p.work+' '+p.site,buttons,day);refresh()
  }
  zone.onchange=()=>{
   const roster=people.filter(p=>p.group===+zone.value)
@@ -1118,8 +1129,8 @@ export function install({picker,enter,ground,shops=[]}){
   const modal=document.createElement('dialog'),frame=document.createElement('iframe')
   modal.style.cssText='position:fixed;inset:0;margin:auto;background:#102739;border:none;padding:0;width:100vw;height:100dvh;max-width:100vw;max-height:100dvh'
   frame.title='시민의 장보기';frame.style.cssText='width:100%;height:100%;border:0;display:block'
-  const query=new URLSearchParams({customer:p.id,years:p.age,body:p.body,type:sale.type,store:sale.shop,goods:sale.product,qty:sale.qty,amount:sale.total,time:1})
-  frame.src='./shop.html?v=life61&'+query
+  const query=new URLSearchParams({customer:p.id,years:p.age,body:p.body,aid:p.aid,type:sale.type,store:sale.shop,goods:sale.product,qty:sale.qty,amount:sale.total,time:1})
+  frame.src='./shop.html?v=jobs74&'+query
   let paid=false
   function receive(e){
    if(e.source!==frame.contentWindow||e.origin!==location.origin)return
@@ -1161,7 +1172,11 @@ export function install({picker,enter,ground,shops=[]}){
   if(data.roster){
    people=data.roster;panel.querySelector("b").textContent="3D 표본 시민 10,000명 · "+new Set(people.map(p=>p.family[0])).size.toLocaleString()+"세대";economy=marketFor(people,shops);storeCount=shops.length;service=passengerService(people,record)
    for(const [i,name] of zones.map(r=>r[3]+' · '+r[2]).entries())zone.add(new Option(name,i))
-   zone.value=String(zones.findIndex(r=>r[2]==='동탄1동'));zone.onchange();go.disabled=false;return
+   const target=new URLSearchParams(location.search).get('neighbor')
+   const requested=target&&people[+target]
+   zone.value=String(requested?.group??zones.findIndex(r=>r[2]==='동탄1동'));zone.onchange();go.disabled=false
+   if(requested){choose(requested.id);document.querySelector('#sights[open]')?.close();const dialog=picker.closest('dialog');if(dialog&&!dialog.open)dialog.showModal();who.scrollIntoView({block:'center'})}
+   return
   }
   if(data.avatar||data.failed!==undefined){
    busy=false
@@ -1246,6 +1261,6 @@ export function install({picker,enter,ground,shops=[]}){
  return {draw,center,stop,bus,ride,dispose(){stop();dead=true;worker.terminate();group.removeFromParent();dots.material.dispose();dots.geometry.dispose();for(const m of models.values())m.dispose();panel.remove();status.remove();toast.remove()}}
 }
 
-export function indoorCustomer(i,age,body){
- return resident(i,age,body)||unpack(buildAvatar({i,k:320+i%10,n:1+Math.floor(i/10),age,body}))
+export function indoorCustomer(i,age,body,aid=0){
+ return resident(i,age,body,aid===2||aid===3||aid===1?aid:0)||unpack(buildAvatar({i,k:320+i%10,n:1+Math.floor(i/10),age,body}))
 }

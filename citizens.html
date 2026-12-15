@@ -1,6 +1,6 @@
 <!doctype html><html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>화성의 이웃 100명 · SIA 드라이브</title>
+<title>화성의 이웃 200명 · SIA 드라이브</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;padding:18px 12px 36px;max-width:900px;background:#f2f6f3;color:#153b39;font:15px system-ui}
 h1{margin:3px 0;font-size:clamp(22px,5vw,32px)}small{color:#147768;font-weight:bold;letter-spacing:2px}
@@ -17,30 +17,81 @@ dialog{width:min(94vw,420px);border:0;border-radius:22px;background:#eaf3ee;colo
 dialog::backdrop{background:#102e36aa}
 canvas{width:100%;height:min(55dvh,480px);background:linear-gradient(#bce4df,#fff3dc);border-radius:18px;touch-action:none;display:block}
 dialog nav{margin:10px 0 0}dialog button{flex:1}dialog header button{flex:none}h2{font-size:20px}
+
+#tabs button{flex:1;padding:6px}button[aria-pressed=true]{background:#006c5b;color:#fff}
+.work span{background-image:url(./assets/jobs74.webp)}
+#mobility{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+#mobility button{padding:5px;font-size:13px;background:#dcece7}
+dialog{max-height:94dvh;overflow-y:auto}dialog header{position:sticky;top:0;background:#eaf3ee;z-index:1}
+dialog.profile canvas{height:min(40dvh,370px)}
+#day{font-size:14px;line-height:1.75}#day p{margin:8px 0}
+#day a{display:block;text-align:center;margin-top:8px}
+#day time{color:#006c5b;margin-right:12px;font-variant-numeric:tabular-nums}
 </style></head>
-<body><header><div><small>SIA DRIVE</small><h1>화성의 이웃 100명</h1></div><a href="./heroes.html?v=people73">주인공 선택</a></header>
+<body><header><div><small>SIA DRIVE</small><h1>화성의 이웃 200명</h1></div><a href="./heroes.html?v=jobs74">주인공 선택</a></header>
 <p>게임 속 가상 시민입니다. 얼굴을 눌러 걸음걸이를 보고 좌우로 돌려 보세요.</p>
-<nav><select aria-label="연령별 보기"><option value="-1">모든 연령</option></select><strong></strong></nav>
+<nav id="tabs"><button id="jobs">직업별 100명</button><button id="ages">연령별 100명</button></nav>
+<div id="mobility"></div><nav><select aria-label="연령별 보기"><option value="-1">모든 연령</option></select><strong></strong></nav>
 <main></main>
-<dialog><header><h2></h2><button id="close">닫기</button></header><canvas aria-label="시민 전신 보기"></canvas><nav><button id="prev">이전</button><button id="walk">멈추기</button><button id="next">다음</button></nav></dialog>
+<dialog><header><h2></h2><button id="close">닫기</button></header><canvas aria-label="시민 전신 보기"></canvas><nav><button id="prev">이전</button><button id="walk">멈추기</button><button id="next">다음</button></nav><section id="day"></section></dialog>
 <script type="module">
+import {workers,jobs,models,aids} from './src/jobs74.js'
+import profiles from './src/profiles74.js'
 import {citizens,bands} from './src/people73.js'
-import {actor} from './src/neighbors72.js?v=people73'
+import {actor} from './src/neighbors72.js?v=jobs74'
 import * as T from './src/game/three.module.js'
 const $=q=>document.querySelector(q),grid=$('main'),filter=$('select'),panel=$('dialog'),canvas=$('canvas')
 let list,index,renderer,current,yaw,drag,running=true,frame,phase=0
-bands.forEach((b,i)=>filter.add(new Option(b,i)))
+let work,preview
+function tab(flag){
+ work=flag
+ $('#jobs').setAttribute('aria-pressed',flag)
+ $('#ages').setAttribute('aria-pressed',!flag)
+ filter.setAttribute('aria-label',flag?'직업별 보기':'연령별 보기')
+ filter.replaceChildren(new Option(flag?'모든 직업':'모든 연령',-1))
+ ;(flag?jobs.map(j=>j.name):bands).forEach((b,i)=>filter.add(new Option(b,i)))
+ draw()
+}
+$('#jobs').onclick=()=>tab(true)
+$('#ages').onclick=()=>tab(false)
+for(let i=1;i<=4;i++){
+ const b=document.createElement('button');b.textContent=aids[i]
+ b.onclick=()=>{preview=list;list=profiles.slice(100).map(profile=>({...models[profile.type],age:profile.age,profile}));show(i-1)}
+ $('#mobility').append(b)
+}
 function draw(){
- list=citizens.filter(p=>filter.value<0||p.band===+filter.value)
+ list=(work?workers:citizens).filter(p=>filter.value<0||(work?p.job.id:p.band)===+filter.value)
  $('strong').textContent=list.length+'명'
- grid.replaceChildren(...list.map(({name,id,age},i)=>{
+ grid.classList.toggle('work',work)
+ grid.replaceChildren(...list.map(({name,id,age,job},i)=>{
   const b=document.createElement('button')
-  b.innerHTML='<span style="background-position:'+id%10*100/9+'% '+Math.floor(id/10)*100/9+'%"></span>'+name+'<em>'+age+'세</em>'
+  b.innerHTML='<span style="background-position:'+id%10*100/9+'% '+Math.floor(id%100/10)*100/9+'%"></span>'+name+'<em>'+(job?job.name+' · ':'')+age+'세</em>'
   b.onclick=()=>show(i)
   return b
  }))
 }
-filter.onchange=draw;draw()
+filter.onchange=draw;tab(location.hash!=='#ages')
+function profileFor(p){return p.profile??profiles[p.id-100]}
+function showDay(p){
+ const area=$('#day'),q=profileFor(p)
+ area.replaceChildren();panel.classList.toggle('profile',!!q)
+ if(!q)return
+ const info=document.createElement('p')
+ info.style.whiteSpace='pre-line'
+ info.textContent='가상 거주지 · '+q.home+' '+q.housing+'\n목적지 · '+q.work+' '+q.site+' · '+(aids[q.aid]||q.mode)+'\n가구 · '+q.family.map(([id,role,age])=>id===q.id?'본인':role+' '+age+'세').join(', ')
+ const details=document.createElement('details'),caption=document.createElement('summary')
+ caption.textContent='평일 하루 일정';details.append(caption)
+ for(const [m,event] of q.day){
+  const line=document.createElement('div'),time=document.createElement('time')
+  time.textContent=[Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':')
+  line.append(time,event);details.append(line)
+ }
+ const a=document.createElement('a')
+ a.href='./dongtan.html?travel=1&models=on&neighbor='+q.id+'&v=jobs74'
+ a.textContent='게임에서 이 시민의 일정 열기'
+ if(parent!==window)a.target='_blank'
+ area.append(info,details,a)
+}
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,12)
 camera.position.set(0,.87,4)
 const sun=new T.DirectionalLight(0xffeee3,1.28),rim=new T.DirectionalLight(0xffdfbb,1.75)
@@ -48,16 +99,18 @@ sun.position.set(-4,6,5);rim.position.set(3,3,-3);scene.add(sun,rim,new T.Hemisp
 function show(i){
  index=(i+list.length)%list.length
  const p=list[index]
- $('h2').textContent=p.name+' · '+p.age+'세'
- current?.dispose();current=actor(p.id);scene.add(current.mesh)
- yaw=.12
+ const q=profileFor(p)
+ $('h2').textContent=(preview?aids[q.aid]+' · ':p.job?p.job.name+' · ':'')+p.name+' '+p.age+'세'
+ showDay(p);panel.scrollTop=0
+ current?.dispose();current=actor(p.id,q?.aid);scene.add(current.mesh)
+ yaw=q?.aid?.94:.12
  if(panel.open)return
  panel.showModal()
  renderer??=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
  let last=performance.now()
  function tick(t){
-  const w=canvas.clientWidth,h=canvas.clientHeight,r=w/h,half=Math.max(1,.56/r)
+  const w=canvas.clientWidth,h=canvas.clientHeight,r=w/h,half=Math.max(1,(current.mode?1.12:.56)/r)
   if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio())){
    renderer.setSize(w,h,false)
    camera.left=-half*r;camera.right=half*r;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix()
@@ -65,7 +118,7 @@ function show(i){
   const p=list[index]
   if(running)phase+=Math.min(.08,(t-last)/1000)*(p.band<2?7:p.band>=7?4.6:5.8)
   last=t
-  current.pose(0,0,0,yaw,phase,running?1:0,p.size)
+  current.pose(0,0,0,yaw,phase,running?1:0,p.size,profileFor(p)?.body)
   renderer.render(scene,camera);frame=requestAnimationFrame(tick)
  }
  frame=requestAnimationFrame(tick)
@@ -77,5 +130,5 @@ $('#prev').onclick=()=>show(index-1)
 $('#next').onclick=()=>show(index+1)
 $('#walk').onclick=()=>{running=!running;$('#walk').textContent=running?'멈추기':'걷기'}
 $('#close').onclick=()=>panel.close()
-panel.onclose=()=>{cancelAnimationFrame(frame);current.dispose();current=null}
+panel.onclose=()=>{cancelAnimationFrame(frame);current.dispose();current=null;if(preview){list=preview;preview=null}}
 </script></body></html>

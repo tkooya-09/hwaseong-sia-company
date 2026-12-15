@@ -2,11 +2,11 @@ import {workFleet} from './work-lines.js'
 import {trafficProfile} from './mobility.js?v=work54'
 import {laneStep} from './lane-change.js'
 import {actors,enabled} from './drive-hd.js?v=sync1'
-import {crowd} from './crossing-people.js?v=people73'
+import {crowd} from './crossing-people.js?v=jobs74'
 import {modelPool,vehicleParts} from './traffic-models.js?v=sync1';
 import {elevation,slope} from './road-levels.js?v=grade4';
 import * as T from './game/three.module.js';
-import {phase} from './station-traffic.js?v=people73';
+import {phase} from './station-traffic.js?v=jobs74';
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const heading=(e,s)=>e.heading+(s<0?Math.PI:0);
 const length=v=>v.bus?10.4:v.bike?2.08:4.45;

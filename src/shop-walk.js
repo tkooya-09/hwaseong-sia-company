@@ -4,7 +4,7 @@ import {dayClock,selector,register,hours,times} from './daily.js'
 import * as T from './game/three.module.js'
 import {shops,shopType,groups,palette} from './shop-map.js?v=life1'
 import {readMappedNames} from './mapped-names.js?v=life1'
-import {crowd} from './crossing-people.js?v=people73'
+import {crowd} from './crossing-people.js?v=jobs74'
 import {buildCar} from '../sculta/live.js'
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search)
 const district=params.get('district')==='byeongjeom'?'byeongjeom':'dongtan'
@@ -235,8 +235,8 @@ async function start(){
  let guest,subject,paid=false
  if(watching){
   if(!embedded)exit='./dongtan.html?drive=1&models=on'
-  const {indoorCustomer}=await import('./citizens-10000.js?v=people73')
-  guest=indoorCustomer(customer,Math.max(6,Math.min(90,+params.get('years')||32)),Math.max(0,Math.min(4,Math.floor(+params.get('body')||0))))
+  const {indoorCustomer}=await import('./citizens-10000.js?v=jobs74')
+  guest=indoorCustomer(customer,Math.max(6,Math.min(90,+params.get('years')||32)),Math.max(0,Math.min(4,Math.floor(+params.get('body')||0))),+params.get('aid'))
   scene.add(guest.mesh)
   document.querySelector('footer').style.display='none'
   $('leave').textContent=embedded?'시민 목록':'돌아가기'

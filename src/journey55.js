@@ -1,7 +1,7 @@
 import * as T from './game/three.module.js'
 import {campus,sign,boxes} from './workplace55.js'
 import {sites,lines} from './work-lines.js'
-import {crowd} from './crossing-people.js?v=people73'
+import {crowd} from './crossing-people.js?v=jobs74'
 import {trip,phases} from './day-trip.js'
 const $=q=>document.querySelector(q),canvas=$('canvas'),select=$('select'),range=$('input')
 const query=new URLSearchParams(location.search),buttons=[...document.querySelectorAll('nav button')]
