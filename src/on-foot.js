@@ -1,5 +1,5 @@
 import {groundMotion} from './foot-ground.js?v=stride64'
-import {dispatch,canBoard} from './pickup.js?v=stop65'
+import {dispatch,canBoard} from './pickup.js?v=road66'
 import {traceMap} from './walk-trace.js?v=free63'
 import {exitSpot,stroll} from './roam.js?v=visit60'
 import {shopType} from './shop-map.js?v=city32'

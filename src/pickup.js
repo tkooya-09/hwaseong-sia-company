@@ -9,9 +9,37 @@ function pose(net,edge,sign,t){
 // Only simulate the final approach of a dispatched vehicle. Work backwards
 // from the pickup lane, respecting the legal direction of each incoming edge.
 export function dispatch(net,p,elevation){
- const pos=net.nearest([127.097+p.x/88600,37.2-p.z/111195],65,
-  e=>!net.tourExcluded?.has(e)&&Math.abs(elevation(e,.5)-p.rise)<2.2)
- if(!pos)return
+ const point=[127.097+p.x/88600,37.2-p.z/111195]
+ const tried=new Set()
+ for(let i=0;i<4;i++){
+  const pos=net.nearest(point,i?5.5:65,e=>!tried.has(e)&&!net.tourExcluded?.has(e)&&Math.abs(elevation(e,.5)-p.rise)<2.2)
+  if(!pos)return null
+  const car=approachLane(net,p,elevation,pos)
+  if(car&&(!i||Math.hypot(car.goal.x-p.x,car.goal.z-p.z)<=5.5))return car
+  tried.add(pos.edge)
+ }
+ return null
+}
+// Retain edge order for ties. Index incoming links once per map.
+const links=new WeakMap()
+function incoming(net,node){
+ if(!net.points||net.edges.length<500)return net.edges
+ let cached=links.get(net)
+ if(!cached||cached.count!==net.edges.length||cached.edges!==net.edges){
+  const head=new Int32Array(net.points.length),next=new Int32Array(net.edges.length*2)
+  for(let i=net.edges.length-1;i>=0;i--){
+   const e=net.edges[i]
+   if(e.forward){next[2*i]=head[e.b];head[e.b]=2*i+1}
+   if(e.backward){next[2*i+1]=head[e.a];head[e.a]=2*i+2}
+  }
+  cached={edges:net.edges,count:net.edges.length,head,next}
+  links.set(net,cached)
+ }
+ const result=[]
+ for(let n=cached.head[node];n;n=cached.next[n-1])result.push(net.edges[(n-1)>>1])
+ return result
+}
+function approachLane(net,p,elevation,pos){
  const choices=[]
  for(const sign of [1,-1]){
   let {edge,t}=pos
@@ -33,7 +61,7 @@ export function dispatch(net,p,elevation){
    const node=dir>0?edge.a:edge.b
    let best=null,score=-2
    const yaw=edge.heading+(dir<0?Math.PI:0)
-   for(const e of net.edges){
+   for(const e of incoming(net,node)){
     if(seen.has(e)||net.tourExcluded?.has(e))continue
     const s=e.b===node&&e.forward?1:e.a===node&&e.backward?-1:0
     if(!s)continue

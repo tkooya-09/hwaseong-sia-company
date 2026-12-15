@@ -22,7 +22,7 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=stop65'
+import {onFoot,wallDistance} from './on-foot.js?v=road66'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
@@ -1110,6 +1110,22 @@ const westStart=chosenBus?chosenBus.entry:outingStop?[outingStop.name,...outingS
 ]).get(new URLSearchParams(location.search).get('office'));
 const regionName=westStart?westStart[0]:byeongjeom?'병점구':'동탄';
 
+function recovery(message,openMap){
+ const box=$('msg')
+ box.hidden=false
+ box.classList.add('drive-recovery')
+ box.textContent=message
+ const controls=document.createElement('div')
+ const add=(name,action)=>{
+  const b=document.createElement('button')
+  b.type='button';b.textContent=name;b.onclick=action
+  controls.append(b)
+ }
+ if(openMap)add('화성시 지도 열기',()=>openMap())
+ add('다시 시도',()=>location.reload())
+ add('출발지 선택',()=>location.assign('./index.html'))
+ box.append(controls)
+}
 async function start(){
  const loadExtra=path=>fetch('./data/'+path+'.json?v='+(path==='tour-area'?'walk54':'road3')).then(r=>r.ok?r.json():{}).catch(()=>({}))
  const landscape=Promise.all(['sia-relief','sia-places','sia-rivers'].map(loadExtra))
@@ -1134,8 +1150,7 @@ async function start(){
   if(racing)throw error;
   const boundary=await fetch('./data/hwaseong-boundary.geojson').then(r=>r.json()).catch(()=>null);
   const open=cityAtlas($('world'),boundary?.geometry?.coordinates?.[0],local,()=>[NaN,NaN],()=>loadRegion(local),()=>{},()=>{},()=>false);
-  $('msg').textContent='WebGL을 시작할 수 없어 전체 도로 지도를 표시합니다.';
-  const show=document.createElement('button');show.textContent='화성시 지도 열기';show.onclick=open;$('msg').append(show);
+  recovery('이 브라우저에서 3D 화면을 시작하지 못했습니다. 화성시 도로 지도를 이용할 수 있습니다.',open);
   await open(siaURL.searchParams.get('view'));return;
  }
  const phone=matchMedia('(max-width:900px)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,phone?(racing?1.2:1.5):2));renderer.outputColorSpace=T.SRGBColorSpace;
@@ -2216,4 +2231,4 @@ async function start(){
  }
  requestAnimationFrame(frame);
 }
-start().then(()=>{if(['patrol','map','zones'].includes(siaURL.searchParams.get('civic')))document.getElementById('marking-info')?.click()}).catch(error=>{$('msg').textContent=regionName+' 3D 장면을 열지 못했어요. '+error.message;});
+start().then(()=>{if(['patrol','map','zones'].includes(siaURL.searchParams.get('civic')))document.getElementById('marking-info')?.click()}).catch(error=>{console.error(error);recovery(regionName+' 3D 화면을 열지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');});
