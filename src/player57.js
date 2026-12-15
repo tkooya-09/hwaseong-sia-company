@@ -1,9 +1,9 @@
 import {stations,vehicles,routesAt,gap,fresh,activity,railTrip} from './life57.js'
-import {rooms,motor} from './rooms57.js'
+import {rooms,motor} from './rooms57.js?v=faces70'
 import {driveModel} from '../sculta/live.js'
 import {cityRun} from './transit55.js'
 import {sample} from './work-lines.js'
-import {companion} from './koriyo-walk.js?v=46'
+import {companion,heroName} from './cast70.js'
 import {sign} from './workplace55.js'
 
 export function garage(car,animate){
@@ -72,7 +72,7 @@ export function player(hud,api){
   vehicles.forEach((name,k)=>add(name,()=>{modal.close();call(k)}))
  }
  function menu(){
-  init();page('코리요의 하루')
+  init();page(heroName()+'의 하루')
   info(state.day+'일차  ·  활력 '+state.energy+'  ·  '+state.coins+' 코인')
   add('화성시 세대 · 생활 지도',()=>location.href='./households.html')
   add('버스  ·  주변 정류장',buses)
@@ -98,7 +98,7 @@ export function player(hud,api){
   })
   add('현재 위치로 변경',()=>{
    page(label+' 위치 설정')
-   info('지금 코리요가 서 있는 곳에 출입구를 등록할까요?')
+   info('지금 서 있는 곳에 출입구를 등록할까요?')
    add('여기로 등록',()=>{
     const {x,z,rise}=api.p()
     state[k]={x,z,rise};save();place(k,label)

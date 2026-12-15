@@ -6,7 +6,7 @@
    const dest=new URL(list.value,location.href);
    dest.searchParams.set('models','on');
    dest.searchParams.set('walk','1');
-   dest.searchParams.set('v','walk61');
+   dest.searchParams.set('v','faces70');
    start.href=dest.href;
    const hall=document.getElementById('hall-link');
    if(hall){
@@ -15,7 +15,7 @@
     hall.textContent=list.selectedOptions[0].text+' 3D 보기';
    }
    start.textContent=list.selectedOptions[0].text+'에서 걷기　→';
-   document.getElementById('start-mode').textContent='코리요 · 차량 호출';
+   document.getElementById('start-mode').textContent='도보 · 차량 호출';
   };
   list.onchange=update;window.addEventListener('pageshow',update);update();
  }else{

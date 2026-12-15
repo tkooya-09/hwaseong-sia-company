@@ -335,7 +335,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  for(const ev of ['keydown','keyup'])window.addEventListener(ev,e=>{
   const k=names[e.key]||e.key.toLowerCase()
   if(ev==='keyup')keys.delete(k)
-  if(!walker||life?.locked||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select,[contenteditable]')||e.ctrlKey||e.altKey||e.metaKey)return
+  if(!walker||chooser?.open||life?.locked||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select,[contenteditable]')||e.ctrlKey||e.altKey||e.metaKey)return
   if(k===' '&&!e.target.closest?.('button')){e.preventDefault();if(ev==='keydown'&&!e.repeat)jump();return}
   if(['w','s','a','d','shift'].includes(k)){
    e.preventDefault();e.stopImmediatePropagation()
@@ -384,11 +384,18 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    drag=remaining?{...remaining,moved:false}:null
   },true)
  }
+ const name70=options.heroName||(()=>'코리요')
+ const chooser=options.wardrobe?.(hud,()=>{manual();clear()},()=>{
+  if(!walker)return
+  follow=true;walker.yaw=walker.facing+Math.PI;walker.pitch=0
+  walker.zoom=walker.zoomGoal=1;walker.wave=1.9
+  get('walk-cam').textContent='눈높이';refresh()
+ })
  function cameraLabel(){
   const front=follow&&Math.cos(walker.yaw-walker.facing)<-.5
   const face=get('orbit-face')
   face.textContent=front?'등 뒤':'얼굴'
-  face.setAttribute('aria-label',front?'코리요 등 뒤에서 보기':'코리요 얼굴 보기')
+  face.setAttribute('aria-label',name70()+(front?' 등 뒤에서 보기':' 얼굴 보기'))
  }
  get('orbit-face').onclick=()=>{
   if(!walker)return
@@ -403,7 +410,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   follow=!follow
   if(pickup)pickup.freeLook=true
   walker.yaw=walker.facing;walker.pitch=0
-  get('walk-cam').textContent=follow?'눈높이':'코리요 보기'
+  get('walk-cam').textContent=follow?'눈높이':name70()+' 보기'
   cameraLabel()
  }
  function aim(){
@@ -541,5 +548,5 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   }
   return reach
  }
- return {life,get viewAngle(){const z=walker?.zoom||1;return follow?75+54*Math.max(0,1-z):clamp(75/z,40,95)},get state(){return walker},get paired(){return paired},move,followDistance,disembark,manual}
+ return {life,get choosing(){return !!chooser?.open},get viewAngle(){const z=walker?.zoom||1;return follow?75+54*Math.max(0,1-z):clamp(75/z,40,95)},get state(){return walker},get paired(){return paired},move,followDistance,disembark,manual}
 }

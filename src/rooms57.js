@@ -1,6 +1,6 @@
 import * as T from './game/three.module.js'
 import {boxes,sign} from './workplace55.js'
-import {companion} from './koriyo-walk.js?v=46'
+import {companion} from './cast70.js'
 export function motor(){
  const root=new T.Group(),b=boxes(root)
  for(const end of [-1,1]){
@@ -53,7 +53,7 @@ export function rooms(){
     const h=.34+(i+j)%3*.1
     b(.93+i*.19,.28+j*.76+h/2,-2.1,.15,h,.29,[0xdb8872,0xb0d3cc,0xf6ce78,0x518293][(i+j)%4])
    }
-   sign(g,job?'SIA  ·  기획실':'코리요의 집',1.2,3,-2.65,1.86,.44)
+   sign(g,job?'SIA  ·  기획실':'우리 집',1.2,3,-2.65,1.86,.44)
    b(0,.014,.7,4,.022,2.6,job?0x497787:0xd98e64)
    if(job){
     b(-1,.85,-.85,2.6,.12,1,0xc29c6d)

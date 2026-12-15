@@ -1,13 +1,13 @@
 import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
 import {crossingsAt,planting,followingLights} from './street60.js?v=visit60'
-import {player,garage} from './player57.js?v=hh69'
+import {player,garage} from './player57.js?v=faces70'
 import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
 import {paint,amber,mode} from './lane-markings.js?v=lines1'
 import {highCountry} from './high-country.js?v=50'
 import {aerialCamera} from './aerial.js?v=51'
 import {repair} from './road-repairs.js?v=46'
-import {companion} from './koriyo-walk.js?v=friend68'
+import {companion,heroId,wardrobe,heroName} from './cast70.js'
 import {cityRelief} from './city-relief.js?v=46'
 import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
 import {masonry,roofFits,signCase} from './building-finish.js'
@@ -22,7 +22,7 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=friend68'
+import {onFoot,wallDistance} from './on-foot.js?v=faces70'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
@@ -1736,7 +1736,7 @@ async function start(){
    const endpoint=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
    const confined=driver.regions&&driver.regions.best[driver.regions.group[endpoint]]<=3;
    limit.value='200';notice=performance.now()+(confined?7000:3500);$('msg').hidden=false;
-   $('msg').textContent=confined?'연결이 짧은 구간입니다. 메뉴에서 다른 출발지를 선택할 수 있어요.':'코리요가 화성시 안의 도로만 골라 탐방해요.';
+   $('msg').textContent=confined?'연결이 짧은 구간입니다. 메뉴에서 다른 출발지를 선택할 수 있어요.':'화성시 안의 도로만 골라 탐방해요.';
    const dest=$('destination');dest.value='';dest.dispatchEvent(new Event('change'));
   }else{
    driver.touring=false;driver.requestTurn(0);limit.value=savedLimit;saveTour();
@@ -1925,7 +1925,7 @@ async function start(){
   else outing?.cancel()
  },visitShop,day,recordsForWalk,{notice:outingNote,interrupt:()=>outing?.cancel(),elevation,
   terrain:(x,z,rise)=>({...slopeAt(alt,x,z),...(previousDistrict==='local'&&Math.abs(rise)<.2?sampleSteps(x,z):{})}),
-  player,select:k=>fleet.select(k),kind:()=>fleet.kind,
+  wardrobe,heroName,player,select:k=>fleet.select(k),kind:()=>fleet.kind,
   arrive:(net,g)=>{
    driver.halt()
    driver.roads=net;driver.position={edge:g.edge,t:g.t}
@@ -1942,7 +1942,7 @@ async function start(){
    (!westStart||['cityhall','manse','hyohaeng','ai-center'].includes(query.get('office'))||query.has('walk'))
  if(beginWalk&&query.get('travel')==='1')document.querySelector('#sights[open]')?.close()
  function frame(t){
-  if(walking?.life?.paused||walking?.life?.render(renderer,t)){prev=t;requestAnimationFrame(frame);return}
+  if(walking?.choosing||walking?.life?.paused||walking?.life?.render(renderer,t)){prev=t;requestAnimationFrame(frame);return}
   if(document.querySelector('#outing-panel[open],#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
@@ -2176,6 +2176,7 @@ async function start(){
    }
   }
   if(!foot)koriyo(null,0,0,0,0,false)
+  let closeup=false
   if(foot&&walking.life.bus){
    walking.life.draw(activeScene,cameraGoal,lookGoal,koriyo,t)
    snapCamera=true
@@ -2188,8 +2189,15 @@ async function start(){
    lookGoal.set(px68+Math.sin(foot.yaw),cameraGoal.y+Math.tan(foot.pitch),pz68-Math.cos(foot.yaw))
    if(show){
     const ux=Math.sin(foot.yaw),uz=-Math.cos(foot.yaw)
-    cameraGoal.set(px68-ux*back,1.73+rise+back*.26,pz68-uz*back)
-    lookGoal.set(px68+ux*1.45,rise+1.2-Math.max(0,3.3-back)*.53+Math.tan(foot.pitch)*(back+1.45),pz68+uz*1.45)
+    closeup=heroId()!=='koriyo'&&Math.cos(foot.yaw-foot.facing)<-.88&&!(foot.pace>.1)&&!foot.air
+    if(closeup){
+     const dist=Math.min(back,2.05),height=1.43+foot.rise+(foot.ground||0)
+     cameraGoal.set(px68-ux*dist,height+.095,pz68-uz*dist)
+     lookGoal.set(px68,height+Math.tan(foot.pitch)*dist,pz68)
+    }else{
+     cameraGoal.set(px68-ux*back,1.73+rise+back*.26,pz68-uz*back)
+     lookGoal.set(px68+ux*1.45,rise+1.2-Math.max(0,3.3-back)*.53+Math.tan(foot.pitch)*(back+1.45),pz68+uz*1.45)
+    }
    }
    snapCamera=true
   }
@@ -2204,7 +2212,7 @@ async function start(){
   if(hwaseongRing&&t>areaCheckAt){areaCheckAt=t+500;const inside=insideHwaseong(driver.point,hwaseongRing),chip=$('area-chip');if(chip.dataset.inside!==String(inside)){chip.dataset.inside=String(inside);chip.textContent=inside?'화성시':'화성시 밖';chip.hidden=false;}}
   // A little wider view at speed, like real peripheral blur, only behind the car.
   const wideAngle=2*Math.atan(Math.max(.81,.54/camera.aspect))*180/Math.PI
-  const fov=overview?57+(Math.min(134,wideAngle)-57)*T.MathUtils.smoothstep(aerial.height,26000,50000):(foot?walking.viewAngle:cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov=overview||foot?fov:camera.fov+(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
+  const fov=overview?57+(Math.min(134,wideAngle)-57)*T.MathUtils.smoothstep(aerial.height,26000,50000):(closeup?Math.max(37,Math.min(76,42/Math.min(1,camera.aspect))/Math.sqrt(foot.zoom||1)):foot?walking.viewAngle:cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov=overview||foot?fov:camera.fov+(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   if(elevated)$('speed').textContent=(aerial.height/1000).toFixed(1)+' km'
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   if(!race&&!foot){drawNav(t);syncRoadview(t);}

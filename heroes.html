@@ -1,0 +1,80 @@
+<!doctype html><html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta property="og:image" content="https://tkooya-09.github.io/hwaseong-sia-company/assets/hero-pair70.png"><title>주인공 선택 · SIA 드라이브</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4ef;color:#15383b;font:600 15px system-ui,sans-serif}main{max-width:700px;margin:auto;padding:clamp(12px,3vw,26px);min-height:100dvh;display:flex;flex-direction:column;gap:14px;justify-content:center}
+header,nav,footer,.controls{display:flex;align-items:center;gap:8px}header{justify-content:space-between}
+small{font-size:11px;letter-spacing:.19em;color:#187269}h1{font-size:clamp(23px,5vw,29px);margin:3px 0 0;letter-spacing:-.055em}
+button{cursor:pointer;min-height:44px;border:0;border-radius:14px;background:white;color:inherit;font:inherit;padding:10px 14px;touch-action:manipulation}
+figure{position:relative;border-radius:26px;background:radial-gradient(ellipse at 62% 15%,#fffce9,transparent 63%),linear-gradient(115deg,#acdede,#ffe2d5);margin:0;overflow:hidden;height:clamp(258px,52dvh,540px);isolation:isolate}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+.controls{position:absolute;bottom:10px;left:0;right:0;justify-content:center}.controls button{font-size:13px;padding:8px 13px;background:#ffffffde;min-height:38px}
+nav button{flex:1;padding:11px 2px 12px;border:2px solid transparent;display:grid;gap:4px;font-size:17px}nav span{font-size:11px;color:#577573}nav button[aria-pressed=true]{border-color:#007263;background:#dcf8ed;color:#005649}
+footer button{flex:1;min-height:54px;font-size:17px;background:#006a5f;color:white}
+p{margin:0;font:500 13px system-ui;color:#456564;text-align:center}
+@media(max-height:520px) and (orientation:landscape){main{display:grid;grid-template-columns:1.45fr 1fr;gap:9px;align-content:center}figure{grid-row:1/5;height:90dvh}header,nav,footer,p{grid-column:2}nav button{font-size:14px}header button{padding:7px}h1{font-size:19px}}
+@media(max-height:620px) and (orientation:portrait){main{gap:8px}figure{height:46dvh}p{font-size:11px}}
+</style></head>
+<body><main>
+<header><div><small>SIA DRIVE</small><h1>주인공 선택</h1></div><button id="back">돌아가기</button></header>
+<figure><canvas aria-label="주인공 3D 미리보기"></canvas><div class="controls"><button id="full">전신</button><button id="wave">인사</button><button id="front">정면</button></div></figure>
+<nav><button data-id="jun">하준<span>남자 주인공</span></button><button data-id="rin">하린<span>여자 주인공</span></button><button data-id="koriyo">코리요<span>마스코트</span></button></nav>
+<footer><button id="apply">선택하기</button></footer>
+<p>좌우로 밀어 돌려 보세요. 게임 중에도 변경할 수 있어요.</p>
+</main>
+<script type="module">
+import * as T from './src/game/three.module.js'
+import {portrait} from './src/portrait70.js'
+import {companion} from './src/koriyo-walk.js?v=friend68'
+import {cast,heroId,selectHero} from './src/cast70.js'
+const $=q=>document.querySelector(q),canvas=$('canvas'),frame=parent!==window
+const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,20)
+const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+const sun=new T.DirectionalLight(0xffeee3,1.88),rim=new T.DirectionalLight(0xffdfbb,2.65)
+sun.position.set(-4,6,5);rim.position.set(3,3,-3);scene.add(sun,rim,new T.HemisphereLight(0xfff8f1,0xffe6ee,1.33))
+const players={jun:portrait(false).update,rin:portrait(true).update,koriyo:companion()}
+let current,full=false,yaw=0,drag=null,wave=0,last=performance.now()
+const params=new URLSearchParams(location.search)
+function choose(id){
+ current=id;wave=0;yaw=0
+ document.querySelectorAll('[data-id]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id))
+ $('#apply').textContent=id?cast[id]+(id==='koriyo'?'로':'으로')+(frame?' 변경하기':' 시작하기'):'주인공을 선택하세요'
+ $('#apply').disabled=!id
+ $('#apply').style.opacity=id?1:.56
+}
+const pre=params.get('preview')
+choose(Object.hasOwn(cast,pre)?pre:frame?heroId():null)
+for(const b of document.querySelectorAll('[data-id]'))b.onclick=()=>choose(b.dataset.id)
+$('#apply').onclick=()=>{
+ if(!current)return
+ if(frame)parent.postMessage({siaHero:current},location.origin)
+ else{selectHero(current);location.assign('./dongtan.html?walk=1&travel=1&v=faces70&hero='+current)}
+}
+$('#back').onclick=()=>frame?parent.postMessage({siaHero:'close'},location.origin):location.assign('./index.html')
+$('#full').onclick=e=>{full=!full;e.currentTarget.textContent=full?'얼굴':'전신'}
+$('#wave').onclick=()=>wave=1.9
+$('#front').onclick=()=>yaw=0
+canvas.onpointerdown=e=>{drag=[e.clientX,yaw];canvas.setPointerCapture(e.pointerId)}
+canvas.onpointermove=e=>{if(drag)yaw=drag[1]+(e.clientX-drag[0])*5/canvas.clientWidth}
+canvas.onlostpointercapture=()=>drag=null
+function resize(){
+ renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+}
+new ResizeObserver(resize).observe(canvas);resize()
+function draw(t){
+ const dt=Math.min(.1,(t-last)/1000);last=t
+ wave=Math.max(0,wave-dt)
+ const ratio=canvas.clientWidth/canvas.clientHeight,duo=!current,mascot=current==='koriyo'
+ const h=Math.max(full?2.35:1.32,(duo?1.91:full?1.18:1.03)/ratio)
+ const y=full?(mascot?.58:.72):mascot?.94:1.26
+ camera.position.set(0,y-.042*h,4)
+ camera.left=-ratio*h/2;camera.right=-camera.left;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix()
+ for(const [id,show] of Object.entries(players)){
+  const seen=duo?id!=='koriyo':current===id
+  show(scene,duo?(id==='jun'?-.46:.46):0,0,0,Math.PI-yaw,seen,0,{wave,pace:0},dt)
+ }
+ renderer.render(scene,camera);requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+</script></body></html>
