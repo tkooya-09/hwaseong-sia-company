@@ -364,14 +364,17 @@ export function cityTraffic(local,stops=[],chosenBus=null){
    const a=v.x-x,b=v.z-z;
    // Non-blocking ambient traffic never obscures the cockpit or chase camera.
    if(Math.abs(a*Math.cos(h)+b*Math.sin(h))<(v.bus?2.45:2.12)&&Math.abs(a*Math.sin(h)-b*Math.cos(h))<(v.bus?16:12))continue;
+   let manifest
+   if(v.bus&&draw.residents)manifest=draw.residents.bus(v,clock)
    if(v.route)mark(v)
    const t=v.s>0?v.d/v.e.length:1-v.d/v.e.length;
    root.position.set(v.x,.21+elevation(v.e,t),v.z);root.rotation.set(slope(v.e,t,v.s),-v.h,0,'YXZ');root.updateMatrix();
 
-   if(v.bus&&v.passenger!=null&&!v.station){
+   if(v.bus&&(manifest?.seat??v.passenger)!=null&&!v.station){
+    const seated=manifest?.seat??v.passenger
     // Show the same passenger in the curb-side window until the next stop.
-    const seat=-1.55+(v.passenger%3)*1.08
-    part([0xeaae38,0x428da1,0xc55941,0x357c64,0x946aaa,0xf3e7cf,0x335989,0xcb7588][v.passenger%8],1.345,1.67,seat,.024,.31,.4)
+    const seat=-1.55+(seated%3)*1.08
+    part([0xeaae38,0x428da1,0xc55941,0x357c64,0x946aaa,0xf3e7cf,0x335989,0xcb7588][seated%8],1.345,1.67,seat,.024,.31,.4)
     part(0xe6b794,1.35,1.99,seat,.025,.285,.25)
     part(0x332720,1.36,2.14,seat,.028,.11,.28)
    }
@@ -386,7 +389,12 @@ export function cityTraffic(local,stops=[],chosenBus=null){
      const X=v.x+dx*door-dz*1.23,Z=v.z+dz*door+dx*1.23
      const off=boarding?.61+j*.76:-4.14-j*.76
      const px=sx+dx*off,pz=sz+dz*off
-     riders.person(px+(X-px)*f,.298+.42*Math.max(0,(f-.72)/.28),pz+(Z-pz)*f,Math.atan2(X-px,Z-pz)+(boarding?0:Math.PI),v.exchange?(boarding?v.exchange.entering[j]:v.exchange.leaving[j]):(boarding?v.waiting:(v.passenger??9)),Math.max(age,0)*6,age<0||boarding&&age<1.12?0:1,a*a+b*b<42**2)
+     const citizen=manifest?.[boarding?'entering':'leaving']?.[j]
+     const ax=px+(X-px)*f,ay=.298+.42*Math.max(0,(f-.72)/.28),az=pz+(Z-pz)*f
+     const yaw=Math.atan2(X-px,Z-pz)+(boarding?0:Math.PI),walking=age>=0&&(!boarding||age>=1.12)
+     if(citizen&&a*a+b*b<42**2&&draw.residents?.ride(citizen.id,ax,ay,az,yaw,clock,walking))continue
+     const seed=citizen?.id??(v.exchange?(boarding?v.exchange.entering[j]:v.exchange.leaving[j]):(boarding?v.waiting:(v.passenger??9)))
+     riders.person(ax,ay,az,yaw,seed,Math.max(age,0)*6,walking?1:0,a*a+b*b<42**2,citizen?Math.min(8,Math.floor(citizen.age/10)):undefined)
     }
    }
    if(v.bike){
