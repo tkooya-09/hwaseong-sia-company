@@ -2,7 +2,7 @@ import * as T from './game/three.module.js'
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js'
 export function companion(){
  const root=new T.Group(),joints={}
- let head,restYaw=0
+ let head,tail,restYaw=0,clock=0,weight=0
  let loading=false,ready=false,phase=0,lastX,lastZ
  async function load(){
   loading=true
@@ -15,24 +15,49 @@ export function companion(){
    scene.traverse(o=>{
     const k=o.name.toLowerCase().replace(/[^a-z]/g,'')
     if(['lefthip','righthip','leftshoulder','rightshoulder'].includes(k))joints[k]=[o,o.rotation.x]
+    if(k==='curvedstripedtail')tail=o
     if(k==='head'){head=o;restYaw=o.rotation.y}
     if(o.isMesh)o.castShadow=true
    })
+   if(tail){
+    // The sculpt stores the tail in body coordinates. Rotate about its attachment.
+    const hinge=new T.Group()
+    hinge.position.set(0,.67,-.15)
+    tail.parent.add(hinge);hinge.add(tail);tail.position.sub(hinge.position)
+    tail=hinge
+   }
    root.add(pivot);ready=true
   }catch(e){console.warn('도보 모형',e)}
  }
- return (scene,x,y,z,yaw,show,neck=0)=>{
-  if(!show){root.visible=false;lastX=undefined;return false}
+ return (scene,x,y,z,yaw,show,neck=0,motion={},dt=1/60)=>{
+  if(!show){root.visible=false;lastX=undefined;weight=0;return false}
   if(!loading)void load()
   if(!ready)return false
   if(root.parent!==scene)scene.add(root)
-  const d=lastX===undefined?0:Math.min(.35,Math.hypot(x-lastX,z-lastZ))
-  lastX=x;lastZ=z;phase+=d*4.1
-  const swing=d>.0001?Math.sin(phase)*.46:0
-  for(const [k,[o,base]] of Object.entries(joints))
-   o.rotation.x=base+swing*(k.startsWith('left')?1:-1)*(k.endsWith('hip')?1:-.7)
-  if(head)head.rotation.y=restYaw-neck
-  root.visible=true;root.position.set(x,y+Math.abs(swing)*.09,z);root.rotation.y=Math.PI-yaw
+  const d=lastX===undefined?0:Math.hypot(x-lastX,z-lastZ)
+  lastX=x;lastZ=z;clock+=dt
+  const speed=motion.pace??d/dt,run=Math.min(1,Math.max(0,(speed-2.5)/2.5))
+  const climb=motion.onSteps?1:Math.min(1,Math.abs(motion.slope||0)*5)
+  weight+=(Math.min(1,speed/.9)-weight)*(1-Math.exp(-14*dt))
+  phase+=Math.min(1.4,d*(4.1-run*1.55+climb*1.7))
+  const swing=Math.sin(phase)*weight
+  for(const [k,[o,base]] of Object.entries(joints)){
+   const side=k.startsWith('left')?1:-1
+   const hip=k.endsWith('hip')
+   o.rotation.x=base+side*swing*(hip ? .46+.14*run+.16*climb:-.38-.38*run-.09*climb)
+   o.rotation.y=hip?0:side*.07*weight*Math.cos(phase)
+  }
+  if(tail){
+   tail.rotation.y=.055*Math.sin(clock*2.2)+weight*(.21+.12*run)*Math.sin(phase-.7)+neck*.22
+   tail.rotation.x=.035*Math.sin(clock*2.7)+weight*(.09*Math.cos(phase*2-.4)+.14*run)
+  }
+  if(head){
+   head.rotation.y=restYaw-neck
+   head.rotation.x=-.4*(motion.slope||0)+.022*weight*Math.cos(2*phase)
+  }
+  root.visible=true
+  root.position.set(x,y+Math.abs(swing)*(.038+.028*run+.035*climb),z)
+  root.rotation.y=Math.PI-yaw
   return true
  }
 }

@@ -102,9 +102,10 @@ export function roadGradient(x,z,dx,dz){
  const bank=.012*Math.tanh(derivative(-dz,dx,120)/.08)
  return {gx:grade*dx-bank*dz,gz:grade*dz+bank*dx,grade}
 }
-export function relief(scene,camera,x,z,dx,dz,off){
+export function relief(scene,camera,x,z,dx,dz,off,walkingPlane){
  if(off||!heights)return
- const {gx,gz,grade}=roadGradient(x,z,dx,dz)
+ const {gx,gz}=walkingPlane||roadGradient(x,z,dx,dz)
+ const grade=gx*dx+gz*dz
  scene.matrixAutoUpdate=false
  scene.matrix.set(1,0,0,0,gx,1,gz,-x*gx-z*gz,0,0,1,0,0,0,0,1)
  scene.matrixWorldNeedsUpdate=true

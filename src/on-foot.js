@@ -1,3 +1,4 @@
+import {groundMotion} from './foot-ground.js?v=stride64'
 import {dispatch,canBoard} from './pickup.js?v=56'
 import {traceMap} from './walk-trace.js?v=free63'
 import {exitSpot,stroll} from './roam.js?v=visit60'
@@ -39,7 +40,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  out.id='step-out';out.textContent='내리기';out.title='현재 위치에 차를 세우고 걷기'
  hud.id='walking';hud.hidden=true
  hud.innerHTML=`<div class="footbar"><b>코리요</b><span id="walk-status"></span><button id="ride">차 부르기</button></div>
- <div id="guide"><button id="aim">상점 찾기</button><button id="switch-store">다음</button><button id="walk-cam">눈높이</button></div>
+ <div id="guide"><button id="aim">상점 찾기</button><button id="switch-store">다음</button><button id="orbit-face" aria-label="코리요 얼굴 보기">얼굴</button><button id="walk-cam">눈높이</button></div>
  <div id="walk-controls"><button id="auto-foot" aria-pressed="false">자동 걷기</button><button id="walk-speed">1배</button><button id="walk-return">걸어서 복귀</button><button id="walk-meter" aria-label="산책 경로와 차량 위치 표시" aria-pressed="true"></button></div>
  <canvas width="240" height="240" id="walk-trace" aria-label="산책 경로 · P는 주차 위치"></canvas>
  <div id="door"  hidden><button id="enter-shop"></button><button id="more-shop">다음 매장</button></div>
@@ -166,6 +167,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   }
   Object.assign(walker,spot)
   walker.facing=walker.bodyYaw=walker.yaw;walker.neck=0;walker.zoom=1;walker.zoomGoal=1
+  follow=true;get("walk-cam").textContent="눈높이"
   walker.parked=!initial
   life?.init()
   history=[{...spot,y:level}]
@@ -313,8 +315,9 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    if(Math.hypot(dx,dy)<6)return
    drag.moved=true;manual()
   }
-  walker.facing=walker.yaw-=dx*Math.PI/Math.max(360,innerWidth)
-  walker.pitch=clamp(walker.pitch+dy*.004,-.85,1.22)
+  walker.yaw-=dx*Math.PI*(follow?2:1)/Math.max(320,innerWidth)
+  if(!follow)walker.facing=walker.yaw
+  walker.pitch=clamp(walker.pitch+dy*.004,follow?-.34:-.85,follow ? .29:1.22)
   drag.x=point.x;drag.y=point.y
  },true)
  for(const event of ['pointerup','pointercancel','lostpointercapture']){
@@ -325,7 +328,27 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    drag=remaining?{...remaining,moved:false}:null
   },true)
  }
- get('walk-cam').onclick=()=>{follow=!follow;get('walk-cam').textContent=follow?'눈높이':'코리요 보기'}
+ function cameraLabel(){
+  const front=follow&&Math.cos(walker.yaw-walker.facing)<-.5
+  const face=get('orbit-face')
+  face.textContent=front?'등 뒤':'얼굴'
+  face.setAttribute('aria-label',front?'코리요 등 뒤에서 보기':'코리요 얼굴 보기')
+ }
+ get('orbit-face').onclick=()=>{
+  if(!walker)return
+  manual();clear()
+  const front=follow&&Math.cos(walker.yaw-walker.facing)<-.5
+  follow=true;walker.pitch=0
+  walker.yaw=walker.facing+(front?0:Math.PI)
+  get('walk-cam').textContent='눈높이'
+  refresh()
+ }
+ get('walk-cam').onclick=()=>{
+  follow=!follow
+  walker.yaw=walker.facing;walker.pitch=0
+  get('walk-cam').textContent=follow?'눈높이':'코리요 보기'
+  cameraLabel()
+ }
  function aim(){
   if(!target)return
   manual();walker.facing=walker.yaw=Math.atan2(target.x-walker.x,walker.z-target.z);walker.pitch=0;refresh()
@@ -335,6 +358,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  get('more-shop').onclick=()=>{choice=(choice+1)%doors.length;refresh()}
  get('enter-shop').onclick=()=>{if(selected){clear();enter({...selected,dayVisit:!hours(selected.id,day.phase()).open})}}
  function refresh(){
+  cameraLabel()
   const {x,z,px,pz,yaw}=walker
   const d=Math.hypot(x-px,z-pz),angle=Math.atan2(px-x,z-pz)-yaw
   const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
@@ -378,10 +402,11 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   approach(dt)
   walker.zoom+=(walker.zoomGoal-walker.zoom)*(1-Math.exp(-15*dt))
   const x0=walker.x,z0=walker.z
+  const stride=walker.onSteps ? .62 : 1-Math.min(.28,Math.max(0,walker.slope||0)*1.45)
   if(pickup||route)walker.facing=walker.yaw
   if(route&&!drag){
    const before=route.distance
-   const state=route.move(dt*(run?5.4:2.4)*scale)
+   const state=route.move(dt*(run?5.4:2.4)*scale*stride)
    walker.facing=walker.yaw
    distance+=route.distance-before
    if(state==='done'){
@@ -397,7 +422,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const right=thumb?.right||0
   const forward=Number(down('w'))-Number(down('s'))+(thumb?.forward||0)
   const speed=Math.min(1,Math.hypot(forward,right))
-  const step=speed*dt*(run||down('shift')?5.4:2.4)
+  const step=speed*dt*(run||down('shift')?5.4:2.4)*stride
   const direction=walker.yaw+Math.atan2(right,forward)
   if(speed)walker.facing=direction
   const n=Math.max(1,Math.ceil(step/.18))
@@ -416,6 +441,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    }
    walker.rise=Math.sign(walker.rise)*Math.max(0,Math.abs(walker.rise)-delta*.1)
   }
+  groundMotion(walker,dt,walker.x-x0,walker.z-z0,options.terrain?.(walker.x,walker.z,walker.rise))
   // Turn via the shorter arc. The head anticipates the turn and settles as the body catches up.
   const diff=walker.facing-walker.bodyYaw
   const angle=Math.atan2(Math.sin(diff),Math.cos(diff))
@@ -424,7 +450,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   if(t>=lastHint){refresh();drawTrace(walker,history,route?.next,t);lastHint=t+120}
  }
  function followDistance(){
-  if(!follow||!walker||Math.abs(walker.pitch)>.62)return 0
+  if(!follow||!walker)return 0
   const reach=3.3/Math.max(1,walker.zoom)
   for(let d=.45;d<=reach+.24;d+=.24){
    const x=walker.x-Math.sin(walker.yaw)*d,z=walker.z+Math.cos(walker.yaw)*d

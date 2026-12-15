@@ -1,3 +1,4 @@
+import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
 import {crossingsAt,planting,followingLights} from './street60.js?v=visit60'
 import {player,garage} from './player57.js'
 import {coverage} from './road-coverage.js?v=walk54'
@@ -6,12 +7,12 @@ import {paint,amber,mode} from './lane-markings.js?v=lines1'
 import {highCountry} from './high-country.js?v=50'
 import {aerialCamera} from './aerial.js?v=51'
 import {repair} from './road-repairs.js?v=46'
-import {companion} from './koriyo-walk.js?v=free63'
+import {companion} from './koriyo-walk.js?v=stride64'
 import {cityRelief} from './city-relief.js?v=46'
 import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
-import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=46'
+import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=stride64'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=mob52'
@@ -21,7 +22,7 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=free63'
+import {onFoot,wallDistance} from './on-foot.js?v=stride64'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
@@ -431,7 +432,18 @@ function renderPaths(paths,flat,tiled,pavers,soil,pavement){
   }else if(surface==='asphalt')panel(pavement,kind==='cycleway'?'#dfaf94':'#cdcdcd',0,length,-radius,radius,.092);
   else panel(blocks?tiled:flat,color,0,length,-radius,radius,.092);
   if(kind==='steps'){
-   for(let t=.25;t<length;t+=.42)panel(flat,'#827e74',t,Math.min(t+.065,length),-radius,radius,.098);
+   const f=flightFor([a,b,kind,surface,width])
+   if(!f)continue
+   for(let i=0;i<f.count;i++){
+    const t=i*f.depth,end=t+f.depth,h=.099+f.height(i),prev=.099+f.height(i-1)
+    panel(flat,'#c7c4b9',t,end,-radius,radius,h)
+    if(h!==prev){
+     quad(flat,new T.Color('#776e60'),at(t,-radius,prev),at(t,radius,prev),at(t,radius,h),at(t,-radius,h))
+     panel(flat,'#e5cf98',t,t+.055,-radius,radius,h+.003)
+    }
+    if(h>.1)for(const w of [-radius,radius])
+     quad(flat,new T.Color('#938b7e'),at(t,w,.092),at(end,w,.092),at(end,w,h),at(t,w,h))
+   }
   }else if(kind==='cycleway'){
    panel(flat,'#d5cabe',0,length,radius-.09,radius,.098);
   }
@@ -1274,6 +1286,7 @@ async function start(){
  }catch(e){console.warn('도로 점검 자료',e)}
  siteData=await places
  install(await landscape)
+ const sampleSteps=stairSampler(data.paths)
  const drawRivers=waterways()
  texture.ridges=ridges
  const stops=data.boarding.slice()
@@ -1896,6 +1909,7 @@ async function start(){
   if(resume)outing?.resume(metres)
   else outing?.cancel()
  },visitShop,day,recordsForWalk,{notice:outingNote,interrupt:()=>outing?.cancel(),elevation,
+  terrain:(x,z,rise)=>({...slopeAt(alt,x,z),...(previousDistrict==='local'&&Math.abs(rise)<.2?sampleSteps(x,z):{})}),
   player,select:k=>fleet.select(k),kind:()=>fleet.kind,
   arrive:(net,g)=>{
    driver.halt()
@@ -2016,7 +2030,8 @@ async function start(){
   if(sceneRoads&&!byeongjeom&&!westLoading&&east<500&&east> -11500)void loadWest();
   const westActive=sceneRoads&&!byeongjeom&&westStream&&east< -5330&&east> -9950&&south> -3980&&south<1050&&westCoverage(east,south,previousDistrict==='west');
   const inDongtan=byeongjeom?(east< -2400&&east> -9950&&south> -3980&&south<1050):east>=-5330&&east<3987&&Math.abs(south)<3447;
-  const inDetail=inDongtan&&(!sceneRoads||detailedCoverage(east,south,previousDistrict==='local'))
+  const nearSteps=foot&&!byeongjeom&&sampleSteps.near(east,south,previousDistrict==='local'?45:32)
+  const inDetail=nearSteps||inDongtan&&(!sceneRoads||detailedCoverage(east,south,previousDistrict==='local'))
   const wideScene=sceneRoads&&!inDetail&&!westActive;
   previousDistrict=wideScene?'region':westActive?'west':'local'
   if(westStream)westStream(east,south,Boolean(westActive));
@@ -2150,9 +2165,9 @@ async function start(){
    walking.life.draw(activeScene,cameraGoal,lookGoal,koriyo,t)
    snapCamera=true
   }else if(foot){
-   const rise=foot.rise
+   const rise=foot.rise+(foot.cameraLift||0)
    const back=walking.followDistance()
-   const show=koriyo(activeScene,foot.x,.21+rise,foot.z,foot.bodyYaw,back>=1.2,foot.neck)
+   const show=koriyo(activeScene,foot.x,.21+foot.rise+(foot.ground||0),foot.z,foot.bodyYaw,back>=1.2,foot.neck,foot,dt)
    cameraGoal.set(foot.x,1.83+rise,foot.z)
    lookGoal.set(foot.x+Math.sin(foot.yaw),cameraGoal.y+Math.tan(foot.pitch),foot.z-Math.cos(foot.yaw))
    if(show){
@@ -2180,7 +2195,7 @@ async function start(){
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}
   const baseY=camera.position.y
   panorama?.update(activeScene,camera,day.phase(),driver.conditions?.weather||'clear',t*.001,sun,skyLight,!overview&&surface> -6)
-  const terrainPitch=relief(activeScene,camera,foot?.x??x,foot?.z??z,foot?Math.sin(foot.yaw):dx,foot?-Math.cos(foot.yaw):dz,front||scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation)
+  const terrainPitch=relief(activeScene,camera,foot?.x??x,foot?.z??z,foot?Math.sin(foot.yaw):dx,foot?-Math.cos(foot.yaw):dz,front||scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation,foot?.terrain)
   const incline=terrainPitch===undefined?undefined:terrainPitch+Math.tan(pitch)
   if(incline!==undefined&&Math.abs(incline)>=.009&&innerWidth>=540)$('speed').textContent+=' '+(incline>0?'↗':'↘')+Math.round(Math.abs(incline)*100)+'%'
   gradeDatum(activeScene)
