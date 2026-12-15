@@ -1,4 +1,4 @@
-import {actors,enabled} from './drive-hd.js?v=sync1'
+import {actors,enabled} from './drive-hd.js?v=life53'
 import * as T from './game/three.module.js';
 
 // Vehicle green/amber ends at second 11 of the intersection's 26 s cycle.
@@ -29,11 +29,12 @@ export function crowd(scene,max,name){
   piece.position.set(x,y,z);piece.scale.set(w,h,d);piece.rotation.x=rot;piece.updateMatrix()
   m.setMatrixAt(m.count,matrix.multiplyMatrices(root.matrix,piece.matrix));m.setColorAt(m.count++,color.setHex(c))
  }
- function person(x,y,z,yaw,seed,phase,effort,detail){
-  if(detail&&detailed?.person(x,y,z,yaw,seed,phase,effort))return
+ function person(x,y,z,yaw,seed,phase,effort,detail,age){
+  const size=age===0?.6:age===1?.8:age===2?.96:age===8?.95:1
+  if(detail&&detailed?.person(x,y,z,yaw,seed,phase,effort,size))return
   const coat=jackets[seed%8],hair=[0x332720,0x1e1c20,0x633f2b,0x514948][seed%4]
   const skin=[0xe9b392,0xc48a64,0xffce9c][seed%3],pants=[0x243750,0x384149,0x645444][seed%3]
-  const height=.88+.031*(seed%6),bob=.026*Math.cos(phase*2)*effort,hip=.852-.041*effort-bob
+  const height=size*(.88+.031*(seed%6)),bob=.026*Math.cos(phase*2)*effort,hip=.852-.041*effort-bob
   root.position.set(x,y,z);root.rotation.y=yaw;root.scale.setScalar(height);root.updateMatrix()
   const top=hip+.482
   part(coat,0,hip+.255,0,.459,.69,.303)

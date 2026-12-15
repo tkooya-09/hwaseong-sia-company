@@ -1,9 +1,10 @@
 import * as T from './game/three.module.js'
-import {leg} from './mobility.js?v=mob52'
+import {ageBand} from './life-cycle.js'
+import {leg} from './mobility.js?v=life53'
 import {gallery} from './street-gallery.js?v=build42'
 import {driveModel,types,sculpt} from '../sculta/live.js'
-import {roadsideTrees} from './drive-hd.js?v=foot41'
-import {crowd} from './crossing-people.js?v=sync1'
+import {roadsideTrees} from './drive-hd.js?v=life53'
+import {crowd} from './crossing-people.js?v=life53'
 
 // Synthetic scenery, never used by routing, traffic or destination search.
 const alley=[10,13,14,16,18,26,27,30,39,46,47,60,61,62,63,64,66,68,70,71,72,73,79,82,83,84,90,92,93,96,98]
@@ -163,7 +164,22 @@ export function streetLife(){
    Object.assign(p,p.at(p.center,0))
    walk.push({...p,...p.at(center+shift,0),center:center+shift,seed:hash(p.seed,walk.length)})
   }
-  for(const p of walk)p.trip=leg(p,mobility)
+  const offices=[]
+  if(mobility?.dir)for(const block of blocks)for(const r of block.userData.surveyPlot.buildings){
+   if(!r.tenants?.length&&!['industrial','office','commercial','retail'].includes(r[3]?.[0]))continue
+   const [a,b]=r[0][0]
+   if((a-x)**2+(b-z)**2<200**2)offices.push([a,b])
+  }
+  for(const p of walk){
+   if(!mobility)continue
+   p.age=ageBand(p.seed,mobility.row)
+   let nearest,gap=125**2
+   for(const point of offices){
+    const d=(point[0]-p.x)**2+(point[1]-p.z)**2
+    if(d<gap){nearest=point;gap=d}
+   }
+   p.trip=leg(p,mobility,nearest)
+  }
   routes=walk
   while(props.children.length>jobs.length)props.remove(props.children.at(-1))
   jobs.forEach(({geo,x,z,y,yaw,i},j)=>{
@@ -194,7 +210,7 @@ export function streetLife(){
    const pose=p.trip?commutePose(p,clock):walkPose(p,clock)
    if(!pose)continue
    const {x:X,z:Z,yaw,phase}=pose
-   walkers.person(X,.295,Z,yaw,p.seed,phase,pose.effort??1,(X-x)**2+(Z-z)**2<35**2)
+   walkers.person(X,.295,Z,yaw,p.seed,phase,pose.effort??1,(X-x)**2+(Z-z)**2<35**2,p.age)
   }
   walkers.finish()
   visitors.reset()
@@ -223,9 +239,10 @@ export function streetLife(){
 }
 
 // A narrow continuous loop keeps both lanes on the clear side of the curb.
+const pace=age=>age===0?.72:age===1?.9:age===8?.78:1
 export function commutePose(p,clock){
  const {sign,mode,end,dir}=p.trip
- const speed=1.16+p.seed%6*.065
+ const speed=(1.16+p.seed%6*.065)*pace(p.age)
  const length=p.length/2+end
  const pause=mode==='bus'?5:mode==='rail'?1:.6
  const t=(clock+(p.seed%431)*.29)%(length/speed+pause+2)
@@ -236,7 +253,7 @@ export function commutePose(p,clock){
   phase:distance*5.23,effort:distance>0&&distance<length?1:0}
 }
 export function walkPose(p,clock){
- const speed=1.06+p.seed%7*.071,r=Math.min(.205,p.depth*.125)
+ const speed=(1.06+p.seed%7*.071)*pace(p.age),r=Math.min(.205,p.depth*.125)
  const L=p.length-2*r,half=L+Math.PI*r
  const distance=(clock+(p.seed%431)*.29)*speed
  function sample(d){

@@ -18,8 +18,9 @@ import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
 import {onFoot,wallDistance} from './on-foot.js?v=46'
 import {buildingSite} from './building-link.js?v=42'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=mob52'
-import {demand} from './mobility.js?v=mob52'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=life53'
+import {demand} from './mobility.js?v=life53'
+import {lifePanel} from './life-panel.js'
 import {assignModels,drawModels} from './sculta-overlay.js?v=build42';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
@@ -1302,7 +1303,11 @@ async function start(){
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const moveTraffic=cityTraffic(local,stops);
  const hourPicker=$('traffic-hour'),report=$('mobility')
- let mobility,zone
+ const showCycle=lifePanel($('life-panel'),h=>{
+  hourPicker.value=String(h)
+  hourPicker.dispatchEvent(new Event('change'))
+ })
+ let mobility,zone,panelId
  function updateMobility(x,z){
   const hour=hourPicker.value==='auto'?Math.floor(Date.now()/3600000+9)%24:+hourPicker.value
   const id=[Math.floor(x/25),Math.floor(z/25),hour,stops.length].join('/')
@@ -1311,10 +1316,17 @@ async function start(){
   mobility=demand(x,z,hour,stops)
   driver.mobility=mobility
   const {town,pop,dir,station,bus,car}=mobility
+  if(panelId!==town+hour){
+   panelId=town+hour
+   showCycle(town,hour,pop)
+   $('life-more').href='./life.html?town='+encodeURIComponent(town)+'&hour='+hour
+  }
   report.hidden=false
   report.textContent=[town+' 인근 · '+pop.toLocaleString('ko-KR')+'명',dir>0?'출근':dir<0?'퇴근':hour>=22||hour<6?'심야':'일상',station,mobility.express?'광역버스 생활권':bus?'버스 정류장':'',car?'공영주차장':''].filter(Boolean).join(' · ')
  }
  hourPicker.addEventListener('change',()=>{
+  const h=+hourPicker.value
+  if(!racing)day.set(hourPicker.value==='auto'?'auto':h<6||h>=22?'3':h<10?'0':h<17?'1':'2')
   const foot=walking?.state
   if(!racing)updateMobility(...(foot?[foot.x,foot.z]:local(driver.point)))
  })

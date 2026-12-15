@@ -1,3 +1,5 @@
+import {dailyCycle} from './life-cycle.js'
+import {schools} from './schools.js'
 import {guide} from './town-guide.js'
 import {lots} from './parking-data.js'
 
@@ -16,6 +18,7 @@ export const towns=guide.map(({town,office})=>[...local(...office.point),town,of
 // M4130 corridor examples only. No live schedules or actual boarding counts.
 // https://gits.gg.go.kr/web/newboard/3386.do?idx=199725484&mode=view
 const expressNames=new Set(['한화.린스트라우스','롯데캐슬.포스코더샵','호수자이파밀리에','호수자이파밀리에.아이원'])
+const campuses=schools.map(s=>[...local(...s.point),s.name])
 const parking=lots.map(r=>[...local(...r.point),r.name])
 const rail=[[0,0,'동탄역 GTX-A'],[...local(127.0349,37.206),'병점역 1호선']]
 function near(points,x,z){
@@ -43,30 +46,46 @@ export function demand(x,z,h,stops=[]){
  const train=Math.max(0,1-station.d/800),bus=Math.max(0,1-stop.d/165),car=Math.max(0,1-lot.d/180)
  const centre=Math.max(0,1-d/2300)
  const express=bus>0&&expressNames.has(stop.p[3])
- const base=2+12*density*(.65+.35*centre)
- const walkers=Math.min(18,Math.round(base*(night?.26:1+.24*peak)+(train*6+bus*(express?6:4)+car*2)*(night?.12:.4+peak)))
+ const cycle=dailyCycle(town),row=cycle.hours[h]
+ const [auto,coach,metro,trainShare,walk]=cycle.mix
+ const campus=near(campuses,x,z),school=Math.max(0,1-campus.d/260)*row.bell
+ const jobs=Math.sqrt(cycle.jobs/67985)
+ const intensity=Math.sqrt(row.index/100)
+ const base=(2+10*density*(.65+.35*centre))*(.62+.38*intensity)*(1+.015*(walk-13.1))+
+  jobs*(2*row.atWork+2*row.rush)+school*5
+ const walkers=Math.min(18,Math.round(base*(night?.26:1+.24*peak)+(train*6+bus*(express?6:4)*coach/24.7+car*2*auto/56.6)*(night?.12:.4+peak)))
  // Mode intensities are game weights, not measured ridership or route claims.
- const driving=.52+.4*density+.15*peak+.18*peak*car-.09*peak*train
- const buses=night?1:Math.min(4,1+Math.round(density+peak*(.55+bus+train+Number(express))))
+ const driving=(.45+.34*density+.13*row.rush+.17*row.rush*car-.09*peak*train+
+  jobs*(.19*row.rush+.11*row.atWork))*(.45+.55*auto/56.6)
+ const buses=night?1:Math.min(4,1+Math.round(density*coach/24.7+peak*(.55+bus+train+Number(express))))
  const targets=[]
  if(peak){
-  if(train)targets.push([station.p,train*2.5,'rail'])
-  if(bus)targets.push([stop.p,bus*(express?4:2),'bus'])
-  if(car)targets.push([lot.p,car*1.6,'car'])
+  if(train)targets.push([station.p,train*2.5*(metro+trainShare)/2.5,'rail'])
+  if(bus)targets.push([stop.p,bus*(express?4:2)*coach/24.7,'bus'])
+  if(car)targets.push([lot.p,car*1.6*auto/56.6,'car'])
  }
- return {town,gu,pop:residents[town],h,dir,walkers,driving,buses,targets,express,station:train?station.p[2]:'',bus,car}
+ return {cycle,row,campus:school>.1?campus.p:null,town,gu,pop:residents[town],h,dir,walkers,driving,buses,targets,express,station:train?station.p[2]:'',bus,car}
 }
 // Assign a fraction of walkers to a commute leg on an obstacle-checked sidewalk.
-export function leg(p,m){
+export function leg(p,m,office){
+ if(!m)return
+ if(p.age<3){
+  if(!m.campus||p.age===0)return
+  return directed(p,m.campus,'school',m.h<12?1:-1)
+ }
+ if(office&&m.dir&&p.age<8&&p.seed%3!==0)return directed(p,office,'work',m.dir)
  if(!m?.targets.length||p.length<9||p.seed%5===0)return
  let k=(p.seed%1009)/1009*m.targets.reduce((s,t)=>s+t[1],0)
  for(const [[a,b],w,mode] of m.targets){
   k-=w
   if(k>0)continue
+  return directed(p,[a,b],mode,m.dir)
+ }
+}
+function directed(p,[a,b],mode,dir){
   const dot=(a-p.x)*p.a+(b-p.z)*p.b
   if(Math.abs(dot)<2)return
-  return {sign:Math.sign(dot)*m.dir,mode,end:Math.min(p.length/2,Math.abs(dot)),dir:m.dir}
- }
+  return {sign:Math.sign(dot)*dir,mode,end:Math.min(p.length/2,Math.abs(dot)),dir}
 }
 export function trafficProfile(profile,m){
  if(!profile||!m)return profile

@@ -1,0 +1,33 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화성의 하루 · SIA 드라이브</title><link rel="stylesheet" href="life.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef6f4;color:#153a43;font:15px/1.6 system-ui;word-break:keep-all}main{max-width:640px;margin:24px auto;padding:0 16px}h1{margin:5px 0;font-size:30px}small,a{color:#09685e;font-weight:700}select{border:1px solid #94bcb6;color:inherit;border-radius:12px;width:100%;background:white;padding:12px;font:inherit;margin:6px 0 12px}.hist{height:118px}.pulse{padding:20px}#play{display:block;text-align:center;background:#06675b;color:white;border-radius:14px;padding:13px;margin-top:16px;text-decoration:none}details,p{font-size:14px}summary{cursor:pointer}footer{font-size:13px;color:#49616a;margin:18px 0}
+</style>
+<main><small>SIA 드라이브　/　생활인구 시뮬레이션</small><h1>화성의 하루</h1>
+<label>읍면동 선택<select id="town"></select></label><div id="life-panel"></div>
+<a id="play"></a>
+<footer>게임은 선택한 시각에 기본 출발지에서 시작합니다. 지역 선택은 통계 비교용입니다.</footer>
+<details open><summary>자료와 계산 방법</summary>
+<p>활동지수는 각 지역의 평일 하루 평균을 100으로 둡니다. 150이면 해당 지역 평균보다 활동이 50% 높은 시간대입니다. 지역 간 절대 인원 비교에는 쓸 수 없습니다.</p>
+<p>연령별 인구에 시간대별 외출·등하교·통근 가중치를 적용하고 직장 주변 활동을 더했습니다. 거주인구에는 외국인이 포함되며 연령표는 내국인 기준입니다. 종사자는 사업장 소재지 기준입니다. 시간대별 이동량과 경로는 게임 추정치입니다.</p>
+<a href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1019&amp;q_bbscttSn=20261202114732850">화성시 인구</a> ·
+<a href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1023&amp;q_bbscttSn=20260220101224906">사업체조사 표 3</a> ·
+<a href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1023&amp;q_bbscttSn=20260226173944500">사회조사 51–52쪽</a>
+</details></main>
+<script type="module">
+import {towns,residents} from './src/mobility.js?v=life53'
+import {lifePanel} from './src/life-panel.js'
+const select=document.querySelector('#town'),play=document.querySelector('#play'),q=new URLSearchParams(location.search)
+for(const [,,name,gu] of towns)select.add(new Option(gu+' · '+name,name))
+select.value=Object.hasOwn(residents,q.get('town'))?q.get('town'):'동탄6동'
+let hour=/^([01]?\d|2[0-3])$/.test(q.get('hour'))?+q.get('hour'):8
+const render=lifePanel(document.querySelector('#life-panel'),h=>{hour=h;update()})
+function update(){
+ render(select.value,hour,residents[select.value])
+ play.href='./dongtan.html?v=life53&hour='+hour+'&time='+(hour<6||hour>=22?3:hour<10?0:hour<17?1:2)
+ play.textContent=hour+'시 교통으로 드라이브 시작'
+ history.replaceState(null,'','?town='+encodeURIComponent(select.value)+'&hour='+hour)
+}
+select.onchange=update
+update()
+</script></html>

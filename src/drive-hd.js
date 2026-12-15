@@ -83,12 +83,12 @@ export function actors(scene,limit){
    for(const [key,joint] of Object.entries(joints))if(joint.radius)bones[key].rotation.x=v.roll/joint.radius
    return true
   },
-  person(x,y,z,yaw,seed,phase,effort){
+  person(x,y,z,yaw,seed,phase,effort,size=1){
    if(!people.length)return false
    const item=take(people[(seed>>>0)%people.length])
    if(!item)return false
    const {root,bones:B,unit}=item
-   root.position.set(x,y,z);root.rotation.y=yaw
+   root.scale.setScalar(size);root.position.set(x,y,z);root.rotation.y=yaw
    const p=phase*1.75,step=Math.sin(p)*effort,t=performance.now()*.001+seed%23
    B.Body.position.y=unit*(.56-.032*step*step)
    B.Head.rotation.set(.024*Math.sin(t*2),.075*Math.sin(t),.025*step)
