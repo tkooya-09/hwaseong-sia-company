@@ -1,5 +1,5 @@
-import {highCountry} from './high-country.js?v=49'
-import {aerialCamera} from './aerial.js?v=49'
+import {highCountry} from './high-country.js?v=50'
+import {aerialCamera} from './aerial.js?v=50'
 import {repair} from './road-repairs.js?v=46'
 import {companion} from './koriyo-walk.js?v=46'
 import {cityRelief} from './city-relief.js?v=46'
@@ -61,7 +61,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=49';
+import {loadRegion,regionalScene} from './regional-drive.js?v=50';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -1718,7 +1718,13 @@ async function start(){
    atlasRoads=driver.roads.regional?driver.roads:await cityNetwork()
    if(walking?.state||document.querySelector('dialog[open]'))return
    changeView('map')
-   if(city){mapCenter=[-23200,4300];aerial.frameCity();return}
+   if(city){
+    const height=Number(siaURL.searchParams.get('height'))
+    if(!cityButton.dataset.opened&&siaURL.searchParams.get('view')==='flight'&&height>=1500&&height<50000){
+     cityButton.dataset.opened='1';mapCenter=null;aerial.atHeight(height)
+    }else{mapCenter=[-25300,5100];aerial.frameCity()}
+    return
+   }
    mapCenter=[-42220,3550]
    aerial.frameSea(windshield.clientWidth/Math.max(1,windshield.clientHeight))
   }catch(e){
@@ -1833,7 +1839,7 @@ async function start(){
   }
   if(overview&&mapCenter?.autoFrame){
    const [u,v]=local(driver.point),f=T.MathUtils.smoothstep(aerial.height,28000,50000)
-   mapCenter[0]=u+(-23200-u)*f;mapCenter[1]=v+(4300-v)*f
+   mapCenter[0]=u+(-25300-u)*f;mapCenter[1]=v+(5100-v)*f
    if(aerial.height<=28000)mapCenter=null
   }
   const browsing=overview&&mapCenter&&!foot;
@@ -1860,12 +1866,10 @@ async function start(){
   const [focusX,focusZ]=foot?[foot.x,foot.z]:view?[view[1],view[3]]:overview&&mapCenter?mapCenter:[x,z];
 
   const activeScene=wideScene?regionView(focusX,focusZ,overview?aerial.height:0):scene;
-  if(elevated&&sceneRoads){
-   backdrop??=highCountry(T,sceneRoads,alt,hwaseongRing?.map(local),imagery)
-   if(backdrop.parent!==activeScene)activeScene.add(backdrop)
-   backdrop.visible=true
-  }else if(backdrop)backdrop.visible=false
-  backdrop?.userData.elevation?.(elevated,aerial.height)
+  const flight=elevated&&sceneRoads&&!foot
+  if(flight&&!backdrop)backdrop=highCountry(T,sceneRoads,alt,hwaseongRing?.map(local),local,aerial)
+  document.body.classList.toggle('flight-map',!!flight)
+  if(!flight)backdrop?.userData.hide()
   walkingScene=activeScene
   if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
@@ -1971,7 +1975,7 @@ async function start(){
   $('speed').textContent=(driver.reverse?'R · ':'')+Math.round(driver.speed*3.6)+' km/h';
   if(hwaseongRing&&t>areaCheckAt){areaCheckAt=t+500;const inside=insideHwaseong(driver.point,hwaseongRing),chip=$('area-chip');if(chip.dataset.inside!==String(inside)){chip.dataset.inside=String(inside);chip.textContent=inside?'화성시':'화성시 밖';chip.hidden=false;}}
   // A little wider view at speed, like real peripheral blur, only behind the car.
-  const wideAngle=2*Math.atan(Math.max(.62,.69/camera.aspect))*180/Math.PI
+  const wideAngle=2*Math.atan(Math.max(.81,.54/camera.aspect))*180/Math.PI
   const fov=overview?57+(Math.min(134,wideAngle)-57)*T.MathUtils.smoothstep(aerial.height,26000,50000):(foot?75:cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov=overview?fov:camera.fov+(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   if(elevated)$('speed').textContent=(aerial.height/1000).toFixed(1)+' km'
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
@@ -1985,7 +1989,11 @@ async function start(){
   gradeDatum(activeScene)
   const mist=activeScene.fog,originalDensity=mist?.density
   if(overview&&originalDensity)mist.density=originalDensity/aerial.scale
-  renderer.render(activeScene,camera)
+  if(flight){
+   camera.updateMatrixWorld()
+   backdrop.userData.frame(camera,aerial.height,x,z,driver.heading,focusX,focusZ,activeScene)
+   renderer.render(backdrop,camera)
+  }else renderer.render(activeScene,camera)
   if(overview&&originalDensity)mist.density=originalDensity
   if(incline!==undefined)resetRelief(activeScene)
   camera.position.y=baseY

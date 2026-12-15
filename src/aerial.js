@@ -36,7 +36,13 @@ export function aerialCamera(canvas,active,canZoom,enter,cancel){
   setRange((active()?goal:base)*Math.exp(Math.max(-.3,Math.min(.3,e.deltaY*(e.deltaMode ? .05 : .0016)))))
  },{passive:false})
  return {
+  zoom(factor){setRange(goal*factor)},
   reset(){range=goal=base},
+  atHeight(h){
+   let a=base,b=limit
+   for(let i=0;i<24;i++){range=(a+b)/2;if(this.height<h)a=range;else b=range}
+   goal=range
+  },
   frameCity(){range=goal=limit},
   frameSea(aspect){range=goal=Math.min(limit,Math.max(5100,3500/Math.max(.35,aspect)))},
   get scale(){return range/base},

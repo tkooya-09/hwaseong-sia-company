@@ -20,8 +20,8 @@ export function islandView(scene){
   gl_FragColor.rgb=mix(gl_FragColor.rgb,openWater,elevated*(1.-night)*.83);
   float rollers=wp.x*.081+wp.z*.022+1.5*sin(.019*wp.z+.004*wp.x+clock*.21)-clock*1.4;
   float crest=smoothstep(.92,1.,sin(rollers))*(1.-smoothstep(.48,2.,fwidth(rollers)));
-  float patch=smoothstep(.12,.65,wave(.009*wp.xz+vec2(.035*clock,0.)));
-  gl_FragColor.rgb+=vec3(.22,.31,.32)*crest*patch*(1.-night*.84);
+  float foamPatch=smoothstep(.12,.65,wave(.009*wp.xz+vec2(.035*clock,0.)));
+  gl_FragColor.rgb+=vec3(.22,.31,.32)*crest*foamPatch*(1.-night*.84);
   #include <colorspace_fragment>`);
  ocean.renderOrder=-7;
  for(const polygon of coast.beaches){

@@ -1,7 +1,7 @@
 import {bay} from './coast-map.js'
 import {coast} from './jebu-outline.js'
 // Rebuild the DEM on its original 120 m grid. Scanline clipping keeps out neighbouring cities.
-function landscape(T,scene,ring,alt){
+export function landscape(T,scene,ring,alt){
  const w=526,h=331,step=120
  const geo=new T.PlaneGeometry((w-1)*step,(h-1)*step,w-1,h-1)
  geo.rotateX(-Math.PI/2);geo.translate(-54000+(w-1)*60,0,-18000+(h-1)*60)
