@@ -13,6 +13,53 @@ if(embedded&&params.has('walk'))$('leave').style.display='none'
 $('leave').textContent=embedded?(params.has('walk')?'거리로':'주행으로'):params.has('row')?'지도에서 보기':'제작소로'
 let exit='./dongtan.html?district='+district
 $('leave').onclick=()=>{if(embedded)parent.postMessage('endVisit',location.origin);else location.href=exit}
+// Lightweight shop replay for browsers with no WebGL context.
+function planView(){
+ const old=$('view'),canvas=old.cloneNode(false);old.replaceWith(canvas)
+ const g=canvas.getContext('2d'),num=Number(params.get('customer')),item=params.get('goods')||'상품'
+ const start=performance.now()
+ $('leave').textContent=embedded?'시민 목록':'돌아가기'
+ document.querySelector('footer').style.display='none'
+ $('address').textContent='장보기 · 2D 미리보기'
+ $('note').textContent=item+' × '+(+params.get('qty')||1)+' · '+Number(params.get('amount')).toLocaleString('ko-KR')+'원'
+ let paid=false
+ const path=[[0,180,396],[4,180,233],[6.9,111,196],[9.5,111,196],[12.4,180,126],[16.6,180,126],[21.5,180,374],[25,255,398]]
+ function draw(now){
+  const W=innerWidth,H=innerHeight,d=Math.min(devicePixelRatio,2),u=Math.min(25,(now-start)/1000)
+  if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d)}
+  g.setTransform(d,0,0,d,0,0);g.fillStyle='#16313a';g.fillRect(0,0,W,H)
+  const scale=Math.max(.3,Math.min((W-18)/360,(H-215)/430))
+  g.translate((W-360*scale)/2,143+(H-205-430*scale)/2);g.scale(scale,scale)
+  function box(x,y,w,h,c,r=5){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+  function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  function label(x,y,t,c='#18343a'){g.fillStyle=c;g.textAlign='center';g.font='bold 14px system-ui';g.fillText(t,x,y,150)}
+  box(0,0,360,430,'#a5bab7',15);box(6,6,348,339,'#f7e8ca',11)
+  for(let y=16;y<342;y+=22)box(7,y,346,1,'#ead6af')
+  box(103,57,154,41,'#18665e');box(98,53,164,9,'#c89055');label(180,83,'계산대','#fff')
+  for(const x of [22,277]){
+   box(x,125,61,158,'#805438')
+   for(let r=0;r<6;r++)for(let c=0;c<3;c++)if(!(u>8&&r===2&&x===22&&c===2))box(x+5+c*18,132+r*24,15,19,['#ffce58','#fb855e','#89d3bb','#a6cce3'][r%4],3)
+  }
+  label(52,115,item);label(306,115,'진열대')
+  const open=(u>1&&u<3.5)||(u>19&&u<23)
+  for(const x of [6,224])box(x,333,130,12,'#32666e')
+  box(136-(open?42:0),333,44,12,'#71c8d1');box(180+(open?42:0),333,44,12,'#71c8d1')
+  label(180,365,'입구')
+  let j=1;while(j<path.length-1&&u>=path[j][0])j++
+  const [a,x,y]=path[j-1],[b,X,Y]=path[j],f=(u-a)/(b-a),px=x+(X-x)*f,py=y+(Y-y)*f
+  function actor(x,y,c){
+   dot(x,y,21,'#0002');box(x-16,y-4,32,22,c,9);dot(x,y-8,13,'#ffce9f');box(x-14,y-23,28,12,'#493128',7)
+  }
+  actor(180,31,'#008776');actor(px,py,'#2873b0')
+  if(u>=8)box(px+14,py,15,17,u<15?'#ffce58':'#b47836')
+  if(u>=15&&!paid){paid=true;if(embedded)parent.postMessage('customerPaid',location.origin)}
+  $('activity').textContent='시민 '+(num+1)+' · '+(u<4?'입장 중':u<9.5?'상품 고르기':u<12.4?'계산대로 이동':u<15?'결제 중':u<21.5?'결제 완료':'장보기 완료')
+  $('hint').textContent=paid?'가상 결제 완료 · 상단 버튼으로 돌아가기':'가상 장보기 · 입장 → 상품 선택 → 계산'
+  if(u<25)requestAnimationFrame(draw)
+ }
+ window.addEventListener('resize',()=>{if(performance.now()-start>=25000)draw(performance.now())})
+ requestAnimationFrame(draw)
+}
 async function start(){
  let id=Number(params.get('type')??10),name=shops[id],address=''
  if(params.has('row')){
@@ -29,7 +76,10 @@ async function start(){
  $('name').textContent=name
  $('address').textContent=address?address+' · '+kind:groups[group]+' · 체험 매장'
  $('note').textContent=(address?'2025. 6. 상호 기준 · ':'')+'가상 거리·실내'
- const canvas=$('view'),renderer=new T.WebGLRenderer({canvas,antialias:true})
+ const canvas=$('view')
+ let renderer
+ try{renderer=new T.WebGLRenderer({canvas,antialias:true})}
+ catch(error){if(params.has('customer'))return planView();throw error}
  const camera=new T.PerspectiveCamera(66,1,.035,110),scene=new T.Scene()
  scene.background=new T.Color(0xc4def1);scene.fog=new T.Fog(0xd5e8f3,26,80)
  renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
