@@ -21,7 +21,7 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=visit60'
+import {onFoot,wallDistance} from './on-foot.js?v=walk61'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
@@ -1909,7 +1909,7 @@ async function start(){
   fit:q=>previousDistrict==='local'?detailedCoverage.fit(q):previousDistrict==='west'?westCoverage.fit(q):q})
  if(!race)outing=outings({driver,walking,setTour,notice:outingNote,selected:outingStop})
  const query=siaURL.searchParams
- let beginWalk=walking&&!chosenBus&&!outingStop&&!['go','race','view','patrol','front','civic','studio','approach','bridge','at','businessBuilding','estate','drive','outing','line','paving','marking'].some(k=>query.has(k))&&
+ let beginWalk=walking&&!chosenBus&&!outingStop&&!['go','race','view','patrol','front','civic','studio','approach','bridge','at','businessBuilding','estate','outing','line','paving','marking'].some(k=>query.has(k))&&
    (!westStart||['cityhall','manse','hyohaeng','ai-center'].includes(query.get('office'))||query.has('walk'))
  if(beginWalk&&query.get('travel')==='1')document.querySelector('#sights[open]')?.close()
  function frame(t){

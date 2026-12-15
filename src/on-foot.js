@@ -142,7 +142,8 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const {x,z,yaw,scene,level}=home
   walker={kind:options.kind?.()||0,parked:true,x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level,rise:level}
   sceneRef=null;target=null;lastHint=0;run=false;get("pace").textContent="뛰기";scan(scene,0)
-  const spot=exitSpot(walker,free,pair?home.net:null,home.position,options.fit)
+  const spot=exitSpot(walker,free,(pair||initial)?home.net:null,home.position,options.fit)
+   ||(initial&&exitSpot(walker,free,null,home.position,options.fit))
   if(!spot){
    walker=null;sceneRef=null;ride(false)
    options.notice?.('하차 공간이 좁아요. 조금 이동한 뒤 다시 내려 주세요.')
@@ -156,7 +157,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   scale=1;get('walk-speed').textContent='1배'
   hud.hidden=false;document.body.classList.add('walking')
   doors=[];choice=0;selected=null;get('door').hidden=true;get('walk-status').textContent='화면을 밀어 둘러보세요'
-  if(pair)startAuto(true)
+  if(pair||initial)startAuto(pair)
   refresh()
   return true
  }

@@ -5,7 +5,8 @@
   const update=()=>{
    const dest=new URL(list.value,location.href);
    dest.searchParams.set('models','on');
-   dest.searchParams.set('v','pickup56');
+   dest.searchParams.set('walk','1');
+   dest.searchParams.set('v','walk61');
    start.href=dest.href;
    const hall=document.getElementById('hall-link');
    if(hall){
