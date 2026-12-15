@@ -1,0 +1,75 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화성 버스 · SIA 드라이브</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf4f1;color:#143846;font:15px/1.55 system-ui;word-break:keep-all}
+main{max-width:700px;margin:auto;padding:18px}a{color:#086657;font-weight:700;text-decoration:none}small,p{font-size:13px;color:#48656b}
+header{display:flex;justify-content:space-between;font-size:14px}h1{margin:20px 0 0;letter-spacing:-1px}p{margin:6px 0 14px}
+input,select{width:100%;background:white;padding:12px;border:1px solid #b5cfc9;border-radius:11px;font:inherit;color:inherit;margin:4px 0}
+#summary{margin-top:12px;background:#143746;border-radius:16px 16px 0 0;padding:15px;color:white}
+#summary b{font-size:22px;color:#9cefd4}#summary small{display:block;color:#d8ece9}
+ol{padding:8px 14px 10px;margin:0;background:white;border-radius:0 0 16px 16px;max-height:44dvh;overflow:auto}
+li{position:relative;display:flex;gap:10px;align-items:center;min-height:51px;margin-left:8px;padding:4px 0 4px 14px;border-left:3px solid #c3dcd6}
+li:before{content:'';position:absolute;left:-7px;border:2px solid #76929a;background:white;width:7px;height:7px;border-radius:50%}
+li.available:before{background:#078573;border-color:#078573}
+li span{flex:1;font-weight:600;font-size:14px}li a{background:#e0f5ed;border-radius:12px;padding:10px;font-size:13px;white-space:nowrap}
+mark{background:#fff1bf}details{font-size:13px;margin-top:15px}summary{cursor:pointer}
+</style>
+<main><header><a href="life.html">‹ 화성의 하루</a><a href="journey.html">시민 출퇴근 3D →</a></header>
+<h1>화성 버스</h1><p id="count">정류장을 불러오는 중입니다.</p>
+<input type="search" placeholder="노선 번호 또는 정류장 이름" aria-label="노선 또는 정류장 검색">
+<select aria-label="버스 노선"></select>
+<section hidden><div id="summary"><b></b><small></small></div><ol></ol>
+<p>초록색 지점에서 3D를 누르면 해당 정류장 근처로 이동합니다. 경로와 승객 수, 운행 시간은 게임용 추정치입니다.</p>
+<a id="original" rel="noopener" target="_blank">노선 정보 보기 ↗</a>　<a href="commute.html">사업장 버스 체험</a></section>
+<details><summary>자료 기준과 3D 범위</summary>
+<p>2026년 12월 15일 확인한 <a href="https://trans.minmins.kr/city-bus.php?city_code=31240">화성시 시내버스 목록</a> 기준입니다. 예약형을 별도 집계하고 미정차 지점을 제외했습니다. 수요응답형과 도로가 이어지지 않는 구간은 조회만 지원합니다. 실제 교통 안내에는 원본 노선을 확인하세요.</p>
+<p>좌표는 <a href="https://www.data.go.kr/data/15067528/fileData.do">국토교통부 전국 버스정류장 위치정보</a> 2024.10.28 수집분과 개별 정류장 공개 자료를 사용했습니다. 경로는 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자 · ODbL</a> 기반 게임 도로에 맞췄습니다.</p></details></main>
+<script type="module">
+const $=s=>document.querySelector(s),input=$('input'),select=$('select'),list=$('ol')
+const norm=s=>s.toLowerCase().replace(/[\s.·]/g,'')
+try{
+ const {routes,st}=await (await fetch('./data/transit55.json')).json()
+ const active=routes.filter(r=>r[3].length).length
+ function render(){
+  $('section').hidden=!select.value
+  if(!select.value)return
+  const [line,id,seq,parts]=routes[+select.value],q=norm(input.value)
+  $('#summary b').textContent=line
+  $('#summary small').textContent='정차 '+seq.length+'곳 · '+(parts.length?'3D 연결 '+parts.length+'구간':'정류장 조회 전용')
+  $('#original').href='https://trans.minmins.kr/city-bus.php?route_id=GGB'+id
+  list.replaceChildren(...seq.map((key,i)=>{
+   const li=document.createElement('li'),label=document.createElement('span'),number=document.createElement('small')
+   const name=st[key][0],part=parts.findIndex(([start,len])=>i>=start&&i<start+len)
+   number.textContent=String(i+1).padStart(2,'0')
+   if(q&&norm(name).includes(q)){const m=document.createElement('mark');m.textContent=name;label.append(m)}else label.textContent=name
+   li.append(number,label)
+   if(part>=0){
+    li.className='available'
+    const a=document.createElement('a')
+    a.textContent='3D ›';a.setAttribute('aria-label',name+' 3D 주행')
+    a.href='./dongtan.html?bus='+id+'&part='+part+'&stop='+i+'&hour=8&time=0&v=network55'
+    li.append(a)
+   }
+   return li
+  }))
+  list.scrollTop=0
+  const match=list.querySelector('mark')
+  if(match)list.scrollTop=match.closest('li').offsetTop-list.firstChild.offsetTop
+  history.replaceState(null,'','?line='+encodeURIComponent(line))
+ }
+ function filter(){
+  const q=norm(input.value),old=select.value
+  const ids=routes.map((r,i)=>i).filter(i=>norm(routes[i][0]).includes(q)||routes[i][2].some(k=>norm(st[k][0]).includes(q)))
+  select.replaceChildren(...ids.map(i=>new Option(routes[i][0]+' · '+st[routes[i][2][0]][0],i)))
+  const exact=ids.find(i=>norm(routes[i][0])===q)
+  if(exact!==undefined)select.value=exact
+  else if(old&&ids.includes(+old))select.value=old
+  $('#count').textContent=q?ids.length+'개 검색 결과':'노선 목록 '+routes.length+'개 · 3D 구간 보유 '+active+'개'
+  select.hidden=!ids.length;render()
+ }
+ const init=new URLSearchParams(location.search).get('line')||'M4130'
+ filter()
+ const i=routes.findIndex(r=>r[0]===init);if(i>=0)select.value=i
+ render();input.oninput=filter;select.onchange=render
+}catch(e){$('#count').textContent='목록을 불러오지 못했습니다. 새로고침해 주세요.';console.error(e)}
+</script></html>

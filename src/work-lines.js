@@ -5,7 +5,7 @@ export const sites=[
  ['kia','기아 오토랜드 화성','H105','우정읍']
 ]
 const dwell=6
-function prepare({path,names,idx},i){
+export function prepare({path,names,idx},i){
  const [id,name,line,town]=sites[i>>1],out=i%2===1
  const metres=[0]
  for(let n=1;n<path.length;n++)metres.push(metres[n-1]+Math.hypot(path[n][0]-path[n-1][0],path[n][1]-path[n-1][1]))

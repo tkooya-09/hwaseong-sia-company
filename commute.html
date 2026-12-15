@@ -16,7 +16,7 @@ li button{font-size:14px;text-align:left;flex:1;padding:9px 4px}li span{font-siz
 footer{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#f7faf9}footer button{background:#dfedea;font-size:13px;min-width:74px}
 input{accent-color:#11796a;min-width:0;flex:1}#go{display:block;text-align:center;margin-top:14px}p,small{font-size:13px;color:#45636b}
 </style>
-<main><a href="life.html">‹ 화성의 하루</a><h1>사업장 출퇴근 버스</h1>
+<main><a href="life.html">‹ 화성의 하루</a><h1>사업장 출퇴근 버스</h1><p><a href="./buses.html">화성 버스 노선 찾기</a>　<a id="journey">시민 출퇴근 3D →</a></p>
 <select id="site" aria-label="사업장"></select>
 <nav><button>08시 출근</button><button>18시 퇴근</button></nav>
 <section><header><strong></strong><div id="status"></div></header>
@@ -55,6 +55,7 @@ function change(){
   li.append(b,n);return li
  }))
  $('#go').textContent=r.name+' 인근 3D 주행 →'
+ $('#journey').href='./journey.html?site='+r.id+'&hour='+h
  $('#go').href='./dongtan.html?office='+r.id+'&hour='+h+'&time='+(out?2:0)+'&v=work54'
  $('#source').href='https://trans.minmins.kr/city-bus.php?route_id=GGB233000'+[254,342,343][select.selectedIndex]
  history.replaceState(null,'','?site='+r.id+'&hour='+h)

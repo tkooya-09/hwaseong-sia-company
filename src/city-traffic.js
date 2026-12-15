@@ -298,7 +298,7 @@ export function streetFlow(net,local,stops=[]){
 }
 
 // All road users share one body batch and one wheel batch.
-export function cityTraffic(local,stops=[]){
+export function cityTraffic(local,stops=[],chosenBus=null){
  const bodies=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.47,metalness:.22}),3200);
  const tires=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,12),new T.MeshLambertMaterial(),512);
  // Round the body corners without allocating a mesh per vehicle.
@@ -358,7 +358,7 @@ export function cityTraffic(local,stops=[]){
   if(!advanced)simulate(driver,x,z,h,dt,clock,tide);
   riders.reset();detailed?.reset()
   if(badge)badge.visible=false
-  const service=scheduled(x,z,driver.mobility?.h??8,clock)
+  const service=chosenBus?chosenBus.run(x,z,clock):scheduled(x,z,driver.mobility?.h??8,clock)
   const vehicles=service.length?service.concat(fleet.filter(p=>!service.some(b=>Math.hypot(b.x-p.x,b.z-p.z)<10))):fleet
   for(const v of vehicles){
    const a=v.x-x,b=v.z-z;

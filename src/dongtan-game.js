@@ -24,6 +24,8 @@ import {stops as outingStops,origin as outingOrigin} from './roam.js?v=walk54'
 import {outings} from './outing.js?v=walk54'
 import {buildingSite} from './building-link.js?v=42'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=work54'
+import {selectedRun} from './transit55.js'
+import {placeCampus} from './workplace55.js'
 import {lines,origin as workOrigin} from './work-lines.js'
 import {demand} from './mobility.js?v=work54'
 import {lifePanel} from './life-panel.js'
@@ -47,7 +49,7 @@ import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=work54';
+import {cityTraffic} from './city-traffic.js?v=network55';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -438,6 +440,7 @@ function city(scene,data,texture){
  scene.roadClear=data.clear
  const forms=architecture()
  for(const row of data.buildings){
+  if(siaEnabled&&placeCampus(scene,row)){row.specialSite=true;row.campus55=true;continue}
   identify(row)
   const match=matchSite(siteData,row[0])
   if(match||civicBuilding(row[0]))row.specialSite=true
@@ -460,7 +463,7 @@ function city(scene,data,texture){
  for(const corners of data.streamQuads)quad(flat,new T.Color('#6fa7b9'),...corners);
  for(const ring of data.water)if(ring!==shore)surface(flat,ring,.025,new T.Color('#6fa7b9'));
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
-  if(data.buildings[i].siaShape)continue;
+  if(data.buildings[i].siaShape||data.buildings[i].campus55)continue;
   const [kind,name]=detail||[];
   const civicSite=civicBuilding(ring);
   // The old cadastral address is just outside the L-shaped Bongdam building.
@@ -1062,7 +1065,8 @@ const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongj
 // Midpoints on the connected road graph, facing down the departure street.
 const workHour=Number(siaURL.searchParams.get('hour')??Math.floor(Date.now()/3600000+9)%24)
 const outingStop=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchParams.get('outing'))
-const westStart=outingStop?[outingStop.name,...outingStop.point,0]:!byeongjeom&&new Map([
+const chosenBus=!racing&&!byeongjeom?await selectedRun(siaURL.searchParams).catch(e=>{console.warn(e);return null}):null
+const westStart=chosenBus?chosenBus.entry:outingStop?[outingStop.name,...outingStop.point,0]:!byeongjeom&&new Map([
  ...lines.filter(r=>r.out===(workHour>=15)).map(r=>[r.id,workOrigin(r)]),
  ['jebu',['제부항',126.62701129,37.17549350,0.27830]],
  ['beach',['제부도 해안',126.61774492,37.16479158,-0.12435]],
@@ -1337,7 +1341,7 @@ async function start(){
  vehiclePoint=()=>driver.point
  const visitShop=racing?null:shopPicker(recordsForWalk,()=>local(driver.point),day,workers);
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
- const moveTraffic=cityTraffic(local,stops);
+ const moveTraffic=cityTraffic(local,stops,chosenBus);
  const hourPicker=$('traffic-hour'),report=$('mobility')
  const showCycle=lifePanel($('life-panel'),h=>{
   hourPicker.value=String(h)
@@ -1358,7 +1362,7 @@ async function start(){
    $('life-more').href='./life.html?town='+encodeURIComponent(town)+'&hour='+hour
   }
   report.hidden=false
-  report.textContent=[mobility.site?.route.name,mobility.site?.route.line&&mobility.site.route.line+'번',town+' 인근 · '+pop.toLocaleString('ko-KR')+'명',dir>0?'출근':dir<0?'퇴근':hour>=22||hour<6?'심야':'일상',station,mobility.express?'광역버스 생활권':bus?'버스 정류장':'',car?'공영주차장':''].filter(Boolean).join(' · ')
+  report.textContent=[chosenBus?.entry[0],mobility.site?.route.name,mobility.site?.route.line&&mobility.site.route.line+'번',town+' 인근 · '+pop.toLocaleString('ko-KR')+'명',dir>0?'출근':dir<0?'퇴근':hour>=22||hour<6?'심야':'일상',station,mobility.express?'광역버스 생활권':bus?'버스 정류장':'',car?'공영주차장':''].filter(Boolean).join(' · ')
  }
  hourPicker.addEventListener('change',()=>{
   const h=+hourPicker.value
