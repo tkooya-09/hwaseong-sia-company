@@ -8,14 +8,16 @@ import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=pace30';
 import {walkStore} from './walk-store.js?v=visit26';
-import {buildTrails,pathAt} from './scenic-trails.js';
+import {visitorPaths} from './visitor-loop.js?v=link1';
+import {buildTrails,pathAt} from './scenic-trails.js?v=link1';
 import {skies,reflectSky,grove,meadow} from './park-nature.js?v=light1';
 let activeId='',trees=[];
 import {closeDetails} from './walk-details.js?v=plaza7';
 import {architecture} from './public-architecture.js?v=school196';
 import {publicDetail} from './design-detail.js?v=build42';
 import {publicPlaces} from './arrival-places.js?v=school196';
-import {walkingUI} from './tour-walk.js?v=pace30';
+import {centers,frontage} from './center-walk.js?v=link1';
+import {walkingUI} from './tour-walk.js?v=link1';
 import {lakeStores} from './lake-shops.js';
 import {shore,islands,rippleSurface} from './dongtan-lake.js?v=plaza7';
 import * as T from './game/three.module.js';
@@ -397,8 +399,10 @@ function rail(x,z,len,y=.9){
 function boardwalk(x,z,len,w,y=.85){
  for(let j=0;j<len;j+=.5)box(colors(['#ac7654','#98674b','#9e6f52']),x,y-.09,z+j+.25,w,.18,.49);
  for(const s of [-1,1]){
-  const [from,to]=activeId==='gung'?[-3,z+len]:activeId==='wetland'?[z,24.5]:[-19,z+len];
-  rail(x+s*w*.48,from,to-from,y);
+  const [from,to]=activeId==='gung'?[-3,23]:activeId==='wetland'?[z,24.5]:[-19,z+len];
+  if(activeId==='wetland'){
+   rail(x+s*w*.48,from,5.9-from,y);rail(x+s*w*.48,9,to-9,y);
+  }else rail(x+s*w*.48,from,to-from,y);
   for(let j=0;j<=len;j+=3)cyl('#463b33',x+s*w*.42,y*.5,z+j,.28,y,.28);
  }
 }
@@ -1252,7 +1256,8 @@ function plaza(s){
    continue;
   }
   for(let k=0;k<6;k++){
-   tree(side*(16+k%2),k*5+3,4.8+rand()*2);
+   if(k<4||!centers.has(s.id))tree(side*(16+k%2),k*5+3,4.8+rand()*2);
+   if(k===5&&centers.has(s.id))continue;
    box('#607073',side*12,.36,k*4,2,.68,3.8);
    ball('#67924d',side*12,.88,k*4,2.16,1.1,3.94);
   }
@@ -1295,7 +1300,9 @@ function plaza(s){
   }
   return;
  }
- if(!s.area&&!halls.has(s.id)){
+ if(centers.has(s.id)){
+  scene.fog.density=.013;frontage({box,cyl,ball});
+ }else if(!s.area&&!halls.has(s.id)){
   // Road edge, pedestrian crossing and a pair of storm drains.
   box('#49525c',0,.082,26.8,92,.046,8.56);
   for(const a of [-1,1]){
@@ -3603,6 +3610,7 @@ function show(id,wide=true){
  $('#depart').style.display=s.exhibit?'none':'';
 
  document.body.classList.toggle('campus',halls.has(id));
+ $('#walk').toggleAttribute('data-loop',!!views[id]||!!s.exhibit||id.startsWith('visit-'));
  $('#walk').textContent=halls.has(id)?'주차 후 내리기':'직접 걷기';
  selector.value=id;document.title=s.name+' · 화성 여행';$('h1').textContent=s.name;
  $('p').textContent=id==='fossil'?'공룡알 둥지 확대 모형 · 산책 데크':s.description||'게임용 3D 모형 · 광장과 출입구';
@@ -3644,6 +3652,7 @@ function show(id,wide=true){
   if(id==='mary')$('p').textContent='대성당 높이 50 m · 폭과 배치 추정';
   if(id==='ippa')$('p').textContent='등대 높이 약 26 m · 지형 재구성';
   localScene(s,{box,ball,cyl,disk,line,rock,ground,water,forest,tree,flowers,textSign,roof,lighthouse,skyline,rand,scene,anim,T});
+  visitorPaths(id,box);
   grove(scene,trees,night);
  }else if(id==='stadium'){
   ground();config=[345,.83,.27,10];reset();scene.fog.density=.0005;

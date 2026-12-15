@@ -7,17 +7,17 @@ export function footMap(who,x,z,yaw,route){
  if(previous!==who){
   previous=who;
   if(!route){
-   base=document.createElement('canvas');base.width=base.height=320;
+   base=document.createElement('canvas');base.width=who.center?512:320;base.height=384;
    const g=base.getContext('2d');
    g.fillStyle='#fff9ed';
-   for(let a=0;a<320;a++)for(let b=0;b<320;b++)
-    if(who.floor(a/4-40,b/4-40)!=null)g.fillRect(a,b,1,1);
+   for(let a=0;a<base.width;a++)for(let b=0;b<base.height;b++)
+    if(who.floor((a-base.width/2)/4,(b-base.height/2)/4)!=null)g.fillRect(a,b,1,1);
    if(who.route){
     g.beginPath();
-    for(const [u,v] of who.route)g.lineTo(160+u*4,160+v*4);
+    for(const [u,v] of who.route)g.lineTo(base.width/2+u*4,base.height/2+v*4);
     g.closePath();g.lineJoin='round';g.strokeStyle='#128675';g.lineWidth=2.2;g.stroke();
    }
-   g.fillStyle='#147867';g.beginPath();g.arc(160+x*4,160+z*4,6,0,7);g.fill();
+   g.fillStyle='#147867';g.beginPath();g.arc(base.width/2+x*4,base.height/2+z*4,6,0,7);g.fill();
   }
  }
  stamp=key;
@@ -40,7 +40,7 @@ export function footMap(who,x,z,yaw,route){
    ctx.beginPath();ctx.arc(...p,5,0,7);ctx.fillStyle='#d35433';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();
   }
   ctx.restore();ctx.fillStyle='#214457';ctx.font='bold 24px sans-serif';ctx.fillText('N',-104,-98);
- }else ctx.drawImage(base,-320-8*x,-320-8*z,640,640);
+ }else ctx.drawImage(base,-base.width-8*x,-base.height-8*z,base.width*2,base.height*2);
  ctx.rotate(yaw);ctx.beginPath();ctx.moveTo(0,-25);ctx.lineTo(17,16);ctx.lineTo(0,10);ctx.lineTo(-17,16);ctx.closePath();
  ctx.fillStyle='#165adb';ctx.strokeStyle='white';ctx.lineWidth=6;ctx.lineJoin='round';ctx.stroke();ctx.fill();
 }

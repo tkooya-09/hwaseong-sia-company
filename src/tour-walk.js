@@ -1,7 +1,9 @@
-import {footMap} from './foot-map.js?v=loop12';
-import {plan,advance,tours} from './tour-routes.js';
+import {visitorLoop} from './visitor-loop.js?v=link1';
+import {centers,loop,plazaFloor} from './center-walk.js?v=link1';
+import {footMap} from './foot-map.js?v=link1';
+import {plan,advance,tours} from './tour-routes.js?v=link1';
 import {companion} from './tour-actor.js?v=pace30';
-import {pathAt} from './scenic-trails.js';
+import {pathAt} from './scenic-trails.js?v=link1';
 // Tourist scenes use their own local metres. Keep the car on its road graph.
 const areas={
  // left, right, near z, far z, start x, start z, ground, pitch
@@ -22,6 +24,7 @@ export const terrainX=(id,z)=>id==='yeoul'?Math.sin(z*.18)*4.5:0;
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
 export function walker(id){
  const [left,right,near,far,startX,startZ,base,pitch]=id.startsWith("school-")?[-28,28,4.2,46,0,27,.09,.16]:areas[id]||[-6.7,6.7,5,21,0,17,.08,.21];
+ const visitor=visitorLoop(id)
  const pos={x:startX+terrainX(id,startZ),z:startZ,y:base+1.59,pitch,yaw:id==='fossil'?Math.PI:id==='lake'?.18:0};
  function floor(x,z){
   if(pos.inside){
@@ -29,6 +32,8 @@ export function walker(id){
    return .08;
   }
   if(pos.carSide&&z>14.4&&z<19.6&&Math.abs(x)>1.55)return null;
+  if(visitor)return visitor.floor(x,z);
+  if(centers.has(id))return plazaFloor(x,z);
   const path=pathAt(id,x,z);
   if(path)return path[4]+.03;
   if(id==='marina'&&z>=-10.7&&z<=12&&Math.abs(x)<=18.47&&Math.abs(x-9*Math.round(x/9))<.48)return .63+.23*clamp((z-10)/.95,0,1);
@@ -53,7 +58,7 @@ export function walker(id){
   }
   pos.y+=((floor(pos.x,pos.z)??base)+1.59-pos.y)*(1-Math.exp(-seconds*10));
  }
- return {pos,step,floor};
+ return {pos,step,floor,route:centers.has(id)?loop:visitor?.route||tours[id],center:centers.has(id)};
 }
 // Anchor each gesture to its starting view. Feeding the turning camera back
 // into held stick input would make the walker run in circles.
@@ -79,7 +84,9 @@ export function walkingUI(canvas,selector,notify){
   $('autoWalk').textContent='자동 걷기';
  }
  function start(id){
-  stop();current=walker(id);current.route=tours[id];hero.reset(selector.value);hero.load();document.body.classList.add('walking');
+  $('cityWalk').textContent='전 지역 산책';
+  stop();current=walker(id);hero.reset(selector.value);hero.load();document.body.classList.add('walking');
+  $('walkHint').textContent=current.route?'초록색 길을 따라가세요 · 자동 걷기로 코스 순환':'왼쪽 원으로 이동 · 풍경을 밀어 둘러보기';
   $('turnWalk').textContent=id==='lake'?'카페 보기':'뒤돌기';
   $('returnWalk').textContent=new URLSearchParams(location.search).has('garage')?'주차장 복귀':arrival?'차에 타기':'3D 전경';
   $('walkTitle').textContent=selector.selectedOptions[0].textContent;
@@ -163,7 +170,11 @@ export function walkingUI(canvas,selector,notify){
      let left=pace*dt;
      for(let i=0;i<128&&left>1e-5;i++){
       const next=advance(trail,p,dt);
-      if(!next){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';break;}
+      if(!next){
+       trail=plan(selector.value,current);
+       if(trail)continue;
+       auto=false;trail=0;$('autoWalk').textContent='자동 걷기';break;
+      }
       const [tx,tz]=trail.points[trail.index],a=p.x,b=p.z;
       const part=Math.min(left,Math.hypot(tx-a,tz-b));
       heading=next.yaw;
@@ -182,6 +193,10 @@ export function walkingUI(canvas,selector,notify){
   const offset=(heading??p.yaw)-p.yaw;
   if(speed)current.step(speed*Math.sin(offset),speed*Math.cos(offset),dt*pace/3.8);
   if(auto&&dt>0&&Math.hypot(oldX-p.x,oldZ-p.z)<.0001){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';}
+  if(current.center){
+   const label=Math.abs(p.x)>52?'주변 길 계속 걷기':'전 지역 산책';
+   if($('cityWalk').textContent!==label)$('cityWalk').textContent=label;
+  }
   if(!inside&&!p.carSide)footMap(current,p.x,p.z,p.yaw);
   if(!inside&&chase&&hero.ready){hero.update(cam,p,p.x-oldX,p.z-oldZ,dt);return;}
   cam.position.set(p.x,p.y,p.z);
