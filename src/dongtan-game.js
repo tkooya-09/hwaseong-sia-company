@@ -1,3 +1,4 @@
+import {palette} from './road-palette.js?v=road2'
 import {paint,amber,mode} from './lane-markings.js?v=lines1'
 import {highCountry} from './high-country.js?v=50'
 import {aerialCamera} from './aerial.js?v=51'
@@ -445,7 +446,7 @@ function city(scene,data,texture){
  drawModels(scene,data.siaModels);
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
- const asphalt=new T.Color('#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color('#ecc861'),white=new T.Color('#f3f0df'),crossingPaint=white.clone();
+ const asphalt=new T.Color(finishRoad[2]||'#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color(finishRoad[3]),white=new T.Color(finishRoad[4]),crossingPaint=white.clone();
  const brick=batch(),homes=batch(),lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch(),trims=batch(),generic=batch(),crosses=batch();let signBudget=3000,realBudget=320;SIGNS??=signAtlas(T);
  boardingSigns(scene,data.boarding);
  const soil=batch(),turf=batch(),guidance=batch();
@@ -744,7 +745,7 @@ function city(scene,data,texture){
  mesh(scene,generic,{map:SIGNS.texture,roughness:.55,alphaTest:.5},false,'sign');
  mesh(scene,crosses,{roughness:.5,emissive:new T.Color('#ff2a1f'),emissiveIntensity:0},true,'cross');
  for(const [direction,nodes,width,lanes,style,phase,newStreet,bridge] of data.roads){
-  const surfaceColor=style?new T.Color(streetFinishes[style]):asphalt;
+  const surfaceColor=style&&!finishRoad[2]?new T.Color(streetFinishes[style]):asphalt;
   for(let j=1;j<nodes.length;j++){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
    const nx=-dz/len,nz=dx/len;
@@ -1024,6 +1025,7 @@ function streamCity(scene,data,texture,area){
 }
 const racing=document.documentElement.classList.contains('racing');
 let vehiclePoint=()=>null
+const finishRoad=palette(racing?'base':siaURL.searchParams.get('paving'))
 const markingStyle=racing?'off':mode(siaURL.searchParams.get('marking'))
 if(!racing&&document.getElementById('marking-info')){
  const panel=document.createElement('dialog')
@@ -1045,7 +1047,7 @@ if(!racing&&document.getElementById('marking-info')){
  tag.onclick=document.getElementById('marking-info').onclick=async()=>{
   panel.dataset.point=JSON.stringify(vehiclePoint())
   if(!root.childElementCount){
-   const {mount}=await import('./lane-guide.js?v=civic1')
+   const {mount}=await import('./lane-guide.js?v=road2')
    mount(document,location.href,markingStyle,true,root)
   }
   panel.showModal()
