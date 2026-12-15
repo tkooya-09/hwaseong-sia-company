@@ -43,8 +43,12 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  <div id="walk-controls"><button id="auto-foot" aria-pressed="false">자동 걷기</button><button id="walk-speed">1배</button><button id="walk-return">걸어서 복귀</button><button id="walk-meter" aria-label="산책 경로와 차량 위치 표시" aria-pressed="true"></button></div>
  <canvas width="240" height="240" id="walk-trace" aria-label="산책 경로 · P는 주차 위치"></canvas>
  <div id="door"  hidden><button id="enter-shop"></button><button id="more-shop">다음 매장</button></div>
- <div class="footpad"><button data-move="a" aria-label="왼쪽으로 돌기">↶</button><button data-move="d" aria-label="오른쪽으로 돌기">↷</button>
- <button id="pace">뛰기</button><button data-move="s" aria-label="뒤로 걷기">↓</button><button data-move="w" aria-label="앞으로 걷기">↑</button></div>`
+ <div class="footpad">
+ <div id="walk-stick" aria-hidden="true"><span>이동</span></div>
+ <div class="walk-arrows">
+ <button data-move="a" aria-label="왼쪽으로 돌기">↶</button><button data-move="w" aria-label="앞으로 걷기">↑</button><button data-move="d" aria-label="오른쪽으로 돌기">↷</button>
+ <button id="pace">뛰기</button><button data-move="s" aria-label="뒤로 걷기">↓</button><button id="turn-back">뒤돌기</button>
+ </div></div>`
  document.body.append(out,hud)
  const get=id=>hud.querySelector('#'+id),keys=new Set(),touch=new Map()
  let pickup=null,walker=null,drag,rows=[],nextScan=0,sceneRef,lastX,lastZ,run=false,choice=0,doors=[],selected=null
@@ -76,7 +80,12 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  get('walk-speed').onclick=()=>{scale=scale===1?3:scale===3?10:1;get('walk-speed').textContent=scale+'배'}
  get('walk-return').onclick=()=>{if(route)route.turn();else if(history.length>1)startAuto(false,true)}
  let targets=[],target=null,follow=true,lastHint=0
- const clear=()=>{keys.clear();touch.clear();drag=null}
+ const stick=get('walk-stick'),knob=stick.firstElementChild
+ let thumb=null,heldTurn=0,previousTurn=0
+ function releaseStick(){
+  thumb=null;knob.style.transform=''
+ }
+ const clear=()=>{keys.clear();touch.clear();drag=null;releaseStick();heldTurn=previousTurn=0}
  function scan(scene,t){
   if(!walker)return
   const {x,z}=walker
@@ -212,7 +221,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   pickup.elapsed=Math.max(pickup.elapsed+dt,(performance.now()-pickup.calledAt)/1000)
   const u=Math.min(1,pickup.elapsed/pickup.duration)
   const a=walker.approach=pickup.sample(u)
-  if(!drag&&!keys.size&&!touch.size&&!route)walker.yaw=Math.atan2(a.x-walker.x,walker.z-a.z)
+  if(!thumb&&!drag&&!keys.size&&!touch.size&&!route)walker.yaw=Math.atan2(a.x-walker.x,walker.z-a.z)
   if(u<1)return
   const {net,goal:g}=pickup
   options.arrive(net,g)
@@ -222,8 +231,40 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   pickup=null;note='';refresh()
  }
  get('pace').onclick=()=>{run=!run;get('pace').textContent=run?'걷기':'뛰기'}
+ // A quick press still turns even if it ends between rendered frames.
+ const nudge=k=>k==='a'?-1:k==='d'?1:0
+ function press(k){
+  if(k!=='shift')manual()
+  if(nudge(k)){walker.yaw+=nudge(k)*Math.PI/24;heldTurn=0}
+ }
+ get('turn-back').onclick=()=>{
+  if(!walker)return
+  manual();clear();walker.yaw+=Math.PI;walker.pitch=0;refresh()
+ }
+ function steer(e){
+  if(!thumb||thumb.id!==e.pointerId)return
+  const x=(e.clientX-thumb.x)/thumb.r,y=(thumb.y-e.clientY)/thumb.r
+  const length=Math.max(1,Math.hypot(x,y))
+  const axis=v=>Math.sign(v)*Math.max(0,(Math.abs(v)/length-.15)/.85)
+  thumb.turn=axis(x);thumb.forward=axis(y)
+  knob.style.transform='translate('+x/length*thumb.r+'px,'+(-y/length*thumb.r)+'px)'
+ }
+ stick.onpointerdown=e=>{
+  if(thumb||!walker||life?.locked)return
+  manual();stick.setPointerCapture(e.pointerId)
+  const rect=stick.getBoundingClientRect()
+  thumb={id:e.pointerId,x:rect.left+rect.width/2,y:rect.top+rect.height/2,r:rect.width*.31}
+  steer(e)
+ }
+ stick.onpointermove=steer
+ stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
+  if(thumb?.id===e.pointerId)releaseStick()
+ }
  for(const el of hud.querySelectorAll('[data-move]')){
-  el.onpointerdown=e=>{manual();el.setPointerCapture(e.pointerId);touch.set(e.pointerId,el.dataset.move)}
+  el.onpointerdown=e=>{
+   if(!walker||life?.locked)return
+   el.setPointerCapture(e.pointerId);touch.set(e.pointerId,el.dataset.move);press(el.dataset.move)
+  }
   el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>touch.delete(e.pointerId)
  }
  const names={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}
@@ -232,7 +273,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const k=names[e.key]||e.key.toLowerCase()
   if(['w','s','a','d','shift'].includes(k)){
    e.preventDefault();e.stopImmediatePropagation()
-   if(ev==='keydown'){if(k!=='shift')manual();keys.add(k)}else keys.delete(k)
+   if(ev==='keydown'){if(!keys.has(k)&&!e.repeat){press(k);keys.add(k)}}else keys.delete(k)
   }
  },true)
  window.addEventListener('blur',clear)
@@ -242,15 +283,23 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   e.stopImmediatePropagation()
   if(life?.locked||drag)return
   canvas.setPointerCapture(e.pointerId)
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:walker.yaw,pitch:walker.pitch}
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}
  },true)
  canvas.addEventListener('pointermove',e=>{
   if(!walker||drag?.id!==e.pointerId)return
   e.stopImmediatePropagation()
-  walker.yaw=drag.yaw+(drag.x-e.clientX)*Math.PI/Math.max(320,innerWidth)
-  walker.pitch=clamp(drag.pitch+(e.clientY-drag.y)*.005,-.85,1.22)
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(!drag.moved){
+   if(Math.hypot(dx,dy)<6)return
+   drag.moved=true;manual()
+  }
+  walker.yaw-=dx*Math.PI/Math.max(360,innerWidth)
+  walker.pitch=clamp(walker.pitch+dy*.004,-.85,1.22)
+  drag.x=e.clientX;drag.y=e.clientY
  },true)
- canvas.addEventListener('lostpointercapture',()=>drag=null)
+ for(const event of ['pointerup','pointercancel','lostpointercapture']){
+  canvas.addEventListener(event,e=>{if(drag?.id===e.pointerId)drag=null},true)
+ }
  get('walk-cam').onclick=()=>{follow=!follow;get('walk-cam').textContent=follow?'눈높이':'코리요 보기'}
  function aim(){
   if(!target)return
@@ -313,8 +362,13 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    }else if(state==='blocked'){manual();note='길이 막혀 멈췄어요'}
   }
   const down=k=>keys.has(k)||[...touch.values()].includes(k)
-  walker.yaw+=dt*1.9*(Number(down('d'))-Number(down('a')))
-  const step=(Number(down('w'))-Number(down('s')))*dt*(run||down('shift')?5.4:2.4)
+  const turn=Number(down('d'))-Number(down('a'))
+  heldTurn=turn&&turn===previousTurn?heldTurn+dt:0
+  previousTurn=turn
+  const steerRate=turn?turn*(.55+1.65*clamp((heldTurn-.08)/.32,0,1)):(thumb?.turn||0)*2.2
+  walker.yaw+=dt*steerRate
+  const forward=clamp(Number(down('w'))-Number(down('s'))+(thumb?.forward||0),-1,1)
+  const step=forward*dt*(run||down('shift')?5.4:2.4)
   const n=Math.max(1,Math.ceil(Math.abs(step)/.18))
   if(step)for(let j=0;j<n;j++){
    const x=walker.x+Math.sin(walker.yaw)*step/n,z=walker.z-Math.cos(walker.yaw)*step/n
