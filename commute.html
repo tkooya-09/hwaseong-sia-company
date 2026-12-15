@@ -1,0 +1,69 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>출퇴근 버스 · SIA 드라이브</title>
+<style>
+*{box-sizing:border-box}body{background:#eaf3ef;color:#113b42;margin:0;font:15px/1.5 system-ui;word-break:keep-all}
+main{max-width:540px;margin:auto;padding:22px 16px}a{color:#066e60;text-decoration:none}h1{margin:4px 0 15px;font-size:26px}
+button,select,#go{background:white;color:inherit;border:0;font:inherit;font-weight:700;cursor:pointer;padding:12px;border-radius:12px}
+select,#go{width:100%}nav{display:flex;gap:8px;margin:10px 0 14px}nav button{flex:1;font-size:14px}
+[aria-pressed=true],#go{background:#087466;color:white}section{background:white;border-radius:20px;overflow:hidden}
+header{background:#103842;color:white;padding:14px 18px;display:flex;align-items:center;gap:12px}
+strong{font-size:20px;color:#93f0ce}#status{font-size:14px}ol{margin:14px 10px;padding:0}
+li{display:flex;align-items:center;position:relative;min-height:58px;margin-left:18px;border-left:4px solid #bddbd5;padding:0 0 0 15px}
+li:before{content:'';border:3px solid #258575;background:white;width:10px;height:10px;border-radius:50%;position:absolute;left:-10px}
+li.active:before{background:#e36425;border-color:#e36425;box-shadow:0 0 0 5px #fce5d7}
+li button{font-size:14px;text-align:left;flex:1;padding:9px 4px}li span{font-size:12px;color:#39666a;padding-right:4px;white-space:nowrap}
+.active button{color:#ad430d}
+footer{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#f7faf9}footer button{background:#dfedea;font-size:13px;min-width:74px}
+input{accent-color:#11796a;min-width:0;flex:1}#go{display:block;text-align:center;margin-top:14px}p,small{font-size:13px;color:#45636b}
+</style>
+<main><a href="life.html">‹ 화성의 하루</a><h1>사업장 출퇴근 버스</h1>
+<select id="site" aria-label="사업장"></select>
+<nav><button>08시 출근</button><button>18시 퇴근</button></nav>
+<section><header><strong></strong><div id="status"></div></header>
+<ol></ol>
+<footer><button id="play">일시정지</button><input type="range" min="0" step="0.1" aria-label="구간 재생 위치"><small>6배속</small></footer>
+</section>
+<a id="go"></a>
+<p>정류장 이름을 누르면 해당 지점부터 재생합니다. 3D 주행은 사업장 인근 정류장에서 시작합니다.</p>
+<p>실제 노선 중 방향별 4개 정류장을 연결했습니다. 도로 경로와 운행 시간, 승하차 인원은 게임용 모의 값입니다. 표시 인원은 이 구간에서 추적하는 승객만 집계합니다.</p>
+<a id="source" target="_blank" rel="noopener">노선 전체 정류장 확인 ↗</a></main>
+<script type="module">
+import {sites,lines,manifest,sample} from './src/work-lines.js'
+const $=q=>document.querySelector(q),select=$('#site'),range=$('input'),buttons=[...document.querySelectorAll('nav button')]
+const q=new URLSearchParams(location.search)
+for(const [id,name,line] of sites)select.add(new Option(name+' · '+line+'번',id))
+if(sites.some(s=>s[0]===q.get('site')))select.value=q.get('site')
+let r,groups,t=0,running=true,out=q.get('hour')==='18',last=performance.now()
+function show(){
+ const p=sample(r,t),i=p.i,stop=p.station,g=groups[i]
+ range.value=t
+ const status=stop?r.stops[i].name+' · '+(g.off?'하차 '+g.off+'명 ':'')+(g.on?'승차 '+g.on+'명':''):'다음 '+r.stops[i+1].name+' · 탑승 '+g.load+'명'
+ if($('#status').textContent!==status)$('#status').textContent=status
+ Array.from($('ol').children).forEach((e,j)=>e.classList.toggle('active',j===(stop?i:i+1)))
+}
+function change(){
+ r=lines.find(l=>l.id===select.value&&l.out===out)
+ const h=out?18:8
+ groups=manifest(r,h);t=0;range.max=r.duration-.01
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===+out)))
+ $('strong').textContent=r.line
+ $('ol').replaceChildren(...r.stops.map((s,i)=>{
+  const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('span')
+  b.textContent=s.name;b.onclick=()=>{t=s.time;show()}
+  const {on,off}=groups[i]
+  n.textContent=[on?'승차 '+on:'',off?'하차 '+off:''].filter(Boolean).join(' · ')
+  li.append(b,n);return li
+ }))
+ $('#go').textContent=r.name+' 인근 3D 주행 →'
+ $('#go').href='./dongtan.html?office='+r.id+'&hour='+h+'&time='+(out?2:0)+'&v=work54'
+ $('#source').href='https://trans.minmins.kr/city-bus.php?route_id=GGB233000'+[254,342,343][select.selectedIndex]
+ history.replaceState(null,'','?site='+r.id+'&hour='+h)
+ show()
+}
+buttons.forEach((b,i)=>b.onclick=()=>{out=!!i;change()})
+select.onchange=change
+range.oninput=()=>{t=Math.min(+range.value,r.duration-.01);show()}
+$('#play').onclick=()=>{running=!running;$('#play').textContent=running?'일시정지':'재생'}
+change()
+setInterval(()=>{const now=performance.now();if(running&&!document.hidden){t=(t+Math.min(250,now-last)*.006)%r.duration;show()}last=now},90)
+</script></html>

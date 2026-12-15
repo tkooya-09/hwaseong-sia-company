@@ -1,3 +1,4 @@
+import {workplace} from './work-lines.js'
 import {dailyCycle} from './life-cycle.js'
 import {schools} from './schools.js'
 import {guide} from './town-guide.js'
@@ -32,7 +33,10 @@ function near(points,x,z){
 // Nearest civic centre approximates catchments. Smooth population across edges;
 // square root compresses a city's population into a phone-sized crowd budget.
 export function demand(x,z,h,stops=[]){
- const {p:[,,town,gu],d}=near(towns,x,z)
+ const site=workplace(x,z,h)
+ // Gate catchments cross the nearest-office boundary at Hyangnam.
+ const {p,d}=near(towns,x,z)
+ const [,,town,gu]=site?.strength>.5?towns.find(t=>t[2]===site.route.town):p
  let sum=0,weights=0
  for(const [a,b,name] of towns){
   const w=((d*d+300**2)/((a-x)**2+(b-z)**2+300**2))**3
@@ -51,11 +55,12 @@ export function demand(x,z,h,stops=[]){
  const campus=near(campuses,x,z),school=Math.max(0,1-campus.d/260)*row.bell
  const jobs=Math.sqrt(cycle.jobs/67985)
  const intensity=Math.sqrt(row.index/100)
- const base=(2+10*density*(.65+.35*centre))*(.62+.38*intensity)*(1+.015*(walk-13.1))+
+ const surge=(site?.strength||0)*(row.rush+.18*row.atWork)
+ const base=5*surge+(2+10*density*(.65+.35*centre))*(.62+.38*intensity)*(1+.015*(walk-13.1))+
   jobs*(2*row.atWork+2*row.rush)+school*5
  const walkers=Math.min(18,Math.round(base*(night?.26:1+.24*peak)+(train*6+bus*(express?6:4)*coach/24.7+car*2*auto/56.6)*(night?.12:.4+peak)))
  // Mode intensities are game weights, not measured ridership or route claims.
- const driving=(.45+.34*density+.13*row.rush+.17*row.rush*car-.09*peak*train+
+ const driving=(.23*surge+.45+.34*density+.13*row.rush+.17*row.rush*car-.09*peak*train+
   jobs*(.19*row.rush+.11*row.atWork))*(.45+.55*auto/56.6)
  const buses=night?1:Math.min(4,1+Math.round(density*coach/24.7+peak*(.55+bus+train+Number(express))))
  const targets=[]
@@ -64,7 +69,7 @@ export function demand(x,z,h,stops=[]){
   if(bus)targets.push([stop.p,bus*(express?4:2)*coach/24.7,'bus'])
   if(car)targets.push([lot.p,car*1.6*auto/56.6,'car'])
  }
- return {cycle,row,campus:school>.1?campus.p:null,town,gu,pop:residents[town],h,dir,walkers,driving,buses,targets,express,station:train?station.p[2]:'',bus,car}
+ return {site,cycle,row,campus:school>.1?campus.p:null,town,gu,pop:residents[town],h,dir,walkers,driving,buses,targets,express,station:train?station.p[2]:'',bus,car}
 }
 // Assign a fraction of walkers to a commute leg on an obstacle-checked sidewalk.
 export function leg(p,m,office){
@@ -72,6 +77,10 @@ export function leg(p,m,office){
  if(p.age<3){
   if(!m.campus||p.age===0)return
   return directed(p,m.campus,'school',m.h<12?1:-1)
+ }
+ if(m.site&&m.dir&&p.age<8&&p.seed%10<Math.round(m.site.strength*8)){
+  const trip=directed(p,m.site.point,'work',m.dir)
+  if(trip)return trip
  }
  if(office&&m.dir&&p.age<8&&p.seed%3!==0)return directed(p,office,'work',m.dir)
  if(!m?.targets.length||p.length<9||p.seed%5===0)return

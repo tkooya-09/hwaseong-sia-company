@@ -1,4 +1,5 @@
-import {trafficProfile} from './mobility.js?v=mob52'
+import {workFleet} from './work-lines.js'
+import {trafficProfile} from './mobility.js?v=work54'
 import {laneStep} from './lane-change.js'
 import {actors,enabled} from './drive-hd.js?v=sync1'
 import {crowd} from './crossing-people.js?v=sync1'
@@ -321,7 +322,26 @@ export function cityTraffic(local,stops=[]){
   m.setMatrixAt(m.count,matrix.multiplyMatrices(root.matrix,piece.matrix));m.setColorAt(m.count++,color.setHex(c));
  }
  const detailed=enabled?actors(group,5):null
- const riders=crowd(group,8,'정류장 승객')
+ const riders=crowd(group,18,'정류장 승객'),scheduled=workFleet()
+ let badge
+ function mark(v){
+  if(!globalThis.document)return
+  if(!badge){
+   const c=document.createElement('canvas');c.width=512;c.height=96
+   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+   badge=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false}))
+   group.add(badge)
+  }
+  const label=v.route.line+' · '+(v.station?v.route.stops[v.i].name+'  '+(v.exchange.off?'하차 '+v.exchange.off:'승차 '+v.exchange.on):'다음 '+v.route.stops[v.i+1].name)
+  if(label!==badge.name){
+   badge.name=label
+   const map=badge.material.map,c=map.image.getContext('2d')
+   c.fillStyle='#063f47';c.fillRect(0,0,512,96)
+   c.fillStyle='#ecfff9';c.font='bold 42px system-ui';c.textAlign='center';c.fillText(label,256,63,478)
+   map.needsUpdate=true
+  }
+  badge.visible=true;badge.scale.set(6,1.125,1);badge.position.set(v.x,4.3,v.z)
+ }
  let network,step,fleet=[],base,area,profile;
  function simulate(driver,x,z,h,dt,clock,tide){
   if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local,stops);}
@@ -337,10 +357,14 @@ export function cityTraffic(local,stops=[]){
   bodies.count=tires.count=hull.count=lamps.count=windows.count=0;
   if(!advanced)simulate(driver,x,z,h,dt,clock,tide);
   riders.reset();detailed?.reset()
-  for(const v of fleet){
+  if(badge)badge.visible=false
+  const service=scheduled(x,z,driver.mobility?.h??8,clock)
+  const vehicles=service.length?service.concat(fleet.filter(p=>!service.some(b=>Math.hypot(b.x-p.x,b.z-p.z)<10))):fleet
+  for(const v of vehicles){
    const a=v.x-x,b=v.z-z;
    // Non-blocking ambient traffic never obscures the cockpit or chase camera.
    if(Math.abs(a*Math.cos(h)+b*Math.sin(h))<(v.bus?2.45:2.12)&&Math.abs(a*Math.sin(h)-b*Math.cos(h))<(v.bus?16:12))continue;
+   if(v.route)mark(v)
    const t=v.s>0?v.d/v.e.length:1-v.d/v.e.length;
    root.position.set(v.x,.21+elevation(v.e,t),v.z);root.rotation.set(slope(v.e,t,v.s),-v.h,0,'YXZ');root.updateMatrix();
 
@@ -352,16 +376,17 @@ export function cityTraffic(local,stops=[]){
     part(0x332720,1.36,2.14,seat,.028,.11,.28)
    }
    if(v.station){
-    const [sx,sz]=v.station,age=clock-v.arrived
+    const [sx,sz]=v.station
     const dx=Math.sin(v.h),dz=-Math.cos(v.h)
-    for(const boarding of [false,true]){
-     if(boarding?age>4.69:age>3.43)continue
+    for(const boarding of [false,true])for(let j=0;j<(v.exchange?(boarding?v.exchange.on:v.exchange.off):1);j++){
+     const age=clock-v.arrived-j*.27
+     if(boarding?age>4.69:age>3.43||age<0)continue
      const f=boarding?Math.min(1,Math.max(0,(age-1.12)/3.57)):1-Math.min(1,age/3.43)
      const door=boarding?3.16:-.72
      const X=v.x+dx*door-dz*1.23,Z=v.z+dz*door+dx*1.23
-     const off=boarding?.61:-4.14
+     const off=boarding?.61+j*.76:-4.14-j*.76
      const px=sx+dx*off,pz=sz+dz*off
-     riders.person(px+(X-px)*f,.298+.42*Math.max(0,(f-.72)/.28),pz+(Z-pz)*f,Math.atan2(X-px,Z-pz)+(boarding?0:Math.PI),boarding?v.waiting:(v.passenger??9),age*6,boarding&&age<1.12?0:1,a*a+b*b<42**2)
+     riders.person(px+(X-px)*f,.298+.42*Math.max(0,(f-.72)/.28),pz+(Z-pz)*f,Math.atan2(X-px,Z-pz)+(boarding?0:Math.PI),v.exchange?(boarding?v.exchange.entering[j]:v.exchange.leaving[j]):(boarding?v.waiting:(v.passenger??9)),Math.max(age,0)*6,age<0||boarding&&age<1.12?0:1,a*a+b*b<42**2)
     }
    }
    if(v.bike){

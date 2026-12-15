@@ -20,8 +20,9 @@ import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
 import {onFoot,wallDistance} from './on-foot.js?v=46'
 import {buildingSite} from './building-link.js?v=42'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=life53'
-import {demand} from './mobility.js?v=life53'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=work54'
+import {lines,origin as workOrigin} from './work-lines.js'
+import {demand} from './mobility.js?v=work54'
 import {lifePanel} from './life-panel.js'
 import {assignModels,drawModels} from './sculta-overlay.js?v=build42';
 const siaURL=new URL(location.href);
@@ -43,7 +44,7 @@ import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=mob52';
+import {cityTraffic} from './city-traffic.js?v=work54';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -1056,7 +1057,9 @@ if(!racing&&document.getElementById('marking-info')){
 
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
 // Midpoints on the connected road graph, facing down the departure street.
+const workHour=Number(siaURL.searchParams.get('hour')??Math.floor(Date.now()/3600000+9)%24)
 const westStart=!byeongjeom&&new Map([
+ ...lines.filter(r=>r.out===(workHour>=15)).map(r=>[r.id,workOrigin(r)]),
  ['jebu',['제부항',126.62701129,37.17549350,0.27830]],
  ['beach',['제부도 해안',126.61774492,37.16479158,-0.12435]],
  ['cable',['제부도 바닷길',126.63672912,37.17636584,-2.14751]],
@@ -1349,7 +1352,7 @@ async function start(){
    $('life-more').href='./life.html?town='+encodeURIComponent(town)+'&hour='+hour
   }
   report.hidden=false
-  report.textContent=[town+' 인근 · '+pop.toLocaleString('ko-KR')+'명',dir>0?'출근':dir<0?'퇴근':hour>=22||hour<6?'심야':'일상',station,mobility.express?'광역버스 생활권':bus?'버스 정류장':'',car?'공영주차장':''].filter(Boolean).join(' · ')
+  report.textContent=[mobility.site?.route.name,mobility.site?.route.line&&mobility.site.route.line+'번',town+' 인근 · '+pop.toLocaleString('ko-KR')+'명',dir>0?'출근':dir<0?'퇴근':hour>=22||hour<6?'심야':'일상',station,mobility.express?'광역버스 생활권':bus?'버스 정류장':'',car?'공영주차장':''].filter(Boolean).join(' · ')
  }
  hourPicker.addEventListener('change',()=>{
   const h=+hourPicker.value

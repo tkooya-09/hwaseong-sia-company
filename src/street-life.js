@@ -1,6 +1,6 @@
 import * as T from './game/three.module.js'
 import {ageBand} from './life-cycle.js'
-import {leg} from './mobility.js?v=life53'
+import {leg} from './mobility.js?v=work54'
 import {gallery} from './street-gallery.js?v=build42'
 import {driveModel,types,sculpt} from '../sculta/live.js'
 import {roadsideTrees} from './drive-hd.js?v=life53'
