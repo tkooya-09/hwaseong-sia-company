@@ -1,0 +1,28 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>코리요의 우리 집 · SIA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:600 15px/1.45 system-ui,sans-serif;color:white;background:#add5d6;overscroll-behavior:none;user-select:none}
+#world{width:100%;height:100%;touch-action:none;position:fixed;inset:0}
+header,footer{position:fixed;left:50%;transform:translateX(-50%);width:min(100%,700px);padding:12px;pointer-events:none}
+header{top:env(safe-area-inset-top)}footer{bottom:env(safe-area-inset-bottom)}.row{display:flex;align-items:center;gap:6px;justify-content:space-between}
+button,a,select,.glass,#stick{pointer-events:auto;border-radius:16px;border:1px solid #ffffff55;background:#113439ed;color:white;padding:11px 13px;text-decoration:none;font:inherit;cursor:pointer;box-shadow:0 3px 12px #0f293419}
+button:active,button.active,#action{background:#007864}a,button{min-height:45px}h1{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;flex:1;min-width:0}
+#hint{display:table;margin:7px auto;padding:7px 12px;background:#103437db;border-radius:14px;font-size:13px}
+#stick{width:112px;height:112px;border-radius:50%;position:relative;touch-action:none;background:#10343770;border:2px solid #fffa}
+#knob{position:absolute;inset:29px;border-radius:50%;background:white;color:#135250;display:grid;place-items:center}
+#actions{display:grid;gap:6px;justify-items:end}#routes{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:9px}
+#routes button{flex:auto;font-size:14px;padding:9px 8px}
+#action{min-width:116px}#status{font-size:13px;padding:6px 10px;background:#113439df;border-radius:12px}
+dialog{border:0;border-radius:24px;padding:20px;color:#193942;width:min(90vw,350px);text-align:center}dialog::backdrop{background:#08202488}
+dialog h2{margin:0}select{width:100%;margin:12px 0;background:#ecf6f4;color:#123d40}dialog button{flex:auto}
+#level{position:fixed;top:24%;left:50%;transform:translateX(-50%);font-size:27px;background:#092a2d;color:#91ffd7;padding:6px 26px;border-radius:14px}
+[hidden]{display:none!important}
+@media(max-height:520px){header,footer{padding:5px}#stick{width:90px;height:90px}#knob{inset:20px}#routes{margin-top:2px}#hint{margin:2px auto}}
+</style>
+<canvas id="world" aria-label="코리요의 아파트 3D 산책"></canvas>
+<header><div class="row"><a id="back">← 단지</a><h1 id="title" class="glass">우리 집</h1><button id="zoom">넓게</button></div>
+<div id="hint" role="status">산책로를 준비하고 있어요</div></header>
+<div id="level" hidden></div>
+<footer><div class="row"><div id="stick"><div id="knob">이동</div></div><div id="actions"><span id="status"></span><button id="action">현관으로</button></div></div><nav id="routes"></nav></footer>
+<dialog id="lift"><h2>엘리베이터</h2><p id="floorInfo"></p><select id="floor" aria-label="목적 층"></select><div class="row"><button id="cancel">닫기</button><button id="ride" class="active">이동</button></div></dialog>
+<script type="module" src="./src/home75.js"></script></html>

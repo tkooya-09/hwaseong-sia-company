@@ -54,6 +54,7 @@ function transport(r){
   for(const b of $('times').children)b.setAttribute('aria-pressed',+b.dataset.slot===h)
   const phase=h>=36||h<12?3:h<20?0:h<34?1:2
   const dest='./dongtan.html?travel=1&models=on&walk=1&hour='+Math.floor(h/2)+'&time='+phase+'&home71='+selected.k+'-'+plans[selected.k].sites.indexOf(selected.site)
+  $('explore75').href='./home.html?site='+selected.k+'-'+plans[selected.k].sites.indexOf(selected.site)+'&slot='+h
   $('go').href=dest;$('go2').href=dest+'-2'
  }
  $('parking').innerHTML='<strong>주차 수요 '+(rate*100).toFixed(1)+'%</strong> · '+(r[10]>r[12]?fmt(r[10]-r[12])+'면 부족':fmt(r[12]-r[10])+'면 여유')+
