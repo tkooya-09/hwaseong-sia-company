@@ -1,4 +1,4 @@
-import {records} from './estate-data71.js'
+import {records} from './estate-data71.js?v=yard74'
 import {dailyCycle} from './life-cycle.js'
 import {towns} from './house-data69.js'
 export {towns}
@@ -8,11 +8,12 @@ export const plans=towns.map(t=>{
  while(gcd(step,t.hh)!==1)step++
  const [cars,info]=records[t.name]
  const sites=t.sites.map(([name,address,blocks,units],idx)=>{
-  const [floors,garage,source,x,z]=info[idx]
+  const [floors,garage,source,x,z,x2,z2]=info[idx]
   // A scenario scaling factor, never evidence of occupancy.
   const count=Math.min(t.hh-end,Math.round(units*.94))
   end+=count
-  return {name,address,blocks,units,x,z,count,end,floors,garage,source}
+  if(name==='능동마을주공7단지제1')address=address.replace('388-10','338-10')
+  return {name,address,blocks,units,x,z,x2,z2,count,end,floors,garage,source}
  })
  const other=t.hh-end
  sites.push({name:'기타 주거지',count:other,end:t.hh})

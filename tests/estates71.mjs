@@ -36,7 +36,7 @@ for(const [k,t] of towns.entries()){
   n++;max=Math.max(max,match.distance)
  }
 }
-assert.equal(n+unlocated,477);assert.equal(total,486152)
+assert.equal(n,477);assert.equal(unlocated,0);assert.equal(total,486152)
 const s=plans[0].sites[0],row=[[[s.x,s.z]],150,0,['apartments']]
 row.apartmentSign=[s.name,'101동'];towers([row]);assert.equal(row[1],s.floors*3.12+.52)
 console.log({total,n,unlocated,max,ground,blocks,top})

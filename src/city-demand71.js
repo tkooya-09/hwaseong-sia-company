@@ -1,4 +1,4 @@
-import {plans,towns,weekday} from './households69.js?v=city71'
+import {plans,towns,weekday} from './households69.js?v=yard74'
 const series=new Map()
 export function living(m){
  const k=towns.findIndex(t=>t.name===m.town)
@@ -9,12 +9,13 @@ export function living(m){
  const shopping=r[4]/homes,road=r[11]/homes
  m.driving*=Math.min(1.45,.84+road*3+shopping*1.35)
  m.walkers=Math.min(18,m.walkers+Math.round(shopping*55))
- m.retail=r[16];m.roadCars=r[11];m.parking=Math.round(100*r[10]/r[12])
+ m.away=r[8]/homes;m.retail=r[16];m.roadCars=r[11];m.parking=Math.round(100*r[10]/r[12])
  return m
 }
 export function startingSite(value){
- if(!/^\d+-\d+$/.test(value))return null
- const [k,i]=value.split('-').map(Number),s=plans[k]?.sites[i]
+ if(!/^\d+-\d+(-2)?$/.test(value))return null
+ const [k,i,part]=value.split('-').map(Number),s=plans[k]?.sites[i]
+ if(part)return s?.x2!=null?['월드메르디앙 2단지',127.097+s.x2/88600,37.2-s.z2/111195,0]:null
  return s?.source?[s.name,127.097+s.x/88600,37.2-s.z/111195,0]:null
 }
 const sites=plans.flatMap(p=>p.sites.filter(s=>s.source))

@@ -74,7 +74,9 @@ export function player(hud,api){
  function menu(){
   init();page(heroName()+'의 하루')
   info(state.day+'일차  ·  활력 '+state.energy+'  ·  '+state.coins+' 코인')
-  add('화성시 세대 · 생활 지도',()=>location.href='./households.html?v=city71')
+  const siteKey=new URLSearchParams(location.search).get('home71')
+  if(siteKey&&/^\d+-\d+(-2)?$/.test(siteKey))add('단지 시설 · 야간 조명',()=>location.href='./households.html?v=yard74&site='+siteKey+'&slot='+((Number(document.getElementById('traffic-hour')?.value==='auto'?Math.floor(Date.now()/3600000+9)%24:document.getElementById('traffic-hour')?.value)*2)||0))
+  add('화성시 세대 · 생활 지도',()=>location.href='./households.html?v=yard74')
   add('버스  ·  주변 정류장',buses)
   add('GTX-A  ·  동탄역',()=>railMenu(0))
   for(const k of ['home','job']){

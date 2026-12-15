@@ -1,7 +1,8 @@
-import {living,startingSite,towers} from './city-demand71.js'
+import {glow as homeGlow} from './courtyard74.js'
+import {living,startingSite,towers} from './city-demand71.js?v=yard74'
 import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
 import {crossingsAt,planting,followingLights} from './street60.js?v=jobs74'
-import {player,garage} from './player57.js?v=jobs74'
+import {player,garage} from './player57.js?v=yard74'
 import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
 import {paint,amber,mode} from './lane-markings.js?v=lines1'
@@ -224,9 +225,9 @@ function surface(b,ring,h,c,project,holes=[]){
  for(const [a,d,e] of T.ShapeUtils.triangulateShape(pts,holes.map(loop=>loop.map(p=>new T.Vector2(...p)))))b.index.push(start+a,start+e,start+d);
 }
 // One stable seed per facade, shared by all four corners of its quad.
-const NIGHT={value:0};
-function windowGlow(material,g,home=false){
- material.customProgramCacheKey=()=>home?"house34":"tower34"
+const NIGHT={value:0},HOME_LIGHTS={value:.36};
+function windowGlow(material,g,home=false,residential=false){
+ material.customProgramCacheKey=()=>home?"house74":residential?"apt74":"tower34"
  const pos=g.attributes.position,seed=new Float32Array(pos.count);
  for(let i=0;i<pos.count;i+=4){
   const n=Math.sin(pos.getX(i)*.731+pos.getZ(i)*.351)*4731;
@@ -234,9 +235,9 @@ function windowGlow(material,g,home=false){
  }
  g.setAttribute('faceSeed',new T.BufferAttribute(seed,1));
  material.onBeforeCompile=s=>{
-  s.uniforms.dtNight=NIGHT;
+  s.uniforms.dtNight=NIGHT;s.uniforms.siaLit=HOME_LIGHTS;
   s.vertexShader='attribute float faceSeed; varying float buildingSeed;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n buildingSeed=faceSeed;');
-  s.fragmentShader='uniform float dtNight; varying float buildingSeed;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  s.fragmentShader='uniform float dtNight; uniform float siaLit; varying float buildingSeed;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  #ifdef USE_MAP
  if(dtNight>.0){
   vec2 q=vMapUv*vec2(4.,${home?'1.':'4.'}),f=fract(q),cell=floor(q);
@@ -249,7 +250,7 @@ function windowGlow(material,g,home=false){
   if(tone>.86)tint=vec3(.59,.81,1.);
   float w=pane.x*pane.y*frame*curtain;
   ${home?'w*=1.-step(2.5,cell.x);w*=1.-.93*step(.69,f.y)*step(f.y,.74);':''}
-  totalEmissiveRadiance+=w*step(h,.29+.2*buildingSeed)*tint*(.42+1.32*fract(h*17.))*(.7+.5*f.y);
+  totalEmissiveRadiance+=w*step(h,${home||residential?'siaLit':'.29+.2*buildingSeed'})*tint*(.42+1.32*fract(h*17.))*(.7+.5*f.y);
  }
  #endif`);
  };
@@ -299,8 +300,8 @@ function mesh(scene,b,options={},casts=false,glow=false){
  if(!b.index.length)return;
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setAttribute('color',new T.Float32BufferAttribute(b.color,3));g.setIndex(b.index);g.computeVertexNormals();
- const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));if(glow==='sign')signGlow(obj.material);else if(glow==='cross')crossGlow(obj.material);else if(glow)windowGlow(obj.material,g,glow==='home');
- if(glow===true)finish(obj.material,'glass');
+ const obj=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94,...options}));if(glow==='sign')signGlow(obj.material);else if(glow==='cross')crossGlow(obj.material);else if(glow)windowGlow(obj.material,g,glow==='home',glow==='residence');
+ if(glow===true||glow==='residence')finish(obj.material,'glass');
  else if(options.normalMap)finish(obj.material,'road');
  obj.castShadow=casts;obj.receiveShadow=true;scene.add(obj);
 }
@@ -916,7 +917,7 @@ function city(scene,data,texture){
  mesh(scene,homes,{map:texture.home,roughness:.47,metalness:.14},false,'home');
  mesh(scene,lowRoofs,{map:texture.roofSheet},true);
  if(texture.imagery)mesh(scene,roofPhotos,{map:texture.imagery.texture,roughness:.92},true);
- mesh(scene,apartments,{map:texture.residence,roughness:.60,metalness:.12},false,true);
+ mesh(scene,apartments,{map:texture.residence,roughness:.60,metalness:.12},false,'residence');
  mesh(scene,storeys,{map:texture.office,roughness:.43,metalness:.25},false,true);
  mesh(scene,pavers,{map:texture.paver,roughness:.95});
  mesh(scene,lobbies,{map:texture['station-lobby'],roughness:.38,metalness:.18},true);
@@ -1479,6 +1480,9 @@ async function start(){
  $('night').onclick=()=>day.set(night?'1':'3')
  function lighting(){
   const phase=day.phase()
+  const hour=hourPicker.value==='auto'?Math.floor(Date.now()/3600000+9)%24:+hourPicker.value
+  const simulated=hour>=17||hour<7?hour:21
+  HOME_LIGHTS.value=homeGlow(simulated*2,mobility?.away??0,1)
   if(phase===lastPhase)return
   lastPhase=phase
   night=phase===3;document.body.classList.toggle("night-mode",night);skyLight.intensity=night?.46:1.22;renderer.toneMappingExposure=night?1.08:1.27;
@@ -1826,7 +1830,7 @@ async function start(){
   ()=>changeView('map'),()=>{drag=null});
  let residentsFrame
  if(!racing&&siaEnabled){
-  import('./citizens-10000.js?v=jobs74').then(({install})=>{
+  import('./citizens-10000.js?v=yard74').then(({install})=>{
    residentsFrame=install({
     picker:hourPicker,ground:()=>0,shops:recordsForWalk,
     async enter(start){

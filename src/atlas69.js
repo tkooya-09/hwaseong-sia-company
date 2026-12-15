@@ -1,4 +1,4 @@
-import {towns,plans,weekday,labels} from './households69.js?v=city71'
+import {towns,plans,weekday,labels} from './households69.js?v=yard74'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('ko-KR')
 const gu=$('gu'),town=$('town'),time=$('time'),canvas=$('map'),ctx=canvas.getContext('2d')
 const days=towns.map((_,i)=>weekday(i)),all=towns.map((_,i)=>i)
@@ -27,10 +27,14 @@ function estate(){
  $('title').textContent=s.name
  $('address').textContent=s.address
  $('spec').textContent=s.blocks+'개 동 · 최고 '+s.floors+'층 · '+fmt(s.units)+'세대 · 지하주차장 '+(s.garage?'있음':'없음')
- $('accuracy').textContent=['좌표 미확인 · 모형만 제공','도로명주소 일치 · 인근 도로에서 출발','단지명 기반 위치 후보 · 정확한 주소와 다를 수 있음','도로명 기반 추정'][s.source]
+ $('accuracy').textContent=['좌표 미확인 · 모형만 제공','도로명주소 일치 · 인근 도로에서 출발','단지명 기반 위치 후보 · 정확한 주소와 다를 수 있음','도로명 기반 추정','도로명·건물번호 좌표 · 인근 도로에서 출발'][s.source]
  $('go').hidden=!s.source
- $('go').href='./dongtan.html?travel=1&models=on&walk=1&home71='+s.k+'-'+plans[s.k].sites.indexOf(s.site)
- import('./estate-view71.js').then(({preview})=>{
+ $('go').textContent=s.x2!=null?'1단지 산책 ↗':'인근에서 산책 시작 ↗'
+ $('go2').hidden=s.x2==null
+ $('views').querySelector('[data-spot=ramp]').hidden=!s.garage
+ for(const b of $('views').children)b.setAttribute('aria-pressed',b.dataset.spot==='all')
+ $('lights').textContent='단지 모형 준비 중…'
+ import('./estate-view71.js?v=yard74').then(({preview})=>{
   if(s!==selected)return
   model??=preview($('scene'))
   model.build(s)
@@ -44,7 +48,14 @@ function transport(r){
  $('trafficPlace').textContent=$('area').textContent+' · 교통과 상권'
  $('period').textContent=$('clock').textContent+' 기준 · 30분 모의실험'
  const rate=r[10]/Math.max(1,r[12])
- if(selected)model?.parking(rate)
+ if(selected){
+  const h=+time.value,percent=model?.update(rate,h,r[8],selected.count)
+  if(percent!=null)$('lights').textContent=$('clock').textContent+' · 모의 창문 점등률 '+percent+'%'
+  for(const b of $('times').children)b.setAttribute('aria-pressed',+b.dataset.slot===h)
+  const phase=h>=36||h<12?3:h<20?0:h<34?1:2
+  const dest='./dongtan.html?travel=1&models=on&walk=1&hour='+Math.floor(h/2)+'&time='+phase+'&home71='+selected.k+'-'+plans[selected.k].sites.indexOf(selected.site)
+  $('go').href=dest;$('go2').href=dest+'-2'
+ }
  $('parking').innerHTML='<strong>주차 수요 '+(rate*100).toFixed(1)+'%</strong> · '+(r[10]>r[12]?fmt(r[10]-r[12])+'면 부족':fmt(r[12]-r[10])+'면 여유')+
  '<meter value="'+Math.min(1,rate)+'" min="0" max="1" high=".90" optimum=".5"></meter><p>주거지 '+fmt(r[10])+'대 / 추정 '+fmt(r[12])+'면</p><p>'+(selected?'모의 배정':'등록 승용차')+' '+fmt(r[9])+'대 · 주행 중 '+fmt(r[11])+'대</p>'
  $('totalSales').textContent='30분 모의 매출 '+fmt(r[16])+'원'
@@ -67,6 +78,7 @@ function render(){
  transport(r)
  map(h)
  if(selected?.source){
+  if(selected.x2!=null){ctx.beginPath();ctx.arc(...xy(selected.x2,selected.z2),13,0,7);ctx.fillStyle='#ed6919';ctx.fill()}
   const [x,y]=xy(selected.x,selected.z)
   ctx.beginPath();ctx.arc(x,y,16,0,7);ctx.fillStyle='#ed6919';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.stroke()
  }
@@ -87,7 +99,7 @@ function list(){
   const b=document.createElement('button'),a=document.createElement('small'),c=document.createElement('small')
   b.textContent=s.name+' · '+fmt(s.units)+'세대'
   a.textContent=s.address
-  c.textContent='3D 보기 · '+s.blocks+'개 동 · 최고 '+s.floors+'층 · '+['좌표 미확인','주소 일치','단지명 후보','도로 추정'][s.source]
+  c.textContent='3D 보기 · '+s.blocks+'개 동 · 최고 '+s.floors+'층 · '+['좌표 미확인','주소 일치','단지명 후보','도로 추정','주소 조회'][s.source]
   b.append(a,c);b.setAttribute('aria-pressed',selected===s)
   b.onclick=()=>{selected=s;refresh();list();$('estate').scrollIntoView({block:'start'})};box.append(b)
  }
@@ -120,7 +132,25 @@ $('play').onclick=()=>{
  if(timer){clearInterval(timer);timer=null;$('play').textContent='▶ 하루 재생';return}
  $('play').textContent='Ⅱ 일시 정지';timer=setInterval(()=>{time.value=(+time.value+1)%48;render()},650)
 }
+for(const b of $('views').children)b.onclick=()=>{
+ if(!model)return
+ model.look(b.dataset.spot)
+ for(const a of $('views').children)a.setAttribute('aria-pressed',a===b)
+}
+for(const b of $('times').children)b.onclick=()=>{
+ if(timer)$('play').click()
+ time.value=b.dataset.slot;render()
+}
 options();change()
+const query=new URLSearchParams(location.search)
+if(/^\d+-\d+(-2)?$/.test(query.get('site'))){
+ const [k,i]=query.get('site').split('-').map(Number)
+ if(plans[k]?.sites[i]?.units){
+  gu.value=towns[k].gu;options();town.value=k;change()
+  if(query.has('slot'))time.value=query.get('slot')
+  selected=sites[i];refresh();list();$('estate').scrollIntoView()
+ }
+}
 fetch('./data/hwaseong-boundary.geojson').then(r=>r.json()).then(({geometry})=>{
  border=new Path2D()
  for(const ring of geometry.coordinates){
