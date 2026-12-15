@@ -16,6 +16,15 @@ export function dispatch(net,p,elevation){
   if(!pos)return null
   const car=approachLane(net,p,elevation,pos)
   if(car&&(!i||Math.hypot(car.goal.x-p.x,car.goal.z-p.z)<=5.5))return car
+  // At the entry of a one-way street there may be no incoming link.
+  // Stop a few metres along that same street, within boarding distance.
+  const {edge,t}=pos
+  const sign=edge.forward&&!edge.backward?1:edge.backward&&!edge.forward?-1:0
+  if(sign&&(sign>0?t:1-t)*edge.length<.01){
+   const shift=Math.min(1,3.2/edge.length)
+   const next=approachLane(net,p,elevation,{edge,t:sign>0?shift:1-shift})
+   if(next&&Math.hypot(next.goal.x-p.x,next.goal.z-p.z)<=5.5)return next
+  }
   tried.add(pos.edge)
  }
  return null
@@ -71,7 +80,7 @@ function approachLane(net,p,elevation,pos){
    if(!best)break
    edge=best.e;dir=best.s;t=dir>0?1:0
   }
-  if(!legs.length)continue
+  if(!legs.length||total<.01)continue
   choices.push({net,goal,score:d+Math.max(0,16-total),duration:Math.max(1.6,total/7),
    sample(u){
     const remaining=total*(1-Math.min(1,Math.max(0,u)))**1.45
