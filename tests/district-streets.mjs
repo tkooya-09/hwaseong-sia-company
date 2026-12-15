@@ -45,7 +45,15 @@ for(const s of [...civic,...facilities,...visits]){
  assert(car.target?.length,s.name);
  car.destinationDrive=true;car.officeDeparture=0;car.tripLimitKmh=400;
  const distance=car.target.reduce((d,l,i)=>d+l.edge.length*Math.abs(l.end-(i===0&&l.edge===car.position.edge?car.position.t:l.sign>0?0:1)),0);
- for(let i=0;car.target&&i<10000;i++){
+ // Long routes to the west can still be moving after 1,000 simulated seconds.
+ // Allow 20 m/s average on long trips and detect stalled cars independently.
+ const steps=Math.max(10000,Math.ceil(distance/2));
+ let checkpoint=0;
+ for(let i=0;car.target&&i<steps;i++){
+  if(i%300===0){
+   assert(!i||car.distance>checkpoint+.01,s.name+' stalled');
+   checkpoint=car.distance;
+  }
   car.signalGap=Math.max(0,distance-car.distance)+.001;
   car.pedals(.1,0,false,false,false,false,false);
  }
