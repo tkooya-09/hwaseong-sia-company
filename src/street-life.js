@@ -5,7 +5,7 @@ import {leg} from './mobility.js?v=work54'
 import {gallery} from './street-gallery.js?v=build42'
 import {driveModel,types,sculpt} from '../sculta/live.js'
 import {roadsideTrees} from './drive-hd.js?v=life53'
-import {crowd} from './crossing-people.js?v=life53'
+import {crowd} from './crossing-people.js?v=studio72'
 
 // Synthetic scenery, never used by routing, traffic or destination search.
 const alley=[10,13,14,16,18,26,27,30,39,46,47,60,61,62,63,64,66,68,70,71,72,73,79,82,83,84,90,92,93,96,98]
@@ -71,6 +71,7 @@ function fixture(i){
 export function streetLife(){
  const group=new T.Group(),props=new T.Group(),walkers=crowd(group,18,'보도 산책자')
  group.name='거리 풍경 · 가상 배치'
+ props.name='보도 시설물 배치'
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide})
  const updateGallery=gallery(group,fixture,material)
  const trees=roadsideTrees(group)

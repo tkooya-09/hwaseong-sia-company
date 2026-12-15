@@ -1,3 +1,4 @@
+import {resident} from './neighbors72.js'
 import {sampleFamilies} from './households69.js?v=city71'
 // Design library city1000.js, d4e03c4. Uses the four local road samples.
 // © OpenStreetMap contributors (ODbL), Seo et al. (CC BY 4.0).
@@ -1042,9 +1043,20 @@ export function install({picker,enter,ground,shops=[]}){
   busTime=e.time;busNote.textContent=lastBus
  }
  function bus(v,t){if(service&&!dead)return service.process(v,t)}
+ function nearby(id){
+  if(models.has(id))return models.get(id)
+  const p=people[id],item=p&&resident(id,p.age,p.body)
+  if(!item)return
+  if(models.size>=8){
+   const old=[...models.keys()].find(k=>!models.get(k).mesh.visible&&!riders.some(r=>r.id===k))
+   if(old!==undefined){models.get(old).dispose();models.delete(old)}
+  }
+  item.mesh.visible=false;group.add(item.mesh);models.set(id,item)
+  return item
+ }
  function ride(id,x,y,z,yaw,time,walking){
   if(dead||!latest||!people[id]||riders.length>=4)return false
-  const model=models.get(id)
+  const model=nearby(id)
   if(!model){if(!busy&&!bad.has(id)){busy=true;worker.postMessage({kind:'avatar',id})}return false}
   riders.push({id,x,y,z,yaw,time,walking});return true
  }
@@ -1218,7 +1230,7 @@ export function install({picker,enter,ground,shops=[]}){
    }
    if(!spot||used>=4||height>130||bad.has(q.id))continue
    used++
-   const item=models.get(q.id)
+   const item=nearby(q.id)
    if(!item){
     if(!busy){busy=true;worker.postMessage({kind:'avatar',id:q.id})}
     continue
@@ -1235,5 +1247,5 @@ export function install({picker,enter,ground,shops=[]}){
 }
 
 export function indoorCustomer(i,age,body){
- return unpack(buildAvatar({i,k:320+i%10,n:1+Math.floor(i/10),age,body}))
+ return resident(i,age,body)||unpack(buildAvatar({i,k:320+i%10,n:1+Math.floor(i/10),age,body}))
 }

@@ -1,3 +1,4 @@
+import {neighborhood} from './neighbors72.js'
 import {actors,enabled} from './drive-hd.js?v=life53'
 import * as T from './game/three.module.js';
 
@@ -16,6 +17,7 @@ export function walkState(clock,rule,index,width=16){
 }
 // Shared articulated pedestrians, +Z forward. Two batches regardless of crowd size.
 export function crowd(scene,max,name){
+ const locals=neighborhood(scene,5)
  const detailed=enabled?actors(scene,5):null
  const mat=new T.MeshLambertMaterial()
  const cloth=new T.InstancedMesh(new T.SphereGeometry(.5,10,8),mat,max*42)
@@ -31,6 +33,7 @@ export function crowd(scene,max,name){
  }
  function person(x,y,z,yaw,seed,phase,effort,detail,age){
   const size=age===0?.6:age===1?.8:age===2?.96:age===8?.95:1
+  if(detail&&locals.person(x,y,z,yaw,seed,phase,effort,size,age))return
   if(detail&&detailed?.person(x,y,z,yaw,seed,phase,effort,size))return
   const coat=jackets[seed%8],hair=[0x332720,0x1e1c20,0x633f2b,0x514948][seed%4]
   const skin=[0xe9b392,0xc48a64,0xffce9c][seed%3],pants=[0x243750,0x384149,0x645444][seed%3]
@@ -79,7 +82,7 @@ export function crowd(scene,max,name){
    part(skin,side*.256,elbow-.291*Math.cos(fore),ez-.291*Math.sin(fore),.103,.148,.108,fore)
   }
  }
- return {person,reset(){detailed?.reset();cloth.count=trim.count=0},finish(){
+ return {person,reset(){locals.reset();detailed?.reset();cloth.count=trim.count=0},finish(){
   for(const m of [cloth,trim])if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
  }}
 }

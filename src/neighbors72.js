@@ -1,0 +1,79 @@
+import * as T from './game/three.module.js'
+import {portrait} from './portrait70.js?v=studio72'
+import {style} from './styles72.js'
+
+// Merge rigid pieces per joint. All instances of a look share buffers and face texture.
+const library=new Map()
+const cloth=new T.MeshLambertMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide})
+function merge(group){
+ const parts=group.children.filter(o=>o.isMesh&&!o.material.map)
+ if(!parts.length)return
+ const positions=[],normals=[],colors=[],indices=[]
+ for(const part of parts){
+  part.updateMatrix()
+  const g=part.geometry.clone().applyMatrix4(part.matrix)
+  const {position,normal}=g.attributes,offset=positions.length/3
+  for(let i=0;i<position.count;i++){
+   positions.push(position.getX(i),position.getY(i),position.getZ(i))
+   normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
+   colors.push(part.material.color.r,part.material.color.g,part.material.color.b)
+  }
+  for(let i=0;i<(g.index?.count??position.count);i++)indices.push(offset+(g.index?g.index.getX(i):i))
+  group.remove(part)
+ }
+ const g=new T.BufferGeometry()
+ for(const [key,data] of [['position',positions],['normal',normals],['color',colors]])g.setAttribute(key,new T.Float32BufferAttribute(data,3))
+ g.setIndex(indices)
+ group.add(new T.Mesh(g,cloth))
+}
+function template(type){
+ if(!library.has(type)){
+  const i=type%20,look=style(i,(i*7+3)%30,(i*11+3)%30)
+  if(type>=20)look.hair='#817775'
+  const p=portrait(look.girl,look,true)
+  p.head.name='head'
+  for(const {s,arm,leg,knee} of p.joints){arm.name='arm'+s;leg.name='leg'+s;knee.name='knee'+s}
+  p.root.traverse(o=>{if(o.isGroup)merge(o)})
+  library.set(type,{root:p.root,face:p.face})
+ }
+ return library.get(type)
+}
+function actor(type){
+ const base=template(type),mesh=base.root.clone(),head=mesh.getObjectByName('head')
+ const joints=[-1,1].map(s=>({s,arm:mesh.getObjectByName('arm'+s),leg:mesh.getObjectByName('leg'+s),knee:mesh.getObjectByName('knee'+s)}))
+ return {mesh,type,pose(x,y,z,yaw,phase,effort,size,build=2,reach=0){
+  const step=Math.sin(phase)*effort,t=performance.now()*.001+type*.19
+  base.face.draw(Math.abs(t%4.9-2.6)<.1?2:0,false)
+  mesh.visible=true;mesh.scale.set(size*(.91+.045*build),size,size)
+  mesh.position.set(x,y+.027*Math.abs(step),z);mesh.rotation.y=yaw
+  head.rotation.y=.068*Math.sin(t)
+  for(const {s,arm,leg,knee} of joints){
+   leg.rotation.x=s*.56*step
+   knee.rotation.x=.43*effort*Math.max(0,-s*Math.cos(phase))
+   arm.rotation.set(-s*step*.51-(s===1?reach:0),0,.17*s)
+  }
+ },dispose(){mesh.removeFromParent()}}
+}
+const available=()=>typeof document!=='undefined'&&typeof Path2D!=='undefined'
+function variant(seed,elder){return elder?20+(seed>>>0)%4:(seed>>>0)%20}
+export function resident(id,age,body){
+ if(!available())return null
+ const a=actor(variant(id,age>=65)),size=age<10?.66:age<17?.86:age>=65?.94:1
+ a.update=(x,y,z,yaw,t,walking,checkout)=>a.pose(x,y,z,yaw,t*6+id,walking?1:0,size,body,checkout?1.27*Math.sin(Math.PI*Math.min(1,Math.max(0,t/5))):0)
+ return a
+}
+export function neighborhood(scene,limit){
+ const slots=[]
+ let count=0
+ return {reset(){for(const a of slots)a.mesh.visible=false;count=0},
+ person(x,y,z,yaw,seed,phase,effort,size,age){
+  if(!available()||count>=limit)return false
+  const type=variant(seed,age>=7)
+  if(slots[count]?.type!==type){
+   slots[count]?.dispose()
+   slots[count]=actor(type);scene.add(slots[count].mesh)
+  }
+  slots[count++].pose(x,y,z,yaw,phase,effort,size)
+  return true
+ }}
+}

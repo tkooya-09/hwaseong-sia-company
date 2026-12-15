@@ -23,7 +23,7 @@ for(let n=0;n<420;n++){
  const init=people.instanceMatrix.array[12]
  draw(scene,0,z,n*5+.17)
  if(!n)assert.notEqual(init,people.instanceMatrix.array[12])
- for(const obj of group.children.at(-1).children){
+ for(const obj of group.getObjectByName('보도 시설물 배치').children){
   seen.add(obj.name)
   assert.ok(Math.abs(obj.position.z-z-Math.round((obj.position.z-z)/42)*42)>width/2)
  }

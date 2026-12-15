@@ -1,9 +1,9 @@
 import {stations,vehicles,routesAt,gap,fresh,activity,railTrip} from './life57.js'
-import {rooms,motor} from './rooms57.js?v=faces70'
+import {rooms,motor} from './rooms57.js?v=studio72'
 import {driveModel} from '../sculta/live.js'
 import {cityRun} from './transit55.js'
 import {sample} from './work-lines.js'
-import {companion,heroName} from './cast70.js'
+import {companion,heroName} from './cast70.js?v=studio72'
 import {sign} from './workplace55.js'
 
 export function garage(car,animate){

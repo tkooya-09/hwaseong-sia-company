@@ -1,5 +1,5 @@
 import {schools} from './schools.js'
-import {crowd} from './crossing-people.js?v=sync1'
+import {crowd} from './crossing-people.js?v=studio72'
 // Homes and workplaces are fictional pairings. Endpoints are nearby road junctions.
 export function routes({points,roads,buildings}){
  const graph=new Map(),cells=new Map(),jobs=new Map(),classes=new Map(),homes=[]
