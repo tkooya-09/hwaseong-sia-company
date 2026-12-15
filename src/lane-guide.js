@@ -1,3 +1,4 @@
+import {civic} from './civic.js?v=civic1'
 import {samples,mode,paint,amber,guide} from './lane-markings.js?v=lines1'
 
 // Shared preview uses exactly the same offset, dash spacing and colour classes as the road renderer.
@@ -20,7 +21,7 @@ export function mount(doc,drive,initial='double',inGame=false,root=doc.body){
  ${guide}</section></div></main>`
  const $=id=>root.querySelector('#'+id)
  let i=Math.max(0,samples.findIndex(s=>s[0]===mode(initial))),top=false
- const link=key=>{const u=new URL(base);u.searchParams.set('v','lines1');u.searchParams.set('marking',key);return u.href}
+ const link=key=>{const u=new URL(base);u.searchParams.delete('civic');u.searchParams.set('v','civic1');u.searchParams.set('marking',key);return u.href}
  $('auto').href=link('auto');$('off').href=link('off')
  const buttons=samples.map(([key,type,name],j)=>{
   const b=doc.createElement('button')
@@ -86,6 +87,7 @@ export function mount(doc,drive,initial='double',inGame=false,root=doc.body){
   }
   car(-5.25,12,'#dbe5eb',false);car(-1.75,6.2,'#83b7cb',false);car(1.75,2.1,'#ff7656',true)
  }
+ civic(root,doc,base,inGame)
  select(i);win.addEventListener('resize',draw)
  new win.ResizeObserver(draw).observe(canvas)
 }

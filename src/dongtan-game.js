@@ -1023,6 +1023,7 @@ function streamCity(scene,data,texture,area){
  };
 }
 const racing=document.documentElement.classList.contains('racing');
+let vehiclePoint=()=>null
 const markingStyle=racing?'off':mode(siaURL.searchParams.get('marking'))
 if(!racing&&document.getElementById('marking-info')){
  const panel=document.createElement('dialog')
@@ -1031,7 +1032,7 @@ if(!racing&&document.getElementById('marking-info')){
  panel.innerHTML='<button type="button" style="position:sticky;top:0;display:block;margin-left:auto;z-index:4;padding:10px 18px;border:0;background:#a7f0cd;color:#102822;border-radius:0 0 0 12px;font-weight:bold">닫기 ×</button><div></div>'
  const root=panel.lastElementChild.attachShadow({mode:'open'})
  const tag=document.createElement('button')
- tag.id='marking-tag';tag.type='button';tag.textContent='차선 예시 ⓘ'
+ tag.id='marking-tag';tag.type='button';tag.textContent='교통 행정 ⓘ'
  tag.setAttribute('aria-label','교육용 차선과 주정차 행정 안내')
  tag.style.cssText='position:fixed;top:calc(var(--top,8px) + 55px);right:var(--edge,10px);z-index:5;font:700 12px system-ui;color:#ffe098;background:#102a3be8;border:1px solid #ffffff38;border-radius:12px;padding:9px 10px'
  const style=document.createElement('style')
@@ -1042,8 +1043,9 @@ if(!racing&&document.getElementById('marking-info')){
  panel.firstElementChild.onclick=()=>panel.close()
  panel.onkeydown=e=>e.stopPropagation()
  tag.onclick=document.getElementById('marking-info').onclick=async()=>{
+  panel.dataset.point=JSON.stringify(vehiclePoint())
   if(!root.childElementCount){
-   const {mount}=await import('./lane-guide.js?v=lines1')
+   const {mount}=await import('./lane-guide.js?v=civic1')
    mount(document,location.href,markingStyle,true,root)
   }
   panel.showModal()
@@ -1321,6 +1323,7 @@ async function start(){
  if(!driver.position)throw Error('출발 차도');
  const scan=siaEnabled&&!racing?roadTour(siteData,driver):null
  const day=dayClock(),workers=racing?null:commuters(scene,data,day)
+ vehiclePoint=()=>driver.point
  const visitShop=racing?null:shopPicker(recordsForWalk,()=>local(driver.point),day,workers);
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
  const moveTraffic=cityTraffic(local,stops);
@@ -2091,4 +2094,4 @@ async function start(){
  }
  requestAnimationFrame(frame);
 }
-start().catch(error=>{$('msg').textContent=regionName+' 3D 장면을 열지 못했어요. '+error.message;});
+start().then(()=>{if(['patrol','map','zones'].includes(siaURL.searchParams.get('civic')))document.getElementById('marking-info')?.click()}).catch(error=>{$('msg').textContent=regionName+' 3D 장면을 열지 못했어요. '+error.message;});
