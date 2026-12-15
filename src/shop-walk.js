@@ -23,6 +23,7 @@ async function start(){
  }else if(!name)throw Error('업종을 확인해 주세요.')
  else exit='./sculta/?q='+encodeURIComponent(name)
  if(params.has('walk')&&embedded&&params.has('shopName'))name=params.get('shopName').slice(0,80)
+ if(params.has('customer')&&params.has('store'))name=params.get('store').slice(0,80)
  const group=Math.floor(id/10),dining=group>=1&&group<=3,service=group===5||group===7||group===9
  const hue=palette[group]||'#396574',kind=shops[id]||'일반 매장'
  $('name').textContent=name
@@ -177,17 +178,74 @@ async function start(){
  const held=new Set(),pos=new T.Vector3(0,1.62,params.has("walk")&&embedded?-.68:6.08)
  let yaw=0,pitch=.033,auto=null,t=0,tracking=false,door=0,last=performance.now(),visitor=false
  let streetClock;try{if(embedded&&params.has('walk'))streetClock=sessionStorage.getItem('siaDay')}catch{}
+ // A common aisle stays between fittings and the glass entrance.
+ const customer=Number(params.get('customer'))
+ const watching=params.has('customer')&&Number.isInteger(customer)&&customer>=0&&customer<10000
+ const product=watching?(params.get('goods')||'상품').slice(0,15):'오늘의 추천'
+ let guest,subject,paid=false
+ if(watching){
+  if(!embedded)exit='./dongtan.html?drive=1&models=on'
+  const {indoorCustomer}=await import('./citizens-10000.js?v=life61')
+  guest=indoorCustomer(customer,Math.max(6,Math.min(90,+params.get('years')||32)),Math.max(0,Math.min(4,Math.floor(+params.get('body')||0))))
+  scene.add(guest.mesh)
+  document.querySelector('footer').style.display='none'
+  $('leave').textContent=embedded?'시민 목록':'돌아가기'
+ }
+ // Feature stand, two shelves with cartons, price strip and scanner.
+ const retail=group<4
+ let carton
+ if(retail){
+  B(oak,-2.53,.112,-3.51,.66,.21,1.51)
+  B(hue,-2.8,.83,-3.51,.089,1.57,1.52)
+  for(let r=0;r<3;r++){
+   const y=.29+r*.427
+   B(oak,-2.52,y,-3.51,.64,.06,1.52)
+   for(let j=0;j<6;j++){
+    const z=-4.1+j*.231
+    const box=B(goods[(r+id)%5],-2.39,y+.181,z,.236,.3,.18)
+    if(j===3&&r===2)carton=box
+    else B(cream,-2.265,y+.192,z,.014,.106,.133)
+   }
+  }
+  sign(product,-2.50,1.645,-3.51,1.47,.304,hue,Math.PI/2)
+  obstacle(-2.53,-3.51,.66,1.52)
+ }
+ B(ink,.25,1.154,-6.66,.42,.07,.31)
+ const scan=B('#68edcb',.25,1.192,-6.65,.28,.012,.107)
+ const routeShop=[[0,0,4.25],[5,0,-2.14],[6.9,-1.63,-3.43],[9.5,-1.63,-3.43],[12.4,.14,-5.85],[16.6,.14,-5.85],[21.5,.3,.86],[25,3.45,3.32]]
+ function visit(u){
+  let j=1
+  while(j<routeShop.length-1&&u>=routeShop[j][0])j++
+  const [a,x,z]=routeShop[j-1],[b,X,Z]=routeShop[j],f=Math.min(1,Math.max(0,(u-a)/(b-a)))
+  const moving=(x!==X||z!==Z)&&u<25
+  const p={x:x+(X-x)*f,z:z+(Z-z)*f,angle:moving?Math.atan2(X-x,Z-z):u<10?-Math.PI/2:u<17?Math.PI:Math.PI/2}
+  if(guest){
+   const reaching=!moving&&u<17
+   guest.update(p.x,.025,p.z,p.angle,reaching?(u<10?(u-6.9)*1.88:(u-12.4)*1.18):u,moving,reaching)
+  }else personAt(p,moving,u)
+  if(carton){
+   carton.visible=u<15
+   if(u<8.2)carton.position.set(-2.39,1.325,-3.407)
+   else if(u<12.4)carton.position.set(p.x+.26*Math.cos(p.angle)+.27*Math.sin(p.angle),.94,p.z-.26*Math.sin(p.angle)+.27*Math.cos(p.angle))
+   else carton.position.set(.25,1.35,-6.65)
+  }
+  scan.visible=u>=13&&u<15.4
+  if(watching&&u>=15&&!paid){paid=true;if(embedded)parent.postMessage('customerPaid',location.origin)}
+  return p
+ }
+ function personAt(p,moving,u){people.person(p.x,.024,p.z,p.angle,4,u*6.66,moving?1:0,true)}
  const day=dayClock(),picker=selector(day),panorama=skyView(day,true)
  try{if(streetClock)sessionStorage.setItem('siaDay',streetClock)}catch{}
- if(embedded)day.listen(()=>parent.postMessage({siaTime:day.mode},location.origin))
+ if(embedded&&!watching)day.listen(()=>parent.postMessage({siaTime:day.mode},location.origin))
  document.querySelector('.line').prepend(picker)
  let phase=-1,open=true
+ if(watching)picker.style.display="none"
  const shopping=register(id,name,()=>hours(id,day.phase()).open)
  function updateDay(){
   const i=day.phase()
   if(i===phase)return
   phase=i
-  const h=hours(id,i);open=h.open
+  const h=hours(id,i);open=watching||h.open
   picker.options[0].text='자동 · '+times[i]
   $('note').textContent='가상 영업 '+h.label+' · '+(open?'영업 중':'영업 종료')
   scene.background.set([0xffdfb8,0xbddaef,0xd4877a,0x122441][i])
@@ -204,7 +262,7 @@ async function start(){
  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
  // Coordinates are on the pedestrian side of the curb. The bus pauses twice per cycle.
  function citizens(time){
-  const u=time%60
+  const u=watching?Math.min(25,time):time%60
   const arriving=u<30?u:u-30
   bus.position.x=1.74-(arriving<6?-.773*(6-arriving)**2:arriving<12?0:Math.min(48,.753*(arriving-12)**2))
   bus.visible=Math.abs(bus.position.x)<34
@@ -223,12 +281,18 @@ async function start(){
   }
   if(phase===0)route([[6.6,-1.73,9.62],[9,-1.73,6.16],[17.8,9.56,5.08],[21.3,9.56,0]],3)
   if(phase===2)route([[23,9.58,.02],[26.5,9.58,4.62],[35.3,-1.71,5.916],[37.7,-1.71,8.64],[39,-1.71,8.64],[40,-1.71,9.66]],7)
-  const shopper=open&&route([[0,-11.8,3.31],[9,-.61,3.31],[16,-.61,-5.84],[20,-.61,-5.84],[27,.53,3.73],[34,-3.01,7.93],[37,-3.01,7.93],[39,-1.73,9.66]],4)
-  bag.visible=!!shopper&&u>=19
+  const shopper=subject=open&&(watching||retail)?(u<=25?visit(u):null):open&&route([[0,0,4],[9,0,-5.84],[16,0,-5.84],[24,.53,3.73]],4)
+  if(!shopper&&carton){carton.visible=true;carton.position.set(-2.39,1.325,-3.407)}
+  bag.visible=!!shopper&&u>=15
   if(bag.visible)bag.position.set(shopper.x+.336*Math.cos(shopper.angle),.484,shopper.z-.336*Math.sin(shopper.angle))
   for(const s of S)person(s*((time*(s>0?1.13:1.29)+12)%39-19.5),s>0?2.28:5.95,s*Math.PI/2,s+3,true)
   people.finish()
   activity.textContent=!open?'영업 종료 · 시간 변경 가능':u<6?times[phase]+' · 버스 도착 중':u<10&&phase===0?'출근 · 승객 하차':u<16?'시민이 매장에 들어갑니다':u<20?'쇼핑 · 계산 중':u<30?'쇼핑을 마치고 정류장으로':u<36?'정류장 대기':u<41?'버스 승차':u<50?'버스가 출발했습니다':'다음 순환버스 · '+Math.ceil(66-u)+'초'
+  if(watching){
+   const step=u<3.4?'입장 중':u<6.9?'진열대로 이동':u<9.5?'상품 고르기':u<12.4?'계산대로 이동':u<15?'결제 중':u<21?'결제 완료':'장보기 완료'
+   activity.textContent='시민 '+(customer+1)+' · '+step
+   $('note').textContent=product+' × '+(+params.get('qty')||1)+' · '+Number(params.get('amount')).toLocaleString('ko-KR')+'원'
+  }else if(open&&retail&&shopper)activity.textContent=u<6.9?'매장 입장':u<9.5?'진열대에서 상품 선택':u<15?'계산대로 이동 · 결제':'구매 완료 · 퇴장'
   return !!shopper&&Math.abs(shopper.z)<2.25
  }
  function stop(){auto=null;tracking=false;watch.textContent='거리 생활 보기'}
@@ -269,7 +333,7 @@ async function start(){
  function frame(now){
   const dt=Math.min(.09,(now-last)/1000);last=now;t+=dt
   updateDay()
-  if(!panorama.active&&shopping(pos.z<-.35&&!tracking&&!auto,open)){held.clear();requestAnimationFrame(frame);return}
+  if(!watching&&!panorama.active&&shopping(pos.z<-.35&&!tracking&&!auto,open)){held.clear();requestAnimationFrame(frame);return}
   const near=citizens(t)
   let dx=0,dz=0
   if(panorama.active){held.clear()}else if(auto){
@@ -306,9 +370,16 @@ async function start(){
    }
    if(!tracking&&pos.z>1.65){parent.postMessage('endVisit',location.origin);return}
   }
+  if(watching&&subject){
+   const {x,z}=subject
+   const blend=clamp((-z-2.08)/1.25,0,1)
+   camera.position.set(.32+(x+1.13)*blend,2.2,z+3.15-.75*blend)
+   camera.lookAt(x,.97,z-.39)
+  }
   const inside=pos.z<0
   action.textContent=auto?'멈추기':inside?'밖으로 걷기':open?'매장 안으로 걷기':'낮으로 바꿔 입장'
   hint.textContent=tracking?times[phase]+' · 가상 거리 생활':auto?'걷는 중 · 화면을 밀면 직접 조작':inside?counter+' · 화면을 밀어 둘러보세요':'↑ 앞으로 걷기 · 화면을 밀어 둘러보기'
+  if(watching)hint.textContent=paid?'가상 결제 완료 · 상단 버튼으로 돌아가기':'가상 장보기 · 입장 → 상품 선택 → 계산'
   canvas.dataset.location=tracking?'street':inside?'inside':'outside'
   panorama.update(scene,camera,phase,panorama.weather,now*.001,sun,sky)
   materials.get(green).color.set(['#9abb63','#407756','#cb692d','#afbec1'][panorama.season])
