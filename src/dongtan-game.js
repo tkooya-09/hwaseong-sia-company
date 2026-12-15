@@ -49,7 +49,7 @@ import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=network55';
+import {cityTraffic} from './city-traffic.js?v=family57';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -1773,6 +1773,29 @@ async function start(){
  const aerial=aerialCamera(windshield,()=>overview,
   ()=>!racing&&!walking?.state&&!document.body.matches('.skyLook,.kakao-drive,.hallFront')&&!document.querySelector('dialog[open]'),
   ()=>changeView('map'),()=>{drag=null});
+ let residentsFrame
+ if(!racing&&siaEnabled){
+  import('./citizens-1000.js?v=family57').then(({install})=>{
+   residentsFrame=install({
+    picker:hourPicker,ground:()=>0,shops:recordsForWalk,
+    async enter(start){
+     const canView=()=>!walking?.state&&driver.speed<.1&&!driver.touring&&!driver.destinationDrive&&!cruise&&!document.body.matches('.skyLook,.kakao-drive,.hallFront')
+     if(!canView())return
+     const net=await cityNetwork()
+     if(!canView()||!$('conditions').open)return
+     atlasRoads=net
+     hourPicker.value=String(Math.floor(start/60))
+     hourPicker.dispatchEvent(new Event('change'))
+     $('conditions').close()
+     if(document.body.classList.contains('toolsOn'))$('pocketTools')?.click()
+     changeView('map');aerial.atHeight(32)
+     mapCenter=local(driver.point)
+     return mapCenter
+    }
+   })
+   moveTraffic.residents=residentsFrame
+  }).catch(error=>console.warn('생활 시민을 불러오지 못했습니다.',error))
+ }
  const zoomPad=document.createElement('div')
  zoomPad.id='street-zoom';zoomPad.hidden=true
  zoomPad.innerHTML='<button type="button" aria-label="지도 축소">−</button><output></output><button type="button" aria-label="지도 확대">＋</button>'
@@ -1963,6 +1986,7 @@ async function start(){
    mapCenter[0]=u+(-25300-u)*f;mapCenter[1]=v+(5100-v)*f
    if(aerial.height<=28000)mapCenter=null
   }
+  residentsFrame?.center(overview&&!foot?mapCenter:null)
   const browsing=overview&&mapCenter&&!foot;
   const [east,south]=foot?[foot.x,foot.z]:browsing?mapCenter:local(driver.point);
   if((browsing||foot||elevated)&&!regional&&!atlasRoads&&!atlasPending&&t>atlasRetry&&(foot||elevated||east< -4350||east>3200||Math.abs(south)>2500||byeongjeom))
@@ -2009,6 +2033,10 @@ async function start(){
   if(!wideScene)stream(focusX,focusZ, !westActive);
   workers?.render(focusX,focusZ,clock)
   cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2,mobility);
+  if(residentsFrame){
+   try{residentsFrame.draw(activeScene,focusX,focusZ,clock,overview,overview?aerial.height:0,!overview&&Math.abs(surface)>1.2)}
+   catch(error){residentsFrame.dispose();residentsFrame=moveTraffic.residents=null;console.warn('생활 시민 표시 중단',error)}
+  }
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(browsing||foot?focusX:sx,0,browsing||foot?focusZ:sz);sun.position.set(sun.target.position.x-122,135,sun.target.position.z+70);
   const looking=!overview&&!view&&!!(gazeYaw||gazePitch)
   const eye=cockpit||looking
