@@ -6,7 +6,8 @@ export function traceMap(canvas){
  return (p,track,goal,t)=>{
   if(canvas.hidden||t-last<180)return
   last=t
-  const dx=p.px-p.x,dz=p.pz-p.z
+  const car=p.approach||(p.parked?{x:p.px,z:p.pz}:p)
+  const dx=car.x-p.x,dz=car.z-p.z
   const span=Math.max(28,Math.abs(dx),Math.abs(dz))
   const scale=180/span,x=p.x+dx*.5,z=p.z+dz*.5
   g.fillStyle='#102f3b';g.fillRect(0,0,240,240)
@@ -28,9 +29,11 @@ export function traceMap(canvas){
   const [u,v]=xy(p,x,z,scale)
   g.lineTo(u,v);g.lineWidth=5;g.lineJoin='round';g.strokeStyle='#6ee6c1';g.stroke()
   if(goal){g.beginPath();g.moveTo(u,v);g.lineTo(...xy(goal,x,z,scale));g.strokeStyle='#ffbb55';g.stroke()}
-  const [cx,cz]=xy({x:p.px,z:p.pz},x,z,scale)
+  if(car!==p){
+  const [cx,cz]=xy(car,x,z,scale)
   g.fillStyle='#f4ce69';g.beginPath();g.arc(cx,cz,17,0,Math.PI*2);g.fill()
-  g.fillStyle='#112a36';g.font='bold 22px system-ui';g.textAlign='center';g.fillText('P',cx,cz+8)
+  g.fillStyle='#112a36';g.font='bold 22px system-ui';g.textAlign='center';g.fillText(p.approach?'🚗':'P',cx,cz+8)
+  }
   g.save();g.translate(u,v);g.rotate(p.yaw)
   g.beginPath();g.moveTo(0,-17);g.lineTo(-12,12);g.lineTo(0,7);g.lineTo(12,12);g.closePath()
   g.fillStyle='#297bf0';g.fill();g.lineWidth=3;g.strokeStyle='white';g.stroke();g.restore()

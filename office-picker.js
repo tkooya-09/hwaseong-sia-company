@@ -5,7 +5,7 @@
   const update=()=>{
    const dest=new URL(list.value,location.href);
    dest.searchParams.set('models','on');
-   dest.searchParams.set('v','library36');
+   dest.searchParams.set('v','pickup56');
    start.href=dest.href;
    const hall=document.getElementById('hall-link');
    if(hall){
@@ -13,8 +13,8 @@
     hall.href='./scenery.html?v=civic3&id='+id;
     hall.textContent=list.selectedOptions[0].text+' 3D 보기';
    }
-   start.textContent=list.selectedOptions[0].text+' 출발　→';
-   document.getElementById('start-mode').textContent='3D 드라이브';
+   start.textContent=list.selectedOptions[0].text+'에서 걷기　→';
+   document.getElementById('start-mode').textContent='코리요 · 차량 호출';
   };
   list.onchange=update;window.addEventListener('pageshow',update);update();
  }else{

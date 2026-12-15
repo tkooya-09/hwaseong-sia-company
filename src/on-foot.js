@@ -1,4 +1,5 @@
-import {traceMap} from './walk-trace.js?v=walk54'
+import {dispatch,canBoard} from './pickup.js?v=56'
+import {traceMap} from './walk-trace.js?v=56'
 import {exitSpot,stroll} from './roam.js?v=walk54'
 import {shopType} from './shop-map.js?v=city32'
 import {hours} from './daily.js'
@@ -37,16 +38,16 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  const hud=document.createElement('section'),out=document.createElement('button')
  out.id='step-out';out.textContent='내리기';out.title='현재 위치에 차를 세우고 걷기'
  hud.id='walking';hud.hidden=true
- hud.innerHTML=`<div class="footbar"><b>코리요</b><span id="walk-status"></span><button id="ride">다시 타기</button></div>
+ hud.innerHTML=`<div class="footbar"><b>코리요</b><span id="walk-status"></span><button id="ride">차 부르기</button></div>
  <div id="guide"><button id="aim">상점 찾기</button><button id="switch-store">다음</button><button id="walk-cam">눈높이</button></div>
- <div id="walk-controls"><button id="auto-foot" aria-pressed="false">자동 걷기</button><button id="walk-speed">1배</button><button id="walk-return">걸어서 복귀</button><button id="walk-meter" aria-label="산책 경로와 주차 위치 표시" aria-pressed="true"></button></div>
+ <div id="walk-controls"><button id="auto-foot" aria-pressed="false">자동 걷기</button><button id="walk-speed">1배</button><button id="walk-return">걸어서 복귀</button><button id="walk-meter" aria-label="산책 경로와 차량 위치 표시" aria-pressed="true"></button></div>
  <canvas width="240" height="240" id="walk-trace" aria-label="산책 경로 · P는 주차 위치"></canvas>
  <div id="door"  hidden><button id="enter-shop"></button><button id="more-shop">다음 매장</button></div>
  <div class="footpad"><button data-move="a" aria-label="왼쪽으로 돌기">↶</button><button data-move="d" aria-label="오른쪽으로 돌기">↷</button>
  <button id="pace">뛰기</button><button data-move="s" aria-label="뒤로 걷기">↓</button><button data-move="w" aria-label="앞으로 걷기">↑</button></div>`
  document.body.append(out,hud)
  const get=id=>hud.querySelector('#'+id),keys=new Set(),touch=new Map()
- let walker=null,drag,rows=[],nextScan=0,sceneRef,lastX,lastZ,run=false,choice=0,doors=[],selected=null
+ let pickup=null,walker=null,drag,rows=[],nextScan=0,sceneRef,lastX,lastZ,run=false,choice=0,doors=[],selected=null
  const trace=get('walk-trace'),drawTrace=traceMap(trace)
  get('walk-meter').onclick=()=>{trace.hidden=!trace.hidden;get('walk-meter').setAttribute('aria-pressed',String(!trace.hidden))}
  let history=[],poles=[],route=null,paired=false,distance=0,scale=1,home=null,note=''
@@ -64,7 +65,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   scale=pair?3:scale
   get('walk-speed').textContent=scale+'배'
   const net=options.network?.()||home.net
-  const pos=net===home.net&&Math.hypot(walker.x-walker.px,walker.z-walker.pz)<9?home.position:null
+  const pos=walker.parked&&net===home.net&&Math.hypot(walker.x-walker.px,walker.z-walker.pz)<9?home.position:null
   route=stroll(net,walker,free,{position:pos,trace:history,returning,limit:pair?80:Infinity,fit:options.fit,elevation:options.elevation})
   if(!route){manual();note='연결 도로 없음';return}
   note='';auto.setAttribute('aria-pressed','true')
@@ -128,15 +129,15 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  }
  function free(x,z){
   const {px,pz,heading}=walker,dx=x-px,dz=z-pz
-  if(Math.abs(dx*Math.cos(heading)+dz*Math.sin(heading))<1.26&&Math.abs(dx*Math.sin(heading)-dz*Math.cos(heading))<2.65)return false
+  if(walker.parked&&Math.abs(dx*Math.cos(heading)+dz*Math.sin(heading))<1.26&&Math.abs(dx*Math.sin(heading)-dz*Math.cos(heading))<2.65)return false
   if(poles.some(([a,b])=>(x-a)**2+(z-b)**2<.5**2))return false
   return !rows.some(b=>x>b.l-.4&&x<b.r+.4&&z>b.t-.4&&z<b.b+.4&&wallDistance(b.ring,x,z)<.38)
  }
- function disembark(pair=false){
+ function disembark(pair=false,initial=false){
   if(walker)return
   home=park()
   const {x,z,yaw,scene,level}=home
-  walker={x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level,rise:level}
+  walker={parked:true,x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level,rise:level}
   sceneRef=null;target=null;lastHint=0;run=false;get("pace").textContent="뛰기";scan(scene,0)
   const spot=exitSpot(walker,free,pair?home.net:null,home.position,options.fit)
   if(!spot){
@@ -145,6 +146,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    return false
   }
   Object.assign(walker,spot)
+  walker.parked=!initial
   history=[{...spot,y:level}]
   distance=0;manual();clear()
   scale=1;get('walk-speed').textContent='1배'
@@ -161,10 +163,43 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   if(continueTrip)paired=false
   manual()
 
-  clear();walker=null;home=null;history=[];rows=[];sceneRef=null;hud.hidden=true
+  pickup=null;clear();walker=null;home=null;history=[];rows=[];sceneRef=null;hud.hidden=true
   document.body.classList.remove('walking');ride(continueTrip,walked)
  }
- get('ride').onclick=()=>board(false)
+ get('ride').onclick=()=>{
+  if(!walker)return
+  manual();clear()
+  if(pickup){
+   pickup=null;walker.approach=null
+   note='호출을 취소했어요';refresh();return
+  }
+  if(canBoard(walker)){board(false);return}
+  const net=options.network?.()||home.net
+  pickup=dispatch(home.net,walker,options.elevation)
+  if(net!==home.net&&(!pickup||pickup.score>9)){
+   const other=dispatch(net,walker,options.elevation)
+   if(other&&(!pickup||other.score<pickup.score))pickup=other
+  }
+  if(!pickup){note='도로 가까이에서 불러 주세요';refresh();return}
+  pickup.elapsed=0
+  walker.approach=pickup.sample(0)
+  walker.yaw=Math.atan2(walker.approach.x-walker.x,walker.z-walker.approach.z)
+  walker.pitch=0;refresh()
+ }
+ function approach(dt){
+  if(!pickup)return
+  pickup.elapsed+=dt
+  const u=Math.min(1,pickup.elapsed/pickup.duration)
+  const a=walker.approach=pickup.sample(u)
+  if(!drag&&!keys.size&&!touch.size&&!route)walker.yaw=Math.atan2(a.x-walker.x,walker.z-a.z)
+  if(u<1)return
+  const {net,goal:g}=pickup
+  options.arrive(net,g)
+  const level=options.elevation(g.edge,g.t)
+  Object.assign(walker,{px:g.x,pz:g.z,heading:g.yaw,level,parked:true,approach:null})
+  home={...home,net,position:{edge:g.edge,t:g.t},x:g.x,z:g.z,level,yaw:g.yaw}
+  pickup=null;note='';refresh()
+ }
  get('pace').onclick=()=>{run=!run;get('pace').textContent=run?'걷기':'뛰기'}
  for(const el of hud.querySelectorAll('[data-move]')){
   el.onpointerdown=e=>{manual();el.setPointerCapture(e.pointerId);touch.set(e.pointerId,el.dataset.move)}
@@ -208,11 +243,11 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const {x,z,px,pz,yaw}=walker
   const d=Math.hypot(x-px,z-pz),angle=Math.atan2(px-x,z-pz)-yaw
   const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
-  get('ride').textContent=d<=4?'다시 타기':'차로 복귀'
+  get('ride').textContent=pickup?'호출 취소':canBoard(walker)?'타기':'차 부르기'
   get('walk-return').disabled=route?.mode==='back'||(!route&&history.length<2)
   const meter=get('walk-meter')
   meter.textContent=distance>=1000?(distance/1000).toFixed(2)+' km':Math.floor(distance)+' m'
-  const text=note||(route?(route.mode==='back'?'복귀 중':'자동 산책')+' · 차 '+arrow+' '+Math.round(d)+'m':d<4?'상점명을 누르면 그쪽을 봐요':'내 차 '+arrow+' '+Math.round(d)+' m')
+  const text=pickup?'오는 중 · '+Math.ceil(walker.approach.remaining)+'m':note||(!walker.parked?(route?'자동 산책 중':'걸어서 탐험해요'):canBoard(walker)?'내 차 도착 · '+Math.ceil(d)+'m':route?(route.mode==='back'?'복귀 중':'자동 산책')+' · 차 '+arrow+' '+Math.round(d)+'m':d<4?'상점명을 누르면 그쪽을 봐요':'내 차 '+arrow+' '+Math.round(d)+' m')
   if(get('walk-status').textContent!==text)get('walk-status').textContent=text
   const guide=get('aim')
   if(target){
@@ -243,6 +278,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  function move(dt,t,scene){
   if(!walker)return
   scan(scene,t)
+  approach(dt)
   const x0=walker.x,z0=walker.z
   if(route&&!drag){
    const before=route.distance
@@ -250,7 +286,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    distance+=route.distance-before
    if(state==='done'){
     if(paired){board(true);return}
-    history=[{x:walker.x,z:walker.z,y:walker.rise}];manual();note='내 차 도착'
+    history=[{x:walker.x,z:walker.z,y:walker.rise}];manual();note='출발지 도착'
    }else if(state==='blocked'){manual();note='길이 막혀 멈췄어요'}
   }
   const down=k=>keys.has(k)||[...touch.values()].includes(k)

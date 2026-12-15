@@ -1,0 +1,58 @@
+import {offsetMetres} from './map-motion.js'
+const local=([a,b])=>[(a-127.097)*88600,(37.2-b)*111195]
+function pose(net,edge,sign,t){
+ const yaw=edge.heading+(sign<0?Math.PI:0)
+ const offset=edge.driveLines?.[sign>0?0:1]??0
+ const [x,z]=local(offsetMetres(net.point(edge,t),offset*Math.cos(yaw),-offset*Math.sin(yaw)))
+ return {x,z,yaw,edge,sign,t}
+}
+// Only simulate the final approach of a dispatched vehicle. Work backwards
+// from the pickup lane, respecting the legal direction of each incoming edge.
+export function dispatch(net,p,elevation){
+ const pos=net.nearest([127.097+p.x/88600,37.2-p.z/111195],65,
+  e=>!net.tourExcluded?.has(e)&&Math.abs(elevation(e,.5)-p.rise)<2.2)
+ if(!pos)return
+ const choices=[]
+ for(const sign of [1,-1]){
+  let {edge,t}=pos
+  if(!(sign>0?edge.forward:edge.backward))continue
+  const at=pose(net,edge,sign,t)
+  const gap=Math.hypot(at.x-p.x,at.z-p.z)
+  if(gap<3.5)t=Math.max(0,Math.min(1,t-sign*Math.sqrt(3.6**2-gap**2)/edge.length))
+  const goal=pose(net,edge,sign,t)
+  const d=Math.hypot(goal.x-p.x,goal.z-p.z)
+  if(d<2.8||Math.abs(elevation(edge,t)-p.rise)>2.2)continue
+  let dir=sign,total=0
+  const legs=[],seen=new Set()
+  while(total<26&&legs.length<12){
+   seen.add(edge)
+   const length=Math.min(26-total,edge.length*(dir>0?t:1-t))
+   if(length>.001)legs.push({edge,dir,t,length,start:total})
+   total+=length
+   if(total>=25.99)break
+   const node=dir>0?edge.a:edge.b
+   let best=null,score=-2
+   const yaw=edge.heading+(dir<0?Math.PI:0)
+   for(const e of net.edges){
+    if(seen.has(e)||net.tourExcluded?.has(e))continue
+    const s=e.b===node&&e.forward?1:e.a===node&&e.backward?-1:0
+    if(!s)continue
+    const dot=Math.cos(yaw-e.heading-(s<0?Math.PI:0))
+    if(dot>score){best={e,s};score=dot}
+   }
+   if(!best)break
+   edge=best.e;dir=best.s;t=dir>0?1:0
+  }
+  if(!legs.length)continue
+  choices.push({net,goal,score:d+Math.max(0,16-total),duration:Math.max(1.6,total/7),
+   sample(u){
+    const remaining=total*(1-Math.min(1,Math.max(0,u)))**1.45
+    const l=legs.findLast(v=>v.start<=remaining)
+    return {...pose(net,l.edge,l.dir,l.t-l.dir*(remaining-l.start)/l.edge.length),remaining}
+   }})
+ }
+ return choices.sort((a,b)=>a.score-b.score)[0]
+}
+export function canBoard(p){
+ return p.parked&&Math.abs(p.rise-p.level)<2.2&&Math.hypot(p.x-p.px,p.z-p.pz)<=5.5
+}

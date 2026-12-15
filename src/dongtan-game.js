@@ -19,7 +19,7 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=walk54'
+import {onFoot,wallDistance} from './on-foot.js?v=pickup56'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=walk54'
 import {outings} from './outing.js?v=walk54'
 import {buildingSite} from './building-link.js?v=42'
@@ -1854,9 +1854,21 @@ async function start(){
   if(resume)outing?.resume(metres)
   else outing?.cancel()
  },visitShop,day,recordsForWalk,{notice:outingNote,interrupt:()=>outing?.cancel(),elevation,
+  arrive:(net,g)=>{
+   driver.halt()
+   driver.roads=net;driver.position={edge:g.edge,t:g.t}
+   driver.sign=g.sign;driver.heading=g.yaw;driver.reverse=false
+   driver.lastCorner=null;driver.pendingTurn=0;driver.steer=0;driver.turnHint=''
+   driver.alignLane();snapCamera=true
+   if(net.regional){$('tour').disabled=false;$('next-block').disabled=true}
+  },
   network:()=>driver.roads.regional?driver.roads:atlasRoads||driver.roads,
   fit:q=>previousDistrict==='local'?detailedCoverage.fit(q):previousDistrict==='west'?westCoverage.fit(q):q})
  if(!race)outing=outings({driver,walking,setTour,notice:outingNote,selected:outingStop})
+ const query=siaURL.searchParams
+ let beginWalk=walking&&!chosenBus&&!outingStop&&!['go','race','view','patrol','front','civic','studio','approach','bridge','at','businessBuilding','estate','drive','outing','line','paving','marking'].some(k=>query.has(k))&&
+   (!westStart||['cityhall','manse','hyohaeng','ai-center'].includes(query.get('office'))||query.has('walk'))
+ if(beginWalk&&query.get('travel')==='1')document.querySelector('#sights[open]')?.close()
  function frame(t){
   if(document.querySelector('#outing-panel[open],#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
@@ -2071,6 +2083,14 @@ async function start(){
    lookGoal.x+=photoX-cameraGoal.x;lookGoal.z+=photoZ-cameraGoal.z;
    cameraGoal.x=photoX;cameraGoal.z=photoZ;
   }
+  if(foot){
+   const a=foot.approach
+   car.visible=!!a||foot.parked
+   if(a){
+    car.position.set(a.x,.23+elevation(a.edge,a.t),a.z)
+    car.rotation.set(0,Math.PI-a.yaw,0,'YXZ')
+   }
+  }
   if(!foot)koriyo(null,0,0,0,0,false)
   if(foot){
    const rise=foot.rise
@@ -2113,7 +2133,11 @@ async function start(){
    camera.updateMatrixWorld()
    backdrop.userData.frame(camera,aerial.height,x,z,driver.heading,focusX,focusZ,activeScene)
    renderer.render(backdrop,camera)
-  }else renderer.render(activeScene,camera)
+  }else if(!beginWalk)renderer.render(activeScene,camera)
+  if(beginWalk){
+   beginWalk=false
+   walking.disembark(false,true)
+  }
   if(overview&&originalDensity)mist.density=originalDensity
   if(incline!==undefined)resetRelief(activeScene)
   camera.position.y=baseY
