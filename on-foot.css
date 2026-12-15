@@ -52,3 +52,19 @@ body:is(.toolsOn,.mapOn,.kakao-drive,.skyLook) #outing-status,body.outing-on #to
 /* Civic guidance is still available from the menu while the hall controls are shown. */
 @media(max-width:540px){body:has(#hall-access:not([hidden])) #marking-tag{display:none}}
 #outing-status{max-width:calc(100vw - 24px);font-variant-numeric:tabular-nums}
+
+#walking #life57{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(135px + env(safe-area-inset-bottom));background:#164256f2;color:#fff3c5;padding:9px 14px}
+#life57:disabled{opacity:.45}
+#walking.inside57>:not(#stage57,#daily57){display:none!important}
+#walking #daily57{pointer-events:auto;box-sizing:border-box;width:min(92vw,400px);max-height:82dvh;padding:0 16px 16px;border:none;border-radius:22px;background:#ecf5f2;color:#123646;box-shadow:0 12px 60px #051a2b77;font:600 15px system-ui;overscroll-behavior:contain}
+#daily57::backdrop{background:#001a2c88}
+#walking #daily57 .dayTitle{display:flex;position:sticky;inset:0 0 auto;align-items:center;justify-content:space-between;padding:12px 0;background:#ecf5f2;gap:6px;font:800 18px system-ui;color:#123646;box-shadow:none;border:none;transform:none;width:100%;z-index:2}
+#walking #daily57 button{width:100%;text-align:left;padding:12px 14px;margin-top:6px;touch-action:pan-y;background:#14394b;border:0;line-height:1.45}
+#walking #daily57 .dayTitle button{flex:none;width:auto;min-height:40px;padding:8px 13px;background:white;color:#173c46}
+#walking #daily57 div>button:first-of-type{background:#007765}
+#daily57 input,#daily57 select{padding:12px;width:100%;box-sizing:border-box;border:1px solid #88a8a7;border-radius:12px;background:white;color:#123646;font:600 16px system-ui;touch-action:auto}
+#daily57 p{font-size:14px;line-height:1.5;margin:6px 0 12px}
+#stage57{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(93vw,460px);box-sizing:border-box;background:#112e41f5;border-radius:19px;padding:10px;display:flex;align-items:center;gap:7px;font:700 14px system-ui;color:white}
+#stage57 b{flex:1;white-space:normal;font-size:13px;overflow-wrap:anywhere}
+#walking #stage57 button{background:#047968;font-size:13px}
+@media(max-height:485px){#walking #life57{bottom:80px;left:7px}}

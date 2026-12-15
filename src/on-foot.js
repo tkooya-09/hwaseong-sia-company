@@ -137,7 +137,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   if(walker)return
   home=park()
   const {x,z,yaw,scene,level}=home
-  walker={parked:true,x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level,rise:level}
+  walker={kind:options.kind?.()||0,parked:true,x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level,rise:level}
   sceneRef=null;target=null;lastHint=0;run=false;get("pace").textContent="뛰기";scan(scene,0)
   const spot=exitSpot(walker,free,pair?home.net:null,home.position,options.fit)
   if(!spot){
@@ -147,6 +147,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   }
   Object.assign(walker,spot)
   walker.parked=!initial
+  life?.init()
   history=[{...spot,y:level}]
   distance=0;manual();clear()
   scale=1;get('walk-speed').textContent='1배'
@@ -166,14 +167,29 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   pickup=null;clear();walker=null;home=null;history=[];rows=[];sceneRef=null;hud.hidden=true
   document.body.classList.remove('walking');ride(continueTrip,walked)
  }
+ const life=options.player?.(hud,{
+  p:()=>walker,day:phase=>day.set(phase),note:text=>{note=text;refresh()},
+  stop:()=>{manual();clear()},
+  jump:({x,z,yaw=0,rise=0})=>{
+   pickup=null;manual();clear()
+   Object.assign(walker,{x,z,yaw,pitch:0,rise,approach:null})
+   history=[{x,z,y:rise}];sceneRef=null;lastHint=0;target=null
+   get('door').hidden=true
+  }
+ })
  get('ride').onclick=()=>{
   if(!walker)return
   manual();clear()
   if(pickup){
+   walker.kind=pickup.old;options.select?.(walker.kind)
    pickup=null;walker.approach=null
    note='호출을 취소했어요';refresh();return
   }
   if(canBoard(walker)){board(false);return}
+  if(life)life.choose(call)
+  else call(0)
+ }
+ function call(kind){
   const net=options.network?.()||home.net
   pickup=dispatch(home.net,walker,options.elevation)
   if(net!==home.net&&(!pickup||pickup.score>9)){
@@ -181,6 +197,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    if(other&&(!pickup||other.score<pickup.score))pickup=other
   }
   if(!pickup){note='도로 가까이에서 불러 주세요';refresh();return}
+  pickup.old=walker.kind||0;walker.kind=kind;options.select?.(kind)
   pickup.elapsed=0;pickup.calledAt=performance.now()
   walker.approach=pickup.sample(0)
   walker.yaw=Math.atan2(walker.approach.x-walker.x,walker.z-walker.approach.z)
@@ -207,7 +224,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  }
  const names={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}
  for(const ev of ['keydown','keyup'])window.addEventListener(ev,e=>{
-  if(!walker||document.querySelector('#market[open]'))return
+  if(!walker||life?.locked||document.querySelector('#market[open]'))return
   const k=names[e.key]||e.key.toLowerCase()
   if(['w','s','a','d','shift'].includes(k)){
    e.preventDefault();e.stopImmediatePropagation()
@@ -219,7 +236,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  canvas.addEventListener('pointerdown',e=>{
   if(!walker)return
   e.stopImmediatePropagation()
-  if(drag)return
+  if(life?.locked||drag)return
   canvas.setPointerCapture(e.pointerId)
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:walker.yaw,pitch:walker.pitch}
  },true)
@@ -243,6 +260,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const {x,z,px,pz,yaw}=walker
   const d=Math.hypot(x-px,z-pz),angle=Math.atan2(px-x,z-pz)-yaw
   const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
+  if(life)get('life57').disabled=!!pickup
   get('ride').textContent=pickup?'호출 취소':canBoard(walker)?'타기':'차 부르기'
   get('walk-return').disabled=route?.mode==='back'||(!route&&history.length<2)
   const meter=get('walk-meter')
@@ -277,6 +295,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  }
  function move(dt,t,scene){
   if(!walker)return
+  if(life?.locked){life.move(t);return}
   scan(scene,t)
   approach(dt)
   const x0=walker.x,z0=walker.z
@@ -318,5 +337,5 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   }
   return 3.3
  }
- return {get state(){return walker},get paired(){return paired},move,followDistance,disembark,manual}
+ return {life,get state(){return walker},get paired(){return paired},move,followDistance,disembark,manual}
 }

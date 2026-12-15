@@ -1,3 +1,4 @@
+import {player,garage} from './player57.js'
 import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
 import {paint,amber,mode} from './lane-markings.js?v=lines1'
@@ -19,7 +20,7 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=pickup56b'
+import {onFoot,wallDistance} from './on-foot.js?v=life57'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=walk54'
 import {outings} from './outing.js?v=walk54'
 import {buildingSite} from './building-link.js?v=42'
@@ -1419,7 +1420,7 @@ async function start(){
  if(custom){car.userData.studioKind=20;car.name='SIA HD 20'}
  if(!byeongjeom||racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
  const raceModel=racing?car.clone(true):null;
- const animateCar=animateSportsCar(car),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
+ const animateCar=animateSportsCar(car),fleet=racing?null:garage(car,animateSportsCar),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
  const cityLife=siaEnabled?streetLife():null
  let studioFrame
  if(!racing&&siaURL.searchParams.has('studio')){
@@ -1877,6 +1878,7 @@ async function start(){
   if(resume)outing?.resume(metres)
   else outing?.cancel()
  },visitShop,day,recordsForWalk,{notice:outingNote,interrupt:()=>outing?.cancel(),elevation,
+  player,select:k=>fleet.select(k),kind:()=>fleet.kind,
   arrive:(net,g)=>{
    driver.halt()
    driver.roads=net;driver.position={edge:g.edge,t:g.t}
@@ -1893,6 +1895,7 @@ async function start(){
    (!westStart||['cityhall','manse','hyohaeng','ai-center'].includes(query.get('office'))||query.has('walk'))
  if(beginWalk&&query.get('travel')==='1')document.querySelector('#sights[open]')?.close()
  function frame(t){
+  if(walking?.life?.paused||walking?.life?.render(renderer,t)){prev=t;requestAnimationFrame(frame);return}
   if(document.querySelector('#outing-panel[open],#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
@@ -2050,6 +2053,7 @@ async function start(){
   const deltaYaw=Math.atan2(Math.sin(driver.heading-startYaw),Math.cos(driver.heading-startYaw));
   const wheelAngle=travel>.01?Math.atan(2.7*deltaYaw/travel)*(driver.reverse?-1:1):0;
   const frontAngle=animateCar(travel*(driver.reverse?-1:1),T.MathUtils.clamp(wheelAngle+steering*.16,-.52,.52),held('brake')||waiting||(held('s')&&!driver.reverse),dt);
+  fleet?.draw(foot,travel,frontAngle,held('brake')||waiting,dt)
   studioFrame?.(activeScene,x,z,dx,dz,surface,travel*(driver.reverse?-1:1),frontAngle,held('brake')||waiting||(held('s')&&!driver.reverse))
   const kmh=driver.speed*3.6;
   if(driver.reverse||kmh<1)gear=1;
@@ -2120,7 +2124,10 @@ async function start(){
    }
   }
   if(!foot)koriyo(null,0,0,0,0,false)
-  if(foot){
+  if(foot&&walking.life.bus){
+   walking.life.draw(activeScene,cameraGoal,lookGoal,koriyo,t)
+   snapCamera=true
+  }else if(foot){
    const rise=foot.rise
    const back=walking.followDistance()
    const show=koriyo(activeScene,foot.x,.21+rise,foot.z,foot.yaw,back>=1.2)
