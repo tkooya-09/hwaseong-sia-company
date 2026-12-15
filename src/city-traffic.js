@@ -1,3 +1,4 @@
+import {trafficProfile} from './mobility.js?v=mob52'
 import {laneStep} from './lane-change.js'
 import {actors,enabled} from './drive-hd.js?v=sync1'
 import {crowd} from './crossing-people.js?v=sync1'
@@ -100,6 +101,8 @@ export function boardBus(v,stops,time){
  v.waiting=((v.passenger??9)+3)%16;v.station=match;v.arrived=time;return 0
 }
 export function streetFlow(net,local,stops=[]){
+ // Reuse nearby stops across physics substeps, including accelerated touring.
+ let boarding=[],lastX=Infinity,lastZ=Infinity,lastSize=-1
  const pts=net.streetIndex?.points||net.points.map(local);
  const cells=new Map(),fleet=[];
  for(const e of net.edges){
@@ -162,14 +165,16 @@ export function streetFlow(net,local,stops=[]){
   let buses=fleet.filter(v=>v.bus).length;
   for(const o of options){
    if(fleet.length>=(conditions?.capacity??23))break;
-   const bus=o.busOK&&buses<3&&(buses===0||serial%7===0);
+   const bus=o.busOK&&buses<(conditions?.buses??3)&&(buses===0||serial%(conditions?.buses===4?5:7)===0);
    const bike=!bus&&serial%6===2,taxi=!bus&&!bike&&serial%5===1;
    const v={...o,bus,bike,taxi,h:heading(o.e,o.s),side:0,speed:bus?8:10,limit:bus?10:11+serial%5,color:colors[serial%colors.length]};
    if(nearJunction(v)||fleet.some(p=>p.e===v.e&&p.s===v.s&&p.speed<2))continue;
    pose(v,0);
    if(fleet.some(p=>Math.hypot(v.x-p.x,v.z-p.z)<(bus||p.bus?20:14)))continue;
    if(bus)buses++;
-   assign(v);fleet.push(v);serial++;
+   assign(v)
+   if(bus&&conditions?.express)v.model={k:1,n:v.model.n,label:'광역버스 모의 운행'}
+   fleet.push(v);serial++;
   }
  }
  function nearJunction(v){
@@ -210,7 +215,7 @@ export function streetFlow(net,local,stops=[]){
   }
   for(let i=fleet.length-1;i>=0;i--){
    const v=fleet[i],dx=Math.sin(v.h),dz=-Math.cos(v.h);
-   let cap=Math.min(v.limit*(conditions?.pace??1),boardBus(v,stops,time));
+   let cap=Math.min(v.limit*(conditions?.pace??1),boardBus(v,boarding,time));
    if(tide?.closed){
     if(v.x> -41140&&v.x< -39738&&v.z>2490&&v.z<2830){fleet.splice(i,1);continue}
     const stop=Math.max(0,tide.gap(v.x,v.z,v.h)-length(v)/2)
@@ -274,6 +279,10 @@ export function streetFlow(net,local,stops=[]){
   return fleet;
  }
  return (x,z,h,dt,time,profile,tide)=>{
+  if(stops.length!==lastSize||Math.abs(x-lastX)>100||Math.abs(z-lastZ)>100){
+   lastX=x;lastZ=z;lastSize=stops.length
+   boarding=stops.filter(([a,b])=>Math.abs(a-x)<460&&Math.abs(b-z)<460)
+  }
   if(profile!==conditions){conditions=profile;refresh=0;}
   if(conditions&&fleet.length>conditions.capacity){
    for(let i=fleet.length-1;i>=0&&fleet.length>conditions.capacity;i--){
@@ -313,10 +322,14 @@ export function cityTraffic(local,stops=[]){
  }
  const detailed=enabled?actors(group,5):null
  const riders=crowd(group,8,'정류장 승객')
- let network,step,fleet=[];
+ let network,step,fleet=[],base,area,profile;
  function simulate(driver,x,z,h,dt,clock,tide){
   if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local,stops);}
-  fleet=step(x,z,h,dt,clock,driver.conditions,tide)
+  if(base!==driver.conditions||area!==driver.mobility){
+   base=driver.conditions;area=driver.mobility
+   profile=trafficProfile(base,area)
+  }
+  fleet=step(x,z,h,dt,clock,profile,tide)
  }
  function draw(scene,driver,x,z,h,dt,clock,tide,advanced=false){
   if(network!==driver.roads){network=driver.roads;step=streetFlow(network,local,stops);}

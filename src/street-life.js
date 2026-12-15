@@ -1,4 +1,5 @@
 import * as T from './game/three.module.js'
+import {leg} from './mobility.js?v=mob52'
 import {gallery} from './street-gallery.js?v=build42'
 import {driveModel,types,sculpt} from '../sculta/live.js'
 import {roadsideTrees} from './drive-hd.js?v=foot41'
@@ -87,7 +88,7 @@ export function streetLife(){
   return bubbles[i]
  }
  let shops=[],routes=[],previous='',time=-1,serial=0
- function refresh(scene,x,z){
+ function refresh(scene,x,z,mobility){
   const paths=[],areas=[],canopies=[],blocks=[];shops=[]
   function visit(o){
    if(!o.visible||o===group)return
@@ -117,7 +118,7 @@ export function streetLife(){
    const {a,b,side,depth,width,length,seed}=p
    const at=p.at
    const open=(q,r)=>area.clear(q.x,q.z,r)&&area.open?.(q.x,q.z)!==false&&!boxes.some(box=>contains(box,q.x,q.z,r))
-   if(walk.length<18&&length>7&&dist(p,x,z)<(74+length*.5)**2){
+   if(walk.length<(mobility?.walkers??18)&&length>7&&dist(p,x,z)<(74+length*.5)**2){
     // Walk the longest unobstructed part, turning before poles and tree trunks.
     let start=0,longest=0,center=0
     for(let u=0;u<=length;u+=.75){
@@ -152,6 +153,17 @@ export function streetLife(){
    }
   }
   shops.sort((a,b)=>dist(a,x,z)-dist(b,x,z));shops.length=Math.min(shops.length,6)
+  // Fill busy areas without sending overlapping walkers down the same strip.
+  while(mobility&&walk.length<mobility.walkers&&walk.length){
+   const p=walk.reduce((a,b)=>a.length>b.length?a:b)
+   if(p.length<24)break
+   const shift=p.length/4,center=p.center
+   p.length=p.length/2-.8
+   p.center=center-shift
+   Object.assign(p,p.at(p.center,0))
+   walk.push({...p,...p.at(center+shift,0),center:center+shift,seed:hash(p.seed,walk.length)})
+  }
+  for(const p of walk)p.trip=leg(p,mobility)
   routes=walk
   while(props.children.length>jobs.length)props.remove(props.children.at(-1))
   jobs.forEach(({geo,x,z,y,yaw,i},j)=>{
@@ -168,29 +180,31 @@ export function streetLife(){
    toggle.title='주변 가상 시설물 '+jobs.length+'개 · 보도 산책자 '+walk.length+'명. 누르면 가상 모형을 끄고 주행을 다시 시작합니다.'
   }
  }
- return (scene,x,z,clock,hidden=false)=>{
+ return (scene,x,z,clock,hidden=false,mobility)=>{
   if(group.parent!==scene){scene.add(group);previous='';time=-1}
   group.visible=!hidden
   if(hidden){trees.clear();previous="";return}
-  const tile=Math.floor(x/12)+','+Math.floor(z/12)
+  const tile=[Math.floor(x/12),Math.floor(z/12),mobility?.h,mobility?.walkers].join(',')
   if(tile!==previous||clock>time){
    previous=tile;time=clock+(serial++<4?.38:3)
-   refresh(scene,x,z)
+   refresh(scene,x,z,mobility)
   }
   walkers.reset()
   for(const p of routes){
-   const {x:X,z:Z,yaw,phase}=walkPose(p,clock)
-   walkers.person(X,.295,Z,yaw,p.seed,phase,1,(X-x)**2+(Z-z)**2<35**2)
+   const pose=p.trip?commutePose(p,clock):walkPose(p,clock)
+   if(!pose)continue
+   const {x:X,z:Z,yaw,phase}=pose
+   walkers.person(X,.295,Z,yaw,p.seed,phase,pose.effort??1,(X-x)**2+(Z-z)**2<35**2)
   }
   walkers.finish()
   visitors.reset()
   for(const b of bubbles)if(b)b.visible=false
-  for(const door of shops){
+  for(const door of shops.slice(0,mobility?Math.ceil(mobility.walkers/3):6)){
    const pos=visitPose(door,clock)
    if(pos)visitors.person(pos.x,.28,pos.z,pos.yaw,door.seed,pos.phase,1,dist(pos,x,z)<32**2)
   }
   let spoken=false
-  for(const path of routes.filter(p=>p.length>8&&p.depth>=1.6).slice(0,3)){
+  for(const path of routes.filter(p=>!p.trip&&p.length>8&&p.depth>=1.6).slice(0,mobility?Math.floor(mobility.walkers/5):3)){
    const t=(clock+path.seed%19)%19,talk=t>=4&&t<10
    const distance=.73+Math.min(1,Math.max(0,4-t,t-10)/4)*(path.length*.45-.73)
    if(t>=14)continue
@@ -209,6 +223,18 @@ export function streetLife(){
 }
 
 // A narrow continuous loop keeps both lanes on the clear side of the curb.
+export function commutePose(p,clock){
+ const {sign,mode,end,dir}=p.trip
+ const speed=1.16+p.seed%6*.065
+ const length=p.length/2+end
+ const pause=mode==='bus'?5:mode==='rail'?1:.6
+ const t=(clock+(p.seed%431)*.29)%(length/speed+pause+2)
+ if(t>=length/speed+pause)return
+ const distance=Math.min(length,Math.max(0,t-(dir<0?pause:0))*speed)
+ const u=dir>0?-p.length/2+distance:-end+distance
+ return {...p.at(p.center+u*sign,0),yaw:Math.atan2(sign*p.a,sign*p.b),
+  phase:distance*5.23,effort:distance>0&&distance<length?1:0}
+}
 export function walkPose(p,clock){
  const speed=1.06+p.seed%7*.071,r=Math.min(.205,p.depth*.125)
  const L=p.length-2*r,half=L+Math.PI*r

@@ -123,7 +123,7 @@ export function westStudio(scene,data){
 
 // Supplemental objects streamed in the same coordinate system as the drive.
 // Source and checks are recorded in data/sia-survey.md.
-export function surveyLayer(lots=[]){
+export function surveyLayer(lots=[],stops){
  const tiles=new Map(),visible=new Map(),size=240,group=new T.Group()
  const key=(x,z)=>x*1e5+z
  function put(x,z,item){
@@ -134,7 +134,10 @@ export function surveyLayer(lots=[]){
  for(const lot of lots){put(lot[1],lot[2],{item:lot});mappedFarms.push([lot[1],lot[2]])}
  fetch('./data/sia-survey.json?v=west453').then(r=>r.json()).then(([buildings,objects])=>{
   for(const [ring,h,kind] of buildings){mappedFarms.push(ring[0]);put(...ring[0],{ring,h,kind})}
-  for(const item of objects)put(item[1],item[2],{item})
+  for(const item of objects){
+   put(item[1],item[2],{item})
+   if(stops&&item[0]==='bus_stop')stops.push(item.slice(1,4))
+  }
   for(const m of visible.values()){group.remove(m);m.geometry.dispose();m.material.dispose()}
   visible.clear();last=null
  }).catch(e=>console.warn('추가 경관 자료',e))

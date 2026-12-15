@@ -9,7 +9,7 @@ import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=46'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
-import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=atlas44'
+import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=mob52'
 import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js?v=green37'
 import {commuters} from './commute.js?v=routine33'
@@ -18,7 +18,8 @@ import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
 import {onFoot,wallDistance} from './on-foot.js?v=46'
 import {buildingSite} from './building-link.js?v=42'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=build42'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=mob52'
+import {demand} from './mobility.js?v=mob52'
 import {assignModels,drawModels} from './sculta-overlay.js?v=build42';
 const siaURL=new URL(location.href);
 const siaEnabled=siaURL.searchParams.get('models')!=='off';
@@ -39,7 +40,7 @@ import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=routine33';
+import {cityTraffic} from './city-traffic.js?v=mob52';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -1223,7 +1224,8 @@ async function start(){
  install(await landscape)
  const drawRivers=waterways()
  texture.ridges=ridges
- const drawSurvey=siaEnabled?surveyLayer(detail.lots):null;
+ const stops=data.boarding.slice()
+ const drawSurvey=siaEnabled?surveyLayer(detail.lots,stops):null;
  const drawLake=lakePark();
  const levels=levelIndex(await (await fetch('./data/road-levels.json')).json());
  texture.levels=levels;
@@ -1298,7 +1300,24 @@ async function start(){
  const day=dayClock(),workers=racing?null:commuters(scene,data,day)
  const visitShop=racing?null:shopPicker(recordsForWalk,()=>local(driver.point),day,workers);
  const startNode=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
- const moveTraffic=cityTraffic(local,data.boarding);
+ const moveTraffic=cityTraffic(local,stops);
+ const hourPicker=$('traffic-hour'),report=$('mobility')
+ let mobility,zone
+ function updateMobility(x,z){
+  const hour=hourPicker.value==='auto'?Math.floor(Date.now()/3600000+9)%24:+hourPicker.value
+  const id=[Math.floor(x/25),Math.floor(z/25),hour,stops.length].join('/')
+  if(id===zone)return
+  zone=id
+  mobility=demand(x,z,hour,stops)
+  driver.mobility=mobility
+  const {town,pop,dir,station,bus,car}=mobility
+  report.hidden=false
+  report.textContent=[town+' 인근 · '+pop.toLocaleString('ko-KR')+'명',dir>0?'출근':dir<0?'퇴근':hour>=22||hour<6?'심야':'일상',station,mobility.express?'광역버스 생활권':bus?'버스 정류장':'',car?'공영주차장':''].filter(Boolean).join(' · ')
+ }
+ hourPicker.addEventListener('change',()=>{
+  const foot=walking?.state
+  if(!racing)updateMobility(...(foot?[foot.x,foot.z]:local(driver.point)))
+ })
  const eastTraffic=stationTraffic(scene,network,data.points,records,racing||westStart||approach==='bansong'?null:startNode,byeongjeom||approach==='bansong'?local(spawn):[0,0]);
  const lightGroup=new T.Group();
  // A local overhead location board uses the road tangent and clears both lanes.
@@ -1807,6 +1826,7 @@ async function start(){
   const {steps,slice}=simulationStep(dt,factor,race||panorama?.active||review?.paused)
   const accelerated=steps>1
   const tripStart=driver.destinationDrive
+  if(!racing)updateMobility(...(foot?[foot.x,foot.z]:local(driver.point)))
   let traffic,waiting;
   for(let step=0;step<steps;step++){
    clock+=slice
@@ -1912,7 +1932,7 @@ async function start(){
   if(race)race.draw(activeScene,dt);else moveTraffic(activeScene,driver,x,z,visualHeading,clock-frameClock,clock,undefined,accelerated);
   if(!wideScene)stream(focusX,focusZ, !westActive);
   workers?.render(focusX,focusZ,clock)
-  cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2);
+  cityLife?.(activeScene,focusX,focusZ,clock,overview||Math.abs(surface)>1.2,mobility);
   const sx=Math.round(x/4)*4,sz=Math.round(z/4)*4;sun.target.position.set(browsing?focusX:sx,0,browsing?focusZ:sz);sun.position.set(sun.target.position.x-122,135,sun.target.position.z+70);
   const looking=!overview&&!view&&!!(gazeYaw||gazePitch)
   const eye=cockpit||looking
