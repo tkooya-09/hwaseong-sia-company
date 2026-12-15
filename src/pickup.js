@@ -27,7 +27,7 @@ export function dispatch(net,p,elevation){
   while(total<26&&legs.length<12){
    seen.add(edge)
    const length=Math.min(26-total,edge.length*(dir>0?t:1-t))
-   if(length>.001)legs.push({edge,dir,t,length,start:total})
+   if(length>0)legs.push({edge,dir,t,length,start:total})
    total+=length
    if(total>=25.99)break
    const node=dir>0?edge.a:edge.b
@@ -47,7 +47,8 @@ export function dispatch(net,p,elevation){
   choices.push({net,goal,score:d+Math.max(0,16-total),duration:Math.max(1.6,total/7),
    sample(u){
     const remaining=total*(1-Math.min(1,Math.max(0,u)))**1.45
-    const l=legs.findLast(v=>v.start<=remaining)
+    if(remaining===0)return {...goal,remaining}
+    const l=legs.findLast(v=>v.start<=remaining)??legs[0]
     return {...pose(net,l.edge,l.dir,l.t-l.dir*(remaining-l.start)/l.edge.length),remaining}
    }})
  }

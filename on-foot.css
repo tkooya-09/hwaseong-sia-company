@@ -25,14 +25,14 @@ body.walking>:not(#world,#walking,#market,#city-atlas){display:none!important}
 #walking #aim{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;background:#114f52ef}
 #walk-status{font-size:11px}
 #walking #enter-shop{background:#096654;border:2px solid #9ef7d5}
-@media(max-height:390px){#guide{top:58px}#walking .footbar{top:2px}#walking .footbar button{min-height:35px}#walking .footpad{bottom:4px}#door{bottom:68px}}
+@media(max-height:450px){#guide{top:58px}#walking .footbar{top:2px}#walking .footbar button{min-height:35px}#walking .footpad{bottom:4px}#door{bottom:68px}}
 #walk-controls{position:absolute;left:50%;transform:translateX(-50%);width:min(94vw,490px);top:calc(max(8px,env(safe-area-inset-top)) + 109px);display:flex;align-items:center;gap:5px}
 #walk-controls button,#walk-meter{white-space:nowrap;font:700 12px system-ui;padding:8px;min-height:38px}
 #walk-controls button:disabled{opacity:.6}
 #walking #auto-foot{background:#0a7567}
 #walking #auto-foot[aria-pressed=true]{background:#963d30}
 #walk-meter{display:flex;align-items:center;box-sizing:border-box;background:#102d3dd9;color:#ffdf86;border-radius:12px;margin-left:auto}
-@media(max-height:450px){#walk-controls{top:102px}#walk-controls button{min-height:34px}}
+@media(max-height:450px){#walk-controls{top:106px}#walk-controls button{min-height:34px}}
 #outing-panel{width:min(86vw,400px);box-sizing:border-box;max-height:88dvh;padding:20px;border:1px solid #446a77;color:#fff;border-radius:20px;background:#0e2936;font:15px/1.55 system-ui;word-break:keep-all}
 #outing-panel::backdrop{background:#011824a6}
 #outing-panel form{float:right}

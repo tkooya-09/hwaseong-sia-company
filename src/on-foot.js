@@ -1,5 +1,5 @@
 import {groundMotion} from './foot-ground.js?v=stride64'
-import {dispatch,canBoard} from './pickup.js?v=56'
+import {dispatch,canBoard} from './pickup.js?v=stop65'
 import {traceMap} from './walk-trace.js?v=free63'
 import {exitSpot,stroll} from './roam.js?v=visit60'
 import {shopType} from './shop-map.js?v=city32'
@@ -58,6 +58,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  let history=[],poles=[],route=null,paired=false,distance=0,scale=1,home=null,note=''
  const auto=get('auto-foot')
  function manual(){
+  if(pickup)pickup.freeLook=true
   if(paired)options.interrupt?.()
   route=null;paired=false;note=''
   auto.textContent='자동 걷기';auto.setAttribute('aria-pressed','false')
@@ -182,6 +183,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  out.onclick=()=>{options.interrupt?.();disembark(false)}
  function board(continueTrip=false){
   if(!walker)return
+  auto.disabled=false
   const walked=distance
   if(continueTrip)paired=false
   manual()
@@ -223,14 +225,14 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   pickup.elapsed=0;pickup.calledAt=performance.now()
   walker.approach=pickup.sample(0)
   walker.yaw=Math.atan2(walker.approach.x-walker.x,walker.z-walker.approach.z)
-  walker.pitch=0;refresh()
+  walker.facing=walker.yaw;walker.pitch=0;refresh()
  }
  function approach(dt){
   if(!pickup)return
   pickup.elapsed=Math.max(pickup.elapsed+dt,(performance.now()-pickup.calledAt)/1000)
   const u=Math.min(1,pickup.elapsed/pickup.duration)
   const a=walker.approach=pickup.sample(u)
-  if(!thumb&&!drag&&!keys.size&&!touch.size&&!route)walker.yaw=Math.atan2(a.x-walker.x,walker.z-a.z)
+  if(!pickup.freeLook&&!thumb&&!drag&&!keys.size&&!touch.size&&!route)walker.facing=walker.yaw=Math.atan2(a.x-walker.x,walker.z-a.z)
   if(u<1)return
   const {net,goal:g}=pickup
   options.arrive(net,g)
@@ -279,11 +281,12 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  }
  const names={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}
  for(const ev of ['keydown','keyup'])window.addEventListener(ev,e=>{
-  if(!walker||life?.locked||document.querySelector('#market[open]'))return
   const k=names[e.key]||e.key.toLowerCase()
+  if(ev==='keyup')keys.delete(k)
+  if(!walker||life?.locked||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select,[contenteditable]')||e.ctrlKey||e.altKey||e.metaKey)return
   if(['w','s','a','d','shift'].includes(k)){
    e.preventDefault();e.stopImmediatePropagation()
-   if(ev==='keydown'){if(!keys.has(k)&&!e.repeat){press(k);keys.add(k)}}else keys.delete(k)
+   if(ev==='keydown'&&!keys.has(k)&&!e.repeat){press(k);keys.add(k)}
   }
  },true)
  window.addEventListener('blur',clear)
@@ -345,6 +348,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  }
  get('walk-cam').onclick=()=>{
   follow=!follow
+  if(pickup)pickup.freeLook=true
   walker.yaw=walker.facing;walker.pitch=0
   get('walk-cam').textContent=follow?'눈높이':'코리요 보기'
   cameraLabel()
@@ -364,7 +368,8 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
   if(life)get('life57').disabled=!!pickup
   get('ride').textContent=pickup?'호출 취소':canBoard(walker)?'타기':'차 부르기'
-  get('walk-return').disabled=route?.mode==='back'||(!route&&history.length<2)
+  get('walk-return').disabled=!!pickup||route?.mode==='back'||(!route&&history.length<2)
+  auto.disabled=!!pickup
   const meter=get('walk-meter')
   meter.textContent=distance>=1000?(distance/1000).toFixed(2)+' km':Math.floor(distance)+' m'
   const text=pickup?'오는 중 · '+Math.ceil(walker.approach.remaining)+'m':note||(!walker.parked?(route?'자동 산책 중':'걸어서 탐험해요'):canBoard(walker)?'내 차 도착 · '+Math.ceil(d)+'m':route?(route.mode==='back'?'복귀 중':'자동 산책')+' · 차 '+arrow+' '+Math.round(d)+'m':d<4?'상점명을 누르면 그쪽을 봐요':'내 차 '+arrow+' '+Math.round(d)+' m')
@@ -403,7 +408,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   walker.zoom+=(walker.zoomGoal-walker.zoom)*(1-Math.exp(-15*dt))
   const x0=walker.x,z0=walker.z
   const stride=walker.onSteps ? .62 : 1-Math.min(.28,Math.max(0,walker.slope||0)*1.45)
-  if(pickup||route)walker.facing=walker.yaw
+  if(route)walker.facing=walker.yaw
   if(route&&!drag){
    const before=route.distance
    const state=route.move(dt*(run?5.4:2.4)*scale*stride)
@@ -422,7 +427,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const right=thumb?.right||0
   const forward=Number(down('w'))-Number(down('s'))+(thumb?.forward||0)
   const speed=Math.min(1,Math.hypot(forward,right))
-  const step=speed*dt*(run||down('shift')?5.4:2.4)*stride
+  const step=speed*dt*(run||down('shift')?5.4:2.4)*scale*stride
   const direction=walker.yaw+Math.atan2(right,forward)
   if(speed)walker.facing=direction
   const n=Math.max(1,Math.ceil(step/.18))

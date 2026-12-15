@@ -134,7 +134,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   const [label,coords]=destinations[Number(choice)];
   if(wide&&!driver.roads.regional){
    const token=revisionTrip;
-   driver.halt();driver.loadingTrip=true;trips.loading();
+   driver.halt();driver.loadingTrip=true;trips.loading();stop.hidden=false;
    try{
     regionPromise??=import('./regional-drive.js?v=visit60').then(m=>m.loadRegion(local));
     const roads=await regionPromise;
@@ -147,13 +147,13 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
     driver.place(roads.point(start.edge,start.t));
     document.getElementById('tour').disabled=false;
     document.getElementById('next-block').disabled=true;
-   }catch(e){regionPromise=null;if(token===revisionTrip)trips.failed();return;}finally{if(token===revisionTrip)driver.loadingTrip=false;}
+   }catch(e){regionPromise=null;if(token===revisionTrip){stopTrip('도로를 불러오지 못했습니다. 다시 선택해 주세요.');trips.failed();}return;}finally{if(token===revisionTrip)driver.loadingTrip=false;}
   }
   network=driver.roads;
   // Some parking aisles are disconnected from the main road graph.
   goal=network.nearest(coords,network.regional?1500:trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
   const legs=goal&&officeRoute(network,driver,goal);
-  if(!legs){if(wide||trips.local.has(+choice))trips.failed();failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
+  if(!legs){stop.hidden=true;select.value='';if(wide||trips.local.has(+choice))trips.failed();failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
   const distance=legs.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign>0?0:1)),0);
   if(distance<.1){stopTrip(label+' 인근에 도착했습니다.');trips.arrive(+choice);return;}
   driver.officeDeparture=nearStart(driver.point)&&Math.cos(driver.heading)>.94?driver.distance:null;
@@ -185,7 +185,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  function use({label,detail,coords}){
   const name=detail&&!label.includes(detail)?label+' · '+detail:label;
   const office=[...civic,...visits,...facilities].find(s=>s.name.replaceAll(' ','')===label.replaceAll(' ',''));
-  let i=office?destinations.findIndex(d=>d[1]===(office.dropoff??office.point)):destinations.findIndex(d=>d[0]===name);
+  let i=office?destinations.findIndex(d=>d[1]===(office.dropoff??office.point)):destinations.findIndex(d=>d[0]===name&&d[1][0]===coords[0]&&d[1][1]===coords[1]);
   if(i<0){i=destinations.length;destinations.push([name,coords]);select.add(new Option(name,i));}
   select.value=String(i);select.dispatchEvent(new Event('change'));input.value=label;results.hidden=true;
  }
@@ -211,9 +211,9 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    // Start at once only on an exact name, or a single result that begins with what was typed; otherwise let the person pick.
    const want=normalize(term),first=normalize(hits[0].label);
    const sameName=hits.filter(h=>normalize(h.label)===first).length;
-   if((first===want&&sameName===1)||(submitted&&hits.length===1&&first.startsWith(want))){use(hits[0]);return;}
+   if(submitted&&want&&((first===want&&sameName===1)||(hits.length===1&&first.startsWith(want)))){use(hits[0]);return;}
    show(hits);
-  }catch{placeIndex=null;results.textContent='검색 자료를 불러오지 못했습니다. 다시 검색하세요.';}
+  }catch{if(ticket!==revision)return;placeIndex=null;results.textContent='검색 자료를 불러오지 못했습니다. 다시 검색하세요.';}
  };
  function queueSearch(){
   clearTimeout(timer);revision++;results.hidden=true;
@@ -222,6 +222,11 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  input.oncompositionstart=()=>{composing=true;queueSearch();};
  input.oncompositionend=()=>{composing=false;queueSearch();};
  input.oninput=queueSearch;
+ function dismissSearch(){clearTimeout(timer);revision++;results.hidden=true;}
+ select.addEventListener('change',dismissSearch);
+ stop.addEventListener('click',dismissSearch);
+ window.addEventListener('blur',dismissSearch);
+ input.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.isComposing)dismissSearch()});
  form.onsubmit=event=>{event.preventDefault();clearTimeout(timer);if(!composing)searchAddress(true);};
  function draw(t){
   if(t-lastTime<120)return;lastTime=t;

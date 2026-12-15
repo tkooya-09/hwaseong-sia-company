@@ -22,7 +22,7 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=stride64'
+import {onFoot,wallDistance} from './on-foot.js?v=stop65'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
@@ -83,7 +83,7 @@ import {DongtanCar} from './dongtan-car.js?v=visit60';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=visit60';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=return60';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=stop65';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
