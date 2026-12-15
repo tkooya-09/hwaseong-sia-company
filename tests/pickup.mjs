@@ -63,3 +63,13 @@ for(let i=0;i<50;i++)walk.move(.1,9000+i*100,scene)
 assert.equal(ride.textContent,'타기')
 assert.equal(arrivals,2)
 console.log('walk, call, cancel, ride, exit, recall ok')
+// A delayed frame must not stretch a short approach into a long wait.
+walk.state.x-=12
+ride.click()
+const timer=globalThis.performance
+try{
+ globalThis.performance={now:()=>timer.now()+5000}
+ walk.move(.1,15000,scene)
+ assert.equal(arrivals,3)
+ assert.equal(ride.textContent,'타기')
+}finally{globalThis.performance=timer}

@@ -181,14 +181,14 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    if(other&&(!pickup||other.score<pickup.score))pickup=other
   }
   if(!pickup){note='도로 가까이에서 불러 주세요';refresh();return}
-  pickup.elapsed=0
+  pickup.elapsed=0;pickup.calledAt=performance.now()
   walker.approach=pickup.sample(0)
   walker.yaw=Math.atan2(walker.approach.x-walker.x,walker.z-walker.approach.z)
   walker.pitch=0;refresh()
  }
  function approach(dt){
   if(!pickup)return
-  pickup.elapsed+=dt
+  pickup.elapsed=Math.max(pickup.elapsed+dt,(performance.now()-pickup.calledAt)/1000)
   const u=Math.min(1,pickup.elapsed/pickup.duration)
   const a=walker.approach=pickup.sample(u)
   if(!drag&&!keys.size&&!touch.size&&!route)walker.yaw=Math.atan2(a.x-walker.x,walker.z-a.z)
