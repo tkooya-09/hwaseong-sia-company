@@ -195,7 +195,10 @@ export function sightPicker({driver,select,destinations,district}){
  hud.onclick=()=>{if(driver.loadingTrip||driver.destinationDrive)document.getElementById('trip-stop').click();else if(arrived?.parking)parking.arrival(arrived,show,leaveGarage);else if(arrived&&sights.some(s=>s.id===arrived.id))guidedVisit(arrived);else if(arrived)openView(arrived,launch,!detailed.has(arrived.id),detailed.has(arrived.id));else open.click();};
  function guidedVisit(s){
   openView(s,launch,false,true,null,()=>{
-   if(arrived===s)show(s.name+' 관람 완료 · 다시 관람 ›')
+   if(arrived===s){
+    driver.lakeLook=driver.beachLook=false
+    show(s.name+' 관람 완료 · 다시 관람 ›')
+   }
   });
  }
  function leaveGarage(){arrived=null;hud.hidden=true;}
