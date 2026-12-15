@@ -1,3 +1,4 @@
+import {sampleFamilies} from './households69.js'
 // Design library city1000.js, d4e03c4. Uses the four local road samples.
 // © OpenStreetMap contributors (ODbL), Seo et al. (CC BY 4.0).
 // https://www.openstreetmap.org/copyright · https://doi.org/10.5281/zenodo.19059275
@@ -706,19 +707,7 @@ for(const area of areas){
  }
  area.pool=b.map((v,i)=>i).filter(i=>!places.some(r=>r[1]===i)&&hypot(b[i],p[b[i][2]])<64&&Math.max(Math.abs(b[i][0]),Math.abs(b[i][1]))<758)
 }
-const families=[],members=[],capacity=quota.slice()
-const groups=[[0,1,2,4],[3,5,6],[7,9],[8]]
-for(const [q,roles] of groups.entries())for(let a=0;a<1000;a++){
- const available=capacity.map((v,g)=>v>=roles.length?g:-1).filter(g=>g>=0)
- const remaining=available.reduce((n,g)=>n+capacity[g],0)
- let pick=((a*73+q*17+19)%100+.5)/100*remaining
- const town=available.find(g=>(pick-=capacity[g])<=0)??available.at(-1)
- capacity[town]-=roles.length;const g=districts.indexOf(zones[town][3])
- const pool=areas[g].pool,home=pool[(a*47+q*83)%pool.length]
- const fam={id:families.length+1,g,town,home,ids:roles.map(j=>10*a+j)}
- families.push(fam)
- for(const [idx,i] of fam.ids.entries())members[i]={fam,relation:[['자녀','자녀','부모','부모'],['부모','자녀','자녀'],['배우자','배우자'],['1인 가구']][q][idx]}
-}
+const members=sampleFamilies(quota,districts,areas)
 const citizens=Array.from({length:10000},(_,i)=>{
  const j=i%10,a=Math.floor(i/10),{fam,relation}=members[i],{g,home}=fam,area=areas[g]
  const age=[6+a%6,12+a%7,40+a%9,67+a%19,41+a%10,32+a%13,30+a%11,31+a%25,21+a%37,33+a%24][j]
@@ -790,11 +779,11 @@ function where(p,m){
 }
 
  const offsets=zones.map(r=>r.slice(0,2))
- const roster=citizens.map(p=>({id:p.i,title:p.title,home:p.place,group:p.town,work:zones[p.work][2],body:p.body,relation:p.relation,family:p.fam.ids,start:p.legs[0].start,mode:p.travel,age:p.age,
-  origin:offsets[p.town].map((n,i)=>n+areas[p.g].b[p.home][i]),
+ const roster=citizens.map(p=>({id:p.i,title:p.title,home:p.place,group:p.town,work:zones[p.work][2],body:p.body,relation:p.relation,housing:p.fam.housing,family:p.fam.ids,start:p.legs[0].start,mode:p.travel,age:p.age,
+  origin:p.fam.offset.map((n,i)=>n+areas[p.g].b[p.home][i]),
   journeys:p.legs.filter(l=>l.how==='버스').map(l=>l.start+3),
   shop:p.shop?{time:p.schedule.find(e=>e.act===10).m,building:p.store,
-   x:offsets[p.town][0]+areas[p.g].b[p.store][0],z:offsets[p.town][1]+areas[p.g].b[p.store][1]}:null}))
+   x:p.fam.offset[0]+areas[p.g].b[p.store][0],z:p.fam.offset[1]+areas[p.g].b[p.store][1]}:null}))
  function fraction(p,time){
   const [out,back]=p.legs
   if(time<=out.start||time>=back.finish)return 0
@@ -803,7 +792,7 @@ function where(p,m){
  }
  function sample(p,time){
   const ev=currentEvent(p,time),leg=p.legs.find(l=>time>=l.start&&time<l.finish)
-  const f=fraction(p,time),[hx,hz]=offsets[p.town],[wx,wz]=offsets[p.work]
+  const f=fraction(p,time),[hx,hz]=p.fam.offset,[wx,wz]=p.work===p.town?p.fam.offset:offsets[p.work]
   const baseX=hx+(wx-hx)*f,baseZ=hz+(wz-hz)*f
   const [x,z]=where(p,time)
   const next=where(p,Math.min(time+.01,leg?.finish??time))
@@ -1028,8 +1017,9 @@ export function install({picker,enter,ground,shops=[]}){
  const panel=document.createElement('section')
  panel.id='drive-citizens'
  panel.style.cssText='background:#e6f3ef;border-radius:14px;padding:12px;color:#153b43;margin:12px 0;font:14px/1.5 system-ui'
- panel.innerHTML='<b>시민 10,000명 · 4,000가구</b><div data-info role="status">하루 일정을 불러오는 중…</div><select aria-label="시민 생활권"></select><select aria-label="시민 선택"></select><div data-family></div><button type="button" disabled>외출 따라보기</button><button type="button" data-buy hidden>매장 안에서 장보기</button><div data-receipt style="margin-top:7px;white-space:pre-line;font-size:13px"></div><div data-bus style="margin:6px 0;font-size:12px">노선 버스 정차 시 승하차 내역을 표시합니다.</div><a href="./dongtan.html?bus=233000254&amp;part=0&amp;stop=0&amp;models=on" style="font-weight:bold">203번 버스 정류장에서 시작 ↗</a><small style="display:block;margin-top:6px">2026년 11월 인구표 비례 배정 · 읍면동 중심 주변의 가상 이동이며 이동 중에는 가까운 쪽 생활권에 집계합니다. 가상 평일 · 지갑과 매출은 선택한 시각 기준 모의 거래입니다. 승객은 노선별 가상 배정입니다. 빨강은 선택한 시민, 노랑은 가족입니다. 지도 이동 시 따라보기가 해제됩니다.</small>'
+ panel.innerHTML='<b>3D 표본 시민 10,000명</b><div data-info role="status">하루 일정을 불러오는 중…</div><select aria-label="시민 생활권"></select><select aria-label="시민 선택"></select><div data-family></div><button type="button" disabled>외출 따라보기</button><button type="button" data-buy hidden>매장 안에서 장보기</button><div data-receipt style="margin-top:7px;white-space:pre-line;font-size:13px"></div><div data-bus style="margin:6px 0;font-size:12px">노선 버스 정차 시 승하차 내역을 표시합니다.</div><a href="./dongtan.html?bus=233000254&amp;part=0&amp;stop=0&amp;models=on" style="font-weight:bold">203번 버스 정류장에서 시작 ↗</a><small style="display:block;margin-top:6px">2026년 11월 인구표 비례 배정 · 읍면동 중심 주변의 가상 이동이며 이동 중에는 가까운 쪽 생활권에 집계합니다. 가상 평일 · 지갑과 매출은 선택한 시각 기준 모의 거래입니다. 승객은 노선별 가상 배정입니다. 빨강은 선택한 시민, 노랑은 가족입니다. 지도 이동 시 따라보기가 해제됩니다.</small>'
  picker.closest('label').after(panel)
+ const link=document.createElement('a');link.href='./households.html';link.textContent=' · 화성시 세대 통계 및 생활 지도';panel.querySelector('b').after(link)
  const [zone,who]=panel.querySelectorAll('select'),info=panel.querySelector('[data-info]'),family=panel.querySelector('[data-family]'),go=panel.querySelector('button')
  const buy=panel.querySelector('[data-buy]'),receipt=panel.querySelector('[data-receipt]'),busNote=panel.querySelector('[data-bus]')
  const money=n=>n.toLocaleString('ko-KR')+'원'
@@ -1100,7 +1090,8 @@ export function install({picker,enter,ground,shops=[]}){
    b.textContent=people[k].relation+' '+(k+1);b.disabled=k===id;b.onclick=()=>choose(k)
    buttons.append(b)
   }
-  family.append(buttons);refresh()
+  buttons.style.flexWrap='wrap'
+  family.append('모의 거주지 · '+people[id].housing,buttons);refresh()
  }
  zone.onchange=()=>{
   const roster=people.filter(p=>p.group===+zone.value)
@@ -1156,7 +1147,7 @@ export function install({picker,enter,ground,shops=[]}){
  }
  worker.onmessage=({data})=>{
   if(data.roster){
-   people=data.roster;economy=marketFor(people,shops);storeCount=shops.length;service=passengerService(people,record)
+   people=data.roster;panel.querySelector("b").textContent="3D 표본 시민 10,000명 · "+new Set(people.map(p=>p.family[0])).size.toLocaleString()+"세대";economy=marketFor(people,shops);storeCount=shops.length;service=passengerService(people,record)
    for(const [i,name] of zones.map(r=>r[3]+' · '+r[2]).entries())zone.add(new Option(name,i))
    zone.value=String(zones.findIndex(r=>r[2]==='동탄1동'));zone.onchange();go.disabled=false;return
   }

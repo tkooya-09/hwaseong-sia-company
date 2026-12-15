@@ -1,0 +1,42 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>화성시 세대 · 생활 지도 | SIA 드라이브</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f2;color:#143635;font:15px/1.55 system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{width:min(1020px,94%);margin:20px auto 60px}header,.line{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+a{color:#006952}header a{text-decoration:none;font-weight:700}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,38px);margin:18px 0}h2{font-size:19px}
+small,p,summary{font-size:13px;color:#486763}button,select,input{font:inherit;min-height:44px;border-radius:11px;border:1px solid #ccdcd6;padding:8px 12px;background:white;color:inherit;max-width:100%;accent-color:#ffcd70}
+button,select,summary{cursor:pointer}select{flex:1;min-width:0}button:hover,button[aria-pressed=true]{background:#dbf5e8}
+article,details{padding:clamp(14px,2vw,23px);background:white;border-radius:19px;margin-top:14px;border:1px solid #dce8e4}
+.hero{background:#103f40;color:white}.hero p,.hero small{color:#c8e7dd}.hero b{color:#ffdb94;font-size:26px}
+.grid,.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.pair{grid-template-columns:1.05fr 1fr}
+.grid>div{padding:10px 0;border-top:1px solid #ffffff33}.grid strong{display:block;font-size:clamp(17px,3vw,24px)}
+input,canvas{width:100%;display:block}canvas{aspect-ratio:1.8;background:#edf6f3;border-radius:12px;margin:12px 0;cursor:pointer}
+#facts{font-size:23px;margin:4px 0}#bars div{display:grid;grid-template-columns:60px 1fr 70px;align-items:center;text-align:right;font-size:13px;gap:9px;margin:7px 0}
+#bars span{text-align:left}i{height:10px;border-radius:20px;background:#15967a}
+#list{overflow:auto;max-height:305px}#list button{text-align:left;display:block;width:100%;border:0;border-bottom:1px solid #ebefec;border-radius:0}small{display:block}#search{margin:12px 0}#play{background:#ffda93;color:#153634;border:0}#money{margin-top:6px}summary{font-weight:bold}details p{margin:10px 0}
+@media(max-width:680px){.pair{display:block}main{margin:12px auto}h2{font-size:17px}}
+</style>
+<main><header><a href="./dongtan.html?travel=1&models=on&walk=1&v=hh69">← SIA 드라이브</a><small>2026.11 주민등록 기준</small></header>
+<h1>화성시 세대 · 생활 지도</h1>
+<div class="line"><select id="gu" aria-label="구 선택"><option value="">화성시 전체</option></select><select id="town" aria-label="읍면동 선택"></select></div>
+<div class="pair">
+<article class="hero"><div class="line"><h2 id="area"></h2><small>평일 모의실험</small></div>
+<div class="line"><b id="clock"></b><button id="play">▶ 하루 재생</button></div>
+<input id="time" aria-label="시각" type="range" min="0" max="47" value="16" step="1">
+<div class="line"><small>00시</small><small>06시</small><small>12시</small><small>18시</small><small>23시 30분</small></div>
+<div id="away"></div><div class="grid" id="stats"></div><p id="money"></p><p>세대당 직장인·학생 각 최대 1명을 가정한 예시입니다. 귀가 완료와 지출은 당일 누적입니다.</p></article>
+<article><h2 id="place"></h2><strong id="facts"></strong><p id="pop"></p>
+<canvas id="map" width="1080" height="600" aria-label="화성시 읍면동별 외출 세대 비율. 위 선택창으로도 지역 선택 가능"></canvas>
+<p>점 크기는 등록 세대수, 진한 녹색은 외출 비율이 높은 곳입니다. 점을 눌러 지역을 선택하세요.</p><small>경계 © OpenStreetMap contributors</small></article>
+</div>
+<div class="pair">
+<article><h2>세대원 수별 분포</h2><p id="basis"></p><div id="bars"></div><small>주민등록 세대는 인구총조사 가구와 집계 기준이 다릅니다.</small></article>
+<article><div class="line"><h2>공동주택 현황</h2><button id="reset">선택 해제</button></div><p id="housing"></p>
+<input id="search" type="search" placeholder="단지명 또는 도로명 검색" aria-label="단지명 또는 도로명 검색">
+<p id="matches" role="status"></p><div id="list"></div><p>단지를 선택하면 상단 모의실험에 해당 단지의 가상 세대만 표시됩니다.</p></article></div>
+<details><summary>자료 출처와 추정 방법</summary>
+<p><a href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1019&amp;q_bbscttSn=20261202114732850">화성시 2026년 11월 말 인구</a> · 내국인 주민등록 1,002,350명, 435,021세대. 행정안전부 주민등록 통계 재게시 자료인 <a href="https://allinfo.today/population/households?province=4100000000&amp;region=4159000000">시·구별 세대원 수</a>와 <a id="one" href="https://dokdokinfo.kr/statsbyregionspecific/4159000000/">1인 세대</a>를 사용했습니다. 읍면동별 2인 이상은 인구와 1인 세대수를 고려해 구별 분포 합계에 맞춘 추정치입니다. 10인 이상은 한 구간으로 묶었습니다.</p>
+<p><a href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1183&amp;q_bbscttSn=20261014152759306">화성시 10월 1일 공동주택 현황</a>의 단지 세대수는 주택 규모입니다. 모의실험은 단지별 규모의 94%를 반올림해 배정한 뒤 나머지를 기타 주거지로 분류합니다. 94%는 시나리오 가정이며 실제 입주율·개별 주택 세대수는 확인되지 않았습니다.</p>
+<p>출근 확률은 1인 65%, 나머지 83%로 설정했습니다. 등교 확률은 2인 9%, 3인 40%, 4인 이상 69%입니다. 46%는 하루 한 번 3천~2만5천 원을 쓰도록 설정했습니다. 실제 이동이나 결제 기록은 사용하지 않습니다. 3D 시민 1만 명은 별도 인구 가중 표본으로 자체 일정을 따릅니다.</p>
+<p>3D 배치는 단지명과 거리로 찾은 후보 또는 생활권 기준입니다. 기타 주거지는 주변 지도 표본을 이용합니다. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자 · ODbL</a> 및 <a href="https://doi.org/10.5281/zenodo.19059275">Seo et al.</a>의 건물 자료를 좌표 변환·표본 추출했습니다. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></details>
+</main><script type="module" src="./src/atlas69.js"></script></html>

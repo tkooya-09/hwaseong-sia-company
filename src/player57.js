@@ -74,6 +74,7 @@ export function player(hud,api){
  function menu(){
   init();page('코리요의 하루')
   info(state.day+'일차  ·  활력 '+state.energy+'  ·  '+state.coins+' 코인')
+  add('화성시 세대 · 생활 지도',()=>location.href='./households.html')
   add('버스  ·  주변 정류장',buses)
   add('GTX-A  ·  동탄역',()=>railMenu(0))
   for(const k of ['home','job']){

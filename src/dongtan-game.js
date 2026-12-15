@@ -1,6 +1,6 @@
 import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
 import {crossingsAt,planting,followingLights} from './street60.js?v=visit60'
-import {player,garage} from './player57.js'
+import {player,garage} from './player57.js?v=hh69'
 import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
 import {paint,amber,mode} from './lane-markings.js?v=lines1'
@@ -1822,7 +1822,7 @@ async function start(){
   ()=>changeView('map'),()=>{drag=null});
  let residentsFrame
  if(!racing&&siaEnabled){
-  import('./citizens-10000.js?v=life61').then(({install})=>{
+  import('./citizens-10000.js?v=hh69').then(({install})=>{
    residentsFrame=install({
     picker:hourPicker,ground:()=>0,shops:recordsForWalk,
     async enter(start){
