@@ -1,4 +1,4 @@
-import {towns,plans,weekday,labels} from './households69.js'
+import {towns,plans,weekday,labels} from './households69.js?v=city71'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('ko-KR')
 const gu=$('gu'),town=$('town'),time=$('time'),canvas=$('map'),ctx=canvas.getContext('2d')
 const days=towns.map((_,i)=>weekday(i)),all=towns.map((_,i)=>i)
@@ -19,6 +19,39 @@ function map(h){
   ctx.strokeStyle=ctx.lineWidth===6?'#db6a24':'white';ctx.stroke()
  })
 }
+let model
+function estate(){
+ $('estate').hidden=!selected
+ if(!selected)return
+ const s=selected
+ $('title').textContent=s.name
+ $('address').textContent=s.address
+ $('spec').textContent=s.blocks+'개 동 · 최고 '+s.floors+'층 · '+fmt(s.units)+'세대 · 지하주차장 '+(s.garage?'있음':'없음')
+ $('accuracy').textContent=['좌표 미확인 · 모형만 제공','도로명주소 일치 · 인근 도로에서 출발','단지명 기반 위치 후보 · 정확한 주소와 다를 수 있음','도로명 기반 추정'][s.source]
+ $('go').hidden=!s.source
+ $('go').href='./dongtan.html?travel=1&models=on&walk=1&home71='+s.k+'-'+plans[s.k].sites.indexOf(s.site)
+ import('./estate-view71.js').then(({preview})=>{
+  if(s!==selected)return
+  model??=preview($('scene'))
+  model.build(s)
+  render()
+ }).catch(()=>{$('accuracy').textContent+=' · 이 기기에서 3D 표시를 불러오지 못했습니다.'})
+}
+$('plus').onclick=()=>model?.scale(1.25)
+$('minus').onclick=()=>model?.scale(.8)
+$('close').onclick=()=>{selected=null;refresh();list();$('search').scrollIntoView({block:'center'})}
+function transport(r){
+ $('trafficPlace').textContent=$('area').textContent+' · 교통과 상권'
+ $('period').textContent=$('clock').textContent+' 기준 · 30분 모의실험'
+ const rate=r[10]/Math.max(1,r[12])
+ if(selected)model?.parking(rate)
+ $('parking').innerHTML='<strong>주차 수요 '+(rate*100).toFixed(1)+'%</strong> · '+(r[10]>r[12]?fmt(r[10]-r[12])+'면 부족':fmt(r[12]-r[10])+'면 여유')+
+ '<meter value="'+Math.min(1,rate)+'" min="0" max="1" high=".90" optimum=".5"></meter><p>주거지 '+fmt(r[10])+'대 / 추정 '+fmt(r[12])+'면</p><p>'+(selected?'모의 배정':'등록 승용차')+' '+fmt(r[9])+'대 · 주행 중 '+fmt(r[11])+'대</p>'
+ $('totalSales').textContent='30분 모의 매출 '+fmt(r[16])+'원'
+ const colors=['#00846b','#b56429','#4565ab']
+ $('sales').innerHTML=colors.map((c,i)=>'<div style="background:'+c+';width:'+100*r[13+i]/(r[16]||1)+'%"></div>').join('')
+ $('sectors').innerHTML=colors.map((c,i)=>'<div class="line"><b style="border-color:'+c+'">'+labels[13+i]+'</b>'+fmt(r[13+i])+'원</div>').join('')
+}
 canvas.onclick=e=>{
  const rect=canvas.getBoundingClientRect(),x=e.offsetX*1080/rect.width,y=e.offsetY*600/rect.height
  const d=dots.map(([a,b])=>Math.hypot(a-x,b-y)),k=d.indexOf(Math.min(...d))
@@ -31,13 +64,18 @@ function render(){
  time.setAttribute('aria-valuetext',$('clock').textContent)
  $('away').textContent=fmt(r[8])+' / '+fmt(selected?.count??sum(t=>t.hh))+'세대 외출 중'
  $('stats').innerHTML=labels.slice(0,7).map((l,j)=>'<div><small>'+l+'</small><strong>'+fmt(r[j])+'명</strong></div>').join('')+'<div><small>누적 지출</small><strong>'+fmt(Math.round(r[7]/1000))+'천 원</strong></div>'
+ transport(r)
  map(h)
+ if(selected?.source){
+  const [x,y]=xy(selected.x,selected.z)
+  ctx.beginPath();ctx.arc(x,y,16,0,7);ctx.fillStyle='#ed6919';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.stroke()
+ }
 }
 function sum(fn){return indices.reduce((s,i)=>s+fn(towns[i],i),0)}
 function refresh(){
  $('area').textContent=selected?.name??$('place').textContent
  series=selected?weekday(selected.k,selected.site).rows:Array.from({length:48},(_,h)=>labels.map((_,j)=>sum((t,i)=>days[i].rows[h][j])))
- render()
+ estate();render()
 }
 const norm=s=>s.toLowerCase().replace(/\s/g,'')
 function list(){
@@ -49,9 +87,9 @@ function list(){
   const b=document.createElement('button'),a=document.createElement('small'),c=document.createElement('small')
   b.textContent=s.name+' · '+fmt(s.units)+'세대'
   a.textContent=s.address
-  c.textContent='가상 배정 '+fmt(s.count)+'세대 · '+(s.x!=null?'지도 위치 후보':'읍면동 기준')
+  c.textContent='3D 보기 · '+s.blocks+'개 동 · 최고 '+s.floors+'층 · '+['좌표 미확인','주소 일치','단지명 후보','도로 추정'][s.source]
   b.append(a,c);b.setAttribute('aria-pressed',selected===s)
-  b.onclick=()=>{selected=s;refresh();list();$('area').scrollIntoView({block:'center'})};box.append(b)
+  b.onclick=()=>{selected=s;refresh();list();$('estate').scrollIntoView({block:'start'})};box.append(b)
  }
 }
 function change(){

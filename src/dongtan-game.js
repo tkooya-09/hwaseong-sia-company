@@ -1,6 +1,7 @@
+import {living,startingSite,towers} from './city-demand71.js'
 import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
 import {crossingsAt,planting,followingLights} from './street60.js?v=visit60'
-import {player,garage} from './player57.js?v=faces70'
+import {player,garage} from './player57.js?v=city71'
 import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
 import {paint,amber,mode} from './lane-markings.js?v=lines1'
@@ -451,6 +452,7 @@ function renderPaths(paths,flat,tiled,pavers,soil,pavement){
 }
 let siteData={}
 function city(scene,data,texture){
+ towers(data.buildings,true)
  scene.roadClear=data.clear
  const forms=architecture()
  for(const row of data.buildings){
@@ -989,6 +991,7 @@ function city(scene,data,texture){
 // Keep only nearby blocks on the GPU, sharing one facade atlas across the district.
 let detail={fix:{},lots:[]}
 function streamCity(scene,data,texture,area){
+ towers(data.buildings)
  const bends=roadBends(data,texture.levels),clear=roadClearance(data),join=streetJoins(data.points,data.roads);
  const base=baseRoads(T,scene,data);
  const blocks=new Map(),loaded=new Map(),size=440;
@@ -1092,7 +1095,8 @@ const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongj
 const workHour=Number(siaURL.searchParams.get('hour')??Math.floor(Date.now()/3600000+9)%24)
 const outingStop=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchParams.get('outing'))
 const chosenBus=!racing&&!byeongjeom?await selectedRun(siaURL.searchParams).catch(e=>{console.warn(e);return null}):null
-const westStart=chosenBus?chosenBus.entry:outingStop?[outingStop.name,...outingStop.point,0]:!byeongjeom&&new Map([
+const residence=startingSite(siaURL.searchParams.get('home71'))
+const westStart=residence|| (chosenBus?chosenBus.entry:outingStop?[outingStop.name,...outingStop.point,0]:!byeongjeom&&new Map([
  ...lines.filter(r=>r.out===(workHour>=15)).map(r=>[r.id,workOrigin(r)]),
  ['jebu',['제부항',126.62701129,37.17549350,0.27830]],
  ['beach',['제부도 해안',126.61774492,37.16479158,-0.12435]],
@@ -1107,7 +1111,7 @@ const westStart=chosenBus?chosenBus.entry:outingStop?[outingStop.name,...outingS
  ['cityhall',['화성시청',126.8298665,37.2005537,.84]],
  ['manse',['만세구청',126.9246158,37.135046,1.60]],
  ['hyohaeng',['효행구청',126.9588832,37.2089634,2.21]]
-]).get(new URLSearchParams(location.search).get('office'));
+]).get(new URLSearchParams(location.search).get('office')));
 const regionName=westStart?westStart[0]:byeongjeom?'병점구':'동탄';
 
 function recovery(message,openMap){
@@ -1371,7 +1375,7 @@ async function start(){
  }
  const roads=westStart||racing?await loadRegion(local):network;
  if(roads.regional&&!tourBounds(roads,await limits)&&hwaseongRing)roads.tourArea=hwaseongTourArea(roads.points,roads.edges,hwaseongRing)
- const westRoad=outingStop?outingOrigin(roads,outingStop.point):westStart&&roads.nearest(westStart.slice(1,3),120);
+ const westRoad=outingStop?outingOrigin(roads,outingStop.point):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
  if(westStart&&!westRoad)throw Error('청사 인근 차도를 찾을 수 없습니다.');
  const spawn=westRoad?roads.point(westRoad.edge,outingStop?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
  let driver=new DongtanCar(spawn,null,roads,westStart?.[3]??start?.[2]??0);
@@ -1395,7 +1399,7 @@ async function start(){
   const id=[Math.floor(x/25),Math.floor(z/25),hour,stops.length].join('/')
   if(id===zone)return
   zone=id
-  mobility=demand(x,z,hour,stops)
+  mobility=living(demand(x,z,hour,stops))
   driver.mobility=mobility
   const {town,pop,dir,station,bus,car}=mobility
   if(panelId!==town+hour){
@@ -1404,7 +1408,7 @@ async function start(){
    $('life-more').href='./life.html?town='+encodeURIComponent(town)+'&hour='+hour
   }
   report.hidden=false
-  report.textContent=[chosenBus?.entry[0],mobility.site?.route.name,mobility.site?.route.line&&mobility.site.route.line+'번',town+' 인근 · '+pop.toLocaleString('ko-KR')+'명',dir>0?'출근':dir<0?'퇴근':hour>=22||hour<6?'심야':'일상',station,mobility.express?'광역버스 생활권':bus?'버스 정류장':'',car?'공영주차장':''].filter(Boolean).join(' · ')
+  report.textContent=[chosenBus?.entry[0],mobility.site?.route.name,mobility.site?.route.line&&mobility.site.route.line+'번',town+' 인근 · '+pop.toLocaleString('ko-KR')+'명',dir>0?'출근':dir<0?'퇴근':hour>=22||hour<6?'심야':'일상',station,mobility.express?'광역버스 생활권':bus?'버스 정류장':'',car?'공영주차장':'',mobility.parking!=null?'모의 주차 수요 '+mobility.parking+'% · 30분 소비 '+Math.round(mobility.retail/10000).toLocaleString()+'만원':''].filter(Boolean).join(' · ')
  }
  hourPicker.addEventListener('change',()=>{
   const h=+hourPicker.value
@@ -1822,7 +1826,7 @@ async function start(){
   ()=>changeView('map'),()=>{drag=null});
  let residentsFrame
  if(!racing&&siaEnabled){
-  import('./citizens-10000.js?v=hh69').then(({install})=>{
+  import('./citizens-10000.js?v=city71').then(({install})=>{
    residentsFrame=install({
     picker:hourPicker,ground:()=>0,shops:recordsForWalk,
     async enter(start){

@@ -1,4 +1,4 @@
-import {sampleFamilies} from './households69.js'
+import {sampleFamilies} from './households69.js?v=city71'
 // Design library city1000.js, d4e03c4. Uses the four local road samples.
 // © OpenStreetMap contributors (ODbL), Seo et al. (CC BY 4.0).
 // https://www.openstreetmap.org/copyright · https://doi.org/10.5281/zenodo.19059275
@@ -1019,7 +1019,7 @@ export function install({picker,enter,ground,shops=[]}){
  panel.style.cssText='background:#e6f3ef;border-radius:14px;padding:12px;color:#153b43;margin:12px 0;font:14px/1.5 system-ui'
  panel.innerHTML='<b>3D 표본 시민 10,000명</b><div data-info role="status">하루 일정을 불러오는 중…</div><select aria-label="시민 생활권"></select><select aria-label="시민 선택"></select><div data-family></div><button type="button" disabled>외출 따라보기</button><button type="button" data-buy hidden>매장 안에서 장보기</button><div data-receipt style="margin-top:7px;white-space:pre-line;font-size:13px"></div><div data-bus style="margin:6px 0;font-size:12px">노선 버스 정차 시 승하차 내역을 표시합니다.</div><a href="./dongtan.html?bus=233000254&amp;part=0&amp;stop=0&amp;models=on" style="font-weight:bold">203번 버스 정류장에서 시작 ↗</a><small style="display:block;margin-top:6px">2026년 11월 인구표 비례 배정 · 읍면동 중심 주변의 가상 이동이며 이동 중에는 가까운 쪽 생활권에 집계합니다. 가상 평일 · 지갑과 매출은 선택한 시각 기준 모의 거래입니다. 승객은 노선별 가상 배정입니다. 빨강은 선택한 시민, 노랑은 가족입니다. 지도 이동 시 따라보기가 해제됩니다.</small>'
  picker.closest('label').after(panel)
- const link=document.createElement('a');link.href='./households.html';link.textContent=' · 화성시 세대 통계 및 생활 지도';panel.querySelector('b').after(link)
+ const link=document.createElement('a');link.href='./households.html?v=city71';link.textContent=' · 화성시 세대 통계 및 생활 지도';panel.querySelector('b').after(link)
  const [zone,who]=panel.querySelectorAll('select'),info=panel.querySelector('[data-info]'),family=panel.querySelector('[data-family]'),go=panel.querySelector('button')
  const buy=panel.querySelector('[data-buy]'),receipt=panel.querySelector('[data-receipt]'),busNote=panel.querySelector('[data-bus]')
  const money=n=>n.toLocaleString('ko-KR')+'원'

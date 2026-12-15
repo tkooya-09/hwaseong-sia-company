@@ -15,10 +15,24 @@ input,canvas{width:100%;display:block}canvas{aspect-ratio:1.8;background:#edf6f3
 #bars span{text-align:left}i{height:10px;border-radius:20px;background:#15967a}
 #list{overflow:auto;max-height:305px}#list button{text-align:left;display:block;width:100%;border:0;border-bottom:1px solid #ebefec;border-radius:0}small{display:block}#search{margin:12px 0}#play{background:#ffda93;color:#153634;border:0}#money{margin-top:6px}summary{font-weight:bold}details p{margin:10px 0}
 @media(max-width:680px){.pair{display:block}main{margin:12px auto}h2{font-size:17px}}
+#scene{touch-action:none;cursor:grab;background:linear-gradient(#c2dfef,#f1f6ef);aspect-ratio:1.5}
+#estate{background:white}#estate a{font-weight:700}
+#parking{background:#e5f3ec;padding:12px;border-radius:14px;margin-top:10px}
+#traffic strong{font-size:18px}#traffic .grid>div{border-color:#dce8e4}
+meter{width:100%;height:20px;accent-color:#14846c}
+#sales{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#e6efeb;margin:10px 0}
+#commerce{margin:10px 0}#commerce b{padding-left:8px;border-left:5px solid}
+#housing,#matches{margin:6px 0}
 </style>
 <main><header><a href="./dongtan.html?travel=1&models=on&walk=1&v=hh69">← SIA 드라이브</a><small>2026.11 주민등록 기준</small></header>
 <h1>화성시 세대 · 생활 지도</h1>
 <div class="line"><select id="gu" aria-label="구 선택"><option value="">화성시 전체</option></select><select id="town" aria-label="읍면동 선택"></select></div>
+<article id="estate" hidden>
+<div class="line"><h2 id="title"></h2><button id="close">닫기</button></div>
+<p id="address"></p><strong id="spec"></strong>
+<canvas id="scene" aria-label="모의 단지 입체도. 드래그로 돌려보기"></canvas>
+<div class="line"><a id="go">인근에서 산책 시작 ↗</a><div><button id="minus" aria-label="축소">−</button> <button id="plus" aria-label="확대">＋</button></div></div>
+<p id="accuracy"></p><small>공개 동수·최고층 기준 예시 모형입니다. 동별 층수, 배치와 주차 차량은 재구성했습니다. 화면을 끌어 회전하세요.</small></article>
 <div class="pair">
 <article class="hero"><div class="line"><h2 id="area"></h2><small>평일 모의실험</small></div>
 <div class="line"><b id="clock"></b><button id="play">▶ 하루 재생</button></div>
@@ -29,14 +43,21 @@ input,canvas{width:100%;display:block}canvas{aspect-ratio:1.8;background:#edf6f3
 <canvas id="map" width="1080" height="600" aria-label="화성시 읍면동별 외출 세대 비율. 위 선택창으로도 지역 선택 가능"></canvas>
 <p>점 크기는 등록 세대수, 진한 녹색은 외출 비율이 높은 곳입니다. 점을 눌러 지역을 선택하세요.</p><small>경계 © OpenStreetMap contributors</small></article>
 </div>
+<article id="traffic"><div class="line"><h2 id="trafficPlace"></h2><small id="period"></small></div>
+<div class="pair"><div><div id="parking"></div><small>주차 수요는 모의 주차 대수를 추정 주차면으로 나눈 비율입니다.</small></div>
+<div id="commerce"><strong id="totalSales"></strong><div id="sales"></div><div id="sectors"></div>
+<small>선택 지역 거주자의 소비를 지역 내 업종별로 배분한 모의 매출입니다.</small></div></div></article>
 <div class="pair">
 <article><h2>세대원 수별 분포</h2><p id="basis"></p><div id="bars"></div><small>주민등록 세대는 인구총조사 가구와 집계 기준이 다릅니다.</small></article>
 <article><div class="line"><h2>공동주택 현황</h2><button id="reset">선택 해제</button></div><p id="housing"></p>
 <input id="search" type="search" placeholder="단지명 또는 도로명 검색" aria-label="단지명 또는 도로명 검색">
 <p id="matches" role="status"></p><div id="list"></div><p>단지를 선택하면 상단 모의실험에 해당 단지의 가상 세대만 표시됩니다.</p></article></div>
 <details><summary>자료 출처와 추정 방법</summary>
+<p><a href="https://www.hscity.go.kr/www/carregiststtus/BD_selectCarRegistSttusList.do">화성시 2026년 11월 등록 승용차</a> 486,152대를 읍면동별로 세대원 수에 따라 모의 배정했습니다. 법인 등도 포함될 수 있어 실제 가구별 보유 대수와 차이가 있습니다. 통근 시 승용차 이용 비중은 기존 <a href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1023&amp;q_bbscttSn=20260226173944500">화성시 사회조사</a> 기반 모형을 사용합니다.</p>
+<p>주차면은 지하주차장이 있는 단지 1.2면, 없는 단지 0.85면을 단지 규모에 곱했습니다. 기타 주거지는 배정 세대당 0.8면입니다. 주차 혼잡과 업종별 매출은 게임용 추정치입니다. 외부 방문 차량은 제외하며 업종은 세 종류를 같은 확률로 배정합니다.</p>
+<p>위치는 게임의 도로명주소 목록과 <a href="https://download.geofabrik.de/asia/south-korea.html">OpenStreetMap 한국 자료</a>를 주소 또는 명칭으로 대조한 후보입니다. 지도에서 주황색은 선택 단지 위치 후보입니다. 단지 선택 시 생활 통계는 단지 기준, 지도와 세대원 수 분포는 지역 기준입니다.</p>
 <p><a href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1019&amp;q_bbscttSn=20261202114732850">화성시 2026년 11월 말 인구</a> · 내국인 주민등록 1,002,350명, 435,021세대. 행정안전부 주민등록 통계 재게시 자료인 <a href="https://allinfo.today/population/households?province=4100000000&amp;region=4159000000">시·구별 세대원 수</a>와 <a id="one" href="https://dokdokinfo.kr/statsbyregionspecific/4159000000/">1인 세대</a>를 사용했습니다. 읍면동별 2인 이상은 인구와 1인 세대수를 고려해 구별 분포 합계에 맞춘 추정치입니다. 10인 이상은 한 구간으로 묶었습니다.</p>
 <p><a href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1183&amp;q_bbscttSn=20261014152759306">화성시 10월 1일 공동주택 현황</a>의 단지 세대수는 주택 규모입니다. 모의실험은 단지별 규모의 94%를 반올림해 배정한 뒤 나머지를 기타 주거지로 분류합니다. 94%는 시나리오 가정이며 실제 입주율·개별 주택 세대수는 확인되지 않았습니다.</p>
 <p>출근 확률은 1인 65%, 나머지 83%로 설정했습니다. 등교 확률은 2인 9%, 3인 40%, 4인 이상 69%입니다. 46%는 하루 한 번 3천~2만5천 원을 쓰도록 설정했습니다. 실제 이동이나 결제 기록은 사용하지 않습니다. 3D 시민 1만 명은 별도 인구 가중 표본으로 자체 일정을 따릅니다.</p>
 <p>3D 배치는 단지명과 거리로 찾은 후보 또는 생활권 기준입니다. 기타 주거지는 주변 지도 표본을 이용합니다. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자 · ODbL</a> 및 <a href="https://doi.org/10.5281/zenodo.19059275">Seo et al.</a>의 건물 자료를 좌표 변환·표본 추출했습니다. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></details>
-</main><script type="module" src="./src/atlas69.js"></script></html>
+</main><script type="module" src="./src/atlas69.js?v=city71"></script></html>
