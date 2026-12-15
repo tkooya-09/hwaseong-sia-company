@@ -6,7 +6,7 @@ import {paint,amber,mode} from './lane-markings.js?v=lines1'
 import {highCountry} from './high-country.js?v=50'
 import {aerialCamera} from './aerial.js?v=51'
 import {repair} from './road-repairs.js?v=46'
-import {companion} from './koriyo-walk.js?v=46'
+import {companion} from './koriyo-walk.js?v=free63'
 import {cityRelief} from './city-relief.js?v=46'
 import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
 import {masonry,roofFits,signCase} from './building-finish.js'
@@ -21,7 +21,7 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=turn62'
+import {onFoot,wallDistance} from './on-foot.js?v=free63'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
@@ -2152,13 +2152,13 @@ async function start(){
   }else if(foot){
    const rise=foot.rise
    const back=walking.followDistance()
-   const show=koriyo(activeScene,foot.x,.21+rise,foot.z,foot.yaw,back>=1.2)
+   const show=koriyo(activeScene,foot.x,.21+rise,foot.z,foot.bodyYaw,back>=1.2,foot.neck)
    cameraGoal.set(foot.x,1.83+rise,foot.z)
    lookGoal.set(foot.x+Math.sin(foot.yaw),cameraGoal.y+Math.tan(foot.pitch),foot.z-Math.cos(foot.yaw))
    if(show){
     const ux=Math.sin(foot.yaw),uz=-Math.cos(foot.yaw)
     cameraGoal.set(foot.x-ux*back,1.73+rise+back*.26,foot.z-uz*back)
-    lookGoal.set(foot.x+ux*1.45,rise+1.2+Math.tan(foot.pitch)*(back+1.45),foot.z+uz*1.45)
+    lookGoal.set(foot.x+ux*1.45,rise+1.2-Math.max(0,3.3-back)*.53+Math.tan(foot.pitch)*(back+1.45),foot.z+uz*1.45)
    }
    snapCamera=true
   }
@@ -2173,7 +2173,7 @@ async function start(){
   if(hwaseongRing&&t>areaCheckAt){areaCheckAt=t+500;const inside=insideHwaseong(driver.point,hwaseongRing),chip=$('area-chip');if(chip.dataset.inside!==String(inside)){chip.dataset.inside=String(inside);chip.textContent=inside?'화성시':'화성시 밖';chip.hidden=false;}}
   // A little wider view at speed, like real peripheral blur, only behind the car.
   const wideAngle=2*Math.atan(Math.max(.81,.54/camera.aspect))*180/Math.PI
-  const fov=overview?57+(Math.min(134,wideAngle)-57)*T.MathUtils.smoothstep(aerial.height,26000,50000):(foot?75:cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov=overview?fov:camera.fov+(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
+  const fov=overview?57+(Math.min(134,wideAngle)-57)*T.MathUtils.smoothstep(aerial.height,26000,50000):(foot?walking.viewAngle:cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov=overview||foot?fov:camera.fov+(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   if(elevated)$('speed').textContent=(aerial.height/1000).toFixed(1)+' km'
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   if(!race&&!foot){drawNav(t);syncRoadview(t);}

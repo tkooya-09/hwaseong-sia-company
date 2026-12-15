@@ -46,9 +46,43 @@ walk.move(.1,700,scene)
 assert.deepEqual(pose(),before)
 stick.onpointermove({...press,clientX:70,clientY:25})
 walk.move(.1,800,scene)
-assert.ok(p.yaw>before[2]&&Math.hypot(p.x-before[0],p.z-before[1])>.05)
+assert.ok(p.yaw===before[2]&&Math.hypot(p.x-before[0],p.z-before[1])>.05)
 stick.onpointercancel(press)
 const stopped=pose()
 walk.move(.1,900,scene)
 assert.deepEqual(pose(),stopped)
 console.log('Tap, hold, U-turn, stick dead zone, diagonal travel and cancel passed')
+
+// A full circle of input uses a fixed camera basis, including shallow angles.
+for(let i=0;i<32;i++){
+ const angle=i*Math.PI/16
+ p.x=before[0];p.z=before[1];p.bodyYaw=p.yaw;p.neck=0
+ stick.onpointerdown({...press,clientX:50+32*Math.sin(angle),clientY:50-32*Math.cos(angle)})
+ walk.move(.05,1000+i*50,scene)
+ assert.ok(Math.abs(p.x-before[0]-.12*Math.sin(before[2]+angle))<1e-6)
+ assert.ok(Math.abs(p.z-before[1]+.12*Math.cos(before[2]+angle))<1e-6)
+ assert.equal(p.yaw,before[2])
+ assert.ok(Math.abs(p.neck)<=.55&&Math.abs(p.bodyYaw-p.yaw)<=.401)
+ if(i===8)assert.ok(p.bodyYaw>p.yaw&&p.neck>0)
+ stick.onpointerup(press)
+}
+for(let i=0;i<20;i++)walk.move(.05,3000+i*50,scene)
+assert.ok(Math.abs(p.neck)<.001)
+canvas.setPointerCapture=()=>{}
+function point(type,pointerId,clientX){
+ canvas.dispatchEvent(new win.PointerEvent(type,{pointerId,clientX,clientY:200}))
+}
+const yaw=p.yaw
+point('pointerdown',1,120);point('pointerdown',2,180)
+point('pointermove',2,300);walk.move(.1,4500,scene)
+assert.ok(p.zoom>1&&walk.followDistance()<3.3)
+point('pointermove',2,143);walk.move(.1,4600,scene)
+assert.ok(p.zoom<1&&walk.followDistance()===3.3&&walk.viewAngle>75)
+point('pointerup',1,120);point('pointermove',2,144);point('pointercancel',2,144)
+assert.equal(p.yaw,yaw)
+assert.equal(p.zoomGoal,.5)
+console.log('32 directions, fixed camera, neck limits, zoom bounds and finger release passed')
+const lastDirection=p.facing
+document.getElementById('turn-back').click()
+assert.equal(p.facing,lastDirection+Math.PI)
+assert.equal(p.yaw,p.facing)

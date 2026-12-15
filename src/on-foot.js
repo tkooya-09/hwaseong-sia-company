@@ -1,5 +1,5 @@
 import {dispatch,canBoard} from './pickup.js?v=56'
-import {traceMap} from './walk-trace.js?v=56'
+import {traceMap} from './walk-trace.js?v=free63'
 import {exitSpot,stroll} from './roam.js?v=visit60'
 import {shopType} from './shop-map.js?v=city32'
 import {hours} from './daily.js'
@@ -85,7 +85,13 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  function releaseStick(){
   thumb=null;knob.style.transform=''
  }
- const clear=()=>{keys.clear();touch.clear();drag=null;releaseStick();heldTurn=previousTurn=0}
+ const fingers=new Map()
+ let pinch=null
+ const gap=()=>{
+  const [a,b]=fingers.values()
+  return Math.max(12,Math.hypot(a.x-b.x,a.y-b.y))
+ }
+ const clear=()=>{fingers.clear();pinch=null;keys.clear();touch.clear();drag=null;releaseStick();heldTurn=previousTurn=0}
  function scan(scene,t){
   if(!walker)return
   const {x,z}=walker
@@ -159,6 +165,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    return false
   }
   Object.assign(walker,spot)
+  walker.facing=walker.bodyYaw=walker.yaw;walker.neck=0;walker.zoom=1;walker.zoomGoal=1
   walker.parked=!initial
   life?.init()
   history=[{...spot,y:level}]
@@ -185,7 +192,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   stop:()=>{manual();clear()},
   jump:({x,z,yaw=0,rise=0})=>{
    pickup=null;manual();clear()
-   Object.assign(walker,{x,z,yaw,pitch:0,rise,approach:null})
+   Object.assign(walker,{x,z,yaw,facing:yaw,bodyYaw:yaw,neck:0,pitch:0,rise,approach:null})
    history=[{x,z,y:rise}];sceneRef=null;lastHint=0;target=null
    get('door').hidden=true
   }
@@ -235,18 +242,19 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  const nudge=k=>k==='a'?-1:k==='d'?1:0
  function press(k){
   if(k!=='shift')manual()
-  if(nudge(k)){walker.yaw+=nudge(k)*Math.PI/24;heldTurn=0}
+  if(nudge(k)){walker.facing=walker.yaw+=nudge(k)*Math.PI/24;heldTurn=0}
  }
  get('turn-back').onclick=()=>{
   if(!walker)return
-  manual();clear();walker.yaw+=Math.PI;walker.pitch=0;refresh()
+  manual();clear();walker.yaw=walker.facing+=Math.PI;walker.pitch=0;refresh()
  }
  function steer(e){
   if(!thumb||thumb.id!==e.pointerId)return
   const x=(e.clientX-thumb.x)/thumb.r,y=(thumb.y-e.clientY)/thumb.r
-  const length=Math.max(1,Math.hypot(x,y))
-  const axis=v=>Math.sign(v)*Math.max(0,(Math.abs(v)/length-.15)/.85)
-  thumb.turn=axis(x);thumb.forward=axis(y)
+  const radius=Math.hypot(x,y),length=Math.max(1,radius)
+  // Radial dead zone keeps shallow diagonal directions and caps speed at one.
+  const strength=clamp((radius-.15)/.85,0,1)/(radius||1)
+  thumb.right=x*strength;thumb.forward=y*strength
   knob.style.transform='translate('+x/length*thumb.r+'px,'+(-y/length*thumb.r)+'px)'
  }
  stick.onpointerdown=e=>{
@@ -281,29 +289,46 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  canvas.addEventListener('pointerdown',e=>{
   if(!walker)return
   e.stopImmediatePropagation()
-  if(life?.locked||drag)return
+  if(life?.locked||fingers.size>=2)return
   canvas.setPointerCapture(e.pointerId)
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}
+  const point={x:e.clientX,y:e.clientY}
+  fingers.set(e.pointerId,point)
+  if(fingers.size===2){
+   pinch={span:gap(),zoom:walker.zoomGoal}
+   drag=null
+  }else drag={...point,moved:false}
  },true)
  canvas.addEventListener('pointermove',e=>{
-  if(!walker||drag?.id!==e.pointerId)return
+  const point=fingers.get(e.pointerId)
+  if(!walker||!point)return
   e.stopImmediatePropagation()
-  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  point.x=e.clientX;point.y=e.clientY
+  if(pinch){
+   walker.zoomGoal=clamp(pinch.zoom*gap()/pinch.span,.5,1.85)
+   return
+  }
+  if(!drag)return
+  const dx=point.x-drag.x,dy=point.y-drag.y
   if(!drag.moved){
    if(Math.hypot(dx,dy)<6)return
    drag.moved=true;manual()
   }
-  walker.yaw-=dx*Math.PI/Math.max(360,innerWidth)
+  walker.facing=walker.yaw-=dx*Math.PI/Math.max(360,innerWidth)
   walker.pitch=clamp(walker.pitch+dy*.004,-.85,1.22)
-  drag.x=e.clientX;drag.y=e.clientY
+  drag.x=point.x;drag.y=point.y
  },true)
  for(const event of ['pointerup','pointercancel','lostpointercapture']){
-  canvas.addEventListener(event,e=>{if(drag?.id===e.pointerId)drag=null},true)
+  canvas.addEventListener(event,e=>{
+   if(!fingers.delete(e.pointerId))return
+   pinch=null
+   const [remaining]=fingers.values()
+   drag=remaining?{...remaining,moved:false}:null
+  },true)
  }
  get('walk-cam').onclick=()=>{follow=!follow;get('walk-cam').textContent=follow?'눈높이':'코리요 보기'}
  function aim(){
   if(!target)return
-  manual();walker.yaw=Math.atan2(target.x-walker.x,walker.z-target.z);walker.pitch=0;refresh()
+  manual();walker.facing=walker.yaw=Math.atan2(target.x-walker.x,walker.z-target.z);walker.pitch=0;refresh()
  }
  get('aim').onclick=aim
  get('switch-store').onclick=()=>{if(targets.length){target=targets[(targets.indexOf(target)+1)%targets.length];aim()}}
@@ -351,10 +376,13 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   if(life?.locked){life.move(t);return}
   scan(scene,t)
   approach(dt)
+  walker.zoom+=(walker.zoomGoal-walker.zoom)*(1-Math.exp(-15*dt))
   const x0=walker.x,z0=walker.z
+  if(pickup||route)walker.facing=walker.yaw
   if(route&&!drag){
    const before=route.distance
    const state=route.move(dt*(run?5.4:2.4)*scale)
+   walker.facing=walker.yaw
    distance+=route.distance-before
    if(state==='done'){
     if(paired){board(true);return}
@@ -365,13 +393,16 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const turn=Number(down('d'))-Number(down('a'))
   heldTurn=turn&&turn===previousTurn?heldTurn+dt:0
   previousTurn=turn
-  const steerRate=turn?turn*(.55+1.65*clamp((heldTurn-.08)/.32,0,1)):(thumb?.turn||0)*2.2
-  walker.yaw+=dt*steerRate
-  const forward=clamp(Number(down('w'))-Number(down('s'))+(thumb?.forward||0),-1,1)
-  const step=forward*dt*(run||down('shift')?5.4:2.4)
-  const n=Math.max(1,Math.ceil(Math.abs(step)/.18))
+  if(turn)walker.facing=walker.yaw+=dt*turn*(.55+1.65*clamp((heldTurn-.08)/.32,0,1))
+  const right=thumb?.right||0
+  const forward=Number(down('w'))-Number(down('s'))+(thumb?.forward||0)
+  const speed=Math.min(1,Math.hypot(forward,right))
+  const step=speed*dt*(run||down('shift')?5.4:2.4)
+  const direction=walker.yaw+Math.atan2(right,forward)
+  if(speed)walker.facing=direction
+  const n=Math.max(1,Math.ceil(step/.18))
   if(step)for(let j=0;j<n;j++){
-   const x=walker.x+Math.sin(walker.yaw)*step/n,z=walker.z-Math.cos(walker.yaw)*step/n
+   const x=walker.x+Math.sin(direction)*step/n,z=walker.z-Math.cos(direction)*step/n
    if(free(x,walker.z))walker.x=x
    if(free(walker.x,z))walker.z=z
   }
@@ -385,15 +416,21 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
    }
    walker.rise=Math.sign(walker.rise)*Math.max(0,Math.abs(walker.rise)-delta*.1)
   }
+  // Turn via the shorter arc. The head anticipates the turn and settles as the body catches up.
+  const diff=walker.facing-walker.bodyYaw
+  const angle=Math.atan2(Math.sin(diff),Math.cos(diff))
+  walker.bodyYaw+=clamp(angle*(1-Math.exp(-11*dt)),-8*dt,8*dt)
+  walker.neck+=(clamp(angle*.58,-.55,.55)-walker.neck)*(1-Math.exp(-18*dt))
   if(t>=lastHint){refresh();drawTrace(walker,history,route?.next,t);lastHint=t+120}
  }
  function followDistance(){
   if(!follow||!walker||Math.abs(walker.pitch)>.62)return 0
-  for(let d=.45;d<=3.3;d+=.24){
+  const reach=3.3/Math.max(1,walker.zoom)
+  for(let d=.45;d<=reach+.24;d+=.24){
    const x=walker.x-Math.sin(walker.yaw)*d,z=walker.z+Math.cos(walker.yaw)*d
    if(rows.some(b=>x>b.l-.35&&x<b.r+.35&&z>b.t-.35&&z<b.b+.35&&wallDistance(b.ring,x,z)<.34))return d-.4
   }
-  return 3.3
+  return reach
  }
- return {life,get state(){return walker},get paired(){return paired},move,followDistance,disembark,manual}
+ return {life,get viewAngle(){const z=walker?.zoom||1;return follow?75+54*Math.max(0,1-z):clamp(75/z,40,95)},get state(){return walker},get paired(){return paired},move,followDistance,disembark,manual}
 }

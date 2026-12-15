@@ -34,7 +34,7 @@ export function traceMap(canvas){
   g.fillStyle='#f4ce69';g.beginPath();g.arc(cx,cz,17,0,Math.PI*2);g.fill()
   g.fillStyle='#112a36';g.font='bold 22px system-ui';g.textAlign='center';g.fillText(p.approach?'🚗':'P',cx,cz+8)
   }
-  g.save();g.translate(u,v);g.rotate(p.yaw)
+  g.save();g.translate(u,v);g.rotate(p.bodyYaw??p.yaw)
   g.beginPath();g.moveTo(0,-17);g.lineTo(-12,12);g.lineTo(0,7);g.lineTo(12,12);g.closePath()
   g.fillStyle='#297bf0';g.fill();g.lineWidth=3;g.strokeStyle='white';g.stroke();g.restore()
   g.fillStyle='white';g.font='bold 18px system-ui';g.fillText('N',16,22)
