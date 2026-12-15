@@ -1,4 +1,4 @@
-import {companion} from './koriyo-walk.js?v=46'
+import {companion} from './cast70.js?v=friends76'
 import {skyView} from './sky.js'
 import {dayClock,selector,register,hours,times} from './daily.js'
 import * as T from './game/three.module.js'

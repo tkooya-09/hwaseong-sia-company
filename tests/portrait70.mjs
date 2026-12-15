@@ -23,12 +23,15 @@ for(const girl of [true,false]){
  assert.ok(!root.visible)
 }
 const player=companion(),scene=new T.Scene()
-for(const id of ['jun','rin','jun']){
+for(const id of ['alkong','dalkong','alkong']){
  selectHero(id)
  player(scene,0,0,0,0,true)
  assert.equal(scene.children.filter(m=>m.visible).length,1)
 }
 selectHero('__proto__')
-assert.equal(heroName(),'하준')
+assert.equal(heroName(),'알콩이')
+assert.equal(selectHero('jun'),false)
+assert.equal(selectHero('trex'),true)
+assert.equal(heroName(),'티렉스')
 assert.equal(scene.children.length,2)
 console.log('Both rigs, grounding, expression changes and switching passed')

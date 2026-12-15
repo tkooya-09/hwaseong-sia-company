@@ -1,7 +1,7 @@
 import {closest,across,lowRail,leap} from './rest68.js'
 import {groundMotion} from './foot-ground.js?v=stride64'
 import {dispatch,canBoard} from './pickup.js?v=lane67'
-import {traceMap} from './walk-trace.js?v=free63'
+import {traceMap} from './walk-trace.js?v=map76'
 import {exitSpot,stroll} from './roam.js?v=visit60'
 import {shopType} from './shop-map.js?v=city32'
 import {hours} from './daily.js'
@@ -43,7 +43,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  hud.innerHTML=`<div class="footbar"><b>코리요</b><span id="walk-status"></span><button id="ride">차 부르기</button></div>
  <div id="guide"><button id="aim">상점 찾기</button><button id="switch-store">다음</button><button id="orbit-face" aria-label="코리요 얼굴 보기">얼굴</button><button id="walk-cam">눈높이</button></div>
  <div id="walk-controls"><button id="auto-foot" aria-pressed="false">자동 걷기</button><button id="walk-speed">1배</button><button id="walk-return">걸어서 복귀</button><button id="walk-meter" aria-label="산책 경로와 차량 위치 표시" aria-pressed="true"></button></div>
- <canvas width="240" height="240" id="walk-trace" aria-label="산책 경로 · P는 주차 위치"></canvas>
+ <canvas width="480" height="480" id="walk-trace" role="button" tabindex="0" aria-expanded="false" aria-label="가운데 화살표는 내 위치 · P는 주차 위치 · 눌러서 확대 또는 축소"></canvas>
  <div id="door"  hidden><button id="enter-shop"></button><button id="more-shop">다음 매장</button></div>
  <div id="actions68"><button id="jump68">점프</button><button id="wave68">인사</button><button id="seat68">벤치</button></div>
  <div class="footpad">
@@ -55,7 +55,10 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  document.body.append(out,hud)
  const get=id=>hud.querySelector('#'+id),keys=new Set(),touch=new Map()
  let pickup=null,walker=null,drag,rows=[],nextScan=0,sceneRef,lastX,lastZ,run=false,choice=0,doors=[],selected=null
- const trace=get('walk-trace'),drawTrace=traceMap(trace)
+ const trace=get('walk-trace'),drawTrace=traceMap(trace,()=>options.network?.()||home?.net)
+ const zoom=()=>trace.setAttribute("aria-expanded",String(trace.getAttribute("aria-expanded")!=="true"))
+ trace.onclick=zoom
+ trace.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();zoom()}}
  get('walk-meter').onclick=()=>{trace.hidden=!trace.hidden;get('walk-meter').setAttribute('aria-pressed',String(!trace.hidden))}
  let history=[],poles=[],route=null,paired=false,distance=0,scale=1,home=null,note=''
  let social=null,message='',until=0

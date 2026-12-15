@@ -1,10 +1,10 @@
 import {plans as apartmentPlans} from './households69.js?v=yard74'
 import {stations,vehicles,routesAt,gap,fresh,activity,railTrip} from './life57.js'
-import {rooms,motor} from './rooms57.js?v=jobs74'
+import {rooms,motor} from './rooms57.js?v=friends76'
 import {driveModel} from '../sculta/live.js'
 import {cityRun} from './transit55.js'
 import {sample} from './work-lines.js'
-import {companion,heroName} from './cast70.js?v=jobs74'
+import {companion,heroName} from './cast70.js?v=friends76'
 import {sign} from './workplace55.js'
 
 export function garage(car,animate){
@@ -76,7 +76,7 @@ export function player(hud,api){
   init();page(heroName()+'의 하루')
   info(state.day+'일차  ·  활력 '+state.energy+'  ·  '+state.coins+' 코인')
   const siteKey=new URLSearchParams(location.search).get('home71')
-  if(siteKey&&/^\d+-\d+(-2)?$/.test(siteKey))add('단지 시설 · 야간 조명',()=>location.href='./households.html?v=live75&site='+siteKey+'&slot='+((Number(document.getElementById('traffic-hour')?.value==='auto'?Math.floor(Date.now()/3600000+9)%24:document.getElementById('traffic-hour')?.value)*2)||0))
+  if(siteKey&&/^\d+-\d+(-2)?$/.test(siteKey))add('단지 시설 · 야간 조명',()=>location.href='./households.html?v=friends76&site='+siteKey+'&slot='+((Number(document.getElementById('traffic-hour')?.value==='auto'?Math.floor(Date.now()/3600000+9)%24:document.getElementById('traffic-hour')?.value)*2)||0))
   const p=api.p()
   let nearest,meters=Infinity
   apartmentPlans.forEach((plan,k)=>plan.sites.forEach((s,i)=>{
@@ -88,9 +88,9 @@ export function player(hud,api){
   if(key){
    const [k,i]=key.split('-'),s=apartmentPlans[k]?.sites[i]
    const h=document.getElementById('traffic-hour')?.value
-   if(s?.units)add('코리요 집 탐험 · '+s.name,()=>location.href='./home.html?site='+key+'&slot='+(h==='auto'?Math.floor(Date.now()/3600000+9)%24:+h||0)*2)
+   if(s?.units)add(heroName()+' 집 탐험 · '+s.name,()=>location.href='./home.html?site='+key+'&slot='+(h==='auto'?Math.floor(Date.now()/3600000+9)%24:+h||0)*2)
   }
-  add('화성시 세대 · 생활 지도',()=>location.href='./households.html?v=live75')
+  add('화성시 세대 · 생활 지도',()=>location.href='./households.html?v=friends76')
   add('버스  ·  주변 정류장',buses)
   add('GTX-A  ·  동탄역',()=>railMenu(0))
   for(const k of ['home','job']){

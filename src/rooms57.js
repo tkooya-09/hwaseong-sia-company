@@ -1,6 +1,6 @@
 import * as T from './game/three.module.js'
 import {boxes,sign} from './workplace55.js'
-import {companion} from './cast70.js?v=jobs74'
+import {companion} from './cast70.js?v=friends76'
 export function motor(){
  const root=new T.Group(),b=boxes(root)
  for(const end of [-1,1]){

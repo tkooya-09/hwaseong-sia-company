@@ -1,5 +1,5 @@
 import * as T from './game/three.module.js'
-import {companion} from './koriyo-walk.js?v=friend68'
+import {companion,heroName} from './cast70.js?v=friends76'
 import {plans} from './households69.js?v=yard74'
 import {room} from './home-scenes75.js'
 import {residents} from './residents75.js'
@@ -8,8 +8,8 @@ let siteId=q.get('site')||'6-12'
 const locate=id=>{const [k,i]=id.split('-');return plans[k]?.sites?.[i]}
 if(!/^\d+-\d+(-2)?$/.test(siteId)||!locate(siteId)?.units)siteId='6-12'
 const site=locate(siteId),slot=Math.max(0,Math.min(47,Math.floor(Number(q.get('slot')??32)||0))),night=slot>=36||slot<12
-$('back').href='./households.html?v=live75&site='+siteId+'&slot='+slot
-$('title').textContent=site.name
+$('back').href='./households.html?v=friends76&site='+siteId+'&slot='+slot
+$('title').textContent=site.name;document.title=heroName()+'의 우리 집 · 코리요와 친구들'
 const canvas=$('world'),renderer=new T.WebGLRenderer({canvas,antialias:true})
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,180)
@@ -156,7 +156,7 @@ function draw(now){
  ready=hero(scene,x,y,z,yaw,true,0,{pace:Math.min(5,Math.hypot(x-a,z-b)/dt),wave:Math.max(0,1.9-(wave-t))},dt)
  shadow.position.set(x,y+.01,z);shadow.visible=ready
  if(ready)update(events)
- else if(t>8)$('hint').textContent='코리요를 불러오지 못했어요. 새로고침해 주세요.'
+ else if(t>8)$('hint').textContent='캐릭터를 불러오지 못했어요. 새로고침해 주세요.'
  const v=stage==='yard'?1.06:stage==='hall'?1.29:1.64
   const cx=stage==='flat'?x*(wide?0:.8):stage==='yard'&&x>9&&z<0&&x<21?x*.6+15.5*.4:x,cz=stage==='flat'?(wide?1:z*.78+.45):z
  camera.position.set(cx,21*v,cz+21);camera.lookAt(cx,.6,cz)

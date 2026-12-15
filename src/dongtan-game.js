@@ -2,14 +2,14 @@ import {glow as homeGlow} from './courtyard74.js'
 import {living,startingSite,towers} from './city-demand71.js?v=yard74'
 import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
 import {crossingsAt,planting,followingLights} from './street60.js?v=jobs74'
-import {player,garage} from './player57.js?v=live75'
+import {player,garage} from './player57.js?v=friends76'
 import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
 import {paint,amber,mode} from './lane-markings.js?v=lines1'
 import {highCountry} from './high-country.js?v=50'
 import {aerialCamera} from './aerial.js?v=51'
 import {repair} from './road-repairs.js?v=46'
-import {companion,heroId,wardrobe,heroName} from './cast70.js?v=jobs74'
+import {companion,heroId,wardrobe,heroName} from './cast70.js?v=friends76'
 import {cityRelief} from './city-relief.js?v=46'
 import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
 import {masonry,roofFits,signCase} from './building-finish.js'
@@ -24,7 +24,7 @@ import {commuters} from './commute.js?v=jobs74'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=faces70'
+import {onFoot,wallDistance} from './on-foot.js?v=map76'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
@@ -2199,7 +2199,7 @@ async function start(){
     const ux=Math.sin(foot.yaw),uz=-Math.cos(foot.yaw)
     closeup=heroId()!=='koriyo'&&Math.cos(foot.yaw-foot.facing)<-.88&&!(foot.pace>.1)&&!foot.air
     if(closeup){
-     const dist=Math.min(back,2.05),height=1.43+foot.rise+(foot.ground||0)
+     const dist=Math.min(back,2.05),height=1.04+foot.rise+(foot.ground||0)
      cameraGoal.set(px68-ux*dist,height+.095,pz68-uz*dist)
      lookGoal.set(px68,height+Math.tan(foot.pitch)*dist,pz68)
     }else{
