@@ -239,7 +239,18 @@ export class DongtanCar extends MapDriver {
       const exits=this.roads.outgoing[sign>0?edge.b:edge.a].filter(e=>e.edge!==edge);
       const next=this.tourExit(exits,heading);
       const angle=next?Math.abs(turnAngle(next.edge.heading+(next.sign<0?Math.PI:0),heading)):Math.PI;
-      const pace=next?curvePace(edge.length,next.edge.length,angle,angle>.30?(angle>.8?4:8):200/3.6):4
+      let pace=next?curvePace(edge.length,next.edge.length,angle,angle>.30?(angle>.8?4:8):200/3.6):4
+      // A lane offset swings around a bend faster than the centreline.
+      // Include that increase when approaching very short connector edges.
+      if(next&&angle>=.035&&angle<=2.85&&this.continuousTour){
+        const width=Math.min(edge.width||6,next.edge.width||6)
+        const radius=trimDistance(edge.length,next.edge.length,width,angle)
+        const lateral=Math.max(...(edge.driveLines||[0]),...(next.edge.driveLines||[0]))
+        if(lateral&&radius>0){
+          const factor=1+lateral*Math.tan(angle/2)/radius
+          if(factor>1.10)pace=Math.min(pace,16/factor)
+        }
+      }
       if(angle>.30||pace<200/3.6)cap=Math.min(cap,3.6*Math.sqrt(pace**2+5*Math.max(0,ahead-6)));
       if(!next||angle>.30)break;
       edge=next.edge;sign=next.sign;t=sign>0?0:1;
@@ -371,11 +382,29 @@ export class DongtanCar extends MapDriver {
     const current=this.position.edge;
 
     if(current!==edge)this.lastCorner=this.corner(edge,oldSign,current,this.sign);
-    if(oldSign!==this.sign && current===edge)this.lastCorner=null;
+    if(oldSign!==this.sign && current===edge){
+      this.lastCorner=null;
+      // The lane normal flips at a dead end. Preserve the world position,
+      // then let ordinary lane centring ease toward the return lane.
+      this.offset=-this.offset;
+    }
     const pose=!this.reverse&&this.bendPose(current,steer);
     const body=pose?pose.heading:current.heading+(this.sign<0?Math.PI:0)+(this.reverse?Math.PI:0);
     const travel=this.distance-before;
-    const maxOffset=Math.max(0,(current.deckWidth||current.width||6)/2-(current.level?1.52:1.25));
+    let maxOffset=Math.max(0,(current.deckWidth||current.width||6)/2-(current.level?1.52:1.25));
+    // Begin merging before a broad carriageway narrows to a single lane.
+    if(this.touring&&this.continuousTour&&maxOffset>0){
+      const gap=(this.sign>0?1-this.position.t:this.position.t)*current.length;
+      if(gap<14){
+        const node=this.sign>0?current.b:current.a;
+        const exit=this.tourExit(this.roads.outgoing[node].filter(o=>o.edge!==current),body);
+        if(exit){
+          const next=exit.edge;
+          const room=Math.max(0,(next.deckWidth||next.width||6)/2-(next.level?1.52:1.25));
+          maxOffset=Math.min(maxOffset,room+gap*.16);
+        }
+      }
+    }
     const previous=this.offset;
     this.offset=Math.max(-maxOffset,Math.min(maxOffset,previous+steer*travel*.45*(this.reverse?-1:1)));
     if(!steer&&!this.reverse&&current.driveLines){
@@ -384,7 +413,7 @@ export class DongtanCar extends MapDriver {
       const change=Math.min(travel*.32,dt*(avoid?Math.max(2.6,this.speed*.054):2.6));
       this.offset+=Math.max(-change,Math.min(change,target-this.offset));
     }
-    if(current.level)this.offset=Math.max(-maxOffset,Math.min(maxOffset,this.offset));
+    if(current.level||(this.touring&&this.continuousTour))this.offset=Math.max(-maxOffset,Math.min(maxOffset,this.offset));
     const lateral=this.offset-previous;
     const aim=travel>.00001?Math.atan2(lateral*(this.reverse?-1:1),travel):0;
     this.steer+=(aim-this.steer)*(1-Math.exp(-dt*10));

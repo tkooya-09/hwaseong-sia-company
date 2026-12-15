@@ -81,7 +81,7 @@ for(const site of stops){
   const spot=exitSpot({x,z,yaw},free,net,car.position)
   assert(spot&&free(spot.x,spot.z))
   report.exits++
-  const p={...spot,yaw},walk=stroll(net,p,free,{position:car.position,limit:80})
+  const p={yaw,...spot},walk=stroll(net,p,free,{position:car.position,limit:80})
   for(let i=0;i<2000&&walk.mode!=='done';i++){
    const a=p.x,b=p.z
    walk.move(.42)

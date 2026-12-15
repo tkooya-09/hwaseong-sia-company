@@ -17,7 +17,8 @@ import {architecture} from './public-architecture.js?v=school196';
 import {publicDetail} from './design-detail.js?v=build42';
 import {publicPlaces} from './arrival-places.js?v=school196';
 import {centers,frontage} from './center-walk.js?v=link1';
-import {walkingUI} from './tour-walk.js?v=link1';
+import {walkingUI} from './tour-walk.js?v=visit60';
+import {galleryScene} from './gallery60.js?v=visit60';
 import {lakeStores} from './lake-shops.js';
 import {shore,islands,rippleSurface} from './dongtan-lake.js?v=plaza7';
 import * as T from './game/three.module.js';
@@ -3796,6 +3797,10 @@ if(params.get('explore')==='trail'&&land)atlas.open(activeId,land,true);
 else if(params.get('explore')==='hall'&&land)atlas.open(activeId,land,false);
 else if(params.get('walk')==='1'||(arrival&&selector.value.startsWith('visit-'))){
  walk.start(selector.value);
+ if(params.has('guided')){
+  if(paces[1].value==='1.45')paces[1].value='3.3';
+  walk.tour();
+ }
  if(selector.value.startsWith('visit-'))$('#cityWalk').click();
 }
 if(halls.has(selector.value)&&!walk.active&&!visit?.parking){
@@ -3808,8 +3813,9 @@ if(!walk.active&&!visit?.parking){
 }
 if(!study&&params.get('detail')==='1'&&!walk.active&&!visit?.parking)$('#near').click();
 if(params.has('street'))street.open(params.get('street')||selector.value);
-let last=0;
+let last=0,exhibition60=null;
 function tick(t){
+ if(exhibition60&&exhibition60.id!==walk.gallery){exhibition60.dispose();exhibition60=null}
  requestAnimationFrame(tick);if(document.hidden||(!dirty&&!spin&&!anim.length&&!street.active&&!walk.active&&!atlas.active&&!store.active&&!visit?.parking))return;
  if(!dirty&&t-last<32)return;
  if(street.active){street.draw(renderer,Math.min(.1,(t-last)*.001));last=t;return;}
@@ -3830,7 +3836,11 @@ function tick(t){
  if(visit?.parking){visit.camera(cam,t);renderer.render(scene,cam);}
  else if(walk.active){
   const dt=Math.min(.08,(t-last)*.001),world=visit?.update(dt)||scene;
-  walk.render(cam,dt);renderer.render(world,cam);walk.drawHero(renderer,cam);
+  const previous=walk.gallery;
+  walk.render(cam,dt);
+  if(previous!==walk.gallery||!walk.active){last=t;return}
+  if(walk.gallery&&!exhibition60)exhibition60={id:walk.gallery,...galleryScene(T,walk.gallery)};
+  renderer.render(exhibition60?.scene||world,cam);walk.drawHero(renderer,cam);
  }
  else draw();
  last=t;dirty=false;

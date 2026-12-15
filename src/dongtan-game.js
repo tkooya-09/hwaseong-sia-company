@@ -1,3 +1,4 @@
+import {crossingsAt,planting,followingLights} from './street60.js?v=visit60'
 import {player,garage} from './player57.js'
 import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
@@ -20,9 +21,9 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=life57'
-import {stops as outingStops,origin as outingOrigin} from './roam.js?v=walk54'
-import {outings} from './outing.js?v=walk54'
+import {onFoot,wallDistance} from './on-foot.js?v=visit60'
+import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
+import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=work54'
 import {selectedRun} from './transit55.js'
@@ -72,16 +73,16 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=50';
+import {loadRegion,regionalScene} from './regional-drive.js?v=visit60';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=grade26';
+import {DongtanCar} from './dongtan-car.js?v=visit60';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=foot41';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=46';
+import {stationTraffic} from './station-traffic.js?v=visit60';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=visit60';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -763,6 +764,8 @@ function city(scene,data,texture){
    const frame=roundedFrame(flatFrame,data.points,I,J,data.bends)
    const pathStart=Math.min(len,trimA),pathEnd=Math.max(0,len-trimB);
    const stationBlock=Math.hypot(a[0],a[1])<780;
+   const crossA=data.crossings.has(a.join(',')),crossB=data.crossings.has(b.join(','));
+   const markedSpan=!bridge&&!texture.levels?.hasSpan(a,b);
    function strip(r,h,color,start=0,end=len,offset=0){
     if(color===white||color===yellow){
      start=Math.max(start,pathStart);end=Math.min(end,pathEnd);
@@ -775,7 +778,7 @@ function city(scene,data,texture){
     })
    }
    if(!bridge && width>=(data.district?6.5:7) && len>=18&&!texture.levels?.hasSpan(a,b)){
-    for(let t=12;t<len-5;t+=29){
+    for(const t of planting(pathStart,pathEnd,width,crossA,crossB)){
      const x=a[0]+dx*t/len,z=a[1]+dz*t/len,r=width/2+1;
      if(data.open?.(x+nx*r,z+nz*r)!==false&&data.clear(x+nx*r,z+nz*r,.55))trees.push([x+nx*r,z+nz*r]);
      if(data.open?.(x-nx*r,z-nz*r)!==false&&data.clear(x-nx*r,z-nz*r,.3))lamps.push([x-nx*r,z-nz*r,nx,nz]);
@@ -856,9 +859,7 @@ function city(scene,data,texture){
     for(const side of [-1,1])strip(.10,.162,new T.Color('#777c79'),pathStart,pathEnd,side*(width/2-.19));
    }
    for(const id of [nodes[j-1],nodes[j]])roadNodes.set(id,Math.max(width,roadNodes.get(id)||0));
-   if(len>6 && (data.crossings.has(a.join(','))||data.crossings.has(b.join(',')))){
-    const near=data.crossings.has(a.join(','));
-    const start=near?pathStart:Math.max(pathStart,pathEnd-2.7),end=Math.min(start+2.7,pathEnd);
+   if(markedSpan&&len>6)for(const [start,end,near] of crossingsAt(crossA,crossB,pathStart,pathEnd)){
     if(end-start>=1.5){
     const bansong=[a,b].some(([x,z])=>(x===-2552&&z===200)||(x===-2565&&z===204));
     if(siaEnabled&&!bridge&&width>=6){
@@ -866,6 +867,17 @@ function city(scene,data,texture){
      const [x,,z]=frame((start+end)/2,side*(width/2+.57),.29)
      if(data.clear(x,z,.28)&&data.open?.(x,z)!==false)
       (scene.userData.footCrossings??=[]).push({x,z,yaw:Math.atan2(dx,dz)+(near?0:Math.PI)})
+    }
+    // Contrasting tactile pads at both ends of a mapped crossing.
+    if(siaEnabled&&width>=5.5){
+     const mid=(start+end)/2
+     for(const side of [-1,1]){
+      const lateral=side*(width/2+.57)
+      const [u,,v]=frame(mid,lateral,.30)
+      if(!data.clear(u,v,.21)||data.open?.(u,v)===false)continue
+      strip(.29,.302,new T.Color('#d7a139'),mid-.69,mid+.69,lateral)
+      for(let k=-2;k<=2;k++)strip(.224,.308,new T.Color('#ffe585'),mid+k*.25-.09,mid+k*.25+.09,lateral)
+     }
     }
     const paint=bansong?new T.Color('#f2bf3d'):crossingPaint;
     for(let offset=-width/2+1;offset<width/2-.5;offset+=1.1)strip(.30,.205,paint,start,end,offset);
@@ -930,6 +942,7 @@ function city(scene,data,texture){
    if(sheet)canopy[Number(ginkgo)].planes.push(sheet)
   }
  }
+ if(siaEnabled)scene.userData.treeSites=texture.tunnelFree?trees.filter(texture.tunnelFree):trees
  if(siaEnabled)scene.userData.lampSites=texture.tunnelFree?lamps.filter(texture.tunnelFree):lamps
  instances(lamps,new T.CylinderGeometry(.08,.14,7,6),0x66747a,([x,z],i,o)=>o.position.set(x,3.5,z));
  instances(lamps,new T.CylinderGeometry(.24,.3,.6,8),0x55605f,([x,z],i,o)=>o.position.set(x,.3,z));
@@ -1398,7 +1411,9 @@ async function start(){
   part(new T.PlaneGeometry(4.2,1.82),new T.MeshBasicMaterial({map,toneMapped:false}),0,6.14,.22);
   lightGroup.add(group);
  }
- let updateTraffic=eastTraffic;
+ const followLights=followingLights()
+ let baseTraffic=eastTraffic;
+ const updateTraffic=(t,c,render)=>followLights.active?followLights.read(t,c,render):baseTraffic(t,c,render);
  if(westRoad){
   const origin=local(spawn),points=roads.streetIndex.points,signals=[];
   if(['화성시청','AI혁신센터','효행구청','만세구청'].includes(regionName))placeBoard(origin,driver.heading,westRoad.edge.width);
@@ -1410,7 +1425,7 @@ async function start(){
    signals.push(p);
   }
   const westTraffic=stationTraffic(lightGroup,roads,points,{signals},null,origin);
-  updateTraffic=(time,car,render)=>Math.abs(car.point[0]-spawn[0])<.012&&Math.abs(car.point[1]-spawn[1])<.01?westTraffic(time,car,render):eastTraffic(time,car,render);
+  baseTraffic=(time,car,render)=>Math.abs(car.point[0]-spawn[0])<.012&&Math.abs(car.point[1]-spawn[1])<.01?westTraffic(time,car,render):eastTraffic(time,car,render);
   $('tour').disabled=false;
   $('next-block').disabled=true;
  }
@@ -1690,7 +1705,10 @@ async function start(){
     driver.touring=false;notice=performance.now()+4500;$('msg').hidden=false;$('msg').textContent='이 위치에서 연결되는 주행 경로가 없어요.';return;
    }
    tourStart=driver.distance;nextReading=0;
-   limit.value='200';notice=performance.now()+3500;$('msg').hidden=false;$('msg').textContent='코리요가 화성시 안의 도로만 골라 탐방해요.';
+   const endpoint=driver.sign>0?driver.position.edge.b:driver.position.edge.a;
+   const confined=driver.regions&&driver.regions.best[driver.regions.group[endpoint]]<=3;
+   limit.value='200';notice=performance.now()+(confined?7000:3500);$('msg').hidden=false;
+   $('msg').textContent=confined?'연결이 짧은 구간입니다. 메뉴에서 다른 출발지를 선택할 수 있어요.':'코리요가 화성시 안의 도로만 골라 탐방해요.';
    const dest=$('destination');dest.value='';dest.dispatchEvent(new Event('change'));
   }else{
    driver.touring=false;driver.requestTurn(0);limit.value=savedLimit;saveTour();
@@ -2021,7 +2039,11 @@ async function start(){
   document.body.classList.toggle('flight-map',!!flight)
   if(!flight)backdrop?.userData.hide()
   walkingScene=activeScene
-  if(westRoad&&!lightGroup.parent&&wideScene)activeScene.add(lightGroup);
+  if(westRoad&&lightGroup.parent!==activeScene)activeScene.add(lightGroup);
+  // Keep signal geometry in the scene currently displaying the vehicle.
+  const nearHome=westRoad&&Math.abs(driver.point[0]-spawn[0])<.012&&Math.abs(driver.point[1]-spawn[1])<.01;
+  const signalScene=regional&&!nearHome&&!race&&(wideScene||westActive||Math.hypot(x,z)>1050);
+  followLights.update(signalScene?activeScene:null,driver.roads,x,z);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
   drawRivers(activeScene,focusX,focusZ)
   drawSurvey?.(activeScene,focusX,focusZ);
@@ -2168,11 +2190,10 @@ async function start(){
    camera.updateMatrixWorld()
    backdrop.userData.frame(camera,aerial.height,x,z,driver.heading,focusX,focusZ,activeScene)
    renderer.render(backdrop,camera)
-  }else if(!beginWalk)renderer.render(activeScene,camera)
-  if(beginWalk){
+  }else if(beginWalk){
    beginWalk=false
    walking.disembark(false,true)
-  }
+  }else renderer.render(activeScene,camera)
   if(overview&&originalDensity)mist.density=originalDensity
   if(incline!==undefined)resetRelief(activeScene)
   camera.position.y=baseY

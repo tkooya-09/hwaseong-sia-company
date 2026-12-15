@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {Window} from 'happy-dom'
 import {outings} from '../src/outing.js'
-import {stops,exitSpot,stroll} from '../src/roam.js'
+import {stops,exitSpot,stroll,origin} from '../src/roam.js'
 
 const win=new Window()
 globalThis.document=win.document
@@ -51,5 +51,16 @@ const p={x:4,z:1,yaw:0}
 const back=stroll(null,p,()=>false,{trace:[{x:1,z:1}],returning:true})
 assert.equal(back.move(8),'blocked')
 assert.equal(p.x,4)
+// Avoid the nearer disconnected two-node driveway.
+const {RoadNetwork}=await import('../src/road-network.js')
+const net=new RoadNetwork({points:[[127,37],[127,37.0001],[127.0002,37],[127.0002,37.0001],[127.0002,37.0002],[127.0002,37.0003],[127.0002,37.0004]],ways:[[0,[0,1]],[0,[2,3,4,5,6]]]})
+for(const e of net.edges)e.width=6
+assert.equal(origin(net,[127,37]).edge.a,2)
+const start=document.getElementById('outing-start'),visit=document.getElementById('outing-visit')
+assert(visit.hidden)
+start.value='lake';start.onchange()
+assert(!visit.hidden&&visit.textContent.includes('동탄호수공원'))
+start.value='gibae';start.onchange()
+assert(visit.hidden)
 await win.happyDOM.abort()
 console.log('PASS: 44 choices, bridge delay, map pause, 4 cycles, totals and blocked exits')

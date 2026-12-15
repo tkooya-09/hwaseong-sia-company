@@ -1,6 +1,6 @@
 import {Window} from 'happy-dom';
 import {sightPicker} from '../src/sight-picker.js';
-import {sights} from '../src/sights.js';
+import {driveSights as sights} from '../src/sights.js';
 import assert from 'node:assert/strict';
 const win=new Window({url:'https://example.org/dongtan.html'});
 for(const name of ['document','location','window','Event','localStorage'])globalThis[name]=win[name];
@@ -18,13 +18,13 @@ for(const sight of sights){
  assert.equal(picker.wide(Number(select.value)),sight.district==="dongtan"?false:"ride");
  assert.equal(destinations[Number(select.value)][0],sight.name);
 }
-assert.equal(count,12);
+assert.equal(count,15);
 document.querySelector('#sight-quick').click();
 document.querySelector('#wide-map').checked=true;
 document.querySelector('#jebu-drive').click();
 assert.equal(picker.local.get(+select.value).id,'jebu');
 assert.equal(picker.wide(+select.value),'ride');
-assert.equal(count,13);
+assert.equal(count,sights.length+1);
 assert.equal(location.search,'');
 assert.equal(localStorage.length,0);
 const area=document.getElementById("area-drive");
@@ -35,7 +35,7 @@ for(const opt of Array.from(area.options).slice(1)){
  picker.progress(+select.value,1234);picker.arrive(+select.value);
  assert(document.getElementById("sight-hud").textContent.includes(opt.textContent));
 }
-assert.equal(count,45);
+assert.equal(count,sights.length+area.options.length);
 const offices=document.getElementById("civic-drive");
 assert.equal(offices.options.length,37);
 const groups=[...offices.querySelectorAll('optgroup')].slice(1);
@@ -47,7 +47,7 @@ for(const opt of Array.from(offices.options).slice(1)){
  assert.equal(select.value,opt.value);assert.equal(picker.wide(+select.value),"ride");
  picker.arrive(+select.value);assert(document.getElementById("sight-hud").textContent.includes(opt.textContent));
 }
-assert.equal(count,81);
+assert.equal(count,sights.length+area.options.length+offices.options.length-1);
 document.querySelector("#sight-view")?.remove();
 document.querySelector("#sight-quick").click();
 const toggle=document.querySelector('#orgToggle');
@@ -91,4 +91,4 @@ assert(document.querySelector("#lot-arrival").textContent.includes("동탄호수
 document.querySelector("#lot-arrival > button").click();
 assert(document.querySelector("#sight-view iframe").src.includes("id=lake&walk=1"));
 await win.happyDOM.close();
-console.log('PASS: quick picker, 12 destinations, no visit credit for selection');
+console.log('PASS: quick picker, 15 destinations, no visit credit for selection');

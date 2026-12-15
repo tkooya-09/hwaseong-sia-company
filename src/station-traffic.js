@@ -16,11 +16,11 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
   if(!incoming.has(node))incoming.set(node,[]);
   incoming.get(node).push({edge,sign});
  }
- for(const edge of network.edges){
+ for(const edge of records.subset||network.edges){
   if(edge.forward)add(edge.b,edge,1);
   if(edge.backward)add(edge.a,edge,-1);
  }
- const nodes=new Set(startNode==null?[]:[startNode]),approaches=new Map();
+ const nodes=new Set(records.nodes||(startNode==null?[]:[startNode])),approaches=new Map();
  for(const item of records.approaches||[]){
   const id=points.findIndex(([x,z])=>x===item.point[0]&&z===item.point[1]);
   if(id>=0){nodes.add(id);approaches.set(id,item.from);}
@@ -50,6 +50,7 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    const h=edge.heading+(sign<0?Math.PI:0),dx=Math.sin(h),dz=-Math.cos(h);
    const width=edge.width||7,arm=Math.min(width*.42,5),right=width*.5+.5;
    const setback=Math.min(8,edge.length*.55),px=x-dx*setback-dz*right,pz=z-dz*setback+dx*right;
+   if(records.subset)(scene.userData.trafficPosts??=[]).push([px,pz]);
    shape('pole',pole,0x657378,px,2.8,pz);
    for(const [i,[c,u,y,t,w,height,d]] of fitting(12).entries()){
     shape('mount'+i,()=>new T.BoxGeometry(w,height,d),'#'+c,px+u*Math.cos(h)-t*dx,y+.16,pz+u*dx+t*Math.cos(h),-h)
@@ -120,7 +121,7 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    }
   }
  }
- const people=crossingPeople(scene,sites);
+ const people=records.subset?()=>{}:crossingPeople(scene,sites);
  let tick=-1;
  return (seconds,driver,render=true)=>{
   if(render)people(seconds,driver.point);

@@ -5,7 +5,7 @@ import {shore,islands} from './dongtan-lake.js?v=walk3';
 import {civic,civicLabel} from './civic-places.js?v=school196';
 import {officeRoute,nearStart} from './office-start.js';
 import {driveInset} from './drive-inset.js?v=west3d2';
-import {sightPicker} from './sight-picker.js?v=foot41';
+import {sightPicker} from './sight-picker.js?v=visit60';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
 import {buildPlaceIndex,searchPlaces,vworldSearch,normalize} from './place-search.js';
@@ -136,7 +136,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();
    try{
-    regionPromise??=import('./regional-drive.js?v=46').then(m=>m.loadRegion(local));
+    regionPromise??=import('./regional-drive.js?v=visit60').then(m=>m.loadRegion(local));
     const roads=await regionPromise;
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);

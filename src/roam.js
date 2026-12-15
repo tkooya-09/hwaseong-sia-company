@@ -22,32 +22,58 @@ function adj(roads){
 }
 const allowed=(net,e)=>!net.tourExcluded?.has(e)&&(!net.tourArea||net.tourArea[e.a]&&net.tourArea[e.b])
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)
+// A small disconnected driveway is often closer to a front door than the street.
+// Test reachability along directed edges before choosing the launch position.
+export function connectedStart(net,edge){
+ const queue=[edge.a,edge.b],seen=new Set(queue)
+ for(const node of queue){
+  for(const {next,edge:e} of net.outgoing[node]){
+   if(seen.has(next)||!allowed(net,e))continue
+   seen.add(next);queue.push(next)
+   if(seen.size>=5)return true
+  }
+ }
+ return false
+}
 export function origin(net,point){
  const safe=e=>allowed(net,e)&&!e.level&&e.length>2
- return net.nearest(point,1200,e=>safe(e)&&e.forward&&e.backward&&e.width>=5)
+ return net.nearest(point,1200,e=>safe(e)&&e.forward&&e.backward&&e.width>=5&&connectedStart(net,e))
   ||net.nearest(point,1500,safe)
 }
 // A free point may be trapped between the vehicle and a wall. Test the
 // beginning of the walk on a disposable copy before choosing a door.
 export function exitSpot(p,free,net,position,fit){
+ let fallback=null,best=0,tries=0
  const viable=(x,z)=>{
-  if(!free(x,z))return false
-  if(!net)return true
-  const probe=stroll(net,{x,z,yaw:p.yaw},free,{position,fit})
-  return probe?.move(5)==='out'
+  if(tries>=4||!free(x,z))return null
+  if(!net)return {x,z}
+  tries++
+  // Test the connected sidewalk in both directions before picking a side.
+  // A short cul-de-sac or inaccessible frontage can terminate the first choice.
+  for(const yaw of [p.yaw,p.yaw+Math.PI]){
+   const probe=stroll(net,{x,z,yaw},free,{position,fit})
+   if(!probe)continue
+   let i=0
+   while(i<8&&probe.move(10)==='out')i++
+   if(i===8)return {x,z,yaw}
+   if(i>best){fallback={x,z,yaw};best=i}
+  }
+  return null
  }
  const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
  for(const d of [2.2,1.6,3,4,5,6,7,8]){
-  for(const side of [1,-1])for(const along of [0,1,-1,2,-2]){
+  for(const along of [0,1,-1,2,-2])for(const side of [1,-1]){
    const x=p.x+d*side*c+along*s,z=p.z+d*side*s-along*c
-   if(viable(x,z))return {x,z}
+   const spot=viable(x,z)
+   if(spot)return spot
   }
  }
  for(const d of [3,-3,4,-4,5,-5,6,-6]){
   const x=p.x+d*s,z=p.z-d*c
-  if(viable(x,z))return {x,z}
+  const spot=viable(x,z)
+  if(spot)return spot
  }
- return null
+ return fallback
 }
 // Generate points just outside each road edge, choosing unvisited branches first.
 // Keep map origins fixed across tile changes and never join disconnected streets.

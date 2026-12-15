@@ -1,3 +1,4 @@
+import {galleries,galleryFloor,galleryRoute} from './gallery60.js?v=visit60';
 import {visitorLoop} from './visitor-loop.js?v=link1';
 import {centers,loop,plazaFloor} from './center-walk.js?v=link1';
 import {footMap} from './foot-map.js?v=link1';
@@ -22,11 +23,13 @@ const areas={
 };
 export const terrainX=(id,z)=>id==='yeoul'?Math.sin(z*.18)*4.5:0;
 const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
-export function walker(id){
+export function walker(id,room=false){
  const [left,right,near,far,startX,startZ,base,pitch]=id.startsWith("school-")?[-28,28,4.2,46,0,27,.09,.16]:areas[id]||[-6.7,6.7,5,21,0,17,.08,.21];
  const visitor=visitorLoop(id)
  const pos={x:startX+terrainX(id,startZ),z:startZ,y:base+1.59,pitch,yaw:id==='fossil'?Math.PI:id==='lake'?.18:0};
+ if(room)Object.assign(pos,{x:0,z:6,y:1.62,yaw:0,pitch:.06});
  function floor(x,z){
+  if(room)return galleryFloor(x,z);
   if(pos.inside){
    if(Math.abs(x)>6.65||z<5||z>21||Math.abs(x)<3&&z<8.1||Math.abs(x)>5&&z>7&&z<20)return null;
    return .08;
@@ -58,7 +61,7 @@ export function walker(id){
   }
   pos.y+=((floor(pos.x,pos.z)??base)+1.59-pos.y)*(1-Math.exp(-seconds*10));
  }
- return {pos,step,floor,route:centers.has(id)?loop:visitor?.route||tours[id],center:centers.has(id)};
+ return {pos,step,floor,route:room?galleryRoute:centers.has(id)?loop:visitor?.route||tours[id],center:centers.has(id)};
 }
 // Anchor each gesture to its starting view. Feeding the turning camera back
 // into held stick input would make the walker run in circles.
@@ -73,6 +76,45 @@ export function walkingUI(canvas,selector,notify){
  let anchor=null,heading=null,freeLook=0,trail=0;
  const hero=companion(),view=$('walkView');
  let chase=true,inside=false;
+ const gallery=$('gallery60');
+ let outside=null,sequence=false;
+ const indoorSpeed=document.createElement('select');
+ indoorSpeed.id='indoorSpeed60';indoorSpeed.setAttribute('aria-label','전시관 이동 속도');
+ for(const [label,value] of [['천천히','1.45'],['보통','2.4'],['빠르게','4.6']])indoorSpeed.append(new Option(label,value));
+ indoorSpeed.value='2.4';$('pace30').after(indoorSpeed);
+ function exhibition(open,play=false){
+  if(open===!!outside||!current)return;
+  const id=selector.value;
+  if(!galleries.has(id))return;
+  stop();
+  if(open){
+   outside=current;current=walker(id,true);
+   $('walkTitle').textContent=galleries.get(id)[0]+' · 가상 전시';
+   $('walkHint').textContent=galleries.get(id)[2]+' · 화면을 밀어 감상하세요';
+  }else{
+   current=outside;outside=null;
+   $('walkTitle').textContent=selector.selectedOptions[0].textContent;
+   $('walkHint').textContent='야외 산책로';
+  }
+  document.body.classList.toggle('gallery60',open);
+  gallery.textContent=open?'야외로 나가기':'실내 전시관';
+  hero.reset(id);
+  if(play)$('autoWalk').click();
+ }
+ gallery.onclick=()=>{sequence=false;exhibition(!outside,!outside)};
+ function finishLap(){
+  if(!sequence)return false;
+  if(!outside)exhibition(true,true);
+  else{
+   sequence=false;exhibition(false);
+   if(arrival){
+    parent.postMessage({action:'guided-complete',id:selector.value},location.origin);
+    leave();
+   }
+   else $('walkTitle').textContent=selector.selectedOptions[0].textContent+' · 관람 완료';
+  }
+  return true;
+ }
  view.onclick=()=>{
   chase=!chase;
   if(chase){hero.load();hero.reset(selector.value);}
@@ -84,6 +126,8 @@ export function walkingUI(canvas,selector,notify){
   $('autoWalk').textContent='자동 걷기';
  }
  function start(id){
+  outside=null;sequence=false;document.body.classList.remove('gallery60');
+  gallery.hidden=!galleries.has(id);gallery.textContent='실내 전시관';
   $('cityWalk').textContent='전 지역 산책';
   stop();current=walker(id);hero.reset(selector.value);hero.load();document.body.classList.add('walking');
   $('walkHint').textContent=current.route?'초록색 길을 따라가세요 · 자동 걷기로 코스 순환':'왼쪽 원으로 이동 · 풍경을 밀어 둘러보기';
@@ -93,7 +137,7 @@ export function walkingUI(canvas,selector,notify){
   notify();
  }
  function leave(){
-  stop();current=null;document.body.classList.remove('walking');notify();
+  outside=null;sequence=false;stop();current=null;document.body.classList.remove('walking','gallery60');notify();
   if(arrival)parent.postMessage('sia-close-view',location.origin);
  }
  $('walk').onclick=()=>start(selector.value);
@@ -144,7 +188,12 @@ export function walkingUI(canvas,selector,notify){
  window.addEventListener('keyup',e=>keys.delete(e.code));
  window.addEventListener('blur',stop);
  const down=(a,b)=>Number(keys.has(a)||keys.has(b));
- return {start,stop,get pos(){return current?.pos;},set inside(value){inside=value;if(current)current.pos.inside=value;},drawHero(renderer,cam){if(!inside&&chase&&hero.ready)hero.draw(renderer,cam);},get active(){return !!current;},render(cam,dt){
+ return {start,stop,get gallery(){return outside?selector.value:null},tour(){
+  if(!current||!galleries.has(selector.value))return;
+  stop();sequence=true;
+  $('walkHint').textContent='야외 한 바퀴 후 가상 전시관으로 이동합니다';
+  $('autoWalk').click();
+ },get pos(){return current?.pos;},set inside(value){inside=value;if(current)current.pos.inside=value;},drawHero(renderer,cam){if(!inside&&chase&&hero.ready)hero.draw(renderer,cam);},get active(){return !!current;},render(cam,dt){
   const p=current.pos;
   const turn=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
   freeLook=Math.max(0,freeLook-dt);
@@ -153,7 +202,7 @@ export function walkingUI(canvas,selector,notify){
   const x=side+Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   const y=forward+down('ArrowUp','KeyW')-down('ArrowDown','KeyS');
   const strength=Math.hypot(x,y);
-  const pace=Number($('pace30').value);
+  const pace=Number((outside?indoorSpeed:$('pace30')).value);
   let speed=0;
   if(strength>.12){
    if(auto||trail){auto=false;trail=0;$('autoWalk').textContent='자동 걷기';}
@@ -171,6 +220,7 @@ export function walkingUI(canvas,selector,notify){
      for(let i=0;i<128&&left>1e-5;i++){
       const next=advance(trail,p,dt);
       if(!next){
+       if(finishLap())return;
        trail=plan(selector.value,current);
        if(trail)continue;
        auto=false;trail=0;$('autoWalk').textContent='자동 걷기';break;
@@ -185,7 +235,11 @@ export function walkingUI(canvas,selector,notify){
     }else heading??=p.yaw;
    }
   }
-  if(heading!==null&&!look&&!freeLook){
+  if(outside&&auto&&!look&&!freeLook){
+   // Track the central display as we walk around it. A drag always wins.
+   p.yaw=followYaw(p.yaw,Math.atan2(-p.x,p.z),dt);
+   p.pitch+=(.03-p.pitch)*(1-Math.exp(-dt*5));
+  }else if(heading!==null&&!look&&!freeLook){
    p.yaw=followYaw(p.yaw,heading,dt);
    if(!speed&&Math.cos(heading-p.yaw)>.99999)heading=null;
   }
@@ -198,7 +252,16 @@ export function walkingUI(canvas,selector,notify){
    if($('cityWalk').textContent!==label)$('cityWalk').textContent=label;
   }
   if(!inside&&!p.carSide)footMap(current,p.x,p.z,p.yaw);
-  if(!inside&&chase&&hero.ready){hero.update(cam,p,p.x-oldX,p.z-oldZ,dt);return;}
+  if(!inside&&chase&&hero.ready){hero.update(cam,p,p.x-oldX,p.z-oldZ,dt);
+   if(outside){
+    // Pull the camera forward when the wall or display case is behind us.
+    const a=cam.position.x-p.x,b=cam.position.z-p.z;
+    for(let i=1;i<=24;i++)if(galleryFloor(p.x+a*i/24,p.z+b*i/24)==null){
+     cam.position.x=p.x+a*(i-1)/24;cam.position.z=p.z+b*(i-1)/24;
+     cam.lookAt(p.x+Math.sin(p.yaw)*1.6,1.22,p.z-Math.cos(p.yaw)*1.6);break;
+    }
+   }
+   return;}
   cam.position.set(p.x,p.y,p.z);
   cam.lookAt(p.x+Math.sin(p.yaw),p.y+Math.tan(p.pitch),p.z-Math.cos(p.yaw));
  }};

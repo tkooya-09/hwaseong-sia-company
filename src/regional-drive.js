@@ -1,3 +1,4 @@
+import {points60} from './matched60.js?v=visit60'
 import {repair} from './road-repairs.js?v=46'
 import {finish} from './surface-light.js?v=sky6';
 import {islandView} from './jebu-shore.js?v=50';
@@ -47,6 +48,11 @@ export async function loadRegion(local){
    for(const e of cells.get(key(i,j))||[])found.add(e);
   return Array.from(found,e=>({type:3,w:e.width,name:e.name,points:[points[e.a],points[e.b]]}));
  };
+ // Reject a stale index after any change to the road export.
+ for(const [id,x,z] of points60){
+  const p=points[id]
+  if(p&&Math.round(p[0])===x&&Math.round(p[1])===z&&Math.hypot(p[0]-x,p[1]-z)<=.71)roads.crossings.add(id)
+ }
  roads.streetIndex={cells,points,tile,key};
  return roads;
 }

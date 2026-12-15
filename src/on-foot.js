@@ -1,6 +1,6 @@
 import {dispatch,canBoard} from './pickup.js?v=56'
 import {traceMap} from './walk-trace.js?v=56'
-import {exitSpot,stroll} from './roam.js?v=walk54'
+import {exitSpot,stroll} from './roam.js?v=visit60'
 import {shopType} from './shop-map.js?v=city32'
 import {hours} from './daily.js'
 
@@ -84,10 +84,13 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   sceneRef=scene;lastX=x;lastZ=z;nextScan=t+500;rows=[];poles=[];const stores=[]
   scene.traverseVisible(group=>{
    const plot=group.userData.surveyPlot
-   if(!plot)return
-   for(const [a,b] of group.userData.lampSites||[]){
-    if(Math.abs(a-x)<30&&Math.abs(b-z)<30)poles.push([a,b])
+   for(const list of [group.userData.trafficPosts,group.userData.lampSites,group.userData.treeSites]){
+    if(!list)continue
+    for(const [a,b] of list){
+     if(Math.abs(a-x)<32&&Math.abs(b-z)<32)poles.push([a,b])
+    }
    }
+   if(!plot)return
    for(const row of plot.buildings){
     const box=bounds(row)
     if(x>box.l-450&&x<box.r+450&&z>box.t-450&&z<box.b+450){
