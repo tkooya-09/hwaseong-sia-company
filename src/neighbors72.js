@@ -1,6 +1,6 @@
 import * as T from './game/three.module.js'
-import {portrait} from './portrait70.js?v=studio72'
-import {style} from './styles72.js'
+import {portrait} from './portrait70.js?v=people73'
+import {citizens,variant,bandFor} from './people73.js'
 
 // Merge rigid pieces per joint. All instances of a look share buffers and face texture.
 const library=new Map()
@@ -28,37 +28,48 @@ function merge(group){
 }
 function template(type){
  if(!library.has(type)){
-  const i=type%20,look=style(i,(i*7+3)%30,(i*11+3)%30)
-  if(type>=20)look.hair='#817775'
+  const {look}=citizens[type]
   const p=portrait(look.girl,look,true)
   p.head.name='head'
   for(const {s,arm,leg,knee} of p.joints){arm.name='arm'+s;leg.name='leg'+s;knee.name='knee'+s}
   p.root.traverse(o=>{if(o.isGroup)merge(o)})
-  library.set(type,{root:p.root,face:p.face})
+  library.set(type,{root:p.root,face:p.face,users:0})
  }
- return library.get(type)
+ const entry=library.get(type)
+ library.delete(type);library.set(type,entry);entry.users++
+ // Only evict unused buffers. Several street scenes can share the same look.
+ for(const [id,item] of library){
+  if(library.size<=16)break
+  if(item.users)continue
+  item.root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==cloth)o.material.dispose()}})
+  item.face.tex.dispose();library.delete(id)
+ }
+ return entry
 }
-function actor(type){
+export function actor(type){
+ const {band,build:shape}=citizens[type]
+ let live=true
  const base=template(type),mesh=base.root.clone(),head=mesh.getObjectByName('head')
  const joints=[-1,1].map(s=>({s,arm:mesh.getObjectByName('arm'+s),leg:mesh.getObjectByName('leg'+s),knee:mesh.getObjectByName('knee'+s)}))
- return {mesh,type,pose(x,y,z,yaw,phase,effort,size,build=2,reach=0){
-  const step=Math.sin(phase)*effort,t=performance.now()*.001+type*.19
+ return {mesh,type,pose(x,y,z,yaw,phase,effort,size,build=shape,reach=0){
+  const step=Math.sin(phase)*effort*[1.1,1.08,1.04,1,1,.96,.92,.9,.79][band],t=performance.now()*.001+type*.19
   base.face.draw(Math.abs(t%4.9-2.6)<.1?2:0,false)
   mesh.visible=true;mesh.scale.set(size*(.91+.045*build),size,size)
   mesh.position.set(x,y+.027*Math.abs(step),z);mesh.rotation.y=yaw
+  head.rotation.x=(band>=7?.071:0)+.019*Math.sin(t*1.8)
   head.rotation.y=.068*Math.sin(t)
   for(const {s,arm,leg,knee} of joints){
    leg.rotation.x=s*.56*step
    knee.rotation.x=.43*effort*Math.max(0,-s*Math.cos(phase))
    arm.rotation.set(-s*step*.51-(s===1?reach:0),0,.17*s)
   }
- },dispose(){mesh.removeFromParent()}}
+ },dispose(){if(live){mesh.removeFromParent();base.users--;live=false}}}
 }
 const available=()=>typeof document!=='undefined'&&typeof Path2D!=='undefined'
-function variant(seed,elder){return elder?20+(seed>>>0)%4:(seed>>>0)%20}
 export function resident(id,age,body){
  if(!available())return null
- const a=actor(variant(id,age>=65)),size=age<10?.66:age<17?.86:age>=65?.94:1
+ const type=variant(id,bandFor(age)),a=actor(type)
+ const size=age<12?.56+.034*(age-3):age<16?.87+.026*(age-12):citizens[type].size
  a.update=(x,y,z,yaw,t,walking,checkout)=>a.pose(x,y,z,yaw,t*6+id,walking?1:0,size,body,checkout?1.27*Math.sin(Math.PI*Math.min(1,Math.max(0,t/5))):0)
  return a
 }
@@ -68,12 +79,12 @@ export function neighborhood(scene,limit){
  return {reset(){for(const a of slots)a.mesh.visible=false;count=0},
  person(x,y,z,yaw,seed,phase,effort,size,age){
   if(!available()||count>=limit)return false
-  const type=variant(seed,age>=7)
+  const type=variant(seed,age)
   if(slots[count]?.type!==type){
    slots[count]?.dispose()
    slots[count]=actor(type);scene.add(slots[count].mesh)
   }
-  slots[count++].pose(x,y,z,yaw,phase,effort,size)
+  slots[count++].pose(x,y,z,yaw,phase,effort,citizens[type].size)
   return true
  }}
 }

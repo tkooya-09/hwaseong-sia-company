@@ -1,4 +1,4 @@
-import {portrait} from './portrait70.js?v=studio72'
+import {portrait} from './portrait70.js?v=people73'
 import {companion as mascot} from './koriyo-walk.js?v=friend68'
 import {cast,readLook,saveLook,style,valid} from './styles72.js'
 export {cast}
@@ -58,7 +58,7 @@ export function wardrobe(hud,stop,changed){
  pick.onclick=()=>{
   stop()
   frame=document.createElement('iframe')
-  frame.title='주인공 선택';frame.src='./heroes.html?v=studio72&preview='+active
+  frame.title='주인공 선택';frame.src='./heroes.html?v=people73&preview='+active
   dialog.replaceChildren(frame);dialog.showModal()
  }
  dialog.onclose=()=>{dialog.replaceChildren();frame=null}

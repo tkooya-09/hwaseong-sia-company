@@ -1,14 +1,14 @@
 import {living,startingSite,towers} from './city-demand71.js'
 import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
-import {crossingsAt,planting,followingLights} from './street60.js?v=studio72'
-import {player,garage} from './player57.js?v=studio72'
+import {crossingsAt,planting,followingLights} from './street60.js?v=people73'
+import {player,garage} from './player57.js?v=people73'
 import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
 import {paint,amber,mode} from './lane-markings.js?v=lines1'
 import {highCountry} from './high-country.js?v=50'
 import {aerialCamera} from './aerial.js?v=51'
 import {repair} from './road-repairs.js?v=46'
-import {companion,heroId,wardrobe,heroName} from './cast70.js?v=studio72'
+import {companion,heroId,wardrobe,heroName} from './cast70.js?v=people73'
 import {cityRelief} from './city-relief.js?v=46'
 import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
 import {masonry,roofFits,signCase} from './building-finish.js'
@@ -19,7 +19,7 @@ import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=mob52'
 import {driveModel} from '../sculta/live.js'
 import {skyView,tintTrees} from './sky.js?v=green37'
-import {commuters} from './commute.js?v=studio72'
+import {commuters} from './commute.js?v=people73'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
@@ -27,7 +27,7 @@ import {onFoot,wallDistance} from './on-foot.js?v=faces70'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=visit60'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=studio72'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=people73'
 import {selectedRun} from './transit55.js'
 import {placeCampus} from './workplace55.js'
 import {lines,origin as workOrigin} from './work-lines.js'
@@ -53,7 +53,7 @@ import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=walk3';
-import {cityTraffic} from './city-traffic.js?v=studio72';
+import {cityTraffic} from './city-traffic.js?v=people73';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
 import {officeStart} from './office-start.js';
@@ -83,7 +83,7 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=visit60';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=studio72';
+import {stationTraffic} from './station-traffic.js?v=people73';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=stop65';
 
 const $=id=>document.getElementById(id);
@@ -1826,7 +1826,7 @@ async function start(){
   ()=>changeView('map'),()=>{drag=null});
  let residentsFrame
  if(!racing&&siaEnabled){
-  import('./citizens-10000.js?v=studio72').then(({install})=>{
+  import('./citizens-10000.js?v=people73').then(({install})=>{
    residentsFrame=install({
     picker:hourPicker,ground:()=>0,shops:recordsForWalk,
     async enter(start){

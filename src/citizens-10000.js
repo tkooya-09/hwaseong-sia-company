@@ -1,4 +1,4 @@
-import {resident} from './neighbors72.js'
+import {resident} from './neighbors72.js?v=people73'
 import {sampleFamilies} from './households69.js?v=city71'
 // Design library city1000.js, d4e03c4. Uses the four local road samples.
 // © OpenStreetMap contributors (ODbL), Seo et al. (CC BY 4.0).

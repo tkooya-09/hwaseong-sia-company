@@ -1,0 +1,81 @@
+<!doctype html><html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화성의 이웃 100명 · SIA 드라이브</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:18px 12px 36px;max-width:900px;background:#f2f6f3;color:#153b39;font:15px system-ui}
+h1{margin:3px 0;font-size:clamp(22px,5vw,32px)}small{color:#147768;font-weight:bold;letter-spacing:2px}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:6px}
+p{font-size:14px;color:#496866;line-height:1.55}
+button,a,select{border:0;font:bold 14px system-ui;color:inherit;background:white;border-radius:13px;min-height:44px;padding:10px;cursor:pointer;text-decoration:none}
+a,#walk{background:#006c5b;color:white}
+nav select{flex:1}nav{margin-bottom:14px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(21vw,100px),1fr));gap:8px}
+main button{overflow:hidden;padding:0 0 7px;box-shadow:0 2px 4px #18483a13}
+span{display:block;background:url(./assets/people73.webp) 0 0/1000% 1000%;aspect-ratio:220/238;margin-bottom:5px}
+em{display:block;font:12px system-ui;color:#46605e}
+dialog{width:min(94vw,420px);border:0;border-radius:22px;background:#eaf3ee;color:inherit;padding:14px}
+dialog::backdrop{background:#102e36aa}
+canvas{width:100%;height:min(55dvh,480px);background:linear-gradient(#bce4df,#fff3dc);border-radius:18px;touch-action:none;display:block}
+dialog nav{margin:10px 0 0}dialog button{flex:1}dialog header button{flex:none}h2{font-size:20px}
+</style></head>
+<body><header><div><small>SIA DRIVE</small><h1>화성의 이웃 100명</h1></div><a href="./heroes.html?v=people73">주인공 선택</a></header>
+<p>게임 속 가상 시민입니다. 얼굴을 눌러 걸음걸이를 보고 좌우로 돌려 보세요.</p>
+<nav><select aria-label="연령별 보기"><option value="-1">모든 연령</option></select><strong></strong></nav>
+<main></main>
+<dialog><header><h2></h2><button id="close">닫기</button></header><canvas aria-label="시민 전신 보기"></canvas><nav><button id="prev">이전</button><button id="walk">멈추기</button><button id="next">다음</button></nav></dialog>
+<script type="module">
+import {citizens,bands} from './src/people73.js'
+import {actor} from './src/neighbors72.js?v=people73'
+import * as T from './src/game/three.module.js'
+const $=q=>document.querySelector(q),grid=$('main'),filter=$('select'),panel=$('dialog'),canvas=$('canvas')
+let list,index,renderer,current,yaw,drag,running=true,frame,phase=0
+bands.forEach((b,i)=>filter.add(new Option(b,i)))
+function draw(){
+ list=citizens.filter(p=>filter.value<0||p.band===+filter.value)
+ $('strong').textContent=list.length+'명'
+ grid.replaceChildren(...list.map(({name,id,age},i)=>{
+  const b=document.createElement('button')
+  b.innerHTML='<span style="background-position:'+id%10*100/9+'% '+Math.floor(id/10)*100/9+'%"></span>'+name+'<em>'+age+'세</em>'
+  b.onclick=()=>show(i)
+  return b
+ }))
+}
+filter.onchange=draw;draw()
+const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,12)
+camera.position.set(0,.87,4)
+const sun=new T.DirectionalLight(0xffeee3,1.28),rim=new T.DirectionalLight(0xffdfbb,1.75)
+sun.position.set(-4,6,5);rim.position.set(3,3,-3);scene.add(sun,rim,new T.HemisphereLight(0xfff8f1,0xffe6ee,1.33))
+function show(i){
+ index=(i+list.length)%list.length
+ const p=list[index]
+ $('h2').textContent=p.name+' · '+p.age+'세'
+ current?.dispose();current=actor(p.id);scene.add(current.mesh)
+ yaw=.12
+ if(panel.open)return
+ panel.showModal()
+ renderer??=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+ renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+ let last=performance.now()
+ function tick(t){
+  const w=canvas.clientWidth,h=canvas.clientHeight,r=w/h,half=Math.max(1,.56/r)
+  if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio())){
+   renderer.setSize(w,h,false)
+   camera.left=-half*r;camera.right=half*r;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix()
+  }
+  const p=list[index]
+  if(running)phase+=Math.min(.08,(t-last)/1000)*(p.band<2?7:p.band>=7?4.6:5.8)
+  last=t
+  current.pose(0,0,0,yaw,phase,running?1:0,p.size)
+  renderer.render(scene,camera);frame=requestAnimationFrame(tick)
+ }
+ frame=requestAnimationFrame(tick)
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e.clientX}
+canvas.onpointermove=e=>{if(drag!=null){yaw+=(e.clientX-drag)*.014;drag=e.clientX}}
+canvas.onlostpointercapture=()=>drag=null
+$('#prev').onclick=()=>show(index-1)
+$('#next').onclick=()=>show(index+1)
+$('#walk').onclick=()=>{running=!running;$('#walk').textContent=running?'멈추기':'걷기'}
+$('#close').onclick=()=>panel.close()
+panel.onclose=()=>{cancelAnimationFrame(frame);current.dispose();current=null}
+</script></body></html>

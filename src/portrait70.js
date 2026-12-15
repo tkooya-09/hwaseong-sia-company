@@ -42,9 +42,15 @@ function paint(girl,look,lite){
    c.save();c.translate(136+[0,-6,1,6,-4,2,-9,0,5,-3][f],554+[0,6,0,-12,-4,9,6,0,-9,2][f])
    c.rotate((girl?-.095:.055)+[0,.088,0,-.14,.09,-.087,-.111,0,.042,-.095][f])
    c.scale(1+(f%3-1)*.045,1+((f*3)%5-2)*.038)
+   if(look.band>=3)c.scale(.92,look.band>=6?.74:.86)
+   if(look.band>=6){
+    fill('M-48 66 Q2 92 59 54 Q10 103 -48 66Z','#9b523f95')
+    fill('M62 25 L107 33 L68 31Z M61 36 L98 56 L60 42Z','#93473796')
+    if(look.band===8)fill('M-77 136 Q-40 158 -48 212 Q-49 161 -82 140Z','#99503d99')
+   }
    if(smile)c.translate(0,-4)
    const brow=girl?'M-63 -90 Q-1 -130 74 -91 Q14 -112 -59 -81 Z':'M-66 -81 Q-63 -94 -54 -96 Q12 -119 75 -83 Q12 -98 -60 -76 Z'
-   fill(brow,girl?'#693733':'#432534')
+   fill(brow,look.band===8?'#796b67':girl?'#693733':'#432534')
    if(blink===2){
     fill('M-65 10 Q-2 -41 68 5 Q-3 -19 -65 15Z','#3c2231')
    }else{
@@ -72,6 +78,9 @@ function paint(girl,look,lite){
    c.restore();c.restore()
   }
   glow(0,623,46,33,'#d65c507e');oval(-4,615,9,4,'#ffe6cf')
+  if(look.moustache)for(const sign of [-1,1]){
+   c.save();c.scale(sign,1);fill('M-2 668 Q18 640 82 685 Q38 689 -2 672Z',look.hair);c.restore()
+  }
   glow(0,713,84,41,'#e86a5e5c')
   c.save();c.translate(0,696+(f%4)*3);c.scale((smile?1.16:1)*(.88+f%4*.075),smile?1.44:1)
   if(smile||(girl?[3,5,8]:[0,1,4,6,9]).includes(f)){
@@ -90,6 +99,12 @@ function paint(girl,look,lite){
 export function portrait(girl,look=style(+girl),lite=false){
  const root=new T.Group(),body=new T.Group(),head=new T.Group()
  root.add(body);body.add(head);head.position.y=1.292;head.scale.set(.318*(1+(look.face%3-1)*.038),.318*(1+((look.face*3)%5-2)*.016),.318)
+ if(look.band!=null){
+  const scale=[1.16,1.08,.98,.89,.86,.87,.88,.89,.91][look.band]
+  head.scale.multiplyScalar(scale)
+  head.position.y+=.31*(scale-1)
+  if(look.band>=6)head.position.z=.031
+ }
  const materials=new Map(),sphere=new T.SphereGeometry(1,lite?10:24,lite?8:16)
  function mat(color){
   if(typeof color!=='string')return color
@@ -270,7 +285,7 @@ export function portrait(girl,look=style(+girl),lite=false){
   if(girl)twist(-.56,1.15,-.16,.317)
   else for(const s of [-1,1])cap(s*.974,.293,.368,.209,.213,.222)
  }
- if([2,7].includes(look.face)){
+ if(look.glasses??[2,7].includes(look.face)){
   const frame=look.face===2?'#452f3e':'#995931'
   for(const s of [-1,1]){
    const rim=mesh(head,new T.TorusGeometry(.255,.019,8,48),frame,s*.399,-.145,.94)
@@ -346,15 +361,22 @@ export function portrait(girl,look=style(+girl),lite=false){
   ball(body,ink,0,.661,0,.235,.048,.197)
   ball(body,gold,0,.661,.198,.04,.033,.012)
  }
+ if(look.badge){
+  for(const s of [-1,1])tube(body,'#354660',.008,[s*.109,.951,.115],[s*.066,.858,.188],[0,.733,.209])
+  ball(body,'#f9f3de',0,.712,.215,.047,.061,.008)
+  ball(body,'#005e78',0,.726,.225,.032,.016,.006)
+ }
+ if(look.pack!==false){
  ball(body,ink,0,.788,-.164,.183,.202,.091)
  ball(body,girl?'#ffa05d':'#e1a03c',0,.779,-.22,.155,.173,.058)
  ball(body,ink,0,.737,-.26,.13,.066,.032)
  ball(body,gold,0,.823,-.28,.029,.029,.008)
+ }
  for(const s of [-1,1]){
   const arm=new T.Group(),leg=new T.Group(),knee=new T.Group()
   arm.position.set(.196*s,.886,0);leg.position.set(.103*s,.561,0);knee.position.y=-.233
   body.add(arm,leg);leg.add(knee);joints.push({s,arm,leg,knee})
-  tube(body,ink,.025,[s*.152,.66,.097],[s*.157,.857,.094],[s*.16,.96,-.058],[s*.132,.841,-.211])
+  if(look.pack!==false)tube(body,ink,.025,[s*.152,.66,.097],[s*.157,.857,.094],[s*.16,.96,-.058],[s*.132,.841,-.211])
   if(design===0)tube(body,milk,.008,[s*.056,.913,.119],[s*.045,.858,.15],[s*.059,.799,.158])
   if(design===0)ball(body,milk,s*.059,.8,.158,.013,.022,.013)
   if(tailor===1){

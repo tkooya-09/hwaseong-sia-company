@@ -1,4 +1,4 @@
-import {neighborhood} from './neighbors72.js'
+import {neighborhood} from './neighbors72.js?v=people73'
 import {actors,enabled} from './drive-hd.js?v=life53'
 import * as T from './game/three.module.js';
 
