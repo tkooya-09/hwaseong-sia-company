@@ -1,6 +1,6 @@
 // Retain the street camera's azimuth and framing at the original zoom stop.
 export function aerialCamera(canvas,active,canZoom,enter,cancel){
- const base=Math.hypot(450,380),limit=Math.hypot(50000,3600),points=new Map()
+ const base=Math.hypot(450,380),minimum=base*12/380,limit=Math.hypot(50000,3600),points=new Map()
  let range=base,goal=base,start=0,startingRange=base
  const gap=()=>{const [a,b]=points.values();return Math.hypot(a[0]-b[0],a[1]-b[1])}
  function setRange(v){
@@ -8,7 +8,7 @@ export function aerialCamera(canvas,active,canZoom,enter,cancel){
    if(v<=base)return
    enter()
   }
-  goal=Math.max(base,Math.min(limit,v))
+  goal=Math.max(minimum,Math.min(limit,v))
  }
  canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0||!canZoom())return
@@ -39,7 +39,8 @@ export function aerialCamera(canvas,active,canZoom,enter,cancel){
   zoom(factor){setRange(goal*factor)},
   reset(){range=goal=base},
   atHeight(h){
-   let a=base,b=limit
+   if(h<=12){range=goal=minimum;return}
+   let a=minimum,b=limit
    for(let i=0;i<24;i++){range=(a+b)/2;if(this.height<h)a=range;else b=range}
    goal=range
   },
@@ -47,7 +48,8 @@ export function aerialCamera(canvas,active,canZoom,enter,cancel){
   frameSea(aspect){range=goal=Math.min(limit,Math.max(5100,3500/Math.max(.35,aspect)))},
   get scale(){return range/base},
   get height(){return Math.sqrt(range*range-this.offset*this.offset)},
-  get offset(){return range<=1500?450-195*(range-base)/(1500-base):Math.min(3600,255+(range-1500)*.07)},
+  get closest(){return goal===minimum},
+  get offset(){return range<base?range*450/base:range<=1500?450-195*(range-base)/(1500-base):Math.min(3600,255+(range-1500)*.07)},
   tick(dt){
    if(!active()){range=goal=base;return}
    range+=(goal-range)*(1-Math.exp(-15*dt))

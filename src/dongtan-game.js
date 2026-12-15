@@ -1,5 +1,5 @@
 import {highCountry} from './high-country.js?v=50'
-import {aerialCamera} from './aerial.js?v=50'
+import {aerialCamera} from './aerial.js?v=51'
 import {repair} from './road-repairs.js?v=46'
 import {companion} from './koriyo-walk.js?v=46'
 import {cityRelief} from './city-relief.js?v=46'
@@ -16,7 +16,7 @@ import {commuters} from './commute.js?v=routine33'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot} from './on-foot.js?v=46'
+import {onFoot,wallDistance} from './on-foot.js?v=46'
 import {buildingSite} from './building-link.js?v=42'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=build42'
 import {assignModels,drawModels} from './sculta-overlay.js?v=build42';
@@ -1699,6 +1699,33 @@ async function start(){
  const aerial=aerialCamera(windshield,()=>overview,
   ()=>!racing&&!walking?.state&&!document.body.matches('.skyLook,.kakao-drive,.hallFront')&&!document.querySelector('dialog[open]'),
   ()=>changeView('map'),()=>{drag=null});
+ const zoomPad=document.createElement('div')
+ zoomPad.id='street-zoom';zoomPad.hidden=true
+ zoomPad.innerHTML='<button type="button" aria-label="지도 축소">−</button><output></output><button type="button" aria-label="지도 확대">＋</button>'
+ const [outBtn,altimeter,inBtn]=zoomPad.children
+ outBtn.onclick=()=>aerial.zoom(1.6)
+ inBtn.onclick=()=>aerial.zoom(.625)
+ document.body.append(zoomPad)
+ // Keep the camera clear of mapped roofs while inspecting a building or its side street.
+ let checkedAt=-Infinity,checkedX=Infinity,checkedZ=Infinity,roof=0
+ function clearance(scene,x,z,t){
+  if(t-checkedAt<350&&Math.hypot(x-checkedX,z-checkedZ)<.4)return roof
+  checkedAt=t;checkedX=x;checkedZ=z;roof=0
+  function visit(o){
+   if(!o.visible)return
+   const plot=o.userData.surveyPlot
+   if(plot){
+    for(const [ring,h,skip] of plot.buildings){
+     if(skip||!(h>6)||h+6<=roof)continue
+     const [a,b]=ring[0]
+     if(Math.abs(a-x)>450||Math.abs(b-z)>450)continue
+     const d=wallDistance(ring,x,z)
+     if(d<14)roof=Math.max(roof,(h+6)*(1-T.MathUtils.smoothstep(d,2,14)))
+    }
+   }else if(o.isGroup||o.isScene)for(const c of o.children)visit(c)
+  }
+  visit(scene);return roof
+ }
  if(!racing){
  const openAtlas=cityAtlas(windshield,hwaseongRing,local,()=>local(driver.point),cityNetwork,
   (center,net)=>{if(walking?.state)return;changeView('map');mapCenter=center;atlasRoads=net},
@@ -1720,7 +1747,7 @@ async function start(){
    changeView('map')
    if(city){
     const height=Number(siaURL.searchParams.get('height'))
-    if(!cityButton.dataset.opened&&siaURL.searchParams.get('view')==='flight'&&height>=1500&&height<50000){
+    if(!cityButton.dataset.opened&&siaURL.searchParams.get('view')==='flight'&&height>=12&&height<50000){
      cityButton.dataset.opened='1';mapCenter=null;aerial.atHeight(height)
     }else{mapCenter=[-25300,5100];aerial.frameCity()}
     return
@@ -1925,13 +1952,22 @@ async function start(){
    const yaw=visualHeading+gazeYaw;
    lookGoal.set(cameraGoal.x+Math.sin(yaw)*ahead,cameraGoal.y+Math.tan(gazePitch)*ahead,cameraGoal.z-Math.cos(yaw)*ahead);
   }
-  const clip=overview?Math.max(3,aerial.height*.06):.15
+  const clip=overview?Math.max(.35,aerial.height*.06):.15
   const far=overview?Math.max(5500,aerial.height*2.6):5500
   if(camera.near!==clip||camera.far!==far){camera.near=clip;camera.far=far;camera.updateProjectionMatrix()}
-  if(overview)camera.layers.disable(2);else camera.layers.enable(2);
+  if(overview&&aerial.height>140)camera.layers.disable(2);else camera.layers.enable(2);
+  zoomPad.hidden=!overview||!!flight||!!foot
+  if(!zoomPad.hidden){
+   const label=Math.round(aerial.height)+' m'
+   if(altimeter.textContent!==label)altimeter.textContent=label
+   inBtn.disabled=aerial.closest
+  }
   if(overview){
    const hill=wideScene||westActive?0:texture.groundHeight(focusX,focusZ);
-   cameraGoal.set(focusX-.6*aerial.offset,aerial.height+hill,focusZ+.8*aerial.offset);lookGoal.set(focusX,hill,focusZ);
+   const cx=focusX-.6*aerial.offset,cz=focusZ+.8*aerial.offset
+   const floor=aerial.height<300?clearance(activeScene,cx,cz,t):0
+   const lift=Math.max(0,floor-hill-aerial.height)
+   cameraGoal.set(cx,aerial.height+hill+lift,cz);lookGoal.set(focusX,hill+lift,focusZ);
   }
   if(driver.speed>.05||driver.destinationDrive||driver.loadingTrip||overview)driver.lakeLook=driver.beachLook=false;
   if(driver.lakeLook&&Math.hypot(x-840,z-3405)<200){
@@ -1988,7 +2024,7 @@ async function start(){
   if(incline!==undefined&&Math.abs(incline)>=.009&&innerWidth>=540)$('speed').textContent+=' '+(incline>0?'↗':'↘')+Math.round(Math.abs(incline)*100)+'%'
   gradeDatum(activeScene)
   const mist=activeScene.fog,originalDensity=mist?.density
-  if(overview&&originalDensity)mist.density=originalDensity/aerial.scale
+  if(overview&&originalDensity)mist.density=originalDensity/Math.max(1,aerial.scale)
   if(flight){
    camera.updateMatrixWorld()
    backdrop.userData.frame(camera,aerial.height,x,z,driver.heading,focusX,focusZ,activeScene)

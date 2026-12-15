@@ -20,3 +20,13 @@ body.flight-map #drive-inset{display:none!important}
  body.flight-map:not(.toolsOn,.mapOn) #flight-controls{left:auto;right:10px;transform:none;bottom:9px}
  body.flight-map:not(.toolsOn,.mapOn) #satSources{bottom:12px}
 }
+body:not(.toolsOn,.mapOn,.skyLook,.walking,.kakao-drive) #street-zoom:not([hidden]){
+ display:flex;position:fixed;z-index:7;bottom:calc(var(--base,12px) + 67px);left:var(--edge,10px);align-items:center;
+ padding:3px;border-radius:16px;background:#102b3ced;border:1px solid #ffffff66;box-shadow:0 3px 10px #16304330;color:#fff
+}
+#street-zoom{display:none}
+#street-zoom button{font:700 22px system-ui;background:#ffffff15;border:0;border-radius:13px;width:44px;height:44px;padding:0;touch-action:manipulation;color:#fff}
+#street-zoom button:last-child{background:#097864}
+#street-zoom button:disabled{opacity:.48}
+#street-zoom output{font:700 12px system-ui;min-width:58px;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-height:395px) and (min-width:540px){body:not(.toolsOn,.mapOn,.skyLook,.walking,.kakao-drive) #street-zoom:not([hidden]){left:50%;transform:translateX(-50%)}}

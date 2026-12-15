@@ -4,8 +4,10 @@ import {edges} from '../src/satellite.js'
 import {coversView} from '../src/high-country.js'
 import {flightBuildings} from '../src/flight-buildings.js'
 import * as T from '../src/game/three.module.js'
-const cam=aerialCamera(new EventTarget(),()=>true,()=>true,()=>{},()=>{})
-for(const height of [1500,6200,21000,49000]){
+const canvas=new EventTarget()
+canvas.setPointerCapture=()=>{}
+const cam=aerialCamera(canvas,()=>true,()=>true,()=>{},()=>{})
+for(const height of [12,38,190,379,380,1500,6200,21000,49000]){
  cam.atHeight(height)
  assert.ok(Math.abs(height-cam.height)<.01)
 }
@@ -14,6 +16,20 @@ assert.ok(Math.abs(cam.height-50000)<.01)
 cam.zoom(.625)
 for(let i=0;i<15;i++)cam.tick(.1)
 assert.ok(cam.height<32000)
+cam.reset()
+assert.equal(Math.round(cam.height),380)
+const touch=(type,id,x)=>canvas.dispatchEvent(Object.assign(new Event(type),{button:0,pointerId:id,clientX:x,clientY:20}))
+const settle=()=>{for(let i=0;i<20;i++)cam.tick(.1)}
+touch('pointerdown',1,50);touch('pointerdown',2,100)
+touch('pointermove',2,250);settle()
+assert.equal(Math.round(cam.height),95)
+touch('pointerup',2,250);touch('pointerup',1,50)
+cam.zoom(.01);settle()
+assert.equal(Math.round(cam.height),12)
+assert.equal(cam.closest,true)
+canvas.dispatchEvent(Object.assign(new Event('wheel'),{deltaY:150,deltaMode:0}))
+settle()
+assert.ok(cam.height>12&&cam.height<380)
 cam.reset()
 assert.equal(Math.round(cam.height),380)
 const tiles=[]
