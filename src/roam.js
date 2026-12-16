@@ -42,23 +42,39 @@ export function origin(net,point){
 }
 // A free point may be trapped between the vehicle and a wall. Test the
 // beginning of the walk on a disposable copy before choosing a door.
-export function exitSpot(p,free,net,position,fit){
+export function exitSpot(p,free,net,position,fit,probe=true){
  let fallback=null,best=0,tries=0
  const viable=(x,z)=>{
   if(tries>=4||!free(x,z))return null
-  if(!net)return {x,z}
+  if(!net||!probe)return {x,z}
   tries++
   // Test the connected sidewalk in both directions before picking a side.
   // A short cul-de-sac or inaccessible frontage can terminate the first choice.
   for(const yaw of [p.yaw,p.yaw+Math.PI]){
-   const probe=stroll(net,{x,z,yaw},free,{position,fit})
-   if(!probe)continue
+   const trial=stroll(net,{x,z,yaw},free,{position,fit})
+   if(!trial)continue
    let i=0
-   while(i<8&&probe.move(10)==='out')i++
+   while(i<8&&trial.move(10)==='out')i++
    if(i===8)return {x,z,yaw}
    if(i>best){fallback={x,z,yaw};best=i}
   }
   return null
+ }
+ // Start on the nearest pavement, even when the car is several lanes in.
+ if(net&&position?.edge){
+  const {edge,t}=position,[x,z]=localPoint(net.point(edge,t))
+  const nx=Math.cos(edge.heading),nz=Math.sin(edge.heading)
+  const side=(p.x-x)*nx+(p.z-z)*nz<0?-1:1
+  for(const sign of [side,-side]){
+   const sample={x,z,nx:nx*sign,nz:nz*sign,edge,t,radius:walkRadius(edge)}
+   const c=!edge.level&&fit?fit(sample):sample
+   for(const along of [0,1.2,-1.2,2.4,-2.4]){
+    const u=c.x+c.nx*c.radius+along*nz,v=c.z+c.nz*c.radius-along*nx
+    if(Math.hypot(u-p.x,v-p.z)>Math.max(6,walkRadius(edge)+1))continue
+    const spot=viable(u,v)
+    if(spot)return spot
+   }
+  }
  }
  const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
  for(const d of [2.2,1.6,3,4,5,6,7,8]){
@@ -77,6 +93,10 @@ export function exitSpot(p,free,net,position,fit){
 }
 // Generate points just outside each road edge, choosing unvisited branches first.
 // Keep map origins fixed across tile changes and never join disconnected streets.
+function walkRadius(edge){
+ const half=(edge.deckWidth||edge.width||7)/2
+ return edge.level?Math.max(1,half-.72):half+.84
+}
 export function sidewalk(net,p,position){
  const start=position||net.nearest(geo(p.x,p.z),85,e=>allowed(net,e))
  if(!start)return null
@@ -85,8 +105,8 @@ export function sidewalk(net,p,position){
  let heading=edge.heading+(sign<0?Math.PI:0)
  const center=localPoint(net.point(edge,t))
  let side=(p.x-center[0])*Math.cos(heading)+(p.z-center[1])*Math.sin(heading)<0?-1:1
- function next(){
-  if((sign>0?t>=1:t<=0)){
+ let plan
+ function ahead(){
    const node=sign>0?edge.b:edge.a
    counts.set(edge,1+(counts.get(edge)||0))
    let best=null,score=Infinity
@@ -97,14 +117,46 @@ export function sidewalk(net,p,position){
     const cost=(counts.get(e)||0)*3+1-Math.cos(h-heading)+(e===edge?8:0)+(e.level?5:0)
     if(cost<score){best=option;score=cost}
    }
+   // Meet the two offset sidewalks at an inside corner. On the outside
+   // walk an arc about the junction instead of cutting across the asphalt.
+   const turn={best,trim:0,skip:0,arc:[]}
+   if(!best||best.edge===edge||edge.level||best.edge.level)return turn
+   const delta=best.edge.heading+(best.sign<0?Math.PI:0)-heading
+   const sin=Math.sin(delta)*side,cos=Math.cos(delta)
+   if(Math.abs(sin)<.08||cos<-.82)return turn
+   const r=walkRadius(edge),s=walkRadius(best.edge)
+   if(sin>0){
+    const trim=(s-r*cos)/sin,skip=(r-s*cos)/sin
+    const remaining=(sign>0?1-t:t)*edge.length
+    if(trim>0&&skip>0&&trim<remaining&&skip<best.edge.length*.8){
+     turn.trim=trim;turn.skip=skip
+    }
+   }else{
+    const angle=Math.atan2(Math.sin(delta),cos)
+    const steps=Math.ceil(Math.abs(angle)/.32)
+    for(let k=1;k<=steps;k++)turn.arc.push(heading+angle*k/steps)
+   }
+   return turn
+ }
+ function next(){
+  plan??=ahead()
+  let end=(sign>0?1:0)-sign*plan.trim/edge.length
+  if((end-t)*sign<1e-8){
+   if(plan.arc.length){
+    const h=plan.arc.shift(),[x,z]=localPoint(net.point(edge,t))
+    return {x,z,nx:side*Math.cos(h),nz:side*Math.sin(h),radius:walkRadius(edge),edge,t,corner:true}
+   }
+   const {best,skip}=plan
    if(!best)return null
    if(best.edge===edge)side*=-1
    edge=best.edge;sign=best.sign;heading=edge.heading+(sign<0?Math.PI:0)
-   t=sign>0?0:1
+   t=(sign>0?0:1)+sign*skip/edge.length
+   plan=ahead()
+   end=(sign>0?1:0)-sign*plan.trim/edge.length
   }
-  t=Math.min(1,Math.max(0,t+sign*4.5/edge.length))
-  const [x,z]=localPoint(net.point(edge,t)),half=(edge.deckWidth||edge.width||7)/2
-  const radius=edge.level?Math.max(1,half-.72):Math.min(15,half+.72)
+  t+=sign*Math.min(4.5/edge.length,Math.abs(end-t))
+  const [x,z]=localPoint(net.point(edge,t))
+  const radius=walkRadius(edge)
   return {x,z,nx:side*Math.cos(heading),nz:side*Math.sin(heading),radius,edge,t}
  }
  return {next}
@@ -116,12 +168,12 @@ function direct(p,q,free){
 }
 // Resolve short obstructions around the parked car or a building corner. Only
 // accept a detour when both legs can be walked with the normal collision test.
-function connect(p,q,free){
+function connect(p,q,free,via=()=>true){
  if(gap(p,q)>26)return null
  if(direct(p,q,free))return [q]
  for(const r of [1.6,3.3,5.5,8])for(let j=0;j<12;j++){
   const a=j*Math.PI/6,v={x:p.x+Math.cos(a)*r,z:p.z+Math.sin(a)*r}
-  if(direct(p,v,free)&&direct(v,q,free))return [v,q]
+  if(via(v)&&direct(p,v,free)&&direct(v,q,free))return [v,q]
  }
  return null
 }
@@ -147,12 +199,17 @@ export function stroll(net,p,free,{position,limit=Infinity,fit,elevation=()=>0,t
   for(let i=0;i<6;i++){
    const sample=course.next()
    if(!sample)break
-   const c=!sample.edge.level&&fit?fit(sample):sample
-   const choices=[c.radius,c.radius-.95,Math.max(1,c.radius-2),c.radius+1.2,0]
+   const c=!sample.corner&&!sample.edge.level&&fit?fit(sample):sample
+   // Stay inside the 1.6 m sidewalk. Never retry the road centre.
+   const choices=[0,.36,-.33,.55,-.5].map(d=>c.radius+d)
+   const via=v=>{
+    const lateral=(v.x-c.x)*c.nx+(v.z-c.z)*c.nz
+    return lateral>=c.radius-.54&&lateral<=c.radius+(c.edge.level ? .55 : 1.65)
+   }
    for(const r of choices){
     const q={x:c.x+c.nx*r,z:c.z+c.nz*r,y:elevation(c.edge,c.t)}
     if(gap(q,p)<.45)continue
-    const path=connect(p,q,free)
+    const path=connect(p,q,free,via)
     if(path){queue.push(...path);return queue[0]}
    }
   }

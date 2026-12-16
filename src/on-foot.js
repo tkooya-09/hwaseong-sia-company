@@ -1,8 +1,9 @@
+import {collectCurbs,guideStep,regionalCurbs} from './curb77.js'
 import {closest,across,lowRail,leap} from './rest68.js'
 import {groundMotion} from './foot-ground.js?v=stride64'
 import {dispatch,canBoard} from './pickup.js?v=lane67'
 import {traceMap} from './walk-trace.js?v=map76'
-import {exitSpot,stroll} from './roam.js?v=visit60'
+import {exitSpot,stroll} from './roam.js?v=walk77'
 import {shopType} from './shop-map.js?v=city32'
 import {hours} from './daily.js'
 
@@ -61,6 +62,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  trace.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();zoom()}}
  get('walk-meter').onclick=()=>{trace.hidden=!trace.hidden;get('walk-meter').setAttribute('aria-pressed',String(!trace.hidden))}
  let history=[],poles=[],route=null,paired=false,distance=0,scale=1,home=null,note=''
+ const curbs=[]
  let social=null,message='',until=0
  function tell(text){message=text;until=performance.now()+2300;refresh()}
  function stand(){
@@ -152,7 +154,9 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const {x,z}=walker
   if(sceneRef===scene&&t<nextScan&&Math.hypot(x-lastX,z-lastZ)<5)return
   sceneRef=scene;lastX=x;lastZ=z;nextScan=t+500;rows=[];poles=[];const stores=[]
+  curbs.length=0
   scene.traverseVisible(group=>{
+   collectCurbs(group.userData.walkways,x,z,curbs)
    const plot=group.userData.surveyPlot
    for(const list of [group.userData.trafficPosts,group.userData.lampSites,group.userData.treeSites]){
     if(!list)continue
@@ -178,6 +182,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
     if(x>box.l-30&&x<box.r+30&&z>box.t-30&&z<box.b+30)rows.push(box)
    }
   })
+  regionalCurbs((options.network?.()||home.net)?.streetIndex,x,z,curbs)
   if(!stores.length){
    let best=Infinity,ref
    for(const r of records){
@@ -213,7 +218,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const {x,z,yaw,scene,level}=home
   walker={kind:options.kind?.()||0,parked:true,x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level,rise:level}
   sceneRef=null;target=null;lastHint=0;run=false;get("pace").textContent="뛰기";scan(scene,0)
-  const spot=exitSpot(walker,free,(pair||initial)?home.net:null,home.position,options.fit)
+  const spot=exitSpot(walker,free,home.net,home.position,options.fit,pair||initial)
    ||(initial&&exitSpot(walker,free,null,home.position,options.fit))
   if(!spot){
    walker=null;sceneRef=null;ride(false)
@@ -516,7 +521,8 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   }
   const n=Math.max(1,Math.ceil(step/.18))
   if(step)for(let j=0;j<n;j++){
-   const x=walker.x+Math.sin(direction)*step/n,z=walker.z-Math.cos(direction)*step/n
+   const {x,z}=guideStep(curbs,walker,walker.x+Math.sin(direction)*step/n,walker.z-Math.cos(direction)*step/n)
+   if(canStep(x,z)){walker.x=x;walker.z=z;continue}
    if(canStep(x,walker.z))walker.x=x
    if(canStep(walker.x,z))walker.z=z
   }
