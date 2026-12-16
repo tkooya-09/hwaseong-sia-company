@@ -72,6 +72,7 @@ import {initKakaoDrive} from './kakao-drive.js?v=block-view';
 import {attachBridges} from './dongtan-bridges.js';
 import {streetShop} from './retail-frontage.js?v=station-shops';
 import {sibeomJunction} from './dongtan-sibeom-junction.js';
+import {shelters83} from './lake-road83.js';
 import {boardingSigns} from './dongtan-boarding.js';
 import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=district-survey';
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
@@ -503,6 +504,7 @@ function city(scene,data,texture){
  const asphalt=new T.Color(finishRoad[2]||'#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color(finishRoad[3]),white=new T.Color(finishRoad[4]),crossingPaint=white.clone();
  const brick=batch(),homes=batch(),lowRoofs=batch(),apartments=batch(),storeys=batch(),pavers=batch(),roofPhotos=batch(),trims=batch(),generic=batch(),crosses=batch();let signBudget=3000,realBudget=320;SIGNS??=signAtlas(T);
  boardingSigns(scene,data.boarding);
+ shelters83(scene,data);
  const soil=batch(),turf=batch(),guidance=batch();
  renderPaths(data.paths,flat,tiled,pavers,soil,pavement);
  for(const ring of data.fields||[])surface(flat,ring,.012,new T.Color('#b5b477'));
@@ -798,7 +800,7 @@ function city(scene,data,texture){
  }
  mesh(scene,generic,{map:SIGNS.texture,roughness:.55,alphaTest:.5},false,'sign');
  mesh(scene,crosses,{roughness:.5,emissive:new T.Color('#ff2a1f'),emissiveIntensity:0},true,'cross');
- for(const [direction,nodes,width,lanes,style,phase,newStreet,bridge,stationBus] of data.roads){
+ for(const [direction,nodes,width,lanes,style,phase,newStreet,bridge,stationBus,avenue] of data.roads){
   const surfaceColor=style&&!finishRoad[2]?new T.Color(streetFinishes[style]):asphalt;
   for(let j=1;j<nodes.length;j++){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
@@ -809,6 +811,7 @@ function city(scene,data,texture){
    const frame=roundedFrame(flatFrame,data.points,I,J,data.bends)
    const pathStart=Math.min(len,trimA),pathEnd=Math.max(0,len-trimB);
    const stationBlock=Math.hypot(a[0],a[1])<780;
+   const lakeside=avenue&&a[1]>420&&a[1]<3440&&width>=7;
    const crossA=data.crossings.has(a.join(',')),crossB=data.crossings.has(b.join(','));
    const markedSpan=!bridge&&!texture.levels?.hasSpan(a,b);
    if(markedSpan)(scene.userData.pedRoads??=[]).push({x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,dx:dx/len,dz:dz/len,half:len/2,width})
@@ -857,7 +860,7 @@ function city(scene,data,texture){
       for(let j=0;j<8;j++)strip(.181,.175,new T.Color('#787e7c'),t+.044+j*.087,t+.076+j*.087,offset);
      }
      strip(.14,.285,new T.Color('#c6c7bf'),pathStart,pathEnd,side*(width/2-.14));
-     if(stationBlock&&width>=7&&markedSpan&&pathEnd-pathStart>4){
+     if((stationBlock||avenue)&&width>=7&&markedSpan&&pathEnd-pathStart>4){
      const joint=new T.Color('#838991'),edge=side*(width/2-.14)
      for(let t=pathStart+.92;t<pathEnd-.12;t+=1.45){
       strip(.138,.29,joint,t,t+.024,edge)
@@ -945,6 +948,16 @@ function city(scene,data,texture){
     const t=near?end+.85:start-1.25;
     if(t>pathStart&&t+.4<pathEnd&&(!direction||direction===(near?-1:1)))
      strip(width/(direction?2:4)-.35,.206,paint,t,t+.4,direction?0:(near?-1:1)*width/4);
+    }
+   }
+   if(lakeside&&markedSpan&&pathEnd-pathStart>5){
+    const marker=new T.Color('#f3efcf'),metal=new T.Color('#626f75')
+    for(let t=pathStart+2;t<pathEnd-1;t+=8){
+     for(const side of [-1,1]){
+      const edge=side*(width/2-.35)
+      strip(.085,.19,metal,t,t+.24,edge)
+      strip(.06,.20,marker,t+.03,t+.15,edge)
+     }
     }
    }
    const nLanes=lanesFor(direction,width,lanes);
@@ -1089,7 +1102,7 @@ function streamCity(scene,data,texture,area){
   for(let i=1;i<nodes.length;i++){
    const a=data.points[nodes[i-1]],b=data.points[nodes[i]];
    const design=segments?.get(i-1);
-   block(a).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes||design?.lanes,design?.style,phase,design?.newStreet,road.bridgeSegments?.get(i-1),road.stationBus]);
+   block(a).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes||design?.lanes,design?.style,phase,design?.newStreet,road.bridgeSegments?.get(i-1),road.stationBus,road.lakeRoad]);
    phase+=Math.hypot(b[0]-a[0],b[1]-a[1]);
   }
  }
@@ -1279,6 +1292,7 @@ async function start(){
  const stopResponse=await fetch('./data/dongtan-boarding.json');
  data.boarding=stopResponse.ok?await stopResponse.json():[];
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
+ data.roads.forEach((r,i)=>{r.lakeRoad=navigation.names[i]==='동탄대로'||navigation.names[i]==='산척교'})
  const {lanes:laneTotals,busways}=await (await fetch('./data/station-lanes.json')).json();
  for(const [i,lanes] of Object.entries(laneTotals)){
   data.roads[i][4]=lanes;
@@ -1416,7 +1430,8 @@ async function start(){
  const stationStart=!byeongjeom&&siaURL.searchParams.get('station')==='1'
  // The foot route starts farther south, clear of the crossing and its waiting pedestrians.
  const stationWalk=stationStart&&siaURL.searchParams.get('drive')!=='1'
- const start=stationStart?[-63,stationWalk?100:83,0]:line?[(line[0][0]+line[1][0])/2,(line[0][1]+line[1][1])/2,Math.atan2(line[1][0]-line[0][0],line[0][1]-line[1][1])]:Object.hasOwn(approaches,approach)?approaches[approach]:atStart;
+ const lakeCourse=stationStart&&!stationWalk&&siaURL.searchParams.get('go')==='lake'
+ const start=lakeCourse?[-73,-60,Math.PI]:stationStart?[-63,stationWalk?100:83,0]:line?[(line[0][0]+line[1][0])/2,(line[0][1]+line[1][1])/2,Math.atan2(line[1][0]-line[0][0],line[0][1]-line[1][1])]:Object.hasOwn(approaches,approach)?approaches[approach]:atStart;
  const requestedEstate=new URLSearchParams(location.search).get('estate');
  const estate=requestedEstate&&data.buildings.find(b=>b.apartmentSign?.[0]===requestedEstate);
  const businessId=new URLSearchParams(location.search).get('businessBuilding');
