@@ -1201,14 +1201,14 @@ async function start(){
  const landscape=Promise.all(['sia-relief','sia-places','sia-rivers'].map(loadExtra))
  const places=loadExtra('roadside'),limits=loadExtra('tour-area')
  if(westStart){
-  document.title='SIA 드라이브 · '+regionName;
+  document.title='단무지 MCP · '+regionName;
   $('reset').textContent=regionName;
   $('road-name').textContent=regionName;
   $('msg').textContent=regionName+' 인근 3D 도로를 준비하고 있어요…';
  }
 
  if(byeongjeom){
-  document.title='SIA 드라이브 · 병점구';
+  document.title='단무지 MCP · 병점구';
   $('road-name').textContent='병점구';$('msg').textContent='병점구 도로와 건물을 준비하고 있어요…';
   $('district-link').href='./dongtan.html?travel=1';$('district-link').textContent='동탄으로';
   for(const el of document.querySelectorAll('button'))el.textContent=el.textContent.replace(/동탄역|동탄구청/,'병점역');
