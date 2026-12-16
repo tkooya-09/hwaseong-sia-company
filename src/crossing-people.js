@@ -1,3 +1,4 @@
+import {light} from './ped78.js'
 import {neighborhood} from './neighbors72.js?v=jobs74'
 import {actors,enabled} from './drive-hd.js?v=life53'
 import * as T from './game/three.module.js';
@@ -7,7 +8,7 @@ export function walkState(clock,rule,index,width=16){
  const phase=(clock+rule.offset+rule.axis*13)%26;
  const start=12.25+index*.72,duration=Math.min(11.45,(width+1.35)/(1.29+index*.09))
  const progress=Math.min(1,Math.max(0,(phase-start)/duration))
- const remaining=phase>=12&&phase<25?25-phase:0
+ const remaining=light(clock,rule).green?25-phase:0
  // After stepping off, continue along the pavement, turn, then queue before the next light.
  const elapsed=phase<=start?phase+26-start-duration:phase-start-duration
  const u=Math.min(1,Math.max(0,elapsed/7))

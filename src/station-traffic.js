@@ -1,5 +1,5 @@
 import {fitting} from './traffic-detail.js?v=41'
-import {crossingPeople} from './crossing-people.js?v=jobs74';
+import {crossingPeople} from './crossing-people.js?v=ped78';
 import * as T from './game/three.module.js';
 
 // Alternating axes with a clearance interval. Timings are for the game.
@@ -81,6 +81,9 @@ export function stationTraffic(scene,network,points,records,startNode,origin=[0,
    }
    const axis=Math.abs(dx)>Math.abs(dz)?1:0;
    const rule={axis,setback:Math.min(edge.length-.01,setback+2.3),offset:node===startNode?0:node%13};
+   if(width>=7&&edge.length>18){
+    ;(scene.userData.pedStripes??=[]).push({x:x-dx*(setback-2.3),z:z-dz*(setback-2.3),dx,dz,width,node,rule,edge,signal:true,span:1.04,staffed:!records.subset&&width<=16})
+   }
    if(width>=7&&width<=16&&edge.length>18){
     sites.push({x:x-dx*(setback-2.3),z:z-dz*(setback-2.3),dx,dz,width,node,rule,edge});
    }

@@ -177,10 +177,11 @@ function connect(p,q,free,via=()=>true){
  }
  return null
 }
-export function stroll(net,p,free,{position,limit=Infinity,fit,elevation=()=>0,trace,returning=false}={}){
+export function stroll(net,p,free,{position,limit=Infinity,fit,gate,elevation=()=>0,trace,returning=false}={}){
  const course=returning?null:sidewalk(net,p,position)
  if(!course&&!returning)return null
  const track=trace||[{x:p.x,z:p.z,y:p.rise??0}],queue=[]
+ let past=null
  let distance=0,mode=returning?'back':'out',reason='',outbound=0
  function turn(message=''){
   if(mode!=='out')return
@@ -196,7 +197,7 @@ export function stroll(net,p,free,{position,limit=Infinity,fit,elevation=()=>0,t
    queue.push(...path)
    return queue[0]
   }
-  for(let i=0;i<6;i++){
+  for(let i=0,n=past?15:6;i<n;i++){
    const sample=course.next()
    if(!sample)break
    const c=!sample.corner&&!sample.edge.level&&fit?fit(sample):sample
@@ -208,6 +209,8 @@ export function stroll(net,p,free,{position,limit=Infinity,fit,elevation=()=>0,t
    }
    for(const r of choices){
     const q={x:c.x+c.nx*r,z:c.z+c.nz*r,y:elevation(c.edge,c.t)}
+    if(past&&!past(q))continue
+    past=null
     if(gap(q,p)<.45)continue
     const path=connect(p,q,free,via)
     if(path){queue.push(...path);return queue[0]}
@@ -225,6 +228,18 @@ export function stroll(net,p,free,{position,limit=Infinity,fit,elevation=()=>0,t
    if(!free(x,z)){
     if(mode==='back'){mode='blocked';break}
     turn('장애물');continue
+   }
+   const action=gate?.(p,{x,z})
+   if(action==='wait')break
+   if(action){
+    if(mode==='out'&&action.via&&!q.zebra){
+     const [a,b]=action.via
+     if(direct(p,a,free)&&direct(a,b,free)){
+      past=action.past;queue.length=0;queue.push(a,b);continue
+     }
+    }
+    if(mode==='back'){mode='blocked';break}
+    turn('횡단보도 없음');continue
    }
    const yaw=Math.atan2(x-p.x,p.z-z)
    p.yaw+=Math.atan2(Math.sin(yaw-p.yaw),Math.cos(yaw-p.yaw))*Math.min(1,step*2.4)

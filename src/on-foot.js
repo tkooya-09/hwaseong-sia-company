@@ -1,9 +1,10 @@
+import {crossingGuard} from './ped78.js'
 import {collectCurbs,guideStep,regionalCurbs} from './curb77.js'
 import {closest,across,lowRail,leap} from './rest68.js'
 import {groundMotion} from './foot-ground.js?v=stride64'
 import {dispatch,canBoard} from './pickup.js?v=lane67'
 import {traceMap} from './walk-trace.js?v=map76'
-import {exitSpot,stroll} from './roam.js?v=walk77'
+import {exitSpot,stroll} from './roam.js?v=ped78'
 import {shopType} from './shop-map.js?v=city32'
 import {hours} from './daily.js'
 
@@ -62,7 +63,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  trace.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();zoom()}}
  get('walk-meter').onclick=()=>{trace.hidden=!trace.hidden;get('walk-meter').setAttribute('aria-pressed',String(!trace.hidden))}
  let history=[],poles=[],route=null,paired=false,distance=0,scale=1,home=null,note=''
- const curbs=[]
+ const curbs=[],guard=crossingGuard(),now=()=>options.clock?.()??performance.now()/1000
  let social=null,message='',until=0
  function tell(text){message=text;until=performance.now()+2300;refresh()}
  function stand(){
@@ -127,7 +128,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   get('walk-speed').textContent=scale+'배'
   const net=options.network?.()||home.net
   const pos=walker.parked&&net===home.net&&Math.hypot(walker.x-walker.px,walker.z-walker.pz)<9?home.position:null
-  route=stroll(net,walker,free,{position:pos,trace:history,returning,limit:pair?80:Infinity,fit:options.fit,elevation:options.elevation})
+  route=stroll(net,walker,free,{gate:(p,q)=>guard.check(p,q,now(),true),position:pos,trace:history,returning,limit:pair?80:Infinity,fit:options.fit,elevation:options.elevation})
   if(!route){manual();note='연결 도로 없음';return}
   note='';auto.setAttribute('aria-pressed','true')
   auto.textContent='걷기 정지'
@@ -154,6 +155,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const {x,z}=walker
   if(sceneRef===scene&&t<nextScan&&Math.hypot(x-lastX,z-lastZ)<5)return
   sceneRef=scene;lastX=x;lastZ=z;nextScan=t+500;rows=[];poles=[];const stores=[]
+  guard.scan(scene,walker)
   curbs.length=0
   scene.traverseVisible(group=>{
    collectCurbs(group.userData.walkways,x,z,curbs)
@@ -214,7 +216,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
  function disembark(pair=false,initial=false){
   if(walker)return
   message="";until=0;social=null
-  home=park()
+  guard.reset();home=park()
   const {x,z,yaw,scene,level}=home
   walker={kind:options.kind?.()||0,parked:true,x,z,px:x,pz:z,yaw,heading:yaw,pitch:0,level,rise:level}
   sceneRef=null;target=null;lastHint=0;run=false;get("pace").textContent="뛰기";scan(scene,0)
@@ -443,7 +445,8 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   const near=closest(social?.seats||[],x,z,2.35)
   get('seat68').textContent=walker.seat?'일어나기':near?'앉기':'벤치'
   const text=performance.now()<until?message:walker.seat?'벤치에서 쉬는 중':pickup?'오는 중 · '+Math.ceil(walker.approach.remaining)+'m':note||(!walker.parked?(route?'자동 산책 중':'걸어서 탐험해요'):canBoard(walker)?'내 차 도착 · '+Math.ceil(d)+'m':route?(route.mode==='back'?'복귀 중':'자동 산책')+' · 차 '+arrow+' '+Math.round(d)+'m':d<4?'상점명을 누르면 그쪽을 봐요':'내 차 '+arrow+' '+Math.round(d)+' m')
-  if(get('walk-status').textContent!==text)get('walk-status').textContent=text
+  const line=guard.status(walker,now())||text
+  if(get('walk-status').textContent!==line)get('walk-status').textContent=line
   const guide=get('aim')
   if(target){
    const dx=target.x-x,dz=target.z-z,angle=Math.atan2(dx,-dz)-yaw
@@ -511,7 +514,7 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   if(speed)walker.facing=direction
   const stops=social?.seats||[]
   function canStep(x,z){
-   if(!free(x,z))return false
+   if(!free(x,z)||guard.check(walker,{x,z},now()))return false
    for(const s of stops){
     const q=across(s,x,z)
     const old=across(s,walker.x,walker.z)
@@ -521,7 +524,8 @@ export function onFoot(canvas,park,ride,enter,day,records=[],options={}){
   }
   const n=Math.max(1,Math.ceil(step/.18))
   if(step)for(let j=0;j<n;j++){
-   const {x,z}=guideStep(curbs,walker,walker.x+Math.sin(direction)*step/n,walker.z-Math.cos(direction)*step/n)
+   const nx=walker.x+Math.sin(direction)*step/n,nz=walker.z-Math.cos(direction)*step/n
+   const {x,z}=guard.atStripe(walker)?{x:nx,z:nz}:guideStep(curbs,walker,nx,nz)
    if(canStep(x,z)){walker.x=x;walker.z=z;continue}
    if(canStep(x,walker.z))walker.x=x
    if(canStep(walker.x,z))walker.z=z

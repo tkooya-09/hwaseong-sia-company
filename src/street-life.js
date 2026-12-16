@@ -5,7 +5,8 @@ import {leg} from './mobility.js?v=work54'
 import {gallery} from './street-gallery.js?v=build42'
 import {driveModel,types,sculpt} from '../sculta/live.js'
 import {roadsideTrees} from './drive-hd.js?v=life53'
-import {crowd} from './crossing-people.js?v=jobs74'
+import {crowd,crossingPeople} from './crossing-people.js?v=ped78'
+import {stripes} from './ped78.js'
 
 // Synthetic scenery, never used by routing, traffic or destination search.
 const alley=[10,13,14,16,18,26,27,30,39,46,47,60,61,62,63,64,66,68,70,71,72,73,79,82,83,84,90,92,93,96,98]
@@ -75,6 +76,7 @@ export function streetLife(){
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide})
  const updateGallery=gallery(group,fixture,material)
  const trees=roadsideTrees(group)
+ const crossings=[],crossers=crossingPeople(group,crossings)
  const placeSeats=restStops(group),social={seats:[],people:[]}
  const visitors=crowd(group,12,'상점 방문객과 이웃')
  const dialogue=new T.Group(),bubbles=[];group.add(dialogue,props)
@@ -93,9 +95,11 @@ export function streetLife(){
  }
  let shops=[],routes=[],previous='',time=-1,serial=0
  function refresh(scene,x,z,mobility){
+  const marks=[]
   const paths=[],areas=[],canopies=[],blocks=[];shops=[]
   function visit(o){
    if(!o.visible||o===group)return
+   for(const c of o.userData.pedStripes||[])if(dist(c,x,z)<125**2)marks.push(c)
    for(const q of o.userData.shopDoors||[])if(dist(q,x,z)<95**2)shops.push(q)
    if(o.userData.surveyPlot)blocks.push(o)
    if(o.userData.studioTrees)canopies.push(...o.userData.studioTrees)
@@ -109,6 +113,7 @@ export function streetLife(){
    }else if(o.isGroup||o.isScene)for(const child of o.children)visit(child)
   }
   visit(scene)
+  crossings.splice(0,crossings.length,...stripes(marks).filter(c=>!c.staffed))
   updateGallery(blocks,x,z)
   trees.update(canopies,x,z)
   paths.sort((m,n)=>dist(m.path,x,z)-dist(n.path,x,z))
@@ -222,6 +227,7 @@ export function streetLife(){
    previous=tile;time=clock+(serial++<4?.38:3)
    refresh(scene,x,z,mobility)
   }
+  crossers(clock,[127.097+x/88600,37.2-z/111195])
   walkers.reset()
   for(const p of routes){
    const pose=p.trip?commutePose(p,clock):walkPose(p,clock)

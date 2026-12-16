@@ -2,7 +2,7 @@
 // gameplay aid, not a statement about a physical traffic controller.
 import {signals60} from './matched60.js?v=visit60'
 import * as T from './game/three.module.js'
-import {stationTraffic} from './station-traffic.js?v=jobs74'
+import {stationTraffic} from './station-traffic.js?v=ped78'
 export function crossingsAt(a,b,lo,hi){
  const result=[]
  if(!a&&!b||hi-lo<1.5)return result

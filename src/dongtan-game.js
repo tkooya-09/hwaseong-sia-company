@@ -1,7 +1,7 @@
 import {glow as homeGlow} from './courtyard74.js'
 import {living,startingSite,towers} from './city-demand71.js?v=yard74'
 import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
-import {crossingsAt,planting,followingLights} from './street60.js?v=jobs74'
+import {crossingsAt,planting,followingLights} from './street60.js?v=ped78'
 import {player,garage} from './player57.js?v=friends76'
 import {coverage} from './road-coverage.js?v=walk54'
 import {palette} from './road-palette.js?v=road2'
@@ -24,11 +24,11 @@ import {commuters} from './commute.js?v=jobs74'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=walk77'
-import {stops as outingStops,origin as outingOrigin} from './roam.js?v=walk77'
+import {onFoot,wallDistance} from './on-foot.js?v=ped78'
+import {stops as outingStops,origin as outingOrigin} from './roam.js?v=ped78'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
-import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=jobs74'
+import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=ped78'
 import {selectedRun} from './transit55.js'
 import {placeCampus} from './workplace55.js'
 import {lines,origin as workOrigin} from './work-lines.js'
@@ -84,7 +84,7 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=visit60';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
-import {stationTraffic} from './station-traffic.js?v=jobs74';
+import {stationTraffic} from './station-traffic.js?v=ped78';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=stop65';
 
 const $=id=>document.getElementById(id);
@@ -781,6 +781,7 @@ function city(scene,data,texture){
    const stationBlock=Math.hypot(a[0],a[1])<780;
    const crossA=data.crossings.has(a.join(',')),crossB=data.crossings.has(b.join(','));
    const markedSpan=!bridge&&!texture.levels?.hasSpan(a,b);
+   if(markedSpan)(scene.userData.pedRoads??=[]).push({x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,dx:dx/len,dz:dz/len,half:len/2,width})
    function strip(r,h,color,start=0,end=len,offset=0){
     if(color===white||color===yellow){
      start=Math.max(start,pathStart);end=Math.min(end,pathEnd);
@@ -876,6 +877,9 @@ function city(scene,data,texture){
    for(const id of [nodes[j-1],nodes[j]])roadNodes.set(id,Math.max(width,roadNodes.get(id)||0));
    if(markedSpan&&len>6)for(const [start,end,near] of crossingsAt(crossA,crossB,pathStart,pathEnd)){
     if(end-start>=1.5){
+    const [mx,,mz]=frame((start+end)/2,0,.2)
+    const node=Math.abs(Math.round(mx*31+mz*17))
+    ;(scene.userData.pedStripes??=[]).push({x:mx,z:mz,width,dx:dx/len,dz:dz/len,node,span:(end-start)/2-.16,edge:{},rule:{axis:Math.abs(dx)>Math.abs(dz)?1:0,offset:node%13}})
     const bansong=[a,b].some(([x,z])=>(x===-2552&&z===200)||(x===-2565&&z===204));
     if(siaEnabled&&!bridge&&width>=6){
      const side=near?-1:1
@@ -1830,7 +1834,7 @@ async function start(){
   ()=>changeView('map'),()=>{drag=null});
  let residentsFrame
  if(!racing&&siaEnabled){
-  import('./citizens-10000.js?v=yard74').then(({install})=>{
+  import('./citizens-10000.js?v=ped78').then(({install})=>{
    residentsFrame=install({
     picker:hourPicker,ground:()=>0,shops:recordsForWalk,
     async enter(start){
@@ -1931,7 +1935,7 @@ async function start(){
   keys.clear();touches.clear();driver.halt();changeView(previousView)
   if(resume)outing?.resume(metres)
   else outing?.cancel()
- },visitShop,day,recordsForWalk,{notice:outingNote,interrupt:()=>outing?.cancel(),elevation,
+ },visitShop,day,recordsForWalk,{clock:()=>clock,notice:outingNote,interrupt:()=>outing?.cancel(),elevation,
   terrain:(x,z,rise)=>({...slopeAt(alt,x,z),...(previousDistrict==='local'&&Math.abs(rise)<.2?sampleSteps(x,z):{})}),
   wardrobe,heroName,player,select:k=>fleet.select(k),kind:()=>fleet.kind,
   arrive:(net,g)=>{

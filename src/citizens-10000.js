@@ -1,3 +1,4 @@
+import {stripes,citizenStep} from './ped78.js'
 import {ageOf,occupation,aidFor,aids} from './jobs74.js'
 import {bandFor} from './people73.js'
 import {resident} from './neighbors72.js?v=jobs74'
@@ -886,15 +887,17 @@ function unpack({id,arrays:a,joints,figure}){
  },dispose(){mesh.removeFromParent();geo.dispose();mesh.skeleton.dispose()}}
 }
 function sidewalks(scene,x,z){
- const paths=[];paths.doors=[]
+ const paths=[],marks=[];paths.doors=[];paths.roads=[]
  function scan(o){
   if(!o.visible)return
+  for(const c of o.userData.pedStripes||[])if(Math.hypot(c.x-x,c.z-z)<160)marks.push(c)
+  for(const r of o.userData.pedRoads||[])if(Math.hypot(r.x-x,r.z-z)<160+r.half)paths.roads.push(r)
   for(const d of o.userData.shopDoors||[])if(Math.hypot(d.x-x,d.z-z)<145)paths.doors.push(d)
   if(o.userData.walkways){
    for(const p of o.userData.walkways)if(Math.hypot(p.x-x,p.z-z)<135+p.length/2)paths.push([p,o.userData.streetArea])
   }else if(o.isScene||o.isGroup)for(const child of o.children)scan(child)
  }
- scan(scene);return paths
+ scan(scene);paths.stripes=stripes(marks);return paths
 }
 function pavement(paths,q){
  let best=q.cat===3?60:18,spot
@@ -1172,6 +1175,32 @@ export function install({picker,enter,ground,shops=[]}){
   if(data.roster){
    people=data.roster;panel.querySelector("b").textContent="3D 표본 시민 10,000명 · "+new Set(people.map(p=>p.family[0])).size.toLocaleString()+"세대";economy=marketFor(people,shops);storeCount=shops.length;service=passengerService(people,record)
    for(const [i,name] of zones.map(r=>r[3]+' · '+r[2]).entries())zone.add(new Option(name,i))
+   const summary=document.createElement('details'),label=document.createElement('summary')
+   label.textContent='시민 1~1,000번 거주 분포'
+   summary.style.cssText='margin:9px 0;padding:9px;background:white;border-radius:10px'
+   summary.append(label,'게임 속 모의 거주지 기준입니다. 지역을 누르면 해당 지역의 시민이 선택됩니다.')
+   const sample=people.filter(p=>p.id<1000)
+   for(const gu of new Set(zones.map(r=>r[3]))){
+    const list=sample.filter(p=>zones[p.group][3]===gu)
+    const head=document.createElement('strong'),towns=document.createElement('div')
+    head.textContent=gu+' · '+list.length+'명'
+    head.style.cssText='display:block;margin:10px 0 4px'
+    towns.style.cssText='display:flex;gap:4px;flex-wrap:wrap'
+    for(const i of new Set(list.map(p=>p.group))){
+     const local=list.filter(p=>p.group===i)
+     const button=document.createElement('button')
+     button.type='button';button.textContent=zones[i][2]+' '+local.length+'명'
+     button.style.cssText='background:#125753;color:#fff;padding:6px 9px;font:600 13px system-ui;min-height:36px;border-radius:8px'
+     button.onclick=()=>{
+      if(zone.disabled)return
+      zone.value=String(i);zone.onchange();choose(local[0].id);summary.open=false
+      zone.scrollIntoView({block:'nearest'})
+     }
+     towns.append(button)
+    }
+    summary.append(head,towns)
+   }
+   zone.before(summary)
    const target=new URLSearchParams(location.search).get('neighbor')
    const requested=target&&people[+target]
    zone.value=String(requested?.group??zones.findIndex(r=>r[2]==='동탄1동'));zone.onchange();go.disabled=false
@@ -1251,9 +1280,8 @@ export function install({picker,enter,ground,shops=[]}){
     continue
    }
    models.delete(q.id);models.set(q.id,item)
-   const m=item.mesh,blend=m.userData.last!=null&&t-m.userData.last<.5&&Math.hypot(m.position.x-xx,m.position.z-zz)<2?Math.min(1,(t-m.userData.last)*9):1
-   item.update(m.position.x+(xx-m.position.x)*blend,ground(xx,zz)+.29,m.position.z+(zz-m.position.z)*blend,spot.yaw,purchase?(tracking&&shopping&&q.id===focus?t-startClock:Math.max(0,(latest.minute-people[q.id].shop.time)*60)):t,!purchase,purchase)
-   m.userData.last=t
+   const pose=citizenStep(item.pedestrian??={},item.mesh.position,spot,t,paths)
+   item.update(pose.x,ground(pose.x,pose.z)+.29,pose.z,pose.yaw,purchase?(tracking&&shopping&&q.id===focus?t-startClock:Math.max(0,(latest.minute-people[q.id].shop.time)*60)):t,!purchase&&!pose.waiting,purchase)
   }
   dots.count=count
   if(count){dots.instanceMatrix.needsUpdate=true;dots.instanceColor.needsUpdate=true}
