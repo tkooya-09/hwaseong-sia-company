@@ -253,4 +253,14 @@ body:is(.mapOn,.toolsOn,.kakao-drive) #hall-access,body:has(#sight-hud:not([hidd
  body:not(.toolsOn,.mapOn,.kakao-drive) #sight-quick{top:calc(var(--top) + 54px)}
  #hall-access{top:calc(var(--top) + 55px);left:calc(var(--edge) + 110px);min-height:44px}
 }
-</style><style>body.racing #reviewOpen{display:none!important}body.toolsOn header{flex-wrap:wrap}body header #reviewOpen{background:#0b766b}</style><style>body:has(#coastNav) #auto-bar,body:has(#coastNav) #world~footer,body.toolsOn #coastNav,body.mapOn #coastNav{display:none!important}#coastNav{max-width:98vw}#coastNav button{font-size:clamp(12px,3.6vw,14px)!important}</style></body></html>
+</style><style>body.racing #reviewOpen{display:none!important}body.toolsOn header{flex-wrap:wrap}body header #reviewOpen{background:#0b766b}</style><style>body:has(#coastNav) #auto-bar,body:has(#coastNav) #world~footer,body.toolsOn #coastNav,body.mapOn #coastNav{display:none!important}#coastNav{max-width:98vw}#coastNav button{font-size:clamp(12px,3.6vw,14px)!important}</style><script>
+if(new URLSearchParams(location.search).get('city')==='1'){
+ const back=document.querySelector('header a')
+ back.href='./city.html'
+ back.setAttribute('aria-label','도시경영 복귀')
+ back.textContent='← 경영'
+ try{const flow=JSON.parse(localStorage.getItem('sia.city.flow'))
+ if(flow)window.siaCityFlow=flow}catch{}
+}
+</script></body></html>
+
