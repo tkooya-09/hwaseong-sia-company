@@ -4,7 +4,7 @@ import {coast} from './jebu-outline.js';
 import {shore,islands} from './dongtan-lake.js?v=walk3';
 import {civic,civicLabel} from './civic-places.js?v=school196';
 import {officeRoute,nearStart} from './office-start.js';
-import {driveInset} from './drive-inset.js?v=west3d2';
+import {driveInset} from './drive-inset.js?v=route79';
 import {sightPicker} from './sight-picker.js?v=return60';
 import {addTripProgress} from './trip-progress.js';
 import {landColors} from './district-survey.js';
@@ -348,7 +348,9 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   ctx.save();
   ctx.translate(scale*(Math.cos(yaw)*(carX-x)+Math.sin(yaw)*(carZ-z)),scale*(-Math.sin(yaw)*(carX-x)+Math.cos(yaw)*(carZ-z)));
   ctx.translate(ax,ay);ctx.rotate(driver.heading-yaw);ctx.translate(-ax,-ay);
-  ctx.beginPath();ctx.moveTo(ax,ay-14);ctx.lineTo(ax+10,ay+9);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-10,ay+9);ctx.closePath();ctx.fillStyle='#1265cf';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke();
+  ctx.beginPath();ctx.arc(ax,ay,19,0,Math.PI*2);ctx.fillStyle='#102c54cc';ctx.fill()
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke()
+  ctx.beginPath();ctx.moveTo(ax,ay-15);ctx.lineTo(ax+10,ay+9);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-10,ay+9);ctx.closePath();ctx.fillStyle='#00aeff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke();
   ctx.restore();
   const bridge=driver.position.edge.bridge;
   source.href=bridge?'https://www.openstreetmap.org/way/'+bridge.osm:'https://www.openstreetmap.org/?mlat='+driver.point[1].toFixed(6)+'&mlon='+driver.point[0].toFixed(6)+'#map=18/'+driver.point[1].toFixed(6)+'/'+driver.point[0].toFixed(6);

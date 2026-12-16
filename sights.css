@@ -18,7 +18,7 @@
 .sight-list em{margin-left:auto;font:700 11px system-ui;white-space:nowrap;color:#13745d}
 #sight-hud{position:fixed;top:max(71px,calc(env(safe-area-inset-top) + 62px));right:12px;background:#123a35ef;color:white;padding:10px 14px;border-radius:15px;font-size:13px;box-shadow:0 2px 10px #001b231f}
 body:is(.mapOn,.toolsOn,.kakao-drive) #sight-hud{display:none}
-@media(min-width:951px){#sight-hud{top:auto;bottom:20px;right:14px}}
+@media(min-width:1441px){#sight-hud{top:auto;bottom:20px;right:14px}}
 #sight-back{position:fixed;z-index:910;top:max(10px,env(safe-area-inset-top));left:12px;background:#123a35;color:white;text-decoration:none;border-radius:14px;padding:12px;font-size:14px;font-weight:bold}
 .sight-mode.map-walking :is(.twin-header,.twin-search,#region-nav,.twin-bottom,#map-status){display:none}
 .sight-mode #map-walk.is-active{bottom:max(24px,env(safe-area-inset-bottom));left:12px}
@@ -48,7 +48,7 @@ body:is(.mapOn,.toolsOn,.kakao-drive) #sight-hud{display:none}
 #sights .sight-row button[data-spot] em{display:block;width:auto;padding:13px 10px;border-radius:12px;background:#116655;color:white;margin:0;font-size:13px}
 #sights .sight-row .view-3d{width:64px;height:44px}
 #sights .sight-row small{line-height:1.45}
-@media(max-width:950px),(pointer:coarse) and (max-height:600px){
+@media(max-width:1440px),(pointer:coarse) and (max-height:600px){
  body:not(.toolsOn,.mapOn,.kakao-drive) #sight-quick{display:block;position:fixed;left:var(--edge);top:var(--top);background:#116655;color:white;border:1px solid #ffffff66;border-radius:15px;padding:0 12px;height:48px;box-shadow:0 3px 9px #13263040}
  body:has(#sight-hud:not([hidden])) #sight-quick{top:auto;bottom:calc(var(--base) + 65px)}
  body:has(#sight-hud:not([hidden])):has(#auto-bar:not([hidden])) #sight-quick{bottom:calc(var(--base) + 120px)}

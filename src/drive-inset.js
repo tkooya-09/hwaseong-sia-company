@@ -106,7 +106,9 @@ export function driveInset(follow,local,office){
     boxes.push([a,v,half]);shown.add(name);break;
    }
   }
+  ctx.beginPath();ctx.arc(ax,ay,15,0,2*Math.PI);ctx.fillStyle='#092f57ed';ctx.fill()
+  ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke()
   ctx.beginPath();ctx.moveTo(ax,ay-11);ctx.lineTo(ax+8,ay+8);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-8,ay+8);ctx.closePath();
-  ctx.lineJoin='round';ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#155ad2';ctx.fill();
+  ctx.lineJoin='round';ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#007ade';ctx.fill();
  };
 }

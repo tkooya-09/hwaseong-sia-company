@@ -1,3 +1,4 @@
+import {quality} from './quality79.js'
 import {glow as homeGlow} from './courtyard74.js'
 import {living,startingSite,towers} from './city-demand71.js?v=yard74'
 import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
@@ -24,7 +25,7 @@ import {commuters} from './commute.js?v=jobs74'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=ped78'
+import {onFoot,wallDistance} from './on-foot.js?v=route79'
 import {stops as outingStops,origin as outingOrigin} from './roam.js?v=ped78'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
@@ -85,7 +86,7 @@ import {DongtanCar} from './dongtan-car.js?v=visit60';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station-shops';
 import {stationTraffic} from './station-traffic.js?v=ped78';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=stop65';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=route79';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -344,7 +345,22 @@ function streetMap(kind,renderer){
 async function photoMaterials(renderer){
  const loader=new T.TextureLoader(), maps={};
  await Promise.all(['road','grain','concrete','facade','window-roughness','tree','tree-ginkgo','sky','station-pavers','station-lobby'].map(async name=>{
-  const texture=await loader.loadAsync('./assets/dongtan/'+name+'.webp');
+  let texture
+  try{texture=await loader.loadAsync('./assets/dongtan/'+name+'.webp')}
+  catch(error){
+   console.warn('대체 재질 적용',name,error)
+   const chip=document.createElement('canvas');chip.width=chip.height=64
+   const g=chip.getContext('2d')
+   if(name==='sky'){
+    const gradient=g.createLinearGradient(0,0,0,40)
+    gradient.addColorStop(0,'#4596db');gradient.addColorStop(.78,'#e5f6ff');gradient.addColorStop(1,'#afc4ab')
+    g.fillStyle=gradient
+   }else if(name.startsWith('tree')){
+    g.fillStyle='#65944a';g.beginPath();g.ellipse(32,28,25,27,0,0,7);g.fill()
+    g.fillStyle='#66533a';g.fillRect(30,48,4,16);g.fillStyle='transparent'
+   }else g.fillStyle=name==='road'?'#747c82':'#dedcd5'
+   g.fillRect(0,0,64,64);texture=new T.CanvasTexture(chip)
+  }
   if(!['grain','window-roughness'].includes(name))texture.colorSpace=T.SRGBColorSpace;
   texture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
   if(name==='sky')texture.mapping=T.EquirectangularReflectionMapping;
@@ -1120,6 +1136,7 @@ const westStart=residence|| (chosenBus?chosenBus.entry:outingStop?[outingStop.na
 const regionName=westStart?westStart[0]:byeongjeom?'병점구':'동탄';
 
 function recovery(message,openMap){
+ document.body.classList.add('drive-error')
  const box=$('msg')
  box.hidden=false
  box.classList.add('drive-recovery')
@@ -1156,13 +1173,13 @@ async function start(){
  let renderer;
  try{renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'})}
  catch(error){
-  if(racing)throw error;
+
   const boundary=await fetch('./data/hwaseong-boundary.geojson').then(r=>r.json()).catch(()=>null);
   const open=cityAtlas($('world'),boundary?.geometry?.coordinates?.[0],local,()=>[NaN,NaN],()=>loadRegion(local),()=>{},()=>{},()=>false);
-  recovery('이 브라우저에서 3D 화면을 시작하지 못했습니다. 화성시 도로 지도를 이용할 수 있습니다.',open);
-  await open(siaURL.searchParams.get('view'));return;
+  recovery('3D 그래픽(WebGL)을 시작할 수 없어요. 다른 3D 탭을 닫고 다시 시도하거나 2D 지도로 둘러보세요.',open);
+  if(siaURL.searchParams.has('view'))await open(siaURL.searchParams.get('view'));return;
  }
- const phone=matchMedia('(max-width:900px)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,phone?(racing?1.2:1.5):2));renderer.outputColorSpace=T.SRGBColorSpace;
+ const phone=matchMedia('(max-width:900px)').matches;const sampleQuality=quality(renderer,Math.min(devicePixelRatio,phone?(racing?1.2:1.5):2));renderer.outputColorSpace=T.SRGBColorSpace;
  const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer,region).catch(()=>null)]);
  texture.imagery=imagery;texture.roofSheet=makeRoofSheet(T);texture.home=homeSheet(T);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -1950,9 +1967,9 @@ async function start(){
   fit:q=>previousDistrict==='local'?detailedCoverage.fit(q):previousDistrict==='west'?westCoverage.fit(q):q})
  if(!race)outing=outings({driver,walking,setTour,notice:outingNote,selected:outingStop})
  const query=siaURL.searchParams
- let beginWalk=walking&&!query.has('neighbor')&&!chosenBus&&!outingStop&&!['go','race','view','patrol','front','civic','studio','approach','bridge','at','businessBuilding','estate','outing','line','paving','marking'].some(k=>query.has(k))&&
+ let beginWalk=query.get('drive')!=='1'&&walking&&!query.has('neighbor')&&!chosenBus&&!outingStop&&!['go','race','view','patrol','front','civic','studio','approach','bridge','at','businessBuilding','estate','outing','line','paving','marking'].some(k=>query.has(k))&&
    (!westStart||['cityhall','manse','hyohaeng','ai-center'].includes(query.get('office'))||query.has('walk'))
- if(beginWalk&&query.get('travel')==='1')document.querySelector('#sights[open]')?.close()
+ if(query.get('drive')==='1'||(beginWalk&&query.get('travel')==='1'))document.querySelector('#sights[open]')?.close()
  function frame(t){
   if(walking?.choosing||walking?.life?.paused||walking?.life?.render(renderer,t)){prev=t;requestAnimationFrame(frame);return}
   if(document.querySelector('#outing-panel[open],#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
@@ -1961,6 +1978,7 @@ async function start(){
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
   for(const button of padButtons)button.classList.toggle('held',held(button.dataset.key));
   if((held('s')||held('brake'))&&cruise)setCruise(false);
+  sampleQuality(t-prev)
   const dt=Math.max(.001,Math.min(.1,(t-prev)/1000));
   outing?.frame(t)
   walking?.move(dt,t,walkingScene)
