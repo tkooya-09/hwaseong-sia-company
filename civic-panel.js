@@ -1,0 +1,55 @@
+import {forecast,run,best} from './civic-model.js'
+const labels=['등·초본','전입신고','복지 신청']
+const params=new URLSearchParams(location.search)
+const initial=params.get('area')
+const rosters=new Map()
+if(towns.includes(initial)&&/^[1-9]\d?,[1-9]\d?,[1-9]\d?$/.test(params.get('team'))){
+ const saved=params.get('team').split(',').map(Number)
+ if(sum(saved)<=12)rosters.set(initial,saved)
+}
+const baseline=[2,1,1]
+const area=$('area'),demand=$('demand')
+if(['1','1.5','2'].includes(params.get('load')))demand.value=params.get('load')
+area.replaceChildren(...towns.map(t=>new Option(names[gu(t)]+' '+t,t)))
+function update(action){
+ const t=$('town').value
+ if(!towns.includes(t))return
+ area.value=t
+ const month=Math.min(12,s.m+1),volume=forecast(stats[t],month,Number(demand.value))
+ let team=rosters.get(t)||baseline.slice()
+ const previous=run(volume,team)
+ if(action==='auto'){
+  const plan=best(volume,sum(team))
+  if(run(volume,plan).score<previous.score)team=plan
+ }else if(action==='reset')team=baseline.slice()
+ else if(typeof action==='number'){
+  const i=Math.abs(action)-1
+  if(action>0&&sum(team)<12)team[i]++
+  if(action<0&&team[i]>1)team[i]--
+ }
+ rosters.set(t,team)
+ const result=run(volume,team),baseLine=run(volume,baseline)
+ $('basis').textContent=month+'월 모의 하루 · '+t+' 가상 시민 '+fmt(citizens.filter(p=>p.t===t).length)+'명 / 전체 1만 명 · 실시간 정보 아님'
+ $('team').textContent='배치 '+sum(team)+'명 / 최대 12명'
+ $('counts').innerHTML=[['방문',result.total],['처리',result.done],['18시 미처리',result.left]].map(([key,v])=>'<div>'+key+'<b>'+v+'건</b></div>').join('')
+ const link='./center.html?area='+encodeURIComponent(t)+'&team='+team.join(',')+'&load='+demand.value+'&desk='
+ $('allocation').innerHTML=labels.map((label,i)=>'<div class="deskrow"><a href="'+link+i+'">'+label+' ↗<small>방문 '+volume[i]+' · 미처리 '+result.rows[i].left+'건</small></a><button data-step="-'+(i+1)+'" aria-label="'+label+' 한 명 줄이기" '+(team[i]===1?'disabled':'')+'>−</button><b>'+team[i]+'명</b><button data-step="'+(i+1)+'" aria-label="'+label+' 한 명 늘리기" '+(sum(team)>=12?'disabled':'')+'>＋</button></div>').join('')
+ const peak=Math.max(1,...result.curve,...baseLine.curve)
+ $('bars').innerHTML=result.curve.map((v,i)=>'<div>'+v+'<i style="height:'+Math.round(v*98/peak)+'px;background:'+(i===8?'#e8ab22':'#238876')+'"></i>'+(i+10)+'시</div>').join('')
+ const diff=baseLine.left-result.left
+ $('delta').textContent='기본 4명 대비 미처리 '+(diff===0?'동일':Math.abs(diff)+'건 '+(diff>0?'감소':'증가'))+' · '+(action==='auto'?(result.score<previous.score?'재배치 전후 18시 미처리 '+previous.left+' → '+result.left+'건':'현재 인원에서 이미 최적 배치입니다.'):Math.max(...result.curve)===0?'시간대별 잔여 대기 없음':'대기 최다 '+(10+result.curve.indexOf(Math.max(...result.curve)))+'시 '+Math.max(...result.curve)+'건')
+}
+area.onchange=()=>{$('focus81').value=area.value;$('focus81').onchange()}
+demand.onchange=()=>update()
+$('allocation').onclick=e=>{
+ const btn=e.target.closest('button[data-step]')
+ if(!btn)return
+ update(Number(btn.dataset.step))
+ const next=$('allocation').querySelector('[data-step="'+btn.dataset.step+'"]')
+ if(next&&!next.disabled)next.focus({preventScroll:true})
+}
+$('recommend').onclick=()=>update('auto')
+$('restore').onclick=()=>update('reset')
+window.refreshDesk=()=>update()
+if(initial&&towns.includes(initial)){area.value=initial;area.onchange()}
+else update()

@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f6ed;color:#143e37;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}main{max-width:940px;margin:auto;padding:14px}header,form,nav,header a,.person{display:flex;gap:10px;align-items:center}header{justify-content:space-between;margin-bottom:12px}a{color:inherit;text-decoration:none;font-weight:750}header img,.person img{width:42px}h1,h2,p{margin:0}h1{font-size:clamp(21px,4vw,32px);letter-spacing:-1px}h2{font-size:21px}small{font-weight:700;color:#46675e}.room{background:linear-gradient(#ffec97,#ffda42);border-radius:24px;overflow:hidden;position:relative}.room>div{padding:16px 20px 8px}canvas{width:100%;height:clamp(190px,31vw,295px);display:block;touch-action:pan-y}nav{padding:10px;gap:6px}button,input,.go{font:inherit;border:0;border-radius:12px;min-height:47px;padding:10px 14px;color:inherit}button,.go{cursor:pointer;background:#154e43;color:white;font-weight:750}nav button{flex:1;background:#fff9dc;color:#19433a;padding:8px 2px;font-size:clamp(13px,2vw,17px)}nav [aria-pressed=true]{background:#154e43;color:white}.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:12px;margin-top:12px}article{background:white;padding:20px;border-radius:20px;min-width:0}form{margin:12px 0 6px;gap:6px}input{width:0;flex:1;border:1px solid #b2c5bc;background:#fafcf9}ol{padding-left:22px;margin:10px 0 16px}li{margin:6px 0}.go{display:block;text-align:center}#answer{margin-top:10px;font-weight:650}#reset{background:transparent;color:#22584b;font-size:14px;text-decoration:underline}footer{text-align:center;padding:15px;font-size:14px}button:hover,.go:hover{filter:brightness(.91)}@media(max-width:690px){.grid{grid-template-columns:1fr}main{padding:9px}article{padding:15px}header{font-size:14px}.room>div{padding:12px 14px 4px}nav{padding:7px}}
 </style></head><body><main><header><a href="./"><img src="danmuji.png" alt="">단무지 MCP</a><a href="./">시작 화면으로 ↗</a></header>
-<section class="room"><div><small>화성시 가상 민원실　/　1층</small><h1>행정복지센터</h1><p>방문할 창구를 선택하세요.</p></div>
+<section class="room"><div><small>화성시 가상 민원실　/　1층</small><h1 id="officeName">행정복지센터</h1><p>방문할 창구를 선택하세요.</p><p><a id="sim" href="./city.html#civic" style="display:inline-block;padding:10px 0">우리 동네 민원실 배치 실험 →</a></p></div>
 <canvas aria-label="민원실 3D 전경"></canvas><nav aria-label="민원 창구"><button>1 등·초본</button><button>2 전입신고</button><button>3 복지 신청</button></nav></section>
 <div class="grid"><article><div class="person"><img src="danmuji.png" alt=""><div><small>AI 민원 안내원 · 기기 내 분류</small><h2>무엇을 도와드릴까요?</h2></div></div>
 <form autocomplete="off"><input aria-label="민원 종류" placeholder="예) 이사 왔어요" maxlength="60" required><button>창구 찾기</button></form><small>이름·주소·주민번호 등 개인정보는 입력하지 마세요.</small><p id="answer" role="status">민원 종류만 적어 주세요. 질문은 전송하거나 저장하지 않아요.</p><button id="reset">처음으로</button></article>
@@ -20,11 +20,22 @@ function visit(i){
  const s=services[i]
  answer.textContent=(i+1)+'번 '+s.name+' 창구입니다. '+s.site+'로 이동하기 전에 신청 순서를 확인하세요.'
  panel.innerHTML='<small>0'+(i+1)+'　/　'+s.site+'</small><h2>'+s.title+'</h2><ol>'+s.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><a class="go" target="_blank" rel="noopener noreferrer" href="'+s.url+'">'+s.site+'에서 계속하기 ↗</a><small>새 창이 열립니다. 아직 접수되지 않았습니다.</small>'
+ const prep=document.createElement('details')
+ prep.innerHTML='<summary style="padding:12px 0;cursor:pointer;font-weight:bold">방문 전 확인 목록</summary>'+[['발급할 서류 종류 정하기','표시할 정보 범위 정하기','수령 방법 결정하기'],['이사 날짜 확인하기','이사한 세대원 확인하기','세대주 확인 여부 살펴보기'],['신청할 복지사업 이름 확인하기','사업별 대상과 신청 기간 확인하기','필요 서류와 온라인 신청 여부 확인하기']][i].map(x=>'<label style="display:block;padding:9px 0"><input style="width:20px;height:20px;min-height:0;vertical-align:middle;accent-color:#154e43" type="checkbox"> '+x+'</label>').join('')+'<small>개인 준비용입니다. 창구를 바꾸면 초기화됩니다.</small>'
+ panel.insertBefore(prep,panel.querySelector('.go'))
  if(matchMedia('(max-width:690px)').matches)panel.scrollIntoView({block:'nearest'})
 }
 buttons.forEach((b,i)=>b.onclick=()=>visit(i))
 $('#reset').onclick=()=>{$('input').value='';visit(-1);window.scrollTo(0,0)}
 $('form').onsubmit=e=>{e.preventDefault();const i=classify($('input').value);$('input').value='';visit(i);if(i<0)answer.textContent='창구를 특정하기 어려워요. 위에서 한 가지 업무를 직접 선택해 주세요.'}
-visit(-1)
+const q=new URLSearchParams(location.search)
+if(!/^[1-9]\d?,[1-9]\d?,[1-9]\d?$/.test(q.get('team')))q.delete('team')
+if(!['1','1.5','2'].includes(q.get('load')))q.delete('load')
+const area=q.get('area')
+if((["우정읍","향남읍","남양읍","마도면","송산면","서신면","팔탄면","장안면","양감면","새솔동","봉담읍","매송면","비봉면","정남면","기배동","진안동","병점1동","병점2동","반월동","화산동","동탄1동","동탄2동","동탄3동","동탄4동","동탄5동","동탄6동","동탄7동","동탄8동","동탄9동"]).includes(area)){
+ $('#officeName').textContent=area+' 가상 민원실'
+ $('#sim').href='./city.html?area='+encodeURIComponent(area)+'&team='+encodeURIComponent(q.get('team')||'')+'&load='+encodeURIComponent(q.get('load')||'')+'#civic'
+}
+visit(/^[012]$/.test(q.get('desk'))?Number(q.get('desk')):-1)
 import('./room.js').then(m=>{move=m.setup($('canvas'),visit);move(selected)}).catch(()=>{$('canvas').hidden=true;$('canvas').style.display='none'})
 </script></body></html>
