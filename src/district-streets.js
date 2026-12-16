@@ -1,3 +1,4 @@
+import {applyRegister} from './register84.js'
 import {roadBends} from './road-curves.js?v=grade26'
 import {extraSigns,attachSign} from './extra-signs.js';
 import {streetJoins,verges} from './streetscape.js';
@@ -73,7 +74,7 @@ function building([x,z,type,floors,front,shops,...delta]){
   });
   if(width<=9&&h<=7)row.streetShops.length=1;
  }
- return row;
+ return applyRegister(row);
 }
 function free(group){
  group.traverse(m=>{if(m.material?.map?.userData.owned)m.material.map.dispose();m.geometry?.dispose();m.material?.dispose();m.dispose?.();});

@@ -4,7 +4,7 @@ import {closest,across,lowRail,leap} from './rest68.js'
 import {groundMotion} from './foot-ground.js?v=stride64'
 import {dispatch,canBoard} from './pickup.js?v=lane67'
 import {traceMap} from './walk-trace.js?v=route79'
-import {exitSpot,stroll} from './roam.js?v=ped78'
+import {exitSpot,stroll} from './roam.js?v=city84'
 import {shopType} from './shop-map.js?v=city32'
 import {hours} from './daily.js'
 
