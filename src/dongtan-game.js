@@ -1,3 +1,4 @@
+import {parkView,outsideParkModel} from './yeoul-drive.js?v=1'
 import {glow as homeGlow} from './courtyard74.js'
 import {living,startingSite,towers} from './city-demand71.js?v=yard74'
 import {flightFor,stairSampler,slopeAt} from './foot-ground.js?v=stride64'
@@ -1027,6 +1028,11 @@ function streamCity(scene,data,texture,area){
  }
  for(const stop of data.boarding)block(stop).boarding.push(stop);
  indexGreen(data.green.patches,block);
+ if(siaEnabled&&area==='dongtan')for(const tile of blocks.values()){
+  for(const key of ['canopy','shrubs','grass'])if(tile[key].length&&tile[key].some(p=>p[0]>-1150&&p[0]<-700&&p[1]>-100&&p[1]<550)){
+   tile[key]=tile[key].filter(outsideParkModel)
+  }
+ }
  for(const path of data.paths)block(path[0]).paths.push(path);
  for(const [x,z] of data.lamps)if(clear(x,z,.12))block([x,z]).lamps.push([x,z,1,0]);
  const visibleBuildings=displayRows(data.buildings,area,detail.fix)
@@ -1322,6 +1328,7 @@ async function start(){
  texture.gradePatch=drawGrades.patch;
  data.water.push(shore);
  texture.groundHeight=imagery?terrain(scene,imagery,data):()=>0;
+ const showYeoul=siaEnabled&&!byeongjeom?parkView(scene,texture.groundHeight):null;
  const stream=streamCity(scene,data,texture,district);
  // The two district exports share the same metre coordinates. Only render
  // the western part of Byeongjeom to avoid duplicate streets in the overlap.
@@ -1620,6 +1627,10 @@ async function start(){
  });
  data.hwaseongRing=hwaseongRing;
  if(westStart)data.officeOrigin={name:regionName,point:local(spawn)};
+ if(showYeoul){
+  data.destinations??=[]
+  data.destinations.push(['여울공원 전시온실 · 놀이터 앞 도로',geo([-786,-7])],['여울공원 국제작가정원 앞 도로',geo([-788,373])])
+ }
  const drawNav=initNavigation(data,navigation.names,roads,driver,local,westStart?null:imagery?.canvas,panBounds,data.destinations);
  const hallButton=document.createElement('button');
  hallButton.id='hall-preview';hallButton.type='button';hallButton.hidden=true;
@@ -2093,6 +2104,7 @@ async function start(){
   scan?.(activeScene,focusX,focusZ);
   drawHalls(activeScene,focusX,focusZ);
   drawLake(activeScene,focusX,focusZ,clock,night);
+  if(activeScene===scene)showYeoul?.(focusX,focusZ,clock);
   drawGrades(activeScene,driver.roads,focusX,focusZ,clock,night,driver.conditions?.weather);
   const surface=elevation(driver.position.edge,driver.position.t);
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
