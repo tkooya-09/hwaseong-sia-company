@@ -76,6 +76,7 @@ export function startQueue({guide,renderPeople,hidePeople}){
  }
  toggle.onclick=()=>{
   if(playing){stop();return}
+  if(!canvas.hidden&&canvas.getBoundingClientRect().top<0)box.scrollIntoView({block:'start'})
   if(time>=close){time=0;selectTicket();paint(true)}
   playing=true;toggle.textContent='정지';toggle.setAttribute('aria-pressed','true')
   last=performance.now();frame=requestAnimationFrame(loop)
@@ -83,7 +84,7 @@ export function startQueue({guide,renderPeople,hidePeople}){
  $('nextPass').onclick=()=>{
   const all=tickets.filter(t=>t.desk===desk)
   selected=all[(all.indexOf(selected)+1)%all.length]
-  if(selected)jump(selected.issued)
+  if(selected){jump(selected.issued);if(!canvas.hidden&&canvas.getBoundingClientRect().bottom<80)box.scrollIntoView({block:'start'})}
  }
  $('toCall').onclick=()=>{if(selected?.start!=null)jump(selected.start)}
  $('queueEnd').onclick=()=>jump(close)
@@ -96,7 +97,14 @@ export function startQueue({guide,renderPeople,hidePeople}){
   e.preventDefault();stop();guide(desk)
   $('detail').scrollIntoView({block:'nearest'})
  }
+ const canvas=document.querySelector('.room canvas'),anchor=document.querySelector('.room nav')
+ const moveScene=()=>{
+  if(box.open){
+   if(canvas.parentElement!==box.querySelector('.qstage'))box.querySelector('.qstage').prepend(canvas)
+  }else if(canvas.parentElement!==anchor.parentElement)anchor.before(canvas)
+ }
  box.ontoggle=()=>{
+  moveScene()
   if(!box.open){stop();hidePeople();return}
   if(!tickets.length)data()
   paint(true)
@@ -104,8 +112,9 @@ export function startQueue({guide,renderPeople,hidePeople}){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
  window.addEventListener('pagehide',stop)
  if(/^[012]$/.test(options.get('desk')))desk=Number(options.get('desk'))
+ $('seeScene').onclick=()=>box.scrollIntoView({block:'start'})
  if(location.hash==='#queue'||options.get('queue')==='1'){
-  box.open=true;data()
+  box.open=true;moveScene();data()
   const requested=tickets.find(t=>t.code===options.get('ticket'))
   if(requested){desk=requested.desk;selected=requested;time=selected.issued}
   paint(true)
