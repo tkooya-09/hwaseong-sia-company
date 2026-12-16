@@ -6,8 +6,15 @@
    const dest=new URL(list.value,location.href);
    dest.searchParams.set('models','on');
    dest.searchParams.set('walk','1');
-   dest.searchParams.set('v','faces70');
+   dest.searchParams.set('v','route79');
    start.href=dest.href;
+   const drive=document.getElementById('direct-drive');
+   if(drive){
+    dest.searchParams.delete('walk');
+    dest.searchParams.set('drive','1');
+    drive.href=dest.href;
+    drive.textContent=list.selectedOptions[0].text+'에서 운전하기 →';
+   }
    const hall=document.getElementById('hall-link');
    if(hall){
     const id=['dongtan-office','byeongjeom-office','cityhall','manse-office','hyohaeng-office','ai-center'][list.selectedIndex];
@@ -15,7 +22,7 @@
     hall.textContent=list.selectedOptions[0].text+' 3D 보기';
    }
    start.textContent=list.selectedOptions[0].text+'에서 걷기　→';
-   document.getElementById('start-mode').textContent='도보 · 차량 호출';
+   document.getElementById('start-mode').textContent='도보 · 운전';
   };
   list.onchange=update;window.addEventListener('pageshow',update);update();
  }else{

@@ -28,6 +28,7 @@ export function driveInset(follow,local,office){
   ctx.save();ctx.translate(ax,ay);ctx.scale(scale,scale);ctx.rotate(-heading);ctx.translate(-x,-z);
   ctx.lineCap=ctx.lineJoin='round';
   function trace(pts){
+   if(!pts?.length)return;
    ctx.moveTo(...pts[0]);
    for(let i=1;i<pts.length;i++)ctx.lineTo(...pts[i]);
   }
@@ -41,7 +42,7 @@ export function driveInset(follow,local,office){
   ctx.beginPath();
   for(const it of items)if(it.type===3)trace(it.points);
   stroke(3.7,'#b4c1c4');stroke(2.3,'#fff');
-  if(line){
+  if(line?.length){
    ctx.beginPath();trace(line);
    stroke(6.5,'#fff');stroke(4.2,'#008366');
    const goal=line[line.length-1];
@@ -106,7 +107,9 @@ export function driveInset(follow,local,office){
     boxes.push([a,v,half]);shown.add(name);break;
    }
   }
+  ctx.beginPath();ctx.arc(ax,ay,15,0,2*Math.PI);ctx.fillStyle='#092f57ed';ctx.fill()
+  ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke()
   ctx.beginPath();ctx.moveTo(ax,ay-11);ctx.lineTo(ax+8,ay+8);ctx.lineTo(ax,ay+5);ctx.lineTo(ax-8,ay+8);ctx.closePath();
-  ctx.lineJoin='round';ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#155ad2';ctx.fill();
+  ctx.lineJoin='round';ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#007ade';ctx.fill();
  };
 }

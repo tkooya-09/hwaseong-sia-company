@@ -1,7 +1,7 @@
 import {weatherFeed} from './live-weather.js?v=live7';
 import * as T from './game/three.module.js';
 import {precipitation} from './race-weather.js?v=sky7';
-import {roadWeather} from './surface-light.js?v=sky6';
+import {roadWeather} from './surface-light.js?v=town80';
 
 // GITS hourly counts, both directions. 2025-12-24,26,29. Arithmetic mean of
 // 3907-01, 4301-01, 4302-03, 8201-04, 8202-02 (15 station-days), rounded.

@@ -30,7 +30,9 @@ const finishes={
   float frost = smoothstep(-.46,.29,fleck.g+.17*sin(site.x*.53+site.z*.36));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.87,.94),.3+.53*frost);
  }else if(roadWeather>.5){
-  float puddle=smoothstep(-.22,.34,fleck.b);
+  float puddle=smoothstep(-.21,.29,fleck.b+.12*fleck.g);
+  float sheen=pow(1.-clamp(abs(normalize(cameraPosition-site).y),0.,1.),4.);
+  diffuseColor.rgb+=vec3(.045,.07,.095)*sheen*puddle;
   diffuseColor.rgb=diffuseColor.rgb*.61+vec3(.037,.057,.082)*puddle;
  }`,
  grass:`vec3 leaf=texture2D(surfaceNoise,site.xz*.123).rgb-.5;
@@ -45,9 +47,12 @@ const finishes={
  vec3 pores=texture2D(surfaceNoise,st*.48).rgb-.5;
  diffuseColor.rgb*=.98+.31*pores.r+.16*pores.g+.1*pores.b;`,
  glass:`vec3 eyeRay=normalize(cameraPosition-site);
- float rim=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.);
+ float rim=pow(1.-clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.),3.);
  float mask=smoothstep(.01,.12,diffuseColor.b-diffuseColor.r);
  diffuseColor.rgb*=mix(vec3(.94,.96,.98),vec3(.56,.79,.98),mask);
+ float storey=floor(site.y/3.2);
+ float panelNoise=texture2D(surfaceNoise,vec2(floor((site.x+site.z)/2.4),storey)/256.).r;
+ diffuseColor.rgb*=1.+mask*(panelNoise-.5)*.24;
  diffuseColor.rgb+=mask*vec3(.14,.23,.3)*(.18+rim)*smoothstep(-.4,.32,-eyeRay.y);`
 };
 export function finish(material,kind){
@@ -58,7 +63,7 @@ export function finish(material,kind){
   s.uniforms.surfaceNoise={value:grain()};
   if(kind==='road'){
    s.uniforms.roadWeather=roadWeather;
-   s.fragmentShader='uniform float roadWeather;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n if(roadWeather>.5 && roadWeather<1.5)roughnessFactor=.29;');
+   s.fragmentShader='uniform float roadWeather;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n if(roadWeather>.5 && roadWeather<1.5)roughnessFactor=mix(.56,.30,smoothstep(.29,.79,texture2D(surfaceNoise,site.xz*.31).b));');
   }
   s.vertexShader='varying vec3 site;\n'+s.vertexShader.replace('#include <project_vertex>',`
    vec4 localSite=vec4(transformed,1.);

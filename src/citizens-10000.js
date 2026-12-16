@@ -963,7 +963,24 @@ export function marketFor(people,shops=[]){
   const shopSales=sale?outlets.get(sale.code).orders.reduce((s,o)=>s+(o.time<=t?o.total:0),0):0
   return {wallet,fare,sale,paid,volume,value,shopSales,balance:wallet-fare-(paid?sale.total:0)}
  }
- return {sales,accounts,outlets,at}
+ // Evaluate from immutable events so replaying the clock never charges twice.
+ function household(id,t){
+  const ids=people[id].family||[id]
+  let initial=0,transport=0,spent=0,reserved=0,orders=0,next=null
+  for(const k of ids){
+   const {wallet,fares,sale}=accounts[k]
+   initial+=wallet
+   for(const f of fares)if(f.t<=t)transport+=f.amount;else reserved+=f.amount
+   if(!sale)continue
+   if(sale.time<=t){spent+=sale.total;orders++}
+   else{
+    reserved+=sale.total
+    if(!next||sale.time<next.time)next=sale
+   }
+  }
+  return {size:ids.length,initial,transport,spent,reserved,orders,next,balance:initial-transport-spent}
+ }
+ return {sales,accounts,outlets,at,household}
 }
 // Preserve an individual rider through the existing bus's stop / seat / exit cycle.
 export function passengerService(people,notify){
@@ -1042,7 +1059,9 @@ export function install({picker,enter,ground,shops=[]}){
   const account=economy.at(focus,m),sale=account.sale
   const summary='지갑 '+money(account.balance)+' · 교통비 '+money(account.fare)
   const detail=sale?stamp(sale.time)+' '+sale.shop+' · '+sale.product+' × '+sale.qty+' · '+money(sale.total)+(account.paid?' 결제 완료':' 예정')+'\n이 매장 매출 '+money(account.shopSales):'오늘은 구매 일정이 없습니다.'
-  const text=summary+'\n'+detail+'\n전체 매출 '+money(account.value)+' · '+account.volume+'건'
+  const h=economy.household(focus,m)
+  const groupBill='가구 '+h.size+'명 · 잔액 '+money(h.balance)+'\n교통비 '+money(h.transport)+' · 구매 '+h.orders+'건 '+money(h.spent)+'\n남은 예정 지출 '+money(h.reserved)+' · 오늘 마감 예상 '+money(h.balance-h.reserved)+(h.next?'\n다음 장보기 '+stamp(h.next.time)+' · 시민 '+(h.next.id+1)+' · '+h.next.product:'')
+  const text=summary+'\n'+detail+'\n\n'+groupBill+'\n전체 매출 '+money(account.value)+' · '+account.volume+'건'
   if(previousBill!==text){receipt.textContent=text;previousBill=text}
   buy.hidden=!sale;buy.style.display=sale?'block':'none'
   return account

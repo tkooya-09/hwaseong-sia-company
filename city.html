@@ -1,12 +1,12 @@
 <!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>화성의 12달 · SIA CITY</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff4ef;color:#153e39;font:15px/1.55 system-ui;word-break:keep-all}main{max-width:1100px;margin:auto;padding:18px}header,nav,.line,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:16px}b,h2{letter-spacing:-.6px}h2{font-size:21px;margin:0}small,summary{font-size:13px;color:#476961}button,a,select{border:0;border-radius:12px;padding:11px;background:white;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-decoration:none}button:hover,a:hover{box-shadow:0 0 0 2px #53b592}button:disabled{opacity:.5;cursor:default}nav>*{flex:1;padding:10px 1px}nav .on,.dark{background:#104c43;color:white}.board{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin:14px 0}section{background:white;border-radius:20px;overflow:hidden}.pad{padding:18px}.stats{background:#103f3b;color:white;border-radius:18px;padding:16px;margin-bottom:14px}.stats small{color:#bae0d4}.stats b{display:block;font-size:clamp(16px,2.3vw,25px)}canvas{width:100%;display:block;background:#c2ebee}.line{margin:8px 0}.line b{font-variant-numeric:tabular-nums}.tile{width:100%;text-align:left;margin:4px 0;background:#f0f6f2;display:flex;justify-content:space-between;align-items:center}.tile small{display:block;font-weight:400}.tile strong{white-space:nowrap;color:#08715e}.go{display:block;background:#ffdc74;width:100%;margin-top:12px;text-align:center;font-size:17px}progress{accent-color:#16866d;width:100%;height:9px}#news{background:#e5f6ee;padding:12px;border-radius:12px;margin:10px 0;font-size:14px}table{width:100%;text-align:right;font-size:14px;border-collapse:collapse}td,th{padding:8px 2px;border-bottom:1px solid #e5eeeb}th:first-child,td:first-child{text-align:left}details{margin-top:14px}summary{cursor:pointer}#people{padding:12px;background:#f1f5ef;border-radius:12px}#save{font-size:12px} @media(max-width:760px){main{padding:10px}.board{display:block}section{margin-bottom:10px}.pad{padding:13px}.stats{padding:12px}.stats small{font-size:11px}table{font-size:12px}header a{font-size:13px}#town{max-width:45%}}
-</style>
+#family80{margin-top:12px;padding:14px;background:#edf6f2;border-radius:15px;font-size:14px}#family80 .line{flex-wrap:wrap;margin:5px 0}#family80 button{font-size:13px;padding:8px;margin:3px}#family80 button[aria-pressed=true]{background:#124d48;color:white}#family80 .bar{height:9px;border-radius:6px;display:flex;overflow:hidden;margin:10px 0}#family80 small{display:block;margin-top:6px}#family80 em{font-style:normal;color:#9c4419;font-weight:bold}</style>
 <main><header><div><small>SIA CITY　/　도시경영</small><h2>화성의 12달</h2></div><a id=home href="./index.html">드라이브 홈 ↗</a></header>
 <div class=stats id=stats></div><nav id=tabs></nav>
 <div class=board><section><canvas width=1080 height=480 aria-label="투자에 따라 변하는 가상 도시 풍경"></canvas>
 <div class=pad><div class=line><h2 id=title></h2><a class=dark id=drive>구청 출발 ↗</a></div><div id=info></div>
-<div class=line><b>시민의 하루</b><select id=town aria-label=읍면동></select><button id=another>다른 시민</button></div><div id=people></div></div></section>
+<div class=line><b>시민의 하루</b><select id=town aria-label=읍면동></select><button id=another>다른 시민</button></div><div id=people></div><div id=family80></div></div></section>
 <section class=pad><small id=save></small><h2>이번 달 투자</h2>
 <div id=news role=status></div><div id=projects></div><small>매달 최대 2건 · 사업별 3단계 · 효과는 결산 때 반영</small>
 <button class=go id=next>한 달 결산하기 →</button><div id=report></div></section></div>
@@ -70,18 +70,63 @@ const fresh=()=>({m:0,cash:27000,pol:names.map(()=>[0,0,0,0]),pending:[],log:'',
 let s=fresh(),d=3,who=0,rows
 try{let v=JSON.parse(localStorage.getItem(key));if(v&&v.pol?.length===4)s=v;d=Number(sessionStorage.cityDistrict??3);if(!names[d])d=3}catch{}
 const plans=[['버스 증편',2500,'혼잡 완화 · 대중교통 전환'],['공원 정비',2000,'가족 나들이와 여가 증가'],['골목상권 지원',3000,'지역 내 소비와 세입 증가'],['돌봄 확대',1900,'가계 부담 완화 · 만족도 상승']]
+// Opening balances are immutable during previews and tab changes.
+const homes80=new Map()
+for(const p of citizens){
+ if(!homes80.has(p.family))homes80.set(p.family,[])
+ homes80.get(p.family).push(p)
+}
+// Swap household slots within the same town, keeping its age profile and family sizes.
+for(const town of towns){
+ const groups=[...homes80.values()].filter(g=>g[0].t===town)
+ const donors=groups.flatMap(g=>g.filter(p=>p.job>=2).slice(1))
+ for(const g of groups.filter(g=>g.every(p=>p.job===0))){
+  const a=donors.pop()
+  if(!a)continue
+  const b=g[0],from=homes80.get(a.family),idx=from.indexOf(a)
+  from[idx]=b;g[0]=a
+  const id=a.family;a.family=b.family;b.family=id
+ }
+}
+let books80
 function simulate(m){
+ books80=new Map()
+ for(const [id,members] of homes80){
+  const income=sum(members.map(p=>p.pay))
+  const adults=members.filter(p=>p.job!==0).length
+  const opening=Number.isFinite(s.open80?.[id])?s.open80[id]:Math.round(income*.35)
+  books80.set(id,{opening,income,adults,members,travel:0,fixed:0,shopping:0,leisure:0,care:0})
+ }
  let r=names.map(()=>({pop:0,sales:0,visits:0,cars:0,workers:0,income:0,food:0,cafe:0}))
  for(let p of citizens){
  let a=r[p.d],b=r[gu(p.work)], [bus,park,shop,care]=s.pol[p.d]
  a.pop++;a.income+=p.pay
  if(p.job>=2){b.workers++;if(p.mode===0&&p.taste>=bus*.13)b.cars++}
+ const h=books80.get(p.family)
+ const tight=h.opening<0
  let trip=((p.family*139+m*293)%997)/997<(.29+park*.103+([4,5,9,10].includes(m)?.13:0))
  p.trip=trip
  if(trip)a.visits++
  let lunch=p.job>=2?18:0,food=Math.round((p.pay*.19+8+p.taste*13)*(1+shop*.12)),cafe=trip?5+park:1
+ const mode=p.mode===0&&p.taste<bus*.13?1:p.mode
+ const transit=p.job>=2?[23,7,11,0][mode]:0
+ const support=Math.min(p.job===0?12:p.job===1?9:0,care*3)
+ const fixed=Math.max(0,Math.round(p.pay*.39)+(p.job===0?14:p.job===1?10:0)-support)
+ // A household in deficit keeps essential spending but cuts optional purchases.
+ food=Math.round(food*(tight ? .83 : 1))
+ if(tight)cafe=trip?2:0
+ h.travel+=transit;h.fixed+=fixed;h.care+=support;h.shopping+=food+lunch;h.leisure+=cafe
+ p.transit=transit
  a.sales+=food+cafe;a.cafe+=cafe;b.sales+=lunch;b.food+=lunch
- p.left=p.pay-food-cafe-lunch-Math.max(0,Math.round(p.pay*.45)-care*4)
+ p.left=p.pay-food-cafe-lunch-fixed-transit
+ }
+ for(const h of books80.values()){
+  h.net=h.income-h.fixed-h.shopping-h.leisure-h.travel
+  h.end=h.opening+h.net
+  const a=r[h.members[0].d]
+  a.households=(a.households||0)+1
+  a.deficit=(a.deficit||0)+Number(h.net<0)
+  a.saving=(a.saving||0)+h.net
  }
  r.forEach((a,i)=>{
  let [bus,park,shop,care]=s.pol[i]
@@ -98,6 +143,7 @@ function save(){
 function closeMonth(){
  if(s.m>=12||s.cash<0)return
  for(let [i,j] of s.pending)s.pol[i][j]++
+ if(s.m>0)s.open80=Object.fromEntries(Array.from(books80,([id,h])=>[id,h.end]))
  s.pending=[];s.m++;rows=simulate(s.m)
  let tax=Math.round(sum(rows.map(a=>a.sales))*.005),cost=sum(s.pol.flat())*100
  s.cash+=tax-cost;s.log=s.m+'월 세입 '+fmt(tax)+'만 원 · 유지비 '+fmt(cost)+'만 원'
@@ -106,9 +152,31 @@ function closeMonth(){
 function choose(i){
  d=i;who=0;$('town').innerHTML=towns.filter(t=>gu(t)===d).map(t=>'<option>'+t+'</option>').join('');render()
 }
+function balance80(p){
+ const h=books80.get(p.family),box=$('family80')
+ const fields=[['주거·생활·돌봄',h.fixed,'#386f85'],['장보기·점심',h.shopping,'#168474'],['교통',h.travel,'#d68536'],['카페',h.leisure,'#9770b7']]
+ const cost=sum(fields.map(x=>x[1]))
+ const time=p.job===0?'08시 등교·등원 → 16시 하교':p.job===1?'09시 산책 → 14시 동네 활동':(p.mode===0&&p.taste<s.pol[d][0]*.13?'08시 버스 출근':'08시 출근')+' → 12시 점심 → 18시 퇴근'
+ box.innerHTML='<b>'+p.t+' · '+h.members.length+'인 가구</b><small>'+time+(p.trip?' → 가족 공원 산책':' → 귀가')+'</small><div class="members"></div>'+
+ '<div class=line><b>'+(s.m?s.m+'월 결산':'1월 전망')+'</b><small>단위 만 원</small></div>'+
+ '<div class=line>월초 잔액 <b>'+fmt(h.opening)+'</b></div><div class=line>가구 소득 <b>+ '+fmt(h.income)+'</b></div>'+
+ '<div class=line>지출 합계 <b>− '+fmt(cost)+'</b></div><div class=bar>'+fields.map(([k,v,c])=>'<i style="background:'+c+';flex:'+v+'"></i>').join('')+'</div>'+
+ fields.map(([k,v,c])=>'<div class=line><span><span style="color:'+c+'">●</span> '+k+'</span><b>'+fmt(v)+'</b></div>').join('')+
+ '<hr><div class=line>이달 수지 <b>'+fmt(h.net)+'</b></div><div class=line>월말 잔액 <b>'+fmt(h.end)+'</b></div>'+
+ (h.care?'<small>돌봄 지원으로 '+fmt(h.care)+'만 원 절감</small>':'')+
+ (h.opening<0?'<em>전월 적자로 선택 지출을 줄였어요.</em>':'')+
+ '<small>가상 가구의 월별 모의 계산입니다. 최초 잔액은 소득의 35%로 설정했습니다. 음수 잔액도 이월됩니다.</small>'
+ for(const member of h.members){
+  const b=document.createElement('button');b.type='button'
+  b.textContent='시민 '+(member.i+1);b.setAttribute('aria-pressed',String(member===p))
+  b.onclick=()=>{who=citizens.filter(q=>q.t===p.t).indexOf(member);person()}
+  box.querySelector('.members').append(b)
+ }
+}
 function person(){
  let list=citizens.filter(p=>p.t===$('town').value),p=list[who%list.length],job=['학생·아동','은퇴자','생산직','회사원','상인','공공기관 직원'][p.job],mode=p.mode===0&&p.taste<s.pol[d][0]*.13?1:p.mode
- $('people').innerHTML='<b>시민 '+(p.i+1)+' · '+job+'</b>　가구 '+p.family+'<br>'+p.t+' → '+(p.job>=2?['승용차','버스','철도','도보 등'][mode]+' → '+p.work+' 근무':p.job?'동네 산책':'등원·등교')+' → '+(p.trip?'가족 공원 방문 · 카페':'동네 장보기')+' → 귀가<br><small>월 소득 '+p.pay+'만 원 · 생활비 지출 후 '+p.left+'만 원'+(p.left<0?' (가족 부담)':'')+'</small>'
+ balance80(p)
+ $('people').innerHTML='<b>시민 '+(p.i+1)+' · '+job+'</b>　가구 '+p.family+'<br>'+p.t+' → '+(p.job>=2?['승용차','버스','철도','도보 등'][mode]+' → '+p.work+' 근무':p.job?'동네 산책':'등원·등교')+' → '+(p.trip?(books80.get(p.family).members.length>1?'가족 ':'')+'공원 방문 · 카페':'동네 장보기')+' → 귀가<br><small>월 소득 '+p.pay+'만 원 · 생활비 지출 후 '+p.left+'만 원'+(p.left<0?' (가족 부담)':'')+'</small>'
 }
 $('another').onclick=()=>{who++;person()};$('town').onchange=()=>{who=0;person()}
 $('next').onclick=closeMonth
@@ -120,7 +188,7 @@ function render(){
  $('tabs').innerHTML=names.map((n,i)=>'<button class="'+(d===i?'on':'')+'" onclick="choose('+i+')">'+n+' '+rows[i].score+'</button>').join('')
  $('title').textContent=names[d]+' · '+fmt(a.pop)+'명'
  $('drive').href=base+'dongtan.html?'+routes[d]+'&models=on&city=1'
- $('info').innerHTML='<small>'+(s.m?s.m+'월 결산':'1월 전망')+' · 가상 시민 10,000명</small>'+[['근무 인원',fmt(a.workers)+'명'],['거주자 월 소득 합계',fmt(a.income)+'만 원'],['점심 매출 / 카페 매출',fmt(a.food)+' / '+fmt(a.cafe)+'만 원'],['공원 방문자',fmt(a.visits)+'명']].map(([k,v])=>'<div class=line>'+k+'<b>'+v+'</b></div>').join('')
+ $('info').innerHTML='<small>'+(s.m?s.m+'월 결산':'1월 전망')+' · 가상 시민 10,000명</small>'+[['근무 인원',fmt(a.workers)+'명'],['거주자 월 소득 합계',fmt(a.income)+'만 원'],['점심 매출 / 카페 매출',fmt(a.food)+' / '+fmt(a.cafe)+'만 원'],['공원 방문자',fmt(a.visits)+'명'],['월 지출이 소득보다 큰 가구',fmt(a.deficit)+' / '+fmt(a.households)+'가구'],['가구 수지 합계',fmt(a.saving)+'만 원']].map(([k,v])=>'<div class=line>'+k+'<b>'+v+'</b></div>').join('')
  $('news').textContent=done?(s.cash<0?'재정 위기 · 예산 부족':low>=73?'임기 성공! 네 구 모두 73점 이상입니다.':'임기 종료 · '+names[rows.findIndex(x=>x.score===low)]+'의 만족도를 더 높여 보세요.'):'12월까지 네 구 모두 만족도 73점에 도전하세요. '+(s.pending.length?'예약 사업은 다시 눌러 취소할 수 있어요.':'구를 고르고 사업을 눌러 예산을 배정하세요.')
  $('projects').innerHTML=plans.map(([name,c,desc],j)=>{
  let on=s.pending.some(([i,k])=>i===d&&k===j),lv=s.pol[d][j]

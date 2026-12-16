@@ -74,7 +74,11 @@ void main(){
  float relief=vapor(q+normalize(body.xz)*.115)-f;
  float light=clamp(.89+relief*2.45-(f-edge)*2.5+glow*.4,0.,1.);
  vec3 clouds=mix(shade,lit,light)+halo*glow*(.23+.25*light);
+ // Silver edge facing the sun, fading into haze near the horizon.
+ float silver=4.*alpha*(1.-alpha)*smoothstep(.08,.55,y)*glow;
+ clouds+=halo*silver*(1.-night)*.66;
  sky=mix(sky,clouds,alpha);
+ sky+=halo*glow*(1.-night)*exp(-y*9.)*.21;
  sky=mix(lowSky,sky,smoothstep(-.035,.074,d.y)*(1.-veil));
  if(d.y<.08){
   vec2 r=d.xz*8.;
