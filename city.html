@@ -1,0 +1,160 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>화성의 12달 · SIA CITY</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4ef;color:#153e39;font:15px/1.55 system-ui;word-break:keep-all}main{max-width:1100px;margin:auto;padding:18px}header,nav,.line,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:16px}b,h2{letter-spacing:-.6px}h2{font-size:21px;margin:0}small,summary{font-size:13px;color:#476961}button,a,select{border:0;border-radius:12px;padding:11px;background:white;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-decoration:none}button:hover,a:hover{box-shadow:0 0 0 2px #53b592}button:disabled{opacity:.5;cursor:default}nav>*{flex:1;padding:10px 1px}nav .on,.dark{background:#104c43;color:white}.board{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin:14px 0}section{background:white;border-radius:20px;overflow:hidden}.pad{padding:18px}.stats{background:#103f3b;color:white;border-radius:18px;padding:16px;margin-bottom:14px}.stats small{color:#bae0d4}.stats b{display:block;font-size:clamp(16px,2.3vw,25px)}canvas{width:100%;display:block;background:#c2ebee}.line{margin:8px 0}.line b{font-variant-numeric:tabular-nums}.tile{width:100%;text-align:left;margin:4px 0;background:#f0f6f2;display:flex;justify-content:space-between;align-items:center}.tile small{display:block;font-weight:400}.tile strong{white-space:nowrap;color:#08715e}.go{display:block;background:#ffdc74;width:100%;margin-top:12px;text-align:center;font-size:17px}progress{accent-color:#16866d;width:100%;height:9px}#news{background:#e5f6ee;padding:12px;border-radius:12px;margin:10px 0;font-size:14px}table{width:100%;text-align:right;font-size:14px;border-collapse:collapse}td,th{padding:8px 2px;border-bottom:1px solid #e5eeeb}th:first-child,td:first-child{text-align:left}details{margin-top:14px}summary{cursor:pointer}#people{padding:12px;background:#f1f5ef;border-radius:12px}#save{font-size:12px} @media(max-width:760px){main{padding:10px}.board{display:block}section{margin-bottom:10px}.pad{padding:13px}.stats{padding:12px}.stats small{font-size:11px}table{font-size:12px}header a{font-size:13px}#town{max-width:45%}}
+</style>
+<main><header><div><small>SIA CITY　/　도시경영</small><h2>화성의 12달</h2></div><a id=home href="./index.html">드라이브 홈 ↗</a></header>
+<div class=stats id=stats></div><nav id=tabs></nav>
+<div class=board><section><canvas width=1080 height=480 aria-label="투자에 따라 변하는 가상 도시 풍경"></canvas>
+<div class=pad><div class=line><h2 id=title></h2><a class=dark id=drive>구청 출발 ↗</a></div><div id=info></div>
+<div class=line><b>시민의 하루</b><select id=town aria-label=읍면동></select><button id=another>다른 시민</button></div><div id=people></div></div></section>
+<section class=pad><small id=save></small><h2>이번 달 투자</h2>
+<div id=news role=status></div><div id=projects></div><small>매달 최대 2건 · 사업별 3단계 · 효과는 결산 때 반영</small>
+<button class=go id=next>한 달 결산하기 →</button><div id=report></div></section></div>
+<section class=pad><div class=line><h2>4개 구 생활 지표</h2><button id=reset>새 게임</button></div>
+<div id=compare></div><details><summary>자료 출처와 게임 규칙</summary>
+시민 1만 명을 기존 SIA의 <a style="padding:0" href="https://github.com/tkooya-09/hwaseong-sia-company/blob/main/src/life-data.js">읍면동별 자료</a>에 따라 배분했습니다. 2026년 11월 내국인 연령 분포와 2024년 사업체 종사자 수를 각각 거주자와 근무지 가중치로 사용합니다. 가족·직업·소득·매출·교통·공원 방문·정책 효과는 모두 가상입니다. 월간 상권 매출의 0.5%가 게임 예산으로 돌아오고 사업 단계당 매달 100만 원이 듭니다. 잔액이 음수면 재정 위기로 끝납니다. 그림은 모형이며 실제 지도는 드라이브에서 확인하세요. 같은 사이트와 브라우저에서 경영 화면을 통해 출발하면 구별 차량과 보행자 밀도에 정책이 반영됩니다.</details></section></main>
+<script>
+// 화성시 2024년 기준 사업체조사 표 3 전체산업 종사자, 2026.11 만 1세 단위 내국인 인구 합산
+// https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1023&q_bbscttSn=20260220101224906
+// https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1019&q_bbscttSn=20261202114732850
+// Workers, then residents aged 0–5, 6–14, 15–19, 20–29, 30–39, 40–49, 50–59, 60–64, 65+
+const stats={
+ 우정읍:[29454, 189, 681, 677, 1464, 1291, 2085, 3362, 1767, 4884],
+ 향남읍:[51697, 2764, 8177, 5490, 9744, 12156, 16480, 14303, 4711, 10607],
+ 남양읍:[47968, 2764, 4658, 2448, 6637, 10441, 9647, 9655, 4456, 9925],
+ 마도면:[19744, 43, 180, 141, 465, 595, 754, 1245, 816, 2119],
+ 송산면:[9971, 141, 368, 309, 680, 789, 1040, 1843, 1162, 3785],
+ 서신면:[10287, 52, 164, 129, 333, 522, 623, 1127, 1014, 2965],
+ 팔탄면:[39445, 78, 230, 182, 633, 790, 966, 1839, 1297, 3101],
+ 장안면:[24475, 85, 320, 277, 645, 702, 982, 1738, 1102, 3336],
+ 양감면:[18829, 29, 68, 74, 236, 309, 359, 661, 484, 1419],
+ 새솔동:[4095, 1751, 4192, 1656, 2025, 3972, 6215, 3952, 1436, 1972],
+ 봉담읍:[36995, 6378, 10456, 6288, 11843, 18632, 20091, 17643, 6735, 15043],
+ 매송면:[3540, 60, 156, 154, 542, 572, 556, 1161, 739, 2177],
+ 비봉면:[8508, 1172, 853, 365, 1269, 3966, 2389, 2146, 1310, 3267],
+ 정남면:[31829, 106, 282, 287, 840, 942, 1095, 2022, 1165, 3277],
+ 기배동:[6164, 519, 1137, 929, 1836, 1839, 2346, 3053, 1180, 2614],
+ 진안동:[17615, 2507, 4381, 2085, 6268, 9737, 9476, 7560, 2645, 5729],
+ 병점1동:[8754, 1494, 2838, 1802, 5737, 6526, 5833, 5738, 2087, 4676],
+ 병점2동:[4747, 529, 1856, 1837, 2952, 2290, 3649, 4363, 1304, 3164],
+ 반월동:[67985, 2226, 4308, 2338, 3438, 6718, 7338, 5263, 1975, 3542],
+ 화산동:[14955, 1276, 1799, 1234, 3428, 4500, 4514, 5087, 2281, 5275],
+ 동탄1동:[35378, 2376, 4880, 3259, 7106, 9254, 9032, 8224, 2313, 3524],
+ 동탄2동:[6647, 900, 4273, 3241, 3834, 3174, 6878, 6469, 1658, 3336],
+ 동탄3동:[7711, 1911, 3895, 2657, 5561, 7562, 7365, 5904, 1505, 3466],
+ 동탄4동:[6232, 2880, 7994, 4882, 4586, 7055, 12443, 8189, 1898, 2591],
+ 동탄5동:[45638, 3024, 4866, 2559, 4879, 10763, 9460, 6087, 1920, 4323],
+ 동탄6동:[31868, 2451, 5047, 2887, 6667, 9435, 9040, 6908, 1776, 2888],
+ 동탄7동:[12896, 3489, 7261, 3804, 5129, 10635, 12733, 7685, 2476, 4397],
+ 동탄8동:[6090, 3462, 5990, 2165, 2759, 8003, 9837, 4368, 1370, 2655],
+ 동탄9동:[8893, 4732, 7838, 3395, 5565, 13120, 13053, 7793, 2518, 4048],
+}
+
+const $=id=>document.getElementById(id), names=['만세구','효행구','병점구','동탄구'], routes=['office=manse','office=hyohaeng','district=byeongjeom&office=1','travel=1'], towns=Object.keys(stats), gu=t=>towns.indexOf(t)<10?0:towns.indexOf(t)<15?1:towns.indexOf(t)<20?2:3
+const sum=a=>a.reduce((x,y)=>x+y,0),fmt=n=>Math.round(n).toLocaleString('ko-KR'),key='sia.city.v1',base=location.protocol==='file:'?'https://tkooya-09.github.io/hwaseong-sia-company/':'./'
+$('home').href=base+'index.html'
+let seed=3026
+function rand(){seed=Math.imul(seed,1664525)+1013904223>>>0;return seed/4294967296}
+function pick(a){let k=rand()*sum(a);return a.findIndex(x=>(k-=x)<0)}
+let citizens=[],acc=0,total=sum(Object.values(stats).flatMap(r=>r.slice(1)))
+for(let t of towns){
+ let [jobs,...ages]=stats[t],d=gu(t),family=0,end=0
+ acc+=sum(ages)
+ while(citizens.length<Math.round(acc*10000/total)){
+ let i=citizens.length
+ if(i>=end){family=i+1;end=i+1+Math.floor(rand()*4)}
+ let age=pick(ages),job=age<3?0:age===8?1:2+pick([jobs/sum(ages)*3,2,1,.7]),work=job<2?t:towns[pick(towns.map(x=>stats[x][0]*(gu(x)===d?5:1)))],pay=Math.round([0,135,370,330,295,310][job]*(.8+rand()*.4))
+ citizens.push({i,d,t,family,age,job,work,pay,mode:pick(d<2?[66,17,1,16]:[51,29,4,16]),taste:rand()})
+ }}
+const fresh=()=>({m:0,cash:27000,pol:names.map(()=>[0,0,0,0]),pending:[],log:'',past:[],tour:[]})
+let s=fresh(),d=3,who=0,rows
+try{let v=JSON.parse(localStorage.getItem(key));if(v&&v.pol?.length===4)s=v;d=Number(sessionStorage.cityDistrict??3);if(!names[d])d=3}catch{}
+const plans=[['버스 증편',2500,'혼잡 완화 · 대중교통 전환'],['공원 정비',2000,'가족 나들이와 여가 증가'],['골목상권 지원',3000,'지역 내 소비와 세입 증가'],['돌봄 확대',1900,'가계 부담 완화 · 만족도 상승']]
+function simulate(m){
+ let r=names.map(()=>({pop:0,sales:0,visits:0,cars:0,workers:0,income:0,food:0,cafe:0}))
+ for(let p of citizens){
+ let a=r[p.d],b=r[gu(p.work)], [bus,park,shop,care]=s.pol[p.d]
+ a.pop++;a.income+=p.pay
+ if(p.job>=2){b.workers++;if(p.mode===0&&p.taste>=bus*.13)b.cars++}
+ let trip=((p.family*139+m*293)%997)/997<(.29+park*.103+([4,5,9,10].includes(m)?.13:0))
+ p.trip=trip
+ if(trip)a.visits++
+ let lunch=p.job>=2?18:0,food=Math.round((p.pay*.19+8+p.taste*13)*(1+shop*.12)),cafe=trip?5+park:1
+ a.sales+=food+cafe;a.cafe+=cafe;b.sales+=lunch;b.food+=lunch
+ p.left=p.pay-food-cafe-lunch-Math.max(0,Math.round(p.pay*.45)-care*4)
+ }
+ r.forEach((a,i)=>{
+ let [bus,park,shop,care]=s.pol[i]
+ a.traffic=Math.max(8,Math.min(96,Math.round(22+90*a.cars/a.pop-7*bus)))
+ a.score=Math.round(Math.min(99,68-a.traffic*.23+park*4+shop*3+care*5+bus*2+6*a.visits/a.pop))
+ })
+ return r
+}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(s));sessionStorage.cityDistrict=d
+ localStorage.setItem('sia.city.flow',JSON.stringify(Object.fromEntries(towns.map(t=>{let i=gu(t),a=rows[i];return [t,[.78+a.traffic/200,1+a.visits/a.pop*.45+s.pol[i][2]*.06]]}))))
+ $('save').textContent='이 브라우저에 자동 저장됨'}catch{$('save').textContent='저장 불가 · 현재 탭에서만 진행'}
+}
+function closeMonth(){
+ if(s.m>=12||s.cash<0)return
+ for(let [i,j] of s.pending)s.pol[i][j]++
+ s.pending=[];s.m++;rows=simulate(s.m)
+ let tax=Math.round(sum(rows.map(a=>a.sales))*.005),cost=sum(s.pol.flat())*100
+ s.cash+=tax-cost;s.log=s.m+'월 세입 '+fmt(tax)+'만 원 · 유지비 '+fmt(cost)+'만 원'
+ s.past.push(rows.map(a=>a.score));render()
+}
+function choose(i){
+ d=i;who=0;$('town').innerHTML=towns.filter(t=>gu(t)===d).map(t=>'<option>'+t+'</option>').join('');render()
+}
+function person(){
+ let list=citizens.filter(p=>p.t===$('town').value),p=list[who%list.length],job=['학생·아동','은퇴자','생산직','회사원','상인','공공기관 직원'][p.job],mode=p.mode===0&&p.taste<s.pol[d][0]*.13?1:p.mode
+ $('people').innerHTML='<b>시민 '+(p.i+1)+' · '+job+'</b>　가구 '+p.family+'<br>'+p.t+' → '+(p.job>=2?['승용차','버스','철도','도보 등'][mode]+' → '+p.work+' 근무':p.job?'동네 산책':'등원·등교')+' → '+(p.trip?'가족 공원 방문 · 카페':'동네 장보기')+' → 귀가<br><small>월 소득 '+p.pay+'만 원 · 생활비 지출 후 '+p.left+'만 원'+(p.left<0?' (가족 부담)':'')+'</small>'
+}
+$('another').onclick=()=>{who++;person()};$('town').onchange=()=>{who=0;person()}
+$('next').onclick=closeMonth
+$('reset').onclick=()=>{if(confirm('저장한 도시를 지우고 다시 시작할까요?')){s=fresh();choose(3)}}
+function render(){
+ rows=simulate(s.m||1);save()
+ let a=rows[d],done=s.m===12||s.cash<0,low=Math.min(...rows.map(x=>x.score))
+ $('stats').innerHTML=[['임기',Math.min(12,s.m+1)+'월 / 12월'],['남은 예산',fmt(s.cash)+'만 원'],['최저 만족도',low+' / 73점']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
+ $('tabs').innerHTML=names.map((n,i)=>'<button class="'+(d===i?'on':'')+'" onclick="choose('+i+')">'+n+' '+rows[i].score+'</button>').join('')
+ $('title').textContent=names[d]+' · '+fmt(a.pop)+'명'
+ $('drive').href=base+'dongtan.html?'+routes[d]+'&models=on&city=1'
+ $('info').innerHTML='<small>'+(s.m?s.m+'월 결산':'1월 전망')+' · 가상 시민 10,000명</small>'+[['근무 인원',fmt(a.workers)+'명'],['거주자 월 소득 합계',fmt(a.income)+'만 원'],['점심 매출 / 카페 매출',fmt(a.food)+' / '+fmt(a.cafe)+'만 원'],['공원 방문자',fmt(a.visits)+'명']].map(([k,v])=>'<div class=line>'+k+'<b>'+v+'</b></div>').join('')
+ $('news').textContent=done?(s.cash<0?'재정 위기 · 예산 부족':low>=73?'임기 성공! 네 구 모두 73점 이상입니다.':'임기 종료 · '+names[rows.findIndex(x=>x.score===low)]+'의 만족도를 더 높여 보세요.'):'12월까지 네 구 모두 만족도 73점에 도전하세요. '+(s.pending.length?'예약 사업은 다시 눌러 취소할 수 있어요.':'구를 고르고 사업을 눌러 예산을 배정하세요.')
+ $('projects').innerHTML=plans.map(([name,c,desc],j)=>{
+ let on=s.pending.some(([i,k])=>i===d&&k===j),lv=s.pol[d][j]
+ return '<button class=tile '+(done||(!on&&(lv>=3||s.cash<c||s.pending.length>=2))?'disabled':'')+' onclick="invest('+j+')"><div>'+name+'　'+lv+'/3<small>'+desc+'</small></div><strong>'+(on?'취소 ↶':lv===3?'완료':fmt(c)+'만')+'</strong></button>'
+ }).join('')
+ $('next').disabled=done;$('next').textContent=done?'임기 종료':(s.m+1)+'월 결산하기 · '+s.pending.length+'/2건 →'
+ $('report').innerHTML='<small>'+s.log+'</small><div>'+s.pending.map(([i,j])=>names[i]+' '+plans[j][0]).join(' · ')+'</div>'
+ $('compare').innerHTML='<table><tr><th>지역</th><th>시민</th><th>매출(만원)</th><th>혼잡</th><th>만족</th></tr>'+rows.map((x,i)=>'<tr style="background:'+(d===i?'#e1f5e9':'white')+'"><td>'+names[i]+'</td><td>'+fmt(x.pop)+'</td><td>'+fmt(x.sales)+'</td><td>'+x.traffic+'%</td><td>'+x.score+'점</td></tr>').join('')+'</table><small>가상 지표 · 구 이름 옆 숫자는 만족도입니다.</small>'
+ person();draw()
+}
+function invest(j){
+ let k=s.pending.findIndex(([i,b])=>i===d&&b===j),c=plans[j][1]
+ if(k>=0){s.pending.splice(k,1);s.cash+=c}
+ else if(s.pending.length<2&&s.cash>=c&&s.pol[d][j]<3){s.pending.push([d,j]);s.cash-=c}
+ render()
+}
+function draw(){
+ const ctx=document.querySelector('canvas').getContext('2d');ctx.setTransform(2,0,0,2,0,0)
+ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+ function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+ function poly(c,...p){ctx.fillStyle=c;ctx.beginPath();p.forEach(([x,y])=>ctx.lineTo(x,y));ctx.fill()}
+ let [bus,park,shop,care]=s.pol[d],sky=ctx.createLinearGradient(0,0,0,154)
+ sky.addColorStop(0,'#86d3ec');sky.addColorStop(1,'#fff4c9');rect(0,0,540,240,sky);dot(420,46,26,'#fff5b8')
+ for(let i=0;i<8;i++)dot(i*92,165,64+26*Math.sin(i+d),'#77b6a1')
+ rect(0,145,540,95,'#a8d679')
+ for(let i=0;i<12;i++){
+ let x=i*49-15,h=22+Math.floor((Math.sin(i*76+d)+1)*(16+d*9)),y=155-h
+ rect(x,y,35,h,['#f9d899','#fcf4d9','#e5f3f1','#ffd3b6'][i%4]);poly('#7597a3',[x+35,y],[x+46,y-6],[x+46,149],[x+35,155]);poly('#fffcef',[x,y],[x+11,y-6],[x+46,y-6],[x+35,y])
+ for(let b=y+7;b<147;b+=12)for(let a=5;a<31;a+=10)rect(x+a,b,6,6,'#468497')
+ }
+ rect(0,182,540,38,'#415c64');for(let i=0;i<540;i+=27)rect(i,200,13,2,'#ffeb9d')
+ for(let i=0;i<14+park*5;i++){let x=(i*79)%540,y=i%3?177:239;rect(x,y-20,4,20,'#876046');dot(x+1,y-24,12,'#228366');dot(x-3,y-28,9,'#57b75f')}
+ for(let i=0;i<=shop+care;i++){let x=65+i*61;rect(x,145,56,31,'#fff7d9');rect(x+6,153,42,23,'#377784');for(let j=0;j<8;j++)rect(x+j*7,143,7,11,j%2?'white':i>shop?'#009491':'#f57552')}
+ for(let i=0;i<5+bus;i++){let x=i*67+12,y=i%2?196:214,w=i<=bus?43:26;rect(x,y-12,w,12,i<=bus?'#ffc64c':'#fefbf1');rect(x+4,y-10,w-9,5,'#226180');for(let k of [6,w-6])dot(x+k,y,3,'#193743')}
+}
+choose(d)
+</script></html>
