@@ -4,7 +4,7 @@ import * as T from './game/three.module.js';
 import {bay} from './coast-map.js'
 import {marine,shape} from './harbors.js?v=voyage6'
 import {coast} from './jebu-outline.js';
-import {rippleSurface} from './dongtan-lake.js?v=walk3';
+import {rippleSurface} from './dongtan-lake.js?v=city84';
 
 const flat=ring=>new T.ShapeGeometry(new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z))));
 export function islandView(scene){

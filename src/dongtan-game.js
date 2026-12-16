@@ -1,3 +1,5 @@
+import {loadRegister,applyRegister} from './register84.js'
+import {guardTour} from './tour-clearance84.js'
 import {parkView,outsideParkModel} from './yeoul-drive.js?v=83'
 import {quality} from './quality79.js'
 import {glow as homeGlow} from './courtyard74.js'
@@ -21,13 +23,13 @@ import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=mob52'
 import {driveModel} from '../sculta/live.js'
-import {skyView,tintTrees} from './sky.js?v=town80'
+import {skyView,tintTrees} from './sky.js?v=city84'
 import {commuters} from './commute.js?v=jobs74'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
 import {shopPicker} from './shop-picker.js?v=46'
-import {onFoot,wallDistance} from './on-foot.js?v=route79'
-import {stops as outingStops,origin as outingOrigin} from './roam.js?v=ped78'
+import {onFoot,wallDistance} from './on-foot.js?v=city84'
+import {stops as outingStops,origin as outingOrigin} from './roam.js?v=city84'
 import {outings} from './outing.js?v=visit60'
 import {buildingSite} from './building-link.js?v=42'
 import {streetLife,sidewalkRun,finishWalkways} from './street-life.js?v=ped78'
@@ -55,7 +57,7 @@ import {civicBuilding} from './civic-places.js?v=school196';
 import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=city32';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
-import {shore,lakePark} from './dongtan-lake.js?v=walk3';
+import {shore,lakePark} from './dongtan-lake.js?v=city84';
 import {cityTraffic} from './city-traffic.js?v=jobs74';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
@@ -78,7 +80,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=visit60';
+import {loadRegion,regionalScene} from './regional-drive.js?v=city84';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -1222,6 +1224,7 @@ async function start(){
   if(siaURL.searchParams.has('view'))await open(siaURL.searchParams.get('view'));return;
  }
  const phone=matchMedia('(max-width:900px)').matches;const sampleQuality=quality(renderer,Math.min(devicePixelRatio,phone?(racing?1.2:1.5):2));renderer.outputColorSpace=T.SRGBColorSpace;
+ const registry=loadRegister()
  const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer,region).catch(()=>null)]);
  texture.imagery=imagery;texture.roofSheet=makeRoofSheet(T);texture.home=homeSheet(T);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -1334,6 +1337,7 @@ async function start(){
   records.approaches=[{point:[-2568,179],from:[-2552,200]}];
  }
  await applyDistrictSurvey(data,district);
+ await registry;data.buildings.forEach(applyRegister)
  const storeRows=await applyMappedNames(data.buildings,district);
  const recordsForWalk=assignShops(data.buildings,district,storeRows);
  const extra=await extraSigns();
@@ -1396,6 +1400,7 @@ async function start(){
    const {loadDistrictBuildings}=await import('./byeongjeom-buildings.js?v=signs');
    repair(west);await loadDistrictBuildings(west.buildings);
    await applyDistrictSurvey(west,'byeongjeom').then(()=>applyMappedNames(west.buildings,'byeongjeom')).then(rows=>recordsForWalk.push(...assignShops(west.buildings,'byeongjeom',rows))).catch(e=>console.warn('병점 상가',e));
+   west.buildings.forEach(applyRegister)
    west.buildings.forEach((row,i)=>attachSign(row,i,extra.byeongjeom));
    west.crossings=new Set(west.crossings.map(p=>p.join(',')));
    const group=new T.Group();
@@ -1443,6 +1448,7 @@ async function start(){
  }
  const roads=westStart||racing?await loadRegion(local):network;
  if(roads.regional&&!tourBounds(roads,await limits)&&hwaseongRing)roads.tourArea=hwaseongTourArea(roads.points,roads.edges,hwaseongRing)
+ if(roads.regional)guardTour(roads)
  const westRoad=startStop?outingOrigin(roads,arrival):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
  if(westStart&&!westRoad)throw Error('청사 인근 차도를 찾을 수 없습니다.');
  const spawn=westRoad?roads.point(westRoad.edge,startStop?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
@@ -1897,6 +1903,7 @@ async function start(){
   if(driver.roads.regional)return Promise.resolve(driver.roads);
   return atlasPending??=loadRegion(local).then(async net=>{
    if(!tourBounds(net,await limits)&&hwaseongRing)net.tourArea=hwaseongTourArea(net.points,net.edges,hwaseongRing)
+   guardTour(net)
    return net
   }).catch(e=>{atlasPending=null;throw e});
  }

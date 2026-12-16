@@ -1,3 +1,6 @@
+import {loadRegister,applyRegister} from './register84.js'
+import {applyDistrictSurvey} from './district-survey.js'
+import {loadDistrictBuildings} from './byeongjeom-buildings.js?v=signs'
 import {bay} from './coast-map.js'
 import {coast} from './jebu-outline.js'
 import {parkView} from './yeoul-drive.js?v=83'
@@ -35,6 +38,7 @@ const read=async file=>{
  return file.endsWith('.gz')?new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json():res.json()
 }
 async function main(){
+ const registry=loadRegister()
  const renderer=new T.WebGLRenderer({canvas:$('map'),antialias:true,alpha:true})
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))
  const [dem,boundary,rivers,roads]=await Promise.all(['sia-relief.json','hwaseong-boundary.geojson','sia-rivers.json','hwaseong-roads.json.gz'].map(read))
@@ -84,14 +88,43 @@ async function main(){
  }
  const texture=new T.CanvasTexture(surface);texture.colorSpace=T.SRGBColorSpace
  const land=new T.Mesh(terrain,new T.MeshLambertMaterial({map:texture,vertexColors:true,alphaTest:.28}));scene.add(land)
+ const registerCount=await registry
  const districts=[],tiles=new Map()
+ const nightUniform={value:0}
+ // A single point layer avoids allocating one light per street segment.
+ const lamps=[]
+ for(const [,ids] of roads.ways){
+  for(let i=1;i<ids.length;i++){
+   const [x,z]=points[ids[i-1]],[a,b]=points[ids[i]],len=Math.hypot(a-x,b-z)
+   if(len<16)continue
+   for(let t=12;t<len;t+=55){
+    const u=x+(a-x)*t/len,v=z+(b-z)*t/len
+    lamps.push(u,elevation(u,v)+4,v)
+   }
+  }
+ }
+ const bulb=new T.BufferGeometry()
+ bulb.setAttribute('position',new T.Float32BufferAttribute(lamps,3))
+ const glow=new T.Points(bulb,new T.ShaderMaterial({
+  uniforms:{diameter:{value:4}},depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+  vertexShader:'uniform float diameter;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=diameter;}',
+  fragmentShader:'void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.77,.39,.7*exp(-d*d*32.)+.20*exp(-d*d*10.));}'
+ }))
+ scene.add(glow)
+ const ray=new T.Raycaster()
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFSoftShadowMap
+ sun.castShadow=true;sun.shadow.mapSize.setScalar(innerWidth<700?512:1024)
+ sun.shadow.bias=-.0002;sun.shadow.normalBias=.8
+ scene.add(sun.target)
+ land.receiveShadow=true
  const parkGroup=new T.Group();scene.add(parkGroup)
  const showPark=parkView(parkGroup,elevation)
  const detail=document.createElement('canvas');detail.width=detail.height=2048
  const ctx=detail.getContext('2d'),stamp=new T.CanvasTexture(detail)
  stamp.colorSpace=T.SRGBColorSpace
- const patch=new T.Mesh(new T.PlaneGeometry(4800,4800,40,40).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:stamp,alphaTest:.25,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}))
- scene.add(patch)
+ const patch=new T.Mesh(new T.PlaneGeometry(4800,4800,40,40).rotateX(-Math.PI/2),new T.MeshLambertMaterial({map:stamp,alphaTest:.25,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}))
+ patch.receiveShadow=true;scene.add(patch)
  let last=''
  const streets=[]
  for(const [,ids] of roads.ways)if(ids.length>1){
@@ -165,15 +198,16 @@ async function main(){
  }).catch(()=>console.warn('지역 토지피복 생략'))
  function addDistrict(d,west){
   const batches=new Map()
-  for(const [ring,high] of d.buildings){
+  for(const row of d.buildings){
+   const [ring,high]=applyRegister(row)
    if(!ring?.length||ring.length<3)continue
    const [x,z]=ring[0];if(west!=='strip'&&(west?x>=-5330:x< -5330))continue
-   const fingerprint=Math.round(x*2)+','+Math.round(z*2)
+   const fingerprint=ring.length+':'+Math.round(x*2)+','+Math.round(z*2)+':'+ring[1].join(',')
    if(seen.has(fingerprint))continue
    seen.add(fingerprint)
    const key=Math.floor(x/800)+','+Math.floor(z/800)
    if(!batches.has(key))batches.set(key,[])
-   batches.get(key).push([ring,high])
+   batches.get(key).push([ring,high,row.register])
   }
   for(const [k,rows] of batches){
    const old=tiles.get(k)
@@ -183,12 +217,13 @@ async function main(){
   if(d.parks)districts.push(d);draw()
  }
  function build(rows){
-  const v=[],c=[]
-  for(const [r,h] of rows){
-   const top=Math.max(...r.map(([x,z])=>elevation(x,z)))+Math.max(3,h||6)
+  const v=[],c=[],ids=[]
+  for(const item of rows){
+   const [r,h,entry]=item
+   const top=Math.max(...r.map(([x,z])=>elevation(x,z)))+(entry?.height||Math.max(3,h||6))
    const base=Math.min(...r.map(([x,z])=>elevation(x,z)))-4
-   const tint=new T.Color(h>48?'#a4c8cd':h>16?'#e5daca':'#f5ebd9')
-   function tri(a,b,d,color){v.push(...a,...b,...d);for(let i=0;i<3;i++)c.push(color.r,color.g,color.b)}
+   const tint=new T.Color(entry?.use?.includes('업무')?'#84b6c6':entry?.use?.includes('공장')?'#cab8af':h>48?'#a4c8cd':h>16?'#e5daca':'#f5ebd9')
+   function tri(a,b,d,color){ids.push(item);v.push(...a,...b,...d);for(let i=0;i<3;i++)c.push(color.r,color.g,color.b)}
    const roof=r.map(([x,z])=>[x,top,z])
    for(const [a,b,d] of T.ShapeUtils.triangulateShape(r.map(p=>new T.Vector2(...p)),[]))tri(roof[a],roof[b],roof[d],new T.Color('#fff8e8'))
    for(let i=0;i<r.length;i++){
@@ -198,7 +233,21 @@ async function main(){
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals()
-  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}));scene.add(mesh);return mesh
+  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}));mesh.userData.rows=ids
+  mesh.castShadow=true;mesh.receiveShadow=true
+  mesh.material.onBeforeCompile=shader=>{
+   shader.uniforms.cityNight=nightUniform
+   shader.vertexShader='varying vec3 wallPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwallPos=position;')
+   shader.fragmentShader='varying vec3 wallPos; uniform float cityNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec2 windowGrid=vec2((wallPos.x+wallPos.z)*.29,wallPos.y*.31);
+    vec2 grid=fract(windowGrid);
+    float lights=step(.52,fract(sin(dot(floor(windowGrid),vec2(13.33,71.31)))*683.73));
+    float mask=step(.23,grid.x)*step(grid.x,.8)*step(.25,grid.y)*step(grid.y,.76);
+    float fade=1.-smoothstep(.35,1.,length(fwidth(windowGrid)));
+    outgoingLight+=cityNight*vec3(1.,.58,.19)*lights*mask*fade*(1.-abs(normal.y));
+    #include <opaque_fragment>`)
+  }
+  scene.add(mesh);return mesh
  }
  const pins=new Map(list.map(s=>{
   const b=document.createElement('button');b.textContent=title(s);b.onclick=()=>select(s);$('pins').append(b);return [s,b]
@@ -210,13 +259,22 @@ async function main(){
   const ratio=span/height,scale=1+clamp((span-3600)/5500,0,5)
   const cy=elevation(X,Z)*scale
   land.scale.y=scale
+  glow.visible=!!nightUniform.value&&span<14000
+  glow.scale.y=scale
+  glow.material.uniforms.diameter.value=clamp(14/ratio,2,12)*renderer.getPixelRatio()
   const shift=(height<520?0:46)*ratio
   const x=X+Math.sin(angle)*shift/Math.sin(pitch),z=Z+Math.cos(angle)*shift/Math.sin(pitch)
   cam.left=-span*wide/2;cam.right=-cam.left;cam.top=span/2;cam.bottom=-cam.top
   cam.position.set(x+Math.sin(angle)*110000*Math.cos(pitch),cy+110000*Math.sin(pitch),z+Math.cos(angle)*110000*Math.cos(pitch))
   cam.lookAt(x,cy,z);cam.updateProjectionMatrix();cam.updateMatrixWorld()
   nearby()
-  let count=0
+  const reach=Math.min(3400,span*.94)
+  sun.target.position.set(X,cy,Z)
+  sun.position.set(X-reach,cy+reach*(sunset?.51:1.4),Z+reach*(sunset?-.33:.45))
+  sun.castShadow=span<=3600&&!nightUniform.value
+  Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:1,far:reach*4})
+  sun.shadow.camera.updateProjectionMatrix()
+  let count=0,matched=0
   for(const [key,tile] of tiles){
    const [i,j]=key.split(',').map(Number)
    const show=span<=3600&&Math.hypot(i*800+400-X,j*800+400-Z)<Math.hypot(span*wide/2,span*.83)+620
@@ -224,7 +282,7 @@ async function main(){
    if(!show&&tile.mesh){
     scene.remove(tile.mesh);tile.mesh.geometry.dispose();tile.mesh.material.dispose();tile.mesh=null
    }
-   if(show)count+=tile.rows.length
+   if(show){count+=tile.rows.length;for(const r of tile.rows)if(r[2])matched++}
   }
   refresh();renderer.render(scene,cam)
   const occupied=[],bottom=height-$('rail').parentElement.offsetHeight-25
@@ -235,7 +293,7 @@ async function main(){
    if(!pin.hidden){occupied.push([l,t,r]);pin.classList.toggle('active',s===current);pin.style.left=l+'px';pin.style.top=t+'px'}
   }
   $('hint').textContent='화면 폭 '+(span*wide/1000).toFixed(1)+' km · 지형 높이 ×'+scale.toFixed(1)+(count?' · 주변 건물 '+count.toLocaleString()+'동':'')
-  $('meta').textContent=(count?'건물 높이는 게임 모형':'확대하면 건물 자료가 있는 곳에 모형 표시')+' · 인근 도로에서 출발'
+  $('meta').textContent=(count?'건물을 누르면 높이 확인':'확대하면 건물 자료가 있는 곳에 모형 표시')+' · '+(registerCount<0?'대장 연결 실패':'표제부 '+matched.toLocaleString()+'동 연결')
  }
  draw=()=>{if(!frame)frame=requestAnimationFrame(render)}
  function fit(){$('tilt').textContent='수직';X=-24000;Z=3200;angle=0;pitch=1.12;span=Math.max(47000,65000*height/width);draw()}
@@ -247,8 +305,26 @@ async function main(){
  $('plus').onclick=()=>zoom(.62);$('minus').onclick=()=>zoom(1.62)
  $('rotate').onclick=()=>{overview=false;angle+=Math.PI/6;draw()}
  $('tilt').onclick=()=>{overview=false;pitch=pitch>1.5?.78:1.5707;$('tilt').textContent=pitch>1.5?'입체':'수직';draw()}
- $('light').onclick=()=>{sunset=!sunset;sun.position.set(-4,sunset?2:5,sunset?-2:2);sun.color.set(sunset?0xffad71:0xfff6df);sky.intensity=sunset?1.1:1.62;document.body.style.background=sunset?'#edc4a4':'';$('light').textContent=sunset?'낮':'노을';draw()}
+ let phase=0
+ $('light').onclick=()=>{
+  phase=(phase+1)%3;sunset=phase===1;nightUniform.value=phase===2?1:0
+  sun.color.set([0xfff6df,0xffad71,0x8cb4ff][phase]);sun.intensity=[2.05,1.7,.38][phase]
+  sky.intensity=[1.62,1.1,.46][phase];sky.color.set(phase===2?0x6989d7:0xf5ffff)
+  patch.material.color.set([0xffffff,0xffe2c0,0x758cae][phase])
+  document.body.style.background=['#c1e1e9','#edc4a4','#101f36'][phase]
+  $('light').textContent=['노을','밤','낮'][phase];draw()
+ }
  const canvas=$('map'),contacts=new Map()
+ let down
+ canvas.addEventListener('pointerdown',e=>{down=contacts.size?null:[e.clientX,e.clientY]})
+ canvas.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(down[0]-e.clientX,down[1]-e.clientY)>5)return
+  ray.setFromCamera(new T.Vector2(e.clientX*2/width-1,1-e.clientY*2/height),cam)
+  const hit=ray.intersectObjects([...tiles.values()].map(t=>t.mesh).filter(Boolean),false)[0]
+  if(!hit)return
+  const [,h,record]=hit.object.userData.rows[hit.faceIndex]
+  $('info').textContent=record?['표제부',record.use||'용도 미상',record.floors?record.floors+'층':'층수 미상',record.height?record.height+' m':'추정 '+h.toFixed(1)+' m'].join(' · '):'모형 높이 '+Number(h||6).toFixed(1)+' m · 대장 미연결'
+ })
  canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY,-200,200)*.002))}
  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);contacts.set(e.pointerId,e)}
  canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>contacts.delete(e.pointerId)
@@ -264,6 +340,12 @@ async function main(){
   X=clamp(X+dx*Math.cos(angle)+dz*Math.sin(angle),-54000,9000)
   Z=clamp(Z-dx*Math.sin(angle)+dz*Math.cos(angle),-18000,21000);draw()
  }
- for(const [file,west] of [['dongtan-game.gz',false],['byeongjeom-city.gz',true]])read(file).then(d=>addDistrict(d,west)).catch(()=>{$('info').textContent='일부 건물 자료를 불러오지 못했습니다.'})
+ for(const [file,west] of [['dongtan-game.gz',false],['byeongjeom-city.gz',true]])read(file).then(async d=>{
+  try{
+   if(west)await loadDistrictBuildings(d.buildings)
+   await applyDistrictSurvey(d,west?'byeongjeom':'dongtan')
+  }catch{console.warn('기본 건물 윤곽으로 표시',file)}
+  addDistrict(d,west)
+ }).catch(()=>{$('info').textContent='일부 건물 자료를 불러오지 못했습니다.'})
 }
 main().catch(e=>{console.warn(e);$('hint').textContent='입체지도 로드 실패 · 목록에서 장소를 선택해 출발하세요';document.querySelector('nav').hidden=true;$('all').hidden=true})

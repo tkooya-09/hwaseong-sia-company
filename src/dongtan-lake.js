@@ -1,3 +1,4 @@
+import {reflectedSky} from './atmosphere84.js'
 import * as T from './game/three.module.js';
 // © OpenStreetMap contributors, ODbL. Dongtan Lake, simplified to 1 m and
 // projected to game coordinates. Both islands are kept as polygon holes.
@@ -7,10 +8,10 @@ const shapeOf=ring=>new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z)));
 // Shared animated ripples for the road scene and tourist dioramas.
 export function rippleSurface(geometry,night=false,scale=1){
  const mat=new T.ShaderMaterial({
-  side:T.DoubleSide,uniforms:{clock:{value:0},night:{value:Number(night)},scale:{value:scale}},
+  side:T.DoubleSide,uniforms:{...reflectedSky,clock:{value:0},night:{value:Number(night)},scale:{value:scale}},
   vertexShader:`varying vec3 wp;
   void main(){vec4 p=modelMatrix*vec4(position,1.0);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader:`uniform float clock,night,scale;
+  fragmentShader:`uniform float clock,night,scale; uniform vec3 siaSun,siaSky,siaWeather;
   varying vec3 wp;
   float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float wave(vec2 p){
@@ -26,6 +27,12 @@ export function rippleSurface(geometry,night=false,scale=1){
    vec2 q=p*vec2(.013,.042);
    float swell=wave(q+vec2(.055,-.12)*clock)*(1.-smoothstep(.35,2.,length(fwidth(q))));
    w=w*fade+.26*swell;
+   if(siaWeather.y>.1){
+    vec2 drops=wp.xz*2.3;
+    float cycle=fract(clock*1.87+hash(floor(drops)));
+    float radius=length(fract(drops)-.5);
+    w+=sin((radius-cycle*.49)*53.)*exp(-40.*abs(radius-cycle*.49))*(1.-cycle)*fade*.64;
+   }
    vec3 view=normalize(cameraPosition-wp);
    float glint=pow(clamp(.5+.5*w,0.,1.),9.);
    vec3 day=mix(vec3(.015,.21,.235),vec3(.195,.43,.56),clamp(.82-view.y+.17*w,0.,1.));
@@ -39,6 +46,12 @@ export function rippleSurface(geometry,night=false,scale=1){
    float lamp=pow(.5+.5*cos(p.x*2.73+w*2.5),5.);
    dusk+=vec3(.07,.13,.17)*lamp*detail*.58;
    gl_FragColor=vec4(mix(day,dusk,night)+glint*mix(.23,.095,night),1.);
+   float spec=pow(clamp(dot(reflected,siaSun),0.,1.),mix(125.,35.,siaWeather.y));
+   float streak=pow(max(0.,dot(normalize(reflected.xz+vec2(.001)),normalize(siaSun.xz))),65.);
+   vec3 glow=mix(vec3(1.,.95,.78),vec3(1.,.39,.09),siaWeather.x);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,siaSky,.10+.32*horizon);
+   gl_FragColor.rgb+=glow*(spec*.85+streak*(.12+.72*glint)*siaWeather.x)*(1.-siaWeather.z)*(1.-night);
+   gl_FragColor.rgb+=night*vec3(.98,.51,.21)*lamp*streak*(.15+.38*glint)*detail;
    #include <colorspace_fragment>
   }`
  });
