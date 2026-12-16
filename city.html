@@ -23,17 +23,23 @@
 <div id=live81>지형 불러오는 중…</div>
 <div class=pad><div class=line><button id=play81 class=dark>일시정지</button><b id=clock81></b><select id=speed81 aria-label="재생 속도"><option value=1>1배</option><option value=4>4배</option><option value=12>12배</option></select></div>
 <input type=range min=0 max=1439 value=480 id=time81 aria-label="가상 시각">
-<small>파랑 이동 · 주황 소비 · 초록 공원 · 회색 체류　|　드래그 이동<br>가상 하루를 반복합니다. 금액은 월 소비를 30일로 나눈 누계이며 재생으로 예산이 변하지 않습니다. 시민 동선과 건설 부지는 모의 배치입니다.</small>
+<small>파랑 이동 · 주황 소비 · 초록 공원 · 회색 체류　|　드래그 이동<br>가상 하루를 반복합니다. 금액은 월 소비를 30일로 나눈 누계이며 재생으로 예산이 변하지 않습니다. 시민은 도로망을 따라 이동하며 보행로는 도로 폭으로 추정합니다. 일방통행·실제 횡단보도는 경로 계산에서 제외합니다. 건설 부지는 가상입니다.</small>
 <div><small id=source81></small> <a style="padding:0;font-size:12px" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div></div></section>
-<div class=board><section><div class=pad><h2 id=site81></h2><div id=build81></div><small>읍면동별 시설 1종당 1개 · 결산 시 준공 · 매월 시설당 유지비 80만 원. 예약을 다시 누르면 취소됩니다.</small></div>
+<div class=board><section><div class=pad><h2 id=site81></h2><div id=build81></div><div id=sites82></div><small>읍면동별 시설 1종당 1개 · 결산 시 준공 · 매월 시설당 유지비 80만 원. 예약을 다시 누르면 취소됩니다.</small></div>
 <div class=pad><div class=line><h2 id=title></h2><a class=dark id=drive>구청 출발 ↗</a></div><div id=info></div>
 <div class=line><b>시민의 하루</b><select id=town aria-label=읍면동></select><button id=another>다른 시민</button></div><div id=people></div><div id=family80></div></div></section>
 <section class=pad><small id=save></small><h2>이번 달 투자</h2>
+<div style="background:#f2f6fa;border-radius:14px;padding:12px;margin:12px 0">
+<b id=term82></b><div id=market82></div>
+<label class=line>다음 결산 세율<select id=rate82><option value=3>0.3%</option><option value=5>0.5%</option><option value=7>0.7%</option></select></label>
+<button class=tile id=issue82></button><div id=election82></div><small id=prior82></small>
+<button class=dark id=again82>다음 임기 시작 →</button>
+<details><summary>선거·부동산 규칙</summary>가상 시민 1만 명이 한 표씩 참여합니다. 만족도와 해결한 민원이 지지율을 높이고, 높은 세율은 지지율을 낮춥니다. 매달 구별 민원 1건을 별도 예산으로 처리할 수 있습니다. 미처리 시 만족도가 떨어집니다. 가상 주택가격 지수는 100에서 출발하며 일자리·만족도·세율에 따라 달라집니다. 지수 변동분의 65%를 만 원 단위로 반올림해 가구별 생활비에 반영합니다. 주거비 민원을 처리하면 해당 월에 가구당 6만 원이 경감됩니다. 모든 수치는 게임 설정입니다.</details></div>
 <div id=news role=status></div><div id=projects></div><small>매달 최대 2건 · 사업별 3단계 · 효과는 결산 때 반영</small>
 <button class=go id=next>한 달 결산하기 →</button><div id=report></div></section></div>
 <section class=pad><div class=line><h2>4개 구 생활 지표</h2><button id=reset>새 게임</button></div>
 <div id=compare></div><details><summary>자료 출처와 게임 규칙</summary>
-시민 1만 명을 기존 SIA의 <a style="padding:0" href="https://github.com/tkooya-09/hwaseong-sia-company/blob/main/src/life-data.js">읍면동별 자료</a>에 따라 배분했습니다. 2026년 11월 내국인 연령 분포와 2024년 사업체 종사자 수를 각각 거주자와 근무지 가중치로 사용합니다. 가족·직업·소득·매출·교통·공원 방문·정책 효과는 모두 가상입니다. 월간 상권 매출의 0.5%가 게임 예산으로 돌아오고 사업 단계당 매달 100만 원이 듭니다. 잔액이 음수면 재정 위기로 끝납니다. 그림은 모형이며 실제 지도는 드라이브에서 확인하세요. 같은 사이트와 브라우저에서 경영 화면을 통해 출발하면 구별 차량과 보행자 밀도에 정책이 반영됩니다.</details></section></main>
+시민 1만 명을 기존 SIA의 <a style="padding:0" href="https://github.com/tkooya-09/hwaseong-sia-company/blob/main/src/life-data.js">읍면동별 자료</a>에 따라 배분했습니다. 2026년 11월 내국인 연령 분포와 2024년 사업체 종사자 수를 각각 거주자와 근무지 가중치로 사용합니다. 가족·직업·소득·매출·교통·공원 방문·정책 효과는 모두 가상입니다. 월간 상권 매출의 0.3~0.7%가 게임 예산으로 돌아오고 사업 단계당 매달 100만 원이 듭니다. 잔액이 음수면 재정 위기로 끝납니다. 그림은 모형이며 실제 지도는 드라이브에서 확인하세요. 같은 사이트와 브라우저에서 경영 화면을 통해 출발하면 구별 차량과 보행자 밀도에 정책이 반영됩니다.</details></section></main>
 <script>
 // 화성시 2024년 기준 사업체조사 표 3 전체산업 종사자, 2026.11 만 1세 단위 내국인 인구 합산
 // https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1023&q_bbscttSn=20260220101224906
@@ -164,6 +170,7 @@ function simulate(m){
  p.left=p.pay-food-cafe-lunch-fixed-transit
  }
  for(const h of books80.values()){
+  h.fixed=Math.max(0,h.fixed+mayor().rent[h.members[0].d])
   h.net=h.income-h.fixed-h.shopping-h.leisure-h.travel
   h.end=h.opening+h.net
   const a=r[h.members[0].d]
@@ -174,10 +181,74 @@ function simulate(m){
  r.forEach((a,i)=>{
  let [bus,park,shop,care]=s.pol[i]
  a.traffic=Math.max(8,Math.min(96,Math.round(22+90*a.cars/a.pop-7*bus-6*count81(i,0))))
- a.score=Math.round(Math.min(99,68+4*count81(i,2)+5*count81(i,3)-a.traffic*.23+park*4+shop*3+care*5+bus*2+6*a.visits/a.pop))
+ a.score=Math.round(Math.min(99,68+mayor().bonus[i]+4*count81(i,2)+5*count81(i,3)-a.traffic*.23+park*4+shop*3+care*5+bus*2+6*a.visits/a.pop))
  })
  return r
 }
+function mayor(){
+ s.office82??={term:1,rate:5,next:5,market:[100,100,100,100],rent:[0,0,0,0],wins:0,results:[],solved:[0,0,0,0],requests:[0,1,2,3],actions:{},bonus:[0,0,0,0]}
+ return s.office82
+}
+const demands82=['출근길 정체 해소','공원 쉼터 확충','통학 환경 개선','의료 접근성 개선','주거비 지원']
+function resolve82(){
+ const a=mayor(),fees=[450,380,520,610,700],j=a.requests[d]
+ if(s.m>=12||s.cash<0)return
+ if(a.actions[d]){s.cash+=a.actions[d];delete a.actions[d]}
+ else if(s.cash>=fees[j]){a.actions[d]=fees[j];s.cash-=fees[j]}
+ render()
+}
+function election82(){
+ const a=mayor()
+ const support=rows.map((r,i)=>Math.min(95,Math.max(5,Math.round(49+(r.score-73)*.8+a.solved[i]*.9-(a.rate-5)*1.5))))
+ const votes=sum(rows.map((r,i)=>Math.round(r.pop*support[i]/100)))
+ return {support,votes}
+}
+function renew82(){
+ if(s.m!==12||s.cash<0||election82().votes<=5000)return
+ const a=mayor()
+ a.results.push(election82().votes);a.wins++;a.term++;a.solved=[0,0,0,0]
+ s.m=0;s.log='재선 성공 · 예산, 시설, 가구 잔액과 시세를 이어받았습니다.'
+ s.past=[];s.carry82=Object.fromEntries(Array.from(books80,([id,h])=>[id,h.end]))
+ s.open80=s.carry82;delete s.carry82;render()
+}
+function budget82(){
+ const a=mayor()
+ a.rate=a.next
+ for(let i=0;i<4;i++){
+  const ok=!!a.actions[i],rentHelp=ok&&a.requests[i]===4
+  if(ok)a.solved[i]++
+  a.bonus[i]=Math.max(-3,Math.min(5,a.bonus[i]+(ok?2:-.5)))
+  const pressure=rows[i].workers/rows[i].pop-.55
+  const change=pressure*.65+(rows[i].score-65)*.045+(ok?.25:0)-.22*(a.rate-5)
+  a.market[i]=Math.round(Math.max(65,Math.min(170,a.market[i]+change))*10)/10
+  a.rent[i]=Math.round((a.market[i]-100)*.65)-(rentHelp?6:0)
+  a.requests[i]=(i+s.m+1)%5
+ }
+ a.actions={}
+}
+function council82(){
+ const a=mayor(),j=a.requests[d],amount=[450,380,520,610,700][j],end=s.m===12||s.cash<0
+ const {votes,support}=election82()
+ $('term82').textContent=a.term+'기 · '+(end&&s.m===12?'시장 선거 결과':'예상 득표')+' '+fmt(votes)+' / 10,000표'
+ $('rate82').value=a.next;$('rate82').disabled=end
+ $('market82').innerHTML='<b>'+names[d]+' · 지지율 '+support[d]+'%</b><br>주택가격 지수 '+a.market[d].toFixed(1)+' · 월 주거비 조정 '+(a.rent[d]>0?'+':'')+a.rent[d]+'만 원/가구<br>해결 민원 '+a.solved[d]+'건 · 현재 세율 '+(a.rate/10).toFixed(1)+'%'
+ $('issue82').textContent=end?'임기 마감':demands82[j]+' · '+(a.actions[d]?'처리 취소':fmt(amount)+'만 원으로 처리')
+ $('issue82').disabled=end||(!a.actions[d]&&s.cash<amount)
+ $('again82').hidden=s.m!==12||s.cash<0||votes<=5000
+ $('election82').textContent=s.cash<0?'재정 위기 · 재선 불가':s.m===12?(votes>5000?'과반 득표로 당선되었습니다.':'과반 미달로 낙선했습니다. 새 게임에서 다시 도전하세요.'):'12월 선거에서 5,001표 이상을 얻으면 다음 임기로 이어집니다.'
+ $('prior82').textContent=a.results.map((v,i)=>(i+1)+'기 '+fmt(v)+'표').join(' · ')
+ const links=$('sites82');links.innerHTML=''
+ for(const [t,k] of s.built||[]){
+  if(gu(t)!==d)continue
+  const a=document.createElement('a');a.className='tile';a.textContent=t+' '+works81[k][0]+' · 3D 현장 ↗'
+  a.href=base+'dongtan.html?city=1&models=on&site82='+encodeURIComponent(t+'-'+k)
+  links.append(a)
+ }
+}
+$('rate82').onchange=e=>{if(s.m<12&&[3,5,7].includes(+e.target.value)){mayor().next=+e.target.value;render()}}
+$('issue82').onclick=resolve82
+$('again82').onclick=renew82
+
 function save(){
  try{localStorage.setItem(key,JSON.stringify(s));sessionStorage.cityDistrict=d
  localStorage.setItem('sia.city.flow',JSON.stringify(Object.fromEntries(towns.map(t=>{let i=gu(t),a=rows[i];return [t,[.78+a.traffic/200,1+a.visits/a.pop*.45+s.pol[i][2]*.06]]}))))
@@ -185,10 +256,11 @@ function save(){
 }
 function closeMonth(){
  if(s.m>=12||s.cash<0)return
+ budget82()
  for(let [i,j] of s.pending)s.pol[i][j]++
  if(s.m>0)s.open80=Object.fromEntries(Array.from(books80,([id,h])=>[id,h.end]))
  s.built=[...(s.built||[]),...(s.orders||[])];s.orders=[];s.pending=[];s.m++;rows=simulate(s.m)
- let tax=Math.round(sum(rows.map(a=>a.sales))*.005),cost=sum(s.pol.flat())*100+s.built.length*80
+ let tax=Math.round(sum(rows.map(a=>a.sales))*mayor().rate/1000),cost=sum(s.pol.flat())*100+s.built.length*80
  s.cash+=tax-cost;s.log=s.m+'월 세입 '+fmt(tax)+'만 원 · 유지비 '+fmt(cost)+'만 원'
  s.past.push(rows.map(a=>a.score));render()
 }
@@ -233,7 +305,7 @@ function render(){
  $('title').textContent=names[d]+' · '+fmt(a.pop)+'명'
  $('drive').href=base+'dongtan.html?'+routes[d]+'&models=on&city=1'
  $('info').innerHTML='<small>'+(s.m?s.m+'월 결산':'1월 전망')+' · 가상 시민 10,000명</small>'+[['근무 인원',fmt(a.workers)+'명'],['거주자 월 소득 합계',fmt(a.income)+'만 원'],['점심 매출 / 카페 매출',fmt(a.food)+' / '+fmt(a.cafe)+'만 원'],['공원 방문자',fmt(a.visits)+'명'],['월 지출이 소득보다 큰 가구',fmt(a.deficit)+' / '+fmt(a.households)+'가구'],['가구 수지 합계',fmt(a.saving)+'만 원']].map(([k,v])=>'<div class=line>'+k+'<b>'+v+'</b></div>').join('')
- $('news').textContent=done?(s.cash<0?'재정 위기 · 예산 부족':low>=73?'임기 성공! 네 구 모두 73점 이상입니다.':'임기 종료 · '+names[rows.findIndex(x=>x.score===low)]+'의 만족도를 더 높여 보세요.'):'12월까지 네 구 모두 만족도 73점에 도전하세요. '+(booked81()?'예약 사업은 다시 눌러 취소할 수 있어요.':'구를 고르고 사업을 눌러 예산을 배정하세요.')
+ $('news').textContent=done?(s.cash<0?'재정 위기 · 예산 부족':low>=73?'네 구 모두 만족도 목표를 달성했습니다.':'임기 종료 · '+names[rows.findIndex(x=>x.score===low)]+'의 만족도를 더 높여 보세요.'):'12월까지 네 구 모두 만족도 73점에 도전하세요. '+(booked81()?'예약 사업은 다시 눌러 취소할 수 있어요.':'구를 고르고 사업을 눌러 예산을 배정하세요.')
  $('projects').innerHTML=plans.map(([name,c,desc],j)=>{
  let on=s.pending.some(([i,k])=>i===d&&k===j),lv=s.pol[d][j]
  return '<button class=tile '+(done||(!on&&(lv>=3||s.cash<c||booked81()>=2))?'disabled':'')+' onclick="invest('+j+')"><div>'+name+'　'+lv+'/3<small>'+desc+'</small></div><strong>'+(on?'취소 ↶':lv===3?'완료':fmt(c)+'만')+'</strong></button>'
@@ -241,7 +313,7 @@ function render(){
  $('next').disabled=done;$('next').textContent=done?'임기 종료':(s.m+1)+'월 결산하기 · '+booked81()+'/2건 →'
  $('report').innerHTML='<small>'+s.log+'</small><div>'+s.pending.map(([i,j])=>names[i]+' '+plans[j][0]).concat((s.orders||[]).map(([t,j])=>t+' '+works81[j][0])).join(' · ')+'</div>'
  $('compare').innerHTML='<table><tr><th>지역</th><th>시민</th><th>매출(만원)</th><th>혼잡</th><th>만족</th></tr>'+rows.map((x,i)=>'<tr style="background:'+(d===i?'#e1f5e9':'white')+'"><td>'+names[i]+'</td><td>'+fmt(x.pop)+'</td><td>'+fmt(x.sales)+'</td><td>'+x.traffic+'%</td><td>'+x.score+'점</td></tr>').join('')+'</table><small>가상 지표 · 구 이름 옆 숫자는 만족도입니다.</small>'
- person();window.refresh81?.()
+ person();council82();window.refresh81?.()
 }
 function invest(j){
  let k=s.pending.findIndex(([i,b])=>i===d&&b===j),c=plans[j][1]
@@ -250,5 +322,5 @@ function invest(j){
  render()
 }
 choose(d)
-import('./src/city-map81.js').then(m=>m.start({$,towns,citizens,gu,fmt,state:()=>s})).catch(e=>{$('live81').textContent='지도 로딩 실패 · 새로고침해 주세요. 경영은 계속할 수 있습니다.';console.error(e)})
+import('./src/city-map81.js?v=82').then(m=>m.start({$,towns,citizens,gu,fmt,state:()=>s})).catch(e=>{$('live81').textContent='지도 로딩 실패 · 새로고침해 주세요. 경영은 계속할 수 있습니다.';console.error(e)})
 </script></html>
