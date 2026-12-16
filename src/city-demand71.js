@@ -1,8 +1,16 @@
 import {plans,towns,weekday} from './households69.js?v=yard74'
 const series=new Map()
+function policy(m){
+ const f=globalThis.siaCityFlow?.[m.town]
+ if(Array.isArray(f)&&f.every(Number.isFinite)&&f.length===2){
+  m.driving*=Math.min(1.3,Math.max(.75,f[0]))
+  m.walkers=Math.min(18,Math.round(m.walkers*Math.min(1.6,Math.max(1,f[1]))))
+ }
+ return m
+}
 export function living(m){
  const k=towns.findIndex(t=>t.name===m.town)
- if(k<0)return m
+ if(k<0)return policy(m)
  if(!series.has(k))series.set(k,weekday(k).rows)
  const r=series.get(k)[m.h*2],homes=towns[k].hh
  // Bound the change so that game density stays within the existing traffic budget.
@@ -10,7 +18,7 @@ export function living(m){
  m.driving*=Math.min(1.45,.84+road*3+shopping*1.35)
  m.walkers=Math.min(18,m.walkers+Math.round(shopping*55))
  m.away=r[8]/homes;m.retail=r[16];m.roadCars=r[11];m.parking=Math.round(100*r[10]/r[12])
- return m
+ return policy(m)
 }
 export function startingSite(value){
  if(!/^\d+-\d+(-2)?$/.test(value))return null
@@ -56,3 +64,4 @@ export function towers(rows,regional=false){
   })
  }
 }
+
