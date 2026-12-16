@@ -4,7 +4,28 @@
 #family80{margin-top:12px;padding:14px;background:#edf6f2;border-radius:15px;font-size:14px}#family80 .line{flex-wrap:wrap;margin:5px 0}#family80 button{font-size:13px;padding:8px;margin:3px}#family80 button[aria-pressed=true]{background:#124d48;color:white}#family80 .bar{height:9px;border-radius:6px;display:flex;overflow:hidden;margin:10px 0}#family80 small{display:block;margin-top:6px}#family80 em{font-style:normal;color:#9c4419;font-weight:bold}</style>
 <main><header><div><small>SIA CITY　/　도시경영</small><h2>화성의 12달</h2></div><a id=home href="./index.html">드라이브 홈 ↗</a></header>
 <div class=stats id=stats></div><nav id=tabs></nav>
-<div class=board><section><canvas width=1080 height=480 aria-label="투자에 따라 변하는 가상 도시 풍경"></canvas>
+<style>
+#view81{position:relative;height:clamp(300px,48vh,540px);overflow:hidden;background:#a9d9e2}
+#view81 canvas{touch-action:none;height:100%}
+#view81 span{position:absolute;pointer-events:none;transform:translate(-50%,-100%);color:white;background:#163d40dd;padding:3px 7px;font-size:12px;white-space:nowrap;border-radius:8px}
+#view81 .pick{background:#ffdb73;color:#153e39;z-index:2}
+#tools81{display:flex;gap:5px;flex-wrap:wrap;padding:8px;background:#114544}
+#tools81 button,#tools81 select{font-size:14px;padding:8px}
+#tools81 select{flex:1}
+#live81{padding:9px 13px;color:#fff;background:#114544;font-size:14px}
+#build81{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#build81 button{background:#e5f3ea;font-size:14px}
+#build81 .book{background:#ffdf86}
+#time81{width:100%;accent-color:#168474}
+</style>
+<section><div id=tools81><button id=all81>화성 전체</button><select id=focus81 aria-label="건설 지역"></select><button id=near81>현장</button><button id=rot81>회전</button><button id=plus81>＋</button><button id=minus81>−</button></div>
+<div id=view81><canvas aria-label="화성시 입체 지도"></canvas></div>
+<div id=live81>지형 불러오는 중…</div>
+<div class=pad><div class=line><button id=play81 class=dark>일시정지</button><b id=clock81></b><select id=speed81 aria-label="재생 속도"><option value=1>1배</option><option value=4>4배</option><option value=12>12배</option></select></div>
+<input type=range min=0 max=1439 value=480 id=time81 aria-label="가상 시각">
+<small>파랑 이동 · 주황 소비 · 초록 공원 · 회색 체류　|　드래그 이동<br>가상 하루를 반복합니다. 금액은 월 소비를 30일로 나눈 누계이며 재생으로 예산이 변하지 않습니다. 시민 동선과 건설 부지는 모의 배치입니다.</small>
+<div><small id=source81></small> <a style="padding:0;font-size:12px" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div></div></section>
+<div class=board><section><div class=pad><h2 id=site81></h2><div id=build81></div><small>읍면동별 시설 1종당 1개 · 결산 시 준공 · 매월 시설당 유지비 80만 원. 예약을 다시 누르면 취소됩니다.</small></div>
 <div class=pad><div class=line><h2 id=title></h2><a class=dark id=drive>구청 출발 ↗</a></div><div id=info></div>
 <div class=line><b>시민의 하루</b><select id=town aria-label=읍면동></select><button id=another>다른 시민</button></div><div id=people></div><div id=family80></div></div></section>
 <section class=pad><small id=save></small><h2>이번 달 투자</h2>
@@ -88,9 +109,31 @@ for(const town of towns){
   const id=a.family;a.family=b.family;b.family=id
  }
 }
+const works81=[['도로',2600,'구 혼잡 −6'],['공원',1700,'동네 방문율 +25%p'],['학교',3100,'구 만족 +4'],['병원',3700,'구 만족 +5']]
+function count81(i,j){return (s.built||[]).filter(([t,k])=>gu(t)===i&&j===k).length}
+function booked81(){return s.pending.length+(s.orders||[]).length}
+function build81(j){
+ const t=$('town').value,price=works81[j][1]
+ s.orders??=[]
+ const at=s.orders.findIndex(([u,k])=>t===u&&j===k)
+ if(at>=0){s.orders.splice(at,1);s.cash+=price}
+ else if(s.m<12&&s.cash>=price&&booked81()<2&&!s.built?.some(([u,k])=>t===u&&j===k)){s.orders.push([t,j]);s.cash-=price}
+ render();window.focusSite81?.()
+}
+function panel81(){
+ const t=$('town').value
+ $('focus81').value=t;$('site81').textContent=t+' 건설'
+ $('build81').innerHTML=works81.map(([name,c,e],j)=>{
+ const match=([u,k])=>t===u&&k===j,on=s.orders?.some(match),built=s.built?.some(match)
+ return '<button class="'+(on?'book':'')+'" onclick="build81('+j+')" '+(built||s.m>=12||s.cash<0||(!on&&(booked81()>=2||s.cash<c))?'disabled':'')+'>'+name+' · '+(built?'준공':on?'예약 취소':fmt(c)+'만')+'<br><small>'+e+'</small></button>'
+ }).join('')
+}
+$('focus81').innerHTML=towns.map(t=>'<option>'+t+'</option>').join('')
+$('focus81').onchange=()=>{const t=$('focus81').value;choose(gu(t));$('town').value=t;$('town').onchange()}
 let books80
 function simulate(m){
  books80=new Map()
+ const parks=new Set((s.built||[]).filter(x=>x[1]===1).map(x=>x[0]))
  for(const [id,members] of homes80){
   const income=sum(members.map(p=>p.pay))
   const adults=members.filter(p=>p.job!==0).length
@@ -104,7 +147,7 @@ function simulate(m){
  if(p.job>=2){b.workers++;if(p.mode===0&&p.taste>=bus*.13)b.cars++}
  const h=books80.get(p.family)
  const tight=h.opening<0
- let trip=((p.family*139+m*293)%997)/997<(.29+park*.103+([4,5,9,10].includes(m)?.13:0))
+ let trip=((p.family*139+m*293)%997)/997<(.29+park*.103+(parks.has(p.t)?.25:0)+([4,5,9,10].includes(m)?.13:0))
  p.trip=trip
  if(trip)a.visits++
  let lunch=p.job>=2?18:0,food=Math.round((p.pay*.19+8+p.taste*13)*(1+shop*.12)),cafe=trip?5+park:1
@@ -116,7 +159,7 @@ function simulate(m){
  food=Math.round(food*(tight ? .83 : 1))
  if(tight)cafe=trip?2:0
  h.travel+=transit;h.fixed+=fixed;h.care+=support;h.shopping+=food+lunch;h.leisure+=cafe
- p.transit=transit
+ p.transit=transit;p.spend81=[lunch,food,cafe]
  a.sales+=food+cafe;a.cafe+=cafe;b.sales+=lunch;b.food+=lunch
  p.left=p.pay-food-cafe-lunch-fixed-transit
  }
@@ -130,8 +173,8 @@ function simulate(m){
  }
  r.forEach((a,i)=>{
  let [bus,park,shop,care]=s.pol[i]
- a.traffic=Math.max(8,Math.min(96,Math.round(22+90*a.cars/a.pop-7*bus)))
- a.score=Math.round(Math.min(99,68-a.traffic*.23+park*4+shop*3+care*5+bus*2+6*a.visits/a.pop))
+ a.traffic=Math.max(8,Math.min(96,Math.round(22+90*a.cars/a.pop-7*bus-6*count81(i,0))))
+ a.score=Math.round(Math.min(99,68+4*count81(i,2)+5*count81(i,3)-a.traffic*.23+park*4+shop*3+care*5+bus*2+6*a.visits/a.pop))
  })
  return r
 }
@@ -144,8 +187,8 @@ function closeMonth(){
  if(s.m>=12||s.cash<0)return
  for(let [i,j] of s.pending)s.pol[i][j]++
  if(s.m>0)s.open80=Object.fromEntries(Array.from(books80,([id,h])=>[id,h.end]))
- s.pending=[];s.m++;rows=simulate(s.m)
- let tax=Math.round(sum(rows.map(a=>a.sales))*.005),cost=sum(s.pol.flat())*100
+ s.built=[...(s.built||[]),...(s.orders||[])];s.orders=[];s.pending=[];s.m++;rows=simulate(s.m)
+ let tax=Math.round(sum(rows.map(a=>a.sales))*.005),cost=sum(s.pol.flat())*100+s.built.length*80
  s.cash+=tax-cost;s.log=s.m+'월 세입 '+fmt(tax)+'만 원 · 유지비 '+fmt(cost)+'만 원'
  s.past.push(rows.map(a=>a.score));render()
 }
@@ -174,11 +217,12 @@ function balance80(p){
  }
 }
 function person(){
+ panel81()
  let list=citizens.filter(p=>p.t===$('town').value),p=list[who%list.length],job=['학생·아동','은퇴자','생산직','회사원','상인','공공기관 직원'][p.job],mode=p.mode===0&&p.taste<s.pol[d][0]*.13?1:p.mode
  balance80(p)
  $('people').innerHTML='<b>시민 '+(p.i+1)+' · '+job+'</b>　가구 '+p.family+'<br>'+p.t+' → '+(p.job>=2?['승용차','버스','철도','도보 등'][mode]+' → '+p.work+' 근무':p.job?'동네 산책':'등원·등교')+' → '+(p.trip?(books80.get(p.family).members.length>1?'가족 ':'')+'공원 방문 · 카페':'동네 장보기')+' → 귀가<br><small>월 소득 '+p.pay+'만 원 · 생활비 지출 후 '+p.left+'만 원'+(p.left<0?' (가족 부담)':'')+'</small>'
 }
-$('another').onclick=()=>{who++;person()};$('town').onchange=()=>{who=0;person()}
+$('another').onclick=()=>{who++;person()};$('town').onchange=()=>{who=0;person();window.focusSite81?.()}
 $('next').onclick=closeMonth
 $('reset').onclick=()=>{if(confirm('저장한 도시를 지우고 다시 시작할까요?')){s=fresh();choose(3)}}
 function render(){
@@ -189,40 +233,22 @@ function render(){
  $('title').textContent=names[d]+' · '+fmt(a.pop)+'명'
  $('drive').href=base+'dongtan.html?'+routes[d]+'&models=on&city=1'
  $('info').innerHTML='<small>'+(s.m?s.m+'월 결산':'1월 전망')+' · 가상 시민 10,000명</small>'+[['근무 인원',fmt(a.workers)+'명'],['거주자 월 소득 합계',fmt(a.income)+'만 원'],['점심 매출 / 카페 매출',fmt(a.food)+' / '+fmt(a.cafe)+'만 원'],['공원 방문자',fmt(a.visits)+'명'],['월 지출이 소득보다 큰 가구',fmt(a.deficit)+' / '+fmt(a.households)+'가구'],['가구 수지 합계',fmt(a.saving)+'만 원']].map(([k,v])=>'<div class=line>'+k+'<b>'+v+'</b></div>').join('')
- $('news').textContent=done?(s.cash<0?'재정 위기 · 예산 부족':low>=73?'임기 성공! 네 구 모두 73점 이상입니다.':'임기 종료 · '+names[rows.findIndex(x=>x.score===low)]+'의 만족도를 더 높여 보세요.'):'12월까지 네 구 모두 만족도 73점에 도전하세요. '+(s.pending.length?'예약 사업은 다시 눌러 취소할 수 있어요.':'구를 고르고 사업을 눌러 예산을 배정하세요.')
+ $('news').textContent=done?(s.cash<0?'재정 위기 · 예산 부족':low>=73?'임기 성공! 네 구 모두 73점 이상입니다.':'임기 종료 · '+names[rows.findIndex(x=>x.score===low)]+'의 만족도를 더 높여 보세요.'):'12월까지 네 구 모두 만족도 73점에 도전하세요. '+(booked81()?'예약 사업은 다시 눌러 취소할 수 있어요.':'구를 고르고 사업을 눌러 예산을 배정하세요.')
  $('projects').innerHTML=plans.map(([name,c,desc],j)=>{
  let on=s.pending.some(([i,k])=>i===d&&k===j),lv=s.pol[d][j]
- return '<button class=tile '+(done||(!on&&(lv>=3||s.cash<c||s.pending.length>=2))?'disabled':'')+' onclick="invest('+j+')"><div>'+name+'　'+lv+'/3<small>'+desc+'</small></div><strong>'+(on?'취소 ↶':lv===3?'완료':fmt(c)+'만')+'</strong></button>'
+ return '<button class=tile '+(done||(!on&&(lv>=3||s.cash<c||booked81()>=2))?'disabled':'')+' onclick="invest('+j+')"><div>'+name+'　'+lv+'/3<small>'+desc+'</small></div><strong>'+(on?'취소 ↶':lv===3?'완료':fmt(c)+'만')+'</strong></button>'
  }).join('')
- $('next').disabled=done;$('next').textContent=done?'임기 종료':(s.m+1)+'월 결산하기 · '+s.pending.length+'/2건 →'
- $('report').innerHTML='<small>'+s.log+'</small><div>'+s.pending.map(([i,j])=>names[i]+' '+plans[j][0]).join(' · ')+'</div>'
+ $('next').disabled=done;$('next').textContent=done?'임기 종료':(s.m+1)+'월 결산하기 · '+booked81()+'/2건 →'
+ $('report').innerHTML='<small>'+s.log+'</small><div>'+s.pending.map(([i,j])=>names[i]+' '+plans[j][0]).concat((s.orders||[]).map(([t,j])=>t+' '+works81[j][0])).join(' · ')+'</div>'
  $('compare').innerHTML='<table><tr><th>지역</th><th>시민</th><th>매출(만원)</th><th>혼잡</th><th>만족</th></tr>'+rows.map((x,i)=>'<tr style="background:'+(d===i?'#e1f5e9':'white')+'"><td>'+names[i]+'</td><td>'+fmt(x.pop)+'</td><td>'+fmt(x.sales)+'</td><td>'+x.traffic+'%</td><td>'+x.score+'점</td></tr>').join('')+'</table><small>가상 지표 · 구 이름 옆 숫자는 만족도입니다.</small>'
- person();draw()
+ person();window.refresh81?.()
 }
 function invest(j){
  let k=s.pending.findIndex(([i,b])=>i===d&&b===j),c=plans[j][1]
  if(k>=0){s.pending.splice(k,1);s.cash+=c}
- else if(s.pending.length<2&&s.cash>=c&&s.pol[d][j]<3){s.pending.push([d,j]);s.cash-=c}
+ else if(booked81()<2&&s.cash>=c&&s.pol[d][j]<3){s.pending.push([d,j]);s.cash-=c}
  render()
 }
-function draw(){
- const ctx=document.querySelector('canvas').getContext('2d');ctx.setTransform(2,0,0,2,0,0)
- function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
- function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
- function poly(c,...p){ctx.fillStyle=c;ctx.beginPath();p.forEach(([x,y])=>ctx.lineTo(x,y));ctx.fill()}
- let [bus,park,shop,care]=s.pol[d],sky=ctx.createLinearGradient(0,0,0,154)
- sky.addColorStop(0,'#86d3ec');sky.addColorStop(1,'#fff4c9');rect(0,0,540,240,sky);dot(420,46,26,'#fff5b8')
- for(let i=0;i<8;i++)dot(i*92,165,64+26*Math.sin(i+d),'#77b6a1')
- rect(0,145,540,95,'#a8d679')
- for(let i=0;i<12;i++){
- let x=i*49-15,h=22+Math.floor((Math.sin(i*76+d)+1)*(16+d*9)),y=155-h
- rect(x,y,35,h,['#f9d899','#fcf4d9','#e5f3f1','#ffd3b6'][i%4]);poly('#7597a3',[x+35,y],[x+46,y-6],[x+46,149],[x+35,155]);poly('#fffcef',[x,y],[x+11,y-6],[x+46,y-6],[x+35,y])
- for(let b=y+7;b<147;b+=12)for(let a=5;a<31;a+=10)rect(x+a,b,6,6,'#468497')
- }
- rect(0,182,540,38,'#415c64');for(let i=0;i<540;i+=27)rect(i,200,13,2,'#ffeb9d')
- for(let i=0;i<14+park*5;i++){let x=(i*79)%540,y=i%3?177:239;rect(x,y-20,4,20,'#876046');dot(x+1,y-24,12,'#228366');dot(x-3,y-28,9,'#57b75f')}
- for(let i=0;i<=shop+care;i++){let x=65+i*61;rect(x,145,56,31,'#fff7d9');rect(x+6,153,42,23,'#377784');for(let j=0;j<8;j++)rect(x+j*7,143,7,11,j%2?'white':i>shop?'#009491':'#f57552')}
- for(let i=0;i<5+bus;i++){let x=i*67+12,y=i%2?196:214,w=i<=bus?43:26;rect(x,y-12,w,12,i<=bus?'#ffc64c':'#fefbf1');rect(x+4,y-10,w-9,5,'#226180');for(let k of [6,w-6])dot(x+k,y,3,'#193743')}
-}
 choose(d)
+import('./src/city-map81.js').then(m=>m.start({$,towns,citizens,gu,fmt,state:()=>s})).catch(e=>{$('live81').textContent='지도 로딩 실패 · 새로고침해 주세요. 경영은 계속할 수 있습니다.';console.error(e)})
 </script></html>
