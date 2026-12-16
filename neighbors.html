@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화성 사람들 · SIA 드라이브</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1060px;background:#eef3ee;color:#193c39;font:15px/1.5 system-ui;word-break:keep-all;padding:16px}
+header,.line,nav,.tools{display:flex;gap:7px;align-items:center;justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-1px}h2{font-size:17px}small{color:#006c5e;font-weight:800;letter-spacing:1px}
+button,select,a,input{font:inherit;min-width:0;color:inherit}
+button,select,a{background:white;border-radius:12px;border:1px solid #d7e3dd;padding:8px 11px;min-height:42px;font-size:14px;font-weight:650;cursor:pointer;text-decoration:none}
+button:hover,a:hover{background:#d3e9e2}
+nav>*{flex:1}button[aria-pressed=true],.go{background:#006b5a;color:white;border-color:#006b5a}
+article{background:white;border:1px solid #dce5de;border-radius:20px;overflow:hidden;margin-bottom:12px}
+.pad{padding:14px}section{margin:12px 0}#area{width:30%}#person{flex:1}#stats,#home,#hint,footer{color:#506c68;font-size:13px}
+#stats{margin:6px 0 12px}#identity{font-size:19px}#home{margin:3px 0 9px}
+#scene{position:relative;background:linear-gradient(#9bd0e9,#ffefcd);overflow:hidden}
+canvas{display:block;width:100%;height:clamp(215px,32dvh,345px)}
+#place{position:absolute;left:10px;top:10px;max-width:94%;color:white;background:#163b3ddd;border-radius:13px;padding:5px 12px;font-size:13px}
+#speech{padding:9px 13px;background:#fff5da;font-size:14px;color:#694c1b}
+#now{color:#006955;display:block;font-size:18px}
+input{width:100%;accent-color:#00715f;min-height:30px}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
+#list button{font-size:13px;line-height:1.4;text-align:left;padding:7px;display:flex;gap:6px;align-items:center}time{font-variant-numeric:tabular-nums;opacity:.84}
+#contacts,.tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;margin:10px 0}
+#contacts button{font-size:13px;background:#ebf6f0;border:0}#changes{line-height:1.9;font-size:14px}
+#load{padding:56px 0;text-align:center}#play{min-width:68px}
+footer{margin:15px 0 24px}#drive{display:block;text-align:center;margin-top:10px}
+@media(min-width:780px){.page{display:grid;grid-template-columns:1.14fr 1fr;gap:16px}.side{position:sticky;top:10px;align-self:start}body{padding:24px}}
+@media(max-width:430px){body{padding:11px}.pad{padding:11px}nav button{padding:6px 3px}h1{font-size:23px}#list button{font-size:12px}}
+</style></head>
+<body>
+<header><div><small>SIA DRIVE　 /　생활 지도</small><h1>화성 사람들</h1></div><a href="./citizens.html?v=life78">시민 도감</a></header>
+<div id="load" role="status">시민 1만 명의 가족과 일정을 연결하고 있어요.</div>
+<main hidden>
+<p id="stats"></p>
+<div class="line"><select id="area" aria-label="생활권"></select><select id="person" aria-label="시민"></select><button id="other">다음</button></div>
+<section><nav><button id="weekday">평일</button><button id="weekend">주말</button><select id="year" aria-label="미래 시나리오"></select></nav></section>
+<div class="page">
+<div class="side">
+<article>
+<div class="pad"><h2 id="identity"></h2><p id="home"></p></div>
+<div id="scene"><canvas aria-label="3D 생활 장면"></canvas><div id="place"></div></div>
+<div id="speech"></div>
+<div class="pad"><div class="line"><strong id="now"></strong><button class="go" id="play">재생</button></div>
+<input id="time" type="range" min="0" max="1439" aria-label="하루 중 시각">
+<div class="line"><small>0시</small><small>6시</small><small>12시</small><small>18시</small><small>24시</small></div></div>
+</article>
+<article class="pad"><h2>함께 사는 사람과 이웃</h2><div id="contacts"></div><p id="hint">이름을 누르면 같은 시각에 그 사람이 무엇을 하는지 볼 수 있어요.</p></article>
+</div>
+<div>
+<article class="pad"><h2>생활의 변화</h2><div id="changes"></div><div class="tools"><button id="couple">새 가족 보기</button><button id="graduate">취업 보기</button><button id="retire">은퇴 보기</button></div></article>
+<article class="pad"><h2>오늘의 일정</h2><div id="list"></div><a id="drive" class="go">드라이브에서 현재 시민 따라보기</a></article>
+</div></div>
+<footer>화성시 인구·가구 통계를 바탕으로 만든 게임용 표본입니다. 이름과 관계, 거주지·직장 배정, 하루 일정과 3D 공간은 가상입니다. 미래는 일부 1인 가구의 결혼과 출생, 24세 취업 및 65세 은퇴를 가정했습니다. 사망과 전출입은 계산하지 않습니다. <a href="./households.html">가구 통계</a></footer></main>
+<script type="module" src="./src/view78.js"></script></body></html>

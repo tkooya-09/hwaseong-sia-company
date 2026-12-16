@@ -1834,7 +1834,7 @@ async function start(){
   ()=>changeView('map'),()=>{drag=null});
  let residentsFrame
  if(!racing&&siaEnabled){
-  import('./citizens-10000.js?v=ped78').then(({install})=>{
+  import('./citizens-10000.js?v=life78').then(({install})=>{
    residentsFrame=install({
     picker:hourPicker,ground:()=>0,shops:recordsForWalk,
     async enter(start){

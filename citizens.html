@@ -36,7 +36,7 @@ dialog.profile canvas{height:min(40dvh,370px)}
 <dialog><header><h2></h2><button id="close">닫기</button></header><canvas aria-label="시민 전신 보기"></canvas><nav><button id="prev">이전</button><button id="walk">멈추기</button><button id="next">다음</button></nav><section id="day"></section></dialog>
 <script type="module">
 import {workers,jobs,models,aids} from './src/jobs74.js'
-import profiles from './src/profiles74.js'
+import profiles from './src/profiles74.js?v=life78'
 import {citizens,bands} from './src/people73.js'
 import {actor} from './src/neighbors72.js?v=jobs74'
 import * as T from './src/game/three.module.js'
@@ -90,7 +90,10 @@ function showDay(p){
  a.href='./dongtan.html?travel=1&models=on&neighbor='+q.id+'&v=jobs74'
  a.textContent='게임에서 이 시민의 일정 열기'
  if(parent!==window)a.target='_blank'
- area.append(info,details,a)
+ const life=document.createElement('a')
+ life.href='./neighbors.html?id='+q.id;life.textContent='가족과 이웃 · 20년 후 보기'
+ if(parent!==window)life.target='_blank'
+ area.append(info,details,life,a)
 }
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,12)
 camera.position.set(0,.87,4)

@@ -1,3 +1,4 @@
+import {enrichDay} from './community78.js'
 import {stripes,citizenStep} from './ped78.js'
 import {ageOf,occupation,aidFor,aids} from './jobs74.js'
 import {bandFor} from './people73.js'
@@ -771,6 +772,7 @@ const citizens=Array.from({length:10000},(_,i)=>{
  add(back,'귀가',12,0,place);add(back+6,'집에서 휴식',4,0,place)
  return {town,work,i,j,a,mode,k:320+j,n:a+1,g,age,body,shape,title,travel,place,schedule,fam,relation,legs,office,home,store,shop,site}
 })
+enrichDay(citizens)
 function currentEvent(p,m){for(let i=p.schedule.length-1;i>=0;i--)if(p.schedule[i].m<=m)return p.schedule[i];return p.schedule[0]}
 function where(p,m){
  for(const l of p.legs){
@@ -1117,6 +1119,11 @@ export function install({picker,enter,ground,shops=[]}){
   for(const [minute,event] of p.day){
    const row=document.createElement('div');row.textContent=stamp(minute)+'  '+event;day.append(row)
   }
+  const link=document.createElement('a')
+  link.href='./neighbors.html?id='+id
+  link.textContent='가족·이웃·직장과 20년 후 모습 보기 →'
+  link.style.cssText='display:block;padding:10px 0;color:#00685c;font-weight:700'
+  family.append(link)
   family.append('모의 거주지 · '+p.home+' '+p.housing+' / 목적지 · '+p.work+' '+p.site,buttons,day);refresh()
  }
  zone.onchange=()=>{

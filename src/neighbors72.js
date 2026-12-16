@@ -28,11 +28,16 @@ function merge(group){
  g.setIndex(indices)
  group.add(new T.Mesh(g,cloth))
 }
-function template(type){
+function template(index,casual){
+ const type=casual?index+200:index
  if(!library.has(type)){
-  const {look}=citizens[type]
+  let {look}=citizens[index]
+  if(casual){
+   const clothes=citizens[(index*37+21)%100].look
+   look={...look,o:clothes.o,coat:clothes.coat,badge:false,pack:false}
+  }
   const p=portrait(look.girl,look,true)
-  if(citizens[type].job)uniform(p,citizens[type].job)
+  if(!casual&&citizens[index].job)uniform(p,citizens[index].job)
   p.head.name='head'
   for(const {s,arm,leg,knee} of p.joints){arm.name='arm'+s;leg.name='leg'+s;knee.name='knee'+s}
   p.root.traverse(o=>{if(o.isGroup)merge(o)})
@@ -49,10 +54,10 @@ function template(type){
  }
  return entry
 }
-export function actor(type,mode=0){
+export function actor(type,mode=0,casual=false){
  const {band,build:shape}=citizens[type]
  let live=true
- const base=template(type),mesh=base.root.clone(),head=mesh.getObjectByName('head')
+ const base=template(type,casual&&type>=100),mesh=base.root.clone(),head=mesh.getObjectByName('head')
  const joints=[-1,1].map(s=>({s,arm:mesh.getObjectByName('arm'+s),leg:mesh.getObjectByName('leg'+s),knee:mesh.getObjectByName('knee'+s)}))
  const move=mode?vehicle(mesh,mode):null,body=mesh.children[0]
  return {mesh,type,mode,pose(x,y,z,yaw,phase,effort,size,build=shape,reach=0){
