@@ -1,0 +1,103 @@
+*{box-sizing:border-box}
+:root{--ink:#123e36;--dim:#526b62;--line:#dfe8df;--paper:#f0f4ec;--sun:#ffdb43;--dark:#113c35}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+.wrap{width:min(1120px,100%);margin:auto;padding:0 24px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,42px);line-height:1.23;letter-spacing:-1.6px}
+h2{font-size:clamp(19px,2.4vw,23px);letter-spacing:-.6px}
+h3{font-size:19px}p{color:var(--dim);font-size:15px;margin:10px 0}
+small{font-size:12px;color:var(--dim);display:block}
+a,button,select{font:inherit;font-weight:720;color:inherit;cursor:pointer;touch-action:manipulation}
+button,select,.dark,.light,.plain{display:inline-block;min-height:44px;padding:9px 14px;border:1px solid var(--line);border-radius:12px;background:white;text-decoration:none;text-align:center}
+button:hover,select:hover,a:hover{filter:brightness(.94)}
+:focus-visible{outline:3px solid #2781bf;outline-offset:2px}
+input{accent-color:#227663}
+input[type=range]{display:block;width:100%;margin:0;min-height:44px;cursor:pointer}
+input[type=checkbox]{vertical-align:middle;width:18px;height:18px}
+label{font-size:14px;font-weight:700;color:var(--dim)}
+header,.dark,.spot{background:var(--dark);color:white}
+header a{text-decoration:none}
+.top,.bar,.brand,.title,.actions,nav,.legend,.row,.metricLine,.pair{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.top{min-height:70px}.brand{font-size:19px;gap:9px}nav{font-size:15px;gap:20px}nav a{padding:10px 0}
+.title{margin-top:26px}
+.eyebrow{display:block;color:#42665b;font-size:13px;font-weight:800;margin-bottom:4px}
+#source{margin:8px 0 20px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:5px;border:1px solid #dbe5db;border-radius:17px;background:#e5ede2;gap:4px;margin:12px 0 18px}
+.tabs button{background:none;border:none;padding:12px 4px;color:#4e6c5e}
+.tabs button[aria-pressed=true]{background:var(--dark);color:#fff}
+.actions{justify-content:flex-start;flex-wrap:wrap;align-items:flex-end;margin:14px 0}
+.actions label{flex:1;min-width:130px}
+.actions select{display:block;width:100%;margin-top:6px;color:var(--ink);font-size:16px;text-align:left}
+.actions .range{flex:2;padding:0 12px}
+.range output{float:right;color:var(--ink);font-size:16px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.metrics div,article{background:white;border-radius:20px;border:1px solid var(--line);min-width:0;padding:20px}
+.metrics div:last-child,.light{background:var(--sun);color:#163b33;border-color:var(--sun)}
+.metrics b{display:block;font-size:clamp(22px,3vw,32px);font-weight:800;letter-spacing:-.8px;line-height:1.25}
+.metrics span{display:block;font-size:14px;color:#355950;font-weight:650;margin-bottom:6px}
+.metrics small{margin-top:4px;color:#355950}
+.columns{display:grid;grid-template-columns:1.65fr 1fr;gap:14px}
+.mapCard{display:flex;flex-direction:column}
+.bar{flex-wrap:wrap;gap:6px}
+.bar select,.bar button,#loadSaved,#resetDesk{font-size:14px}
+#geo{display:grid;place-items:center;flex:1;position:relative;margin:12px 0 4px;min-height:220px;background:#f4f7ed;border-radius:14px;overflow:hidden}
+#geo svg{width:100%;display:block;max-height:360px;touch-action:pan-y}
+#geo g[role]{cursor:pointer}#geo g[role]:focus-visible circle{stroke:#172a77;stroke-width:4}
+.legend{justify-content:flex-start;gap:16px;font-size:13px;margin:5px 0}
+.legend span:before{content:"";display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:50%;background:#258270}
+.legend span:nth-child(2):before{background:#e2a51c}.legend span:nth-child(3):before{background:#dc6040}
+.spot{display:flex;flex-direction:column;justify-content:space-between}
+.spot .eyebrow,.spot small,.spot p{color:#c3d9d0}
+#spotSelect{background:#204f47;color:white;border:1px solid #528176;text-align:left;font-size:19px;width:100%}
+#spotInfo h2{font-size:29px;margin-top:12px;letter-spacing:-1px;color:#ffe36b}
+.row{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.spot .row{border-color:#3a6059}
+.pair{margin-top:12px}.pair>*{flex:1;padding:10px 5px;font-size:15px}.plain{color:#143f35}
+.listing,.cards,#policy article+article{margin-top:14px}
+.tools{margin:10px 0}.tools label{cursor:pointer}
+table{border-spacing:0;width:100%;text-align:right}
+.tableWrap{max-height:490px;overflow:auto;scrollbar-width:thin}
+th:first-child,td:first-child{text-align:left}
+td,th{padding:8px 12px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--dim);background:#f0f4ed;position:sticky;top:0}
+td button{background:none;padding:6px 2px;min-width:50px;border:none;text-decoration:underline;text-underline-offset:4px}
+tr.selected{background:#fff4be}td:last-child{font-weight:800;color:#0b695a}
+summary{cursor:pointer;padding:16px 0 0;color:var(--dim);font-size:14px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cards a{display:inline-block;margin-top:16px}
+.metricLine{margin:15px 0;font-size:15px}
+.metricLine b{min-width:64px}.metricLine strong{min-width:100px;text-align:right}
+.metricLine div{flex:1;border-radius:5px;background:#edf2eb;overflow:hidden}
+.metricLine i{display:block;height:17px;background:#278570;border-radius:5px}
+.metricLine i.high{background:#db7549}
+#scenario{margin:16px 0}
+#scenario .row b{text-align:right}
+#scenario .row small{font-size:14px}
+#scenario .lead{background:#fcf3ca;border-radius:12px;padding:15px;color:var(--ink);font-weight:700}
+footer{text-align:center;color:var(--dim);font-size:13px;padding:22px 0 30px}
+@media(max-width:780px){
+ .columns,.cards{grid-template-columns:1fr}
+ .metrics{grid-template-columns:1fr 1fr;gap:8px}
+ .metrics div{padding:14px}
+ .wrap{padding:0 13px}.top{min-height:58px}
+ .title{margin-top:15px}.brand{font-size:16px;gap:6px}
+ .brand img{width:36px;height:36px}
+ nav{font-size:13px;gap:12px}
+ .actions{gap:10px}
+ .actions .range{flex:2 0 57%;padding:0}
+ article{padding:15px}
+ .tabs button{font-size:14px;letter-spacing:-.4px}
+ .tools label,.bar select,.bar button,#loadSaved,#resetDesk{font-size:13px;padding:8px}
+ .tools label{padding-inline:0}
+ td,th{padding:5px 4px;font-size:14px}
+ th{font-size:12px}
+ #geo{min-height:0}
+}
+@media(max-width:374px){
+ .wrap{padding:0 9px}
+ .brand{font-size:14px}
+ .tabs button{font-size:12px}
+ .tools{display:grid}
+ article{padding:12px}
+ .actions label{min-width:110px}
+ .metricLine{gap:6px;font-size:13px}
+}
