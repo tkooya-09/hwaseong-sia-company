@@ -1,3 +1,4 @@
+import {parkView,outsideParkModel} from './yeoul-drive.js?v=83'
 import {quality} from './quality79.js'
 import {glow as homeGlow} from './courtyard74.js'
 import {living,startingSite,towers} from './city-demand71.js?v=town80'
@@ -1076,6 +1077,11 @@ function streamCity(scene,data,texture,area){
  }
  for(const stop of data.boarding)block(stop).boarding.push(stop);
  indexGreen(data.green.patches,block);
+ if(siaEnabled&&area==='dongtan')for(const [key,tile] of blocks){
+  const [i,j]=key.split(',').map(Number)
+  if(i>=-3&&i<=-2&&j>=-1&&j<=1)
+   for(const layer of ['canopy','shrubs','grass'])tile[layer]=tile[layer].filter(outsideParkModel)
+ }
  for(const path of data.paths)block(path[0]).paths.push(path);
  for(const [x,z] of data.lamps)if(clear(x,z,.12))block([x,z]).lamps.push([x,z,1,0]);
  const visibleBuildings=displayRows(data.buildings,area,detail.fix)
@@ -1147,10 +1153,13 @@ if(!racing&&document.getElementById('marking-info')){
 const byeongjeom=new URLSearchParams(location.search).get('district')==='byeongjeom';
 // Midpoints on the connected road graph, facing down the departure street.
 const workHour=Number(siaURL.searchParams.get('hour')??Math.floor(Date.now()/3600000+9)%24)
+const atlasStart=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchParams.get('explore'))
 const outingStop=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchParams.get('outing'))
 const chosenBus=!racing&&!byeongjeom?await selectedRun(siaURL.searchParams).catch(e=>{console.warn(e);return null}):null
 const residence=startingSite(siaURL.searchParams.get('home71'))
-const westStart=residence|| (chosenBus?chosenBus.entry:outingStop?[outingStop.name,...outingStop.point,0]:!byeongjeom&&new Map([
+const startStop=outingStop||atlasStart
+const arrival=startStop?.id==='yeoul'?geo([-786,-7]):startStop?.point
+const westStart=residence|| (chosenBus?chosenBus.entry:startStop?[startStop.name,...arrival,0]:!byeongjeom&&new Map([
  ...lines.filter(r=>r.out===(workHour>=15)).map(r=>[r.id,workOrigin(r)]),
  ['jebu',['제부항',126.62701129,37.17549350,0.27830]],
  ['beach',['제부도 해안',126.61774492,37.16479158,-0.12435]],
@@ -1372,6 +1381,7 @@ async function start(){
  texture.gradePatch=drawGrades.patch;
  data.water.push(shore);
  texture.groundHeight=imagery?terrain(scene,imagery,data):()=>0;
+ const showYeoul=siaEnabled&&!byeongjeom?parkView(scene,texture.groundHeight):null;
  const stream=streamCity(scene,data,texture,district);
  // The two district exports share the same metre coordinates. Only render
  // the western part of Byeongjeom to avoid duplicate streets in the overlap.
@@ -1433,9 +1443,9 @@ async function start(){
  }
  const roads=westStart||racing?await loadRegion(local):network;
  if(roads.regional&&!tourBounds(roads,await limits)&&hwaseongRing)roads.tourArea=hwaseongTourArea(roads.points,roads.edges,hwaseongRing)
- const westRoad=outingStop?outingOrigin(roads,outingStop.point):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
+ const westRoad=startStop?outingOrigin(roads,arrival):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
  if(westStart&&!westRoad)throw Error('청사 인근 차도를 찾을 수 없습니다.');
- const spawn=westRoad?roads.point(westRoad.edge,outingStop?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
+ const spawn=westRoad?roads.point(westRoad.edge,startStop?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
  let driver=new DongtanCar(spawn,null,roads,westStart?.[3]??start?.[2]??0);
  // A shared ?at= link may point off the drivable network: start at the station instead of failing.
  if(!driver.position&&atStart)driver=new DongtanCar(officeStart,null,network,0);
@@ -1673,6 +1683,12 @@ async function start(){
  });
  data.hwaseongRing=hwaseongRing;
  if(westStart)data.officeOrigin={name:regionName,point:local(spawn)};
+ if(showYeoul){
+  data.destinations??=[]
+  data.destinations.push(['여울공원 전시온실 · 놀이터 앞 도로',geo([-786,-7])],['여울공원 국제작가정원 앞 도로',geo([-788,373])])
+ }
+ const atlasButton=document.getElementById('atlas83')
+ if(atlasButton)atlasButton.onclick=()=>{location.href='./explore.html#'+(startStop?.id||'')}
  const drawNav=initNavigation(data,navigation.names,roads,driver,local,westStart?null:imagery?.canvas,panBounds,data.destinations);
  const hallButton=document.createElement('button');
  hallButton.id='hall-preview';hallButton.type='button';hallButton.hidden=true;
@@ -2149,6 +2165,7 @@ async function start(){
   scan?.(activeScene,focusX,focusZ);
   drawHalls(activeScene,focusX,focusZ);
   drawLake(activeScene,focusX,focusZ,clock,night);
+  if(activeScene===scene)showYeoul?.(focusX,focusZ,clock);
   drawGrades(activeScene,driver.roads,focusX,focusZ,clock,night,driver.conditions?.weather);
   const surface=elevation(driver.position.edge,driver.position.t);
   const pitch=slope(driver.position.edge,driver.position.t,driver.sign)*(driver.reverse?-1:1);
