@@ -1,9 +1,9 @@
 import {points60} from './matched60.js?v=visit60'
 import {repair} from './road-repairs.js?v=46'
 import {finish} from './surface-light.js?v=sky6';
-import {islandView} from './jebu-shore.js?v=50';
+import {islandView} from './jebu-shore.js?v=city84';
 import {skyline} from './streetscape.js';
-import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=routine33';
+import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=city84';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 

@@ -1,3 +1,4 @@
+import {syncSky} from './atmosphere84.js'
 import * as T from './game/three.module.js'
 import {selector} from './daily.js'
 import {precipitation} from './race-weather.js?v=sky7'
@@ -77,6 +78,12 @@ void main(){
  // Silver edge facing the sun, fading into haze near the horizon.
  float silver=4.*alpha*(1.-alpha)*smoothstep(.08,.55,y)*glow;
  clouds+=halo*silver*(1.-night)*.66;
+ // A second, higher cloud bank moves with independent shear.
+ vec2 upper=p*vec2(1.42,1.91)+flow*.37+vec2(9.,3.);
+ float billow=vapor(upper+.32*cirrus);
+ float cover2=smoothstep(.54-cover*.42,.72-cover*.42,billow)*smoothstep(.01,.18,y);
+ sky=mix(sky,mix(shade,lit,.76)+halo*glow*.24,cover2*.61);
+ clouds+=halo*pow(glow,.7)*smoothstep(.15,.5,alpha)*(1.-smoothstep(.53,.9,alpha))*.25;
  sky=mix(sky,clouds,alpha);
  sky+=halo*glow*(1.-night)*exp(-y*9.)*.21;
  sky=mix(lowSky,sky,smoothstep(-.035,.074,d.y)*(1.-veil));
@@ -209,6 +216,7 @@ export function skyView(day,shop=false){
    uniforms.veil.value=fog?.92:wet?.16:0
    uniforms.night.value=dark?1:0;uniforms.wind.value=wet?.09:[.029,.021,.04,.034][i]
   }
+  if(!shop)syncSky(uniforms,phase,mode)
   uniforms.seconds.value=t
   if(scene.fog){
    scene.fog.color.copy(uniforms.lowSky.value).convertSRGBToLinear()
@@ -217,7 +225,17 @@ export function skyView(day,shop=false){
   if(sun){
    sun.position.copy(sun.target.position).addScaledVector(body,shop?21:192)
    sun.position.y=Math.max(sun.position.y,sun.target.position.y+(shop?5:51))
+   sun.shadow.radius=wet||fog?3:mode==='cloud'?2:1
+   sun.shadow.normalBias=alt<.3?.075:.045
    sun.intensity=(dark?.32:[2.07,2.42,1.56][phase])*(wet||fog?.39:mode==='cloud'?.67:1)
+  }
+  if(!shop){
+   const fill=scene.children.find(v=>v.isHemisphereLight)
+   if(fill){
+    fill.color.set(dark?0x94b8ff:phase===2?0xffdeb9:0xe2f0ff)
+    fill.groundColor.set(dark?0x697eae:0xe4d1b9)
+    fill.intensity=(dark?.65:[1.13,1.22,.93][phase])*(wet?.86:1)
+   }
   }
   if(ambient&&shop)ambient.intensity=[1.54,1.97,.79,.29][phase]*(wet?.8:1)
   if(active){

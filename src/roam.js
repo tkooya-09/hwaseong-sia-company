@@ -45,7 +45,7 @@ export function origin(net,point){
 export function exitSpot(p,free,net,position,fit,probe=true){
  let fallback=null,best=0,tries=0
  const viable=(x,z)=>{
-  if(tries>=4||!free(x,z))return null
+  if(tries>=12||!free(x,z))return null
   if(!net||!probe)return {x,z}
   tries++
   // Test the connected sidewalk in both directions before picking a side.
@@ -70,7 +70,7 @@ export function exitSpot(p,free,net,position,fit,probe=true){
    const c=!edge.level&&fit?fit(sample):sample
    for(const along of [0,1.2,-1.2,2.4,-2.4]){
     const u=c.x+c.nx*c.radius+along*nz,v=c.z+c.nz*c.radius-along*nx
-    if(Math.hypot(u-p.x,v-p.z)>Math.max(6,walkRadius(edge)+1))continue
+    if(Math.hypot(u-p.x,v-p.z)>Math.max(6,walkRadius(edge)+1+Math.abs((p.x-x)*nx+(p.z-z)*nz)))continue
     const spot=viable(u,v)
     if(spot)return spot
    }
