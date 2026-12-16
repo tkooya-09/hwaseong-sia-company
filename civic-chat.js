@@ -44,11 +44,13 @@ export function generative(dialog){
     note.textContent='응답을 확인하기 어려워 기본 안내를 유지합니다.';return
    }
    const q=question.replace(/\s/g,'')
-   if(/먼저|처음|시작/.test(q))choice=0
-   else if(/준비|챙겨|구비/.test(q))choice=3
-   else if(/순서|절차|전체/.test(q))choice=4
-   else if(/어디|사이트/.test(q))choice=5
-   else if(/쉽게|간단|요약/.test(q))choice=guide.current
+   if(!guide.policy){
+    if(/먼저|처음|시작/.test(q))choice=0
+    else if(/준비|챙겨|구비/.test(q))choice=3
+    else if(/순서|절차|전체/.test(q))choice=4
+    else if(/어디|사이트/.test(q))choice=5
+    else if(/쉽게|간단|요약/.test(q))choice=guide.current
+   }
    const text=guide.options[choice]
    note.textContent='생성형 AI가 질문에 맞는 안내를 골랐습니다.'
    history=[...history,{role:'user',content:question},{role:'assistant',content:text}].slice(-4)

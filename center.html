@@ -32,7 +32,7 @@
 </div></div></details>
 <div class="grid"><article><div class="person"><img src="danmuji.png" alt=""><div><small>AI 공무원 · 기기 내 분류</small><h2>무엇을 도와드릴까요?</h2></div></div>
 <div class="suggestions" id="askSamples"></div>
-<form autocomplete="off"><input id="question" autocorrect="off" spellcheck="false" aria-label="민원 종류" placeholder="예) 이사 왔어요" maxlength="60" required><button>질문하기</button></form><small>이름·주소·주민번호 등 개인정보는 입력하지 마세요.</small><div class="voiceControls"><button id="listen" disabled>말로 질문</button><button id="speak" disabled>안내 듣기</button></div>
+<form autocomplete="off"><input id="question" autocorrect="off" spellcheck="false" aria-label="민원 종류" placeholder="예) 향남읍 방과후 교실" maxlength="60" required><button>질문하기</button></form><small>이름·주소·주민번호 등 개인정보는 입력하지 마세요.</small><div class="voiceControls"><button id="listen" disabled>말로 질문</button><button id="speak" disabled>안내 듣기</button></div>
 <small id="voiceNote" role="status">기기 내 한국어 음성 지원 확인 중</small>
 <p id="answer" role="status">민원 종류만 적어 주세요. 질문은 외부로 보내지 않으며 생성형 대화는 상담 중에만 기억합니다.</p><div class="suggestions" id="askFollow" hidden></div>
 <button id="reset">처음으로</button></article>
@@ -65,10 +65,11 @@
 <button id="modelToggle" style="background:#155444;color:white">생성형 AI 켜기</button>
 <small style="margin:6px 0">선택 기능 · 처음 약 540 MB 다운로드 · Wi-Fi 권장<br>질문은 기기에서 처리합니다. AI가 안내 문구를 선택하며 잘못 고를 수 있습니다.</small>
 <small id="modelNote" role="status">기본 상담 중</small></div>
-<div id="tools"></div><div class="bottom"><label><input id="auto" type="checkbox">답변 자동 읽기</label><a id="linkOut" target="_blank" rel="noopener noreferrer"></a></div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0"><a id="planLink" href="./twin.html">우리 동네 정책 실험 →</a><button id="exitPlan" hidden>민원 안내로</button></div><div id="tools"></div><div class="bottom"><label><input id="auto" type="checkbox">답변 자동 읽기</label><a id="linkOut" target="_blank" rel="noopener noreferrer"></a></div>
 <details><summary>이번 상담 내용 보기</summary><div id="turns"></div></details>
 </dialog>
 <script type="module">
+import {parsePlan,encoded,outlook,intent,topic} from './forecast.js'
 import {generative} from './civic-chat.js'
 import {calculate} from './outreach.js'
 import {startQueue} from './civic-queue.js'
@@ -100,6 +101,8 @@ function ask(raw){
  if(chat.open)return converse(raw)
  cancelVoice()
  const result=answerFor(raw,selected)
+ const compact=raw.replace(/\s/g,'')
+ if(topic(compact)>=0&&!result.message.includes('입력하지')){begin(2);converse(raw);return}
  question.value=''
  if(result.index!==selected)visit(result.index,false)
  answer.textContent=result.message
@@ -122,6 +125,36 @@ const controls=[$('form'),$('.voiceControls'),$('#voiceNote')]
 const slots=controls.map(el=>el.before(document.createComment('자리'))||el.previousSibling)
 let phase=0,active=-1
 const params=new URLSearchParams(typeof window.visitSearch==='string'?window.visitSearch:location.search)
+let plan=null
+const homePlan=parsePlan(params)
+if(params.get('plan')!=='1'&&towns.includes(params.get('area')))homePlan.region=params.get('area')
+function showPlan(kind,query=''){
+ const area=towns.find(t=>query.includes(t))
+ if(area)homePlan.region=area
+ const group=['만세구','효행구','병점구','동탄구'].findIndex(x=>query.includes(x))
+ if(!area&&group>=0)homePlan.region=String(group)
+ if(plan?.kind!==kind||plan?.region!==homePlan.region)gen.forget()
+ homePlan.kind=kind;plan=outlook(homePlan)
+ $('#exitPlan').hidden=false
+ $('#planLink').href='./twin.html?'+encoded(plan)
+}
+function policyReply(index,free=''){
+ const choices=['예산은?','몇 개 더 필요해요?','계산 방식','예측 오차']
+ const snapshot=plan
+ function display(i){
+  if(plan!==snapshot||!chat.open)return
+  say(plan.options[i],choices)
+  $('#who').textContent=plan.sector+' 정책 상담 · '+plan.area
+  $('#linkOut').target='_self'
+  $('#linkOut').href='./twin.html?'+encoded(plan)+'&view=staff'
+  $('#linkOut').textContent='공무원 검토 →'
+  const p=document.createElement('p');p.textContent=plan.title+' · '+plan.options[i];turns.prepend(p)
+  if(turns.children.length>8)turns.lastChild.remove()
+ }
+ display(index)
+ if(free)gen.ask(free,{policy:true,title:snapshot.title,current:0,options:snapshot.options},(_,i)=>display(i))
+}
+$('#exitPlan').onclick=()=>{gen.interrupt();gen.forget();plan=null;$('#exitPlan').hidden=true;begin(active)}
 const context=calculate(params.get('scope'),Number(params.get('rate')),Number(params.get('units')))
 const num=x=>x.toLocaleString('ko-KR')
 function brief(c){
@@ -132,6 +165,7 @@ function say(message,choices,read=true){
  $('#prompts').replaceChildren(...choices.map(label=>{
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>ask(label);return b
  }))
+ $('#linkOut').target='_blank'
  $('#linkOut').href=services[selected].url
  $('#linkOut').textContent=services[selected].site+' 열기 ↗'
  $('#who').textContent=(selected+1)+'번 · '+services[selected].name+' 담당 '+desks[selected]
@@ -150,7 +184,8 @@ function begin(i){
  $('#portrait').append($('canvas'))
  $('#portrait').hidden=$('canvas').hidden
  $('#auto').disabled=$('#speak').disabled
- if(i===2&&context){say(brief(context),['몇 팀 더 필요해요?','계산 방법','복지 신청']);return}
+ $('#planLink').href='./twin.html?'+encoded(homePlan)
+ if(i===2&&context&&!plan){say(brief(context),['몇 팀 더 필요해요?','계산 방법','복지 신청']);return}
  say(['안녕하세요. 하늘입니다. 등본과 초본 중 어떤 서류를 찾으세요?','안녕하세요. 도윤입니다. 이사 후 전입신고를 준비 중이신가요?','안녕하세요. 봄입니다. 어떤 복지서비스를 알아보고 계세요?'][i],
  [['등본','초본','발급 순서'],['네','준비할 것','어디서 신청해요?'],['보육료','기초연금','돌봄']][i])
 }
@@ -166,6 +201,14 @@ function converse(raw){
  const step=/^(네|예|시작|한단계씩|다음|다음단계|계속|이전|다시|그다음)(으로|은|이요|요|은요|알려줘|보여줘|해줘)?$/.test(q)
  const ambiguous=msg.includes('여러 업무')
  if(msg.includes('입력하지')||msg.includes('개인정보')){say(msg,opts,false);return}
+ const k=topic(q)
+ if((plan||k>=0)&&!/(등본|초본|전입|이사|보육료|연금|급여|주민등록)/.test(q)){
+  showPlan(k>=0?k:plan.kind,q)
+  const index=intent(q)
+  policyReply(index<0?0:index,index<0&&!/[0-9@<>]/.test(q)?raw:'')
+  return
+ }
+ if(plan){plan=null;gen.forget();$('#exitPlan').hidden=true}
  if(s.index>=0&&s.index!==active){gen.forget();active=s.index;phase=0;visit(active,false)}
  const service=services[active]
  if(active===2&&context&&/몇팀|더필요|지원팀|계산방법|상담률|예상수요|모의결과|대기인원/.test(q)&&!q.includes('접수')){
@@ -213,6 +256,7 @@ function converse(raw){
  }
 }
 chat.onclose=()=>{
+ plan=null;$('#exitPlan').hidden=true
  answer.textContent=intro;
  cancelVoice();question.value='';move.talk?.(-1,0)
  controls.forEach((el,i)=>slots[i].after(el))
@@ -231,7 +275,10 @@ if(towns.includes(q.get('area'))){
 }
 visit(/^[012]$/.test(q.get('desk'))?Number(q.get('desk')):-1)
 queue=startQueue({guide:visit,renderPeople:(groups,time,ticket)=>move.people?.(groups,ticket),hidePeople:()=>move.people?.(null)})
-if(q.get('talk')==='1'&&selected>=0)begin(selected)
+if(q.get('talk')==='1'&&selected>=0){
+ begin(selected)
+ if(q.get('plan')==='1'){showPlan(homePlan.kind);policyReply(0)}
+}
 import('./room.js?v=voices3').then(m=>{move=m.setup($('canvas'),begin);move(selected);queue.refresh();if(chat.open)move.talk?.(selected)}).catch(()=>{
  $('#portrait').hidden=true; $('canvas').hidden=true;$('canvas').style.display='none'
  const msg=document.createElement('p')
