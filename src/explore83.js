@@ -1,3 +1,5 @@
+import {bay} from './coast-map.js'
+import {coast} from './jebu-outline.js'
 import {parkView} from './yeoul-drive.js?v=83'
 import * as T from './game/three.module.js'
 import {stops,localPoint} from './roam.js?v=ped78'
@@ -63,6 +65,17 @@ async function main(){
  const g=surface.getContext('2d');g.scale(surface.width/w,surface.height/h);g.translate(54000,18000)
  function line(points){g.moveTo(...points[0]);for(let i=1;i<points.length;i++)g.lineTo(...points[i])}
  g.beginPath();line(boundary.geometry.coordinates[0].map(localPoint));g.closePath();g.fillStyle='#ffffff';g.fill();g.strokeStyle='#277978';g.lineWidth=65;g.stroke();g.clip()
+ function shorelines(c,stroke){
+  function fill(rings,color){
+   c.beginPath()
+   for(const ring of rings){stroke(ring);c.closePath()}
+   c.fillStyle=color;c.fill('evenodd')
+  }
+  fill(bay.sea,'#60b7cf')
+  for(const rings of bay.mud)fill(rings,'#8bb9b7')
+  for(const r of [...bay.sand,...coast.beaches])fill([r],'#ead4a4')
+ }
+ shorelines(g,line)
  for(const [size,...p] of rivers.lines){g.beginPath();g.moveTo(p[0],p[1]);for(let j=2;j<p.length;j+=2)g.lineTo(p[j],p[j+1]);g.lineWidth=Math.max(22,size);g.strokeStyle='#69b9dc';g.stroke()}
  const points=roads.points.map(localPoint)
  g.strokeStyle='#93866eaa';g.lineWidth=25
@@ -104,6 +117,7 @@ async function main(){
    for(const r of items)if(r.length>2){ctx.beginPath();path(r);ctx.fill()}
   }
   ctx.lineCap='round';ctx.lineJoin='round'
+  if(x< -30000)shorelines(ctx,path)
   for(const [size,...r] of rivers.lines){
    ctx.beginPath();ctx.moveTo(r[0],r[1]);for(let i=2;i<r.length;i+=2)ctx.lineTo(r[i],r[i+1])
    ctx.lineWidth=Math.max(size,5);ctx.strokeStyle='#67aec4';ctx.stroke()
