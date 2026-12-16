@@ -34,7 +34,7 @@
 <div class="suggestions" id="askSamples"></div>
 <form autocomplete="off"><input id="question" autocorrect="off" spellcheck="false" aria-label="민원 종류" placeholder="예) 이사 왔어요" maxlength="60" required><button>질문하기</button></form><small>이름·주소·주민번호 등 개인정보는 입력하지 마세요.</small><div class="voiceControls"><button id="listen" disabled>말로 질문</button><button id="speak" disabled>안내 듣기</button></div>
 <small id="voiceNote" role="status">기기 내 한국어 음성 지원 확인 중</small>
-<p id="answer" role="status">민원 종류만 적어 주세요. 질문은 전송하거나 저장하지 않아요.</p><div class="suggestions" id="askFollow" hidden></div>
+<p id="answer" role="status">민원 종류만 적어 주세요. 질문은 외부로 보내지 않으며 생성형 대화는 상담 중에만 기억합니다.</p><div class="suggestions" id="askFollow" hidden></div>
 <button id="reset">처음으로</button></article>
 <article id="detail" tabindex="-1" aria-live="polite"><small>이용 안내</small><h2>가상 창구에서 절차를 확인하세요</h2><p>창구를 고르면 신청 순서와 공식 사이트 링크가 표시됩니다. 실제 인증과 제출은 해당 사이트에서 진행합니다.</p></article></div>
 <footer>단무지 MCP는 가상 체험 공간입니다. 이곳에서는 민원을 접수하거나 증명서를 발급하지 않습니다.</footer></main>
@@ -46,7 +46,7 @@
 #talk button,#talk a{min-height:42px;border-radius:13px;padding:9px 12px;font:700 14px/1.35 system-ui;cursor:pointer}
 #talk #bye,#talk a{background:#104d43;color:white;text-decoration:none}
 #portrait canvas{width:100%;height:clamp(100px,24dvh,207px);display:block;border-radius:15px}
-#reply{background:white;border-radius:4px 18px 18px;padding:14px;margin:8px 0;font-weight:650;line-height:1.55;overflow-wrap:anywhere}
+#reply{white-space:pre-line;background:white;border-radius:4px 18px 18px;padding:14px;margin:8px 0;font-weight:650;line-height:1.55;overflow-wrap:anywhere}
 #talk #prompts{margin:8px 0}
 #talk #prompts button{background:#ffdf62;color:#203e36}
 #talk .bottom{margin:9px 0}#talk label{display:flex;align-items:center;font-size:14px}
@@ -61,10 +61,15 @@
 <div id="portrait"></div>
 <p id="reply" role="status"></p><div id="prompts" class="suggestions"></div>
 <small>가상 AI 공무원 · 개인정보 입력 금지 · 실제 접수는 공식 사이트에서 진행해 주세요.</small>
+<div style="border:1px solid #bbd4c7;padding:9px;border-radius:14px;margin:8px 0">
+<button id="modelToggle" style="background:#155444;color:white">생성형 AI 켜기</button>
+<small style="margin:6px 0">선택 기능 · 처음 약 540 MB 다운로드 · Wi-Fi 권장<br>질문은 기기에서 처리합니다. AI가 안내 문구를 선택하며 잘못 고를 수 있습니다.</small>
+<small id="modelNote" role="status">기본 상담 중</small></div>
 <div id="tools"></div><div class="bottom"><label><input id="auto" type="checkbox">답변 자동 읽기</label><a id="linkOut" target="_blank" rel="noopener noreferrer"></a></div>
 <details><summary>이번 상담 내용 보기</summary><div id="turns"></div></details>
 </dialog>
 <script type="module">
+import {generative} from './civic-chat.js'
 import {calculate} from './outreach.js'
 import {startQueue} from './civic-queue.js'
 import {parseVisit,towns,readTeams,packedTeams} from './civic-towns.js'
@@ -112,6 +117,7 @@ $('#reset').onclick=()=>{question.value='';visit(-1);window.scrollTo(0,0)}
 $('form').onsubmit=e=>{e.preventDefault();ask(question.value)}
 cancelVoice=voiceControls({ask,read:()=>answer.textContent})
 const desks=['하늘','도윤','봄'],chat=$('#talk'),reply=$('#reply'),turns=$('#turns')
+const gen=generative(chat)
 const controls=[$('form'),$('.voiceControls'),$('#voiceNote')]
 const slots=controls.map(el=>el.before(document.createComment('자리'))||el.previousSibling)
 let phase=0,active=-1
@@ -151,6 +157,7 @@ function begin(i){
 new MutationObserver(()=>$('#auto').disabled=$('#speak').disabled).observe($('#speak'),{attributes:true,attributeFilter:['disabled']})
 new MutationObserver(()=>{if($('#speak').getAttribute('aria-pressed')==='true')move.talk?.(selected,15000);else move.talk?.(-1,0)}).observe($('#speak'),{attributes:true,attributeFilter:['aria-pressed']})
 function converse(raw){
+ gen.interrupt()
  cancelVoice()
  question.value=''
  const q=raw.replace(/\s/g,'').replace(/[.!?]+$/,'')
@@ -159,7 +166,7 @@ function converse(raw){
  const step=/^(네|예|시작|한단계씩|다음|다음단계|계속|이전|다시|그다음)(으로|은|이요|요|은요|알려줘|보여줘|해줘)?$/.test(q)
  const ambiguous=msg.includes('여러 업무')
  if(msg.includes('입력하지')||msg.includes('개인정보')){say(msg,opts,false);return}
- if(s.index>=0&&s.index!==active){active=s.index;phase=0;visit(active,false)}
+ if(s.index>=0&&s.index!==active){gen.forget();active=s.index;phase=0;visit(active,false)}
  const service=services[active]
  if(active===2&&context&&/몇팀|더필요|지원팀|계산방법|상담률|예상수요|모의결과|대기인원/.test(q)&&!q.includes('접수')){
   label='방문 상담 모의실험'
@@ -181,12 +188,32 @@ function converse(raw){
  else if(q==='준비물'||q.includes('준비'))label='준비 사항'
  else if(q==='접수됐나요')label='접수 확인'
  else if(s.index>=0)label=service.name+' 문의'
+ if(/쉽게|다시말|이해가안|무슨뜻|간단히|요약/.test(q)&&!ambiguous&&!/접수|자격|기간|비용|수수료/.test(q)){
+  msg=service.site+'에서 '+service.title+' 메뉴를 찾으세요. '+service.steps[Math.max(0,phase-1)]
+  label='쉬운 설명';opts=['한 단계씩','준비물','신청처']
+ }
  const item=document.createElement('p')
  item.textContent=label+' · '+msg;turns.prepend(item)
  if(turns.children.length>8)turns.lastChild.remove()
+ const free=!step&&!ambiguous&&!msg.includes("현재 안내하는 업무")&&!/^(보육료|기초연금|돌봄|준비물|신청처|등본|초본|전입신고|복지 신청|발급 순서)$/.test(raw)&&!/(접수|대신|자격|요금|비용|기간|수수료|대상|얼마|비밀번호|번호|내주소|처리됐|신청해줘|발급해줘|완료|승인|몇팀|지원팀|계산방법|상담률|예상수요|모의결과|대기인원|[0-9@<>])/.test(q)
  say(msg,opts)
+ if(free){
+  const guide={title:service.title,current:Math.max(0,phase-1),options:[
+   ...service.steps,'미리 확인할 항목은 '+checklists[active].join(', ')+'입니다. 정확한 서류는 '+service.site+'에서 확인해 주세요.',
+   service.steps.join(' '),service.site+'에서 '+service.title+' 메뉴를 확인하세요. 아래 공식 사이트 버튼으로 이동할 수 있습니다.',
+   '이 창구에서는 '+service.title+' 업무를 안내합니다. 준비 사항과 신청 순서 중 무엇이 궁금하세요?'
+  ]}
+  gen.ask(raw.slice(0,60),guide,(text,choice)=>{
+   cancelVoice()
+   if(choice<3)phase=choice+1
+   const line='AI 안내 · '+service.site+'　'+(choice<3?(choice+1)+' / 3　':'')+text
+   item.textContent=label+' · '+line
+   say(line,choice<3?[...(choice>0?['이전']:[]),choice<2?'다음':'다시','준비물','신청처']:opts)
+  })
+ }
 }
 chat.onclose=()=>{
+ answer.textContent=intro;
  cancelVoice();question.value='';move.talk?.(-1,0)
  controls.forEach((el,i)=>slots[i].after(el))
  $('.room nav').before($('canvas'));$('#auto').checked=false;$('#turns').parentElement.open=false

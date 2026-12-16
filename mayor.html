@@ -22,6 +22,7 @@
   <button data-page="service" aria-pressed="true">민원 수요</button>
   <button data-page="life" aria-pressed="false">4개 구 생활 지표</button>
   <button data-page="policy" aria-pressed="false">정책 실험 · 복지상담</button>
+  <button data-page="portfolio" aria-pressed="false">4개 분야 예산</button>
  </div>
  <noscript>시뮬레이션을 보려면 자바스크립트를 허용해 주세요.</noscript>
  <section id="service">
@@ -99,7 +100,44 @@
   <article><h2>비교 기준</h2>
   <p>사업비와 다음 달이 시작되기 전 결산할 유지비를 포함합니다. 생활 지표는 선택한 구, 잔액은 시 전체 기준입니다. 이곳에서 선택해도 도시의 예산이나 예약 내역은 바뀌지 않습니다.</p></article>
  </section>
- <footer>가상 도시 실험용 · 실제 시청의 운영 현황이나 실시간 민원 통계가 아닙니다.</footer>
+ <section id="portfolio" hidden>
+<style>
+.tabs{grid-template-columns:repeat(4,1fr)}
+#sectorRows{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:15px 0}
+#portfolio .sector{min-width:0;border-top:4px solid #387b69;padding:18px}
+#portfolio .sector:nth-child(2){border-color:#ddab33}
+#portfolio .sector:nth-child(3){border-color:#5375bc}
+#portfolio .sector:nth-child(4){border-color:#bf6e54}
+#portfolio label{display:block;margin-top:9px}
+#portfolio input{display:block;width:100%;accent-color:#0d5846;min-height:34px}
+#portfolio select{display:block;width:100%}
+#portfolio .bar{flex-wrap:wrap}
+#portfolio .sectorResult{padding:12px;background:#f2f6ee;border-radius:12px;margin-top:10px}
+#portfolio strong{font-size:19px}
+#portfolio small{display:block}
+#portfolio .track{background:#d8e1d8;display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0}
+#portfolio i{background:#154c43}
+#portfolio i+i{background:#efbb2e}
+#portfolio .spend{background:#103f36;border-radius:14px;color:white;padding:16px;margin-top:14px}
+#portfolio .spend small{color:#e8f5e8}
+#costVal{color:#ffda55;font-size:23px}
+@media(max-width:700px){.tabs,#sectorRows{grid-template-columns:1fr 1fr}#sectorRows{grid-template-columns:1fr}}
+</style>
+<article>
+<div class="bar"><h2>4개 분야 예산 비교</h2><button id="sectorCsv">CSV 저장 ↓</button></div>
+<p>각 사업을 기본 한 단위로 시작합니다. 진녹색은 기본 지원 인원, 노란색은 추가로 지원할 수 있는 인원입니다.</p>
+<label>분석 지역<select id="sectorArea"></select></label>
+<label>사업별 참여 희망률 <output id="rateVal"></output><input type="range" id="sectorRate" min="1" max="20" value="5"></label>
+<div class="spend" aria-live="polite">월 추가 비용　<b id="costVal"></b><small id="compareText"></small></div>
+<div class="bar" style="margin-top:12px"><button id="sectorSave" class="dark">현재 값을 기준안으로</button><button id="sectorReset">초기화</button></div>
+<small>지역이나 희망률을 바꾸면 비교 기준이 초기화됩니다. 기준안은 페이지를 닫으면 사라집니다.</small>
+</article>
+<div id="sectorRows"></div>
+<article><h3>계산 기준과 한계</h3><p>기준 인원에 희망률을 곱해 반올림한 값과 사업별 수용 인원 중 작은 값을 표시합니다. 같은 사람이 여러 사업에 참여할 수 있습니다. 사업 단가와 수요율은 실험용 가정이며 실제 정책 성과나 시 예산과 다릅니다. 도시경영 잔액에는 반영되지 않습니다.</p>
+<p><a target="_blank" rel="noopener noreferrer" href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1019&amp;q_bbscttSn=20261202114732850">2026년 11월 내국인 연령별 인구 ↗</a> · <a target="_blank" rel="noopener noreferrer" href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1023&amp;q_bbscttSn=20260220101224906">2024년 사업체 종사자 수 ↗</a></p></article>
+</section>
+<script type="module" src="./portfolio.js"></script>
+<footer>가상 도시 실험용 · 실제 시청의 운영 현황이나 실시간 민원 통계가 아닙니다.</footer>
 </main>
 <script type="module" src="./mayor.js?v=reach1"></script>
 </body></html>
