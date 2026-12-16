@@ -9,7 +9,7 @@ export const stops=[
  ['동탄역(동측)',-67,39,1],['동탄역(서측)',-84,39,-1]
 ];
 
-export function stationFrontage(scene){
+export function stationFrontage(scene,night={value:0}){
  const solids=new Map(),unit=new T.BoxGeometry(1,1,1),shrub=new T.IcosahedronGeometry(1,1);
  function solid(group,x,y,z,w,h,d,color,geometry=unit){
   const key=color+geometry.type;
@@ -52,6 +52,40 @@ export function stationFrontage(scene){
  for(const [kit,z] of [['stone',-74],['atrium',-54],['media',-36]])decorate(group(-39.4,z,-Math.PI/2),kit);
  const entrance=group(-31,-5,.19);
  decorate(entrance,'door');
+ // Recessed lobby and metal reveals. Heights and lighting are visual approximations.
+ for(const side of [-1,1]){
+  solid(entrance,side*2.72,2.13,.44,.15,4.25,.34,palette.bronze)
+  solid(entrance,side*1.27,1.61,.44,.055,3.22,.08,palette.zinc)
+  solid(entrance,side*.17,1.32,.55,.045,1,.09,palette.brass)
+  solid(entrance,side*2.6,4.28,1.9,.07,.055,2.65,palette.pearl)
+ }
+ for(let i=-6;i<=6;i++)solid(entrance,i*.46,4.265,1.91,.035,.065,2.68,palette.bronze)
+ // Layer the west-facing glazing with real mullion depth, spandrels and illuminated fins.
+ const lobby=group(-39.4,-54,-Math.PI/2)
+ for(let i=-6;i<=6;i++){
+  solid(lobby,i*1.5,16,.91,.10,22,.21,palette.charcoal)
+  solid(lobby,i*1.5+.054,16,1.025,.03,22,.04,palette.zinc)
+  if(i%3===0)solid(lobby,i*1.5,16,1.07,.055,21.6,.05,palette.pearl)
+ }
+ for(let i=0;i<=6;i++){
+  solid(lobby,0,5.8+i*3.5,.96,19.4,.19,.36,palette.zinc)
+  solid(lobby,0,5.67+i*3.5,1.12,19.4,.07,.08,palette.charcoal)
+ }
+ const canopy=group(-39.4,-54,-Math.PI/2)
+ solid(canopy,0,4.04,2.42,23,.30,3.48,palette.charcoal)
+ solid(canopy,0,4.05,4.19,23,.09,.05,palette.pearl)
+ for(let i=-5;i<=5;i++){
+  solid(canopy,i*2.1,3.87,2.5,.09,.06,3.05,palette.pearl)
+  solid(canopy,i*2.1,4.24,2.5,.12,.12,3.2,palette.zinc)
+ }
+ for(const z of [-80,-74,-68]){
+  const g=group(-39.4,z,-Math.PI/2)
+  for(let i=-3;i<=3;i++){
+   const h=9+Math.cos(i*.51+z)*2.8
+   solid(g,i*.72,16+h/2,.67,.085,h,.14,palette.bronze)
+   solid(g,i*.72,16+h/2,.76,.04,h,.04,palette.pearl)
+  }
+ }
  // Tiled threshold and tactile approach in front of the photographed glazed entrance.
  solid(entrance,0,-.08,6.7,13,.14,13.4,'#b7b1a6');
  for(let x=-5.4;x<6.5;x+=1.8)solid(entrance,x,.003,6.7,.035,.014,13.4,'#918c83');
@@ -88,7 +122,15 @@ export function stationFrontage(scene){
  for(const [n,x,z] of exits){
   const g=group(x,z);
   decorate(g,'exit');
-  solid(g,0,1.7,0,.25,3.4,.24,steel);
+  // Keep the opening clear: two edge supports instead of a central pole.
+  for(const side of [-1,1]){
+   solid(g,side*1.72,1.69,.16,.14,3.38,.14,steel)
+   solid(g,side*1.67,1.22,-1.28,.08,.08,2.95,palette.zinc)
+   solid(g,side*1.67,.6,-1.28,.08,.08,2.95,palette.zinc)
+  }
+  solid(g,0,1.48,-2.78,3.25,2.89,.06,palette.coal)
+  for(let i=0;i<7;i++)solid(g,0,.045+i*.012,-2.52+i*.34,3.2,.014,.055,palette.zinc)
+  solid(g,0,3.98,0,3.54,.055,.24,palette.pearl)
   board(g,'동탄역','출구  '+n,3.35,1.38,3.65,'#1c3842','#ffda61');
  }
  // Advance sign on the northbound approach (game wayfinding).
@@ -113,6 +155,12 @@ export function stationFrontage(scene){
   const glass=new T.Mesh(new T.BoxGeometry(4.25,1.76,.045),new T.MeshStandardMaterial({color:'#98c7cb',transparent:true,opacity:.38,depthWrite:false}));
   glass.position.set(0,1.42,-.67);g.add(glass);
   bench(g,0,-.24);
+  for(const side of [-1,1]){
+   solid(g,side*1.12,1.34,-.61,.045,2.28,.06,steel)
+   solid(g,side*2.09,1.29,.73,.07,2.57,.07,steel)
+  }
+  for(let i=-8;i<=8;i++)solid(g,i*.24,1.15,-.625,.105,.068,.06,palette.straw)
+  solid(g,0,2.54,.875,4.66,.045,.045,palette.pearl)
   board(g,name,'버스 정류장',3.4,.79,2.98,'#144f61','#bceadf');
  }
  // Approximate planters on the mall frontage. Individual planting beds are not mapped.
@@ -124,6 +172,10 @@ export function stationFrontage(scene){
  }
  for(const {geometry,color,matrices} of solids.values()){
   const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({color,roughness:.78}),matrices.length);
+  if(color===palette.pearl){
+   mesh.material.emissive.set('#ffdb9c')
+   mesh.onBeforeRender=()=>{mesh.material.emissiveIntensity=night.value?2.2:.12}
+  }
   matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
  }
 }

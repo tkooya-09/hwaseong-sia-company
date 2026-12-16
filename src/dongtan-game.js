@@ -84,7 +84,7 @@ import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 import {DongtanCar} from './dongtan-car.js?v=visit60';
 import {drawFrontage} from './dongtan-frontages.js';
-import {stationFrontage} from './station-frontage.js?v=station-shops';
+import {stationFrontage} from './station-frontage.js?v=station82';
 import {stationTraffic} from './station-traffic.js?v=ped78';
 import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=route79';
 
@@ -401,10 +401,24 @@ function stationMall(scene,ring,texture){
   }
   quad(panels,silver,at(0,5.9,0),at(len,5.9,0),at(len,5.9,2.1),at(0,5.9,2.1));
   face(panels,silver,0,len,5.7,5.95,2.1);
+  // Thin reveals sit below the projecting fascia. Avoid extending beyond short polygon edges.
+  if(len>3){
+   face(panels,charcoal,0,len,5.49,5.69,1.97)
+   face(panels,new T.Color('#e1ccab'),0,len,5.72,5.78,2.13)
+   for(let t=.32;t<len-.2;t+=1.65){
+    face(panels,charcoal,t,t+.075,.31,5.52,.16)
+    face(panels,silver,t+.075,t+.105,.31,5.52,.17)
+   }
+   face(panels,charcoal,0,len,3.74,3.85,.15)
+  }
   const bays=Math.max(1,Math.round(len/13)),step=len/bays;
   for(let k=0;k<bays;k++){
    const a=k*step,b=a+step*.68;
    face(glass,blue,a,b,7,height-2,.08);
+   for(let y=10;y<height-2;y+=3.5){
+    quad(panels,charcoal,at(a,y,.15),at(b,y,.15),at(b,y,.55),at(a,y,.55))
+    face(panels,silver,a,b,y,y+.055,.56)
+   }
    for(let t=a;t<b;t+=2.4)face(panels,silver,t,Math.min(b,t+.12),7,height-2,.19);
    for(let y=10;y<height-2;y+=3.5)face(panels,charcoal,a,b,y,y+.13,.16);
    for(let t=b;t<a+step;t+=.85)face(panels,silver,t,Math.min(len,t+.13),7,height-.9,.22);
@@ -784,7 +798,7 @@ function city(scene,data,texture){
  }
  mesh(scene,generic,{map:SIGNS.texture,roughness:.55,alphaTest:.5},false,'sign');
  mesh(scene,crosses,{roughness:.5,emissive:new T.Color('#ff2a1f'),emissiveIntensity:0},true,'cross');
- for(const [direction,nodes,width,lanes,style,phase,newStreet,bridge] of data.roads){
+ for(const [direction,nodes,width,lanes,style,phase,newStreet,bridge,stationBus] of data.roads){
   const surfaceColor=style&&!finishRoad[2]?new T.Color(streetFinishes[style]):asphalt;
   for(let j=1;j<nodes.length;j++){
    const a=data.points[nodes[j-1]],b=data.points[nodes[j]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;
@@ -843,7 +857,14 @@ function city(scene,data,texture){
       for(let j=0;j<8;j++)strip(.181,.175,new T.Color('#787e7c'),t+.044+j*.087,t+.076+j*.087,offset);
      }
      strip(.14,.285,new T.Color('#c6c7bf'),pathStart,pathEnd,side*(width/2-.14));
-     const w=side*width/2;
+     if(stationBlock&&width>=7&&markedSpan&&pathEnd-pathStart>4){
+     const joint=new T.Color('#838991'),edge=side*(width/2-.14)
+     for(let t=pathStart+.92;t<pathEnd-.12;t+=1.45){
+      strip(.138,.29,joint,t,t+.024,edge)
+      if(depth>2)strip(.45,.287,joint,t,t+.017,side*(width/2+.58))
+     }
+    }
+    const w=side*width/2;
      const curb=(t,y)=>frame(t,w,y);
      sections(frame,pathStart,pathEnd,(l,r)=>quad(sidewalk,pave,curb(l,.13),curb(r,.13),curb(r,.28),curb(l,.28)));
     }
@@ -886,6 +907,11 @@ function city(scene,data,texture){
     }
    }
    strip(width/2,.13,surfaceColor);
+   if(stationBus&&markedSpan&&pathEnd>pathStart){
+    // Only the dedicated mapped bus carriageway gets blue edge lines.
+    const laneBlue=new T.Color('#2479af')
+    for(const side of [-1,1])strip(.066,.183,laneBlue,pathStart,pathEnd,side*(width/2-.4))
+   }
    if((newStreet||width>=6) && pathEnd>pathStart){
     // Flush asphalt seams along both margins follow the mapped segment.
     for(const side of [-1,1])strip(.10,.162,new T.Color('#777c79'),pathStart,pathEnd,side*(width/2-.19));
@@ -1063,7 +1089,7 @@ function streamCity(scene,data,texture,area){
   for(let i=1;i<nodes.length;i++){
    const a=data.points[nodes[i-1]],b=data.points[nodes[i]];
    const design=segments?.get(i-1);
-   block(a).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes||design?.lanes,design?.style,phase,design?.newStreet,road.bridgeSegments?.get(i-1)]);
+   block(a).roads.push([direction,[nodes[i-1],nodes[i]],width,lanes||design?.lanes,design?.style,phase,design?.newStreet,road.bridgeSegments?.get(i-1),road.stationBus]);
    phase+=Math.hypot(b[0]-a[0],b[1]-a[1]);
   }
  }
@@ -1271,7 +1297,7 @@ async function start(){
 
  for(const ring of busways){
   const ids=ring.map(point=>data.points.push(point)-1);
-  data.roads.push([1,ids,3.5,0,1]);
+  const busLane=[1,ids,3.5,0,1];busLane.stationBus=true;data.roads.push(busLane);
   navigation.names.push('동탄역로 버스전용');
  }
 
@@ -1308,7 +1334,7 @@ async function start(){
  const gc=glowCanvas.getContext('2d'),gradient=gc.createRadialGradient(32,32,0,32,32,32);
  gradient.addColorStop(0,'#fff');gradient.addColorStop(.14,'rgba(255,255,255,.64)');gradient.addColorStop(.53,'rgba(255,255,255,.21)');gradient.addColorStop(1,'rgba(255,255,255,0)');gc.fillStyle=gradient;gc.fillRect(0,0,64,64);
  texture.lampGlow=new T.CanvasTexture(glowCanvas);
- if(!byeongjeom){stationFrontage(scene);sibeomJunction(scene);}
+ if(!byeongjeom){stationFrontage(scene,NIGHT);sibeomJunction(scene);}
  if(!byeongjeom){
   lakeFrontage(data.buildings);
   const office=data.buildings[8287];
@@ -1387,7 +1413,10 @@ async function start(){
  const line=sourceBridge?.lines[0];
  // ?at=x,z,heading opens the drive at a local map point (shareable spots, screenshots).
  const at=(new URLSearchParams(location.search).get('at')||'').split(',').map(Number),atStart=at.length>=2&&at.every(Number.isFinite)&&network.nearest(geo([at[0],at[1]]),400)?[at[0],at[1],at[2]||0]:null;
- const start=line?[(line[0][0]+line[1][0])/2,(line[0][1]+line[1][1])/2,Math.atan2(line[1][0]-line[0][0],line[0][1]-line[1][1])]:Object.hasOwn(approaches,approach)?approaches[approach]:atStart;
+ const stationStart=!byeongjeom&&siaURL.searchParams.get('station')==='1'
+ // The foot route starts farther south, clear of the crossing and its waiting pedestrians.
+ const stationWalk=stationStart&&siaURL.searchParams.get('drive')!=='1'
+ const start=stationStart?[-63,stationWalk?100:83,0]:line?[(line[0][0]+line[1][0])/2,(line[0][1]+line[1][1])/2,Math.atan2(line[1][0]-line[0][0],line[0][1]-line[1][1])]:Object.hasOwn(approaches,approach)?approaches[approach]:atStart;
  const requestedEstate=new URLSearchParams(location.search).get('estate');
  const estate=requestedEstate&&data.buildings.find(b=>b.apartmentSign?.[0]===requestedEstate);
  const businessId=new URLSearchParams(location.search).get('businessBuilding');
@@ -1676,7 +1705,9 @@ async function start(){
   if(driver.speed<.25&&!driver.destinationDrive&&!driver.touring&&!overview&&!cruise&&!blockTrip){
    for(const [key,[a,b]] of halls){
     if(westStart?.[0]===halls.get(key)[5]&&Math.hypot(x-data.officeOrigin.point[0],z-data.officeOrigin.point[1])<12){id=key;break;}
-    const d=Math.hypot(x-a,z-b);if(d<best){id=key;best=d;}
+    const d=Math.hypot(x-a,z-b);
+    if(key==='dongtan-office'&&d>148)continue;
+    if(d<best){id=key;best=d;}
    }
   }
   if(id===viewedHall)return;

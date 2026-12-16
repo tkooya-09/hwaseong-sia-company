@@ -1,4 +1,4 @@
-import {world,agenda,stamp} from './community78.js'
+import {world,agenda,stamp} from './community78.js?v=life82'
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search)
 let id=Number.parseInt(params.get('id'),10),year=0,weekend=false,t=750,data,roster,day,show,selected,playing,previous
 if(!Number.isInteger(id)||id<0||id>=10000)id=2
@@ -39,6 +39,11 @@ function select(n){
  }
  $('changes').textContent=(year?'+'+year+'년 · ':'현재 · ')+p.stage+' · '+p.work+' '+p.site+'\n'+p.events.map(([a,b])=>'+'+a+'년  '+b).join('\n')
  $('changes').style.whiteSpace='pre-line'
+ $('years82').replaceChildren()
+ for(const y of new Set([0,...p.events.map(e=>e[0])])){
+  if(p.parents.length&&y<p.events[0][0])continue
+  press(add('years82',y?'+'+y+'년':'현재',()=>rebuild(y)),year===y)
+ }
  $('drive').hidden=id>=10000
  $('drive').style.display=id>=10000?'none':'block'
  $('drive').href='./dongtan.html?travel=1&models=on&neighbor='+id+'&v=life78'
@@ -56,17 +61,19 @@ function rebuild(y,n=id){
  const old=selected
  year=y;$('year').value=y
  data=world(roster,year)
- $('stats').textContent=data.people.length.toLocaleString('ko-KR')+'명 · '+data.households.toLocaleString('ko-KR')+'세대 · '+data.towns.size+'개 생활권'+(year?' / 가상 결혼 '+data.marriages+'건 · 출생 '+data.births+'명':'')
+ $('stats').textContent=data.people.length.toLocaleString('ko-KR')+'명 · '+data.households.toLocaleString('ko-KR')+'세대 · '+data.towns.size+'개 생활권'+(year?' / 가상 결혼 '+data.marriages+'건 · 출생 '+data.births+'명 · 취업 '+data.hires+'명 · 이직 '+data.switches+'명 · 은퇴 '+data.retirements+'명 · 이사 '+data.moves+'가구':'')
  if(n==='couple')n=data.people.find(p=>p.spouse!=null&&p.family.length===3).id
  if(n==='graduate')n=data.people.find(p=>p.events.some(e=>e[1].includes('취업'))).id
+ if(n==='switch82')n=data.people.find(p=>p.switched&&p.job)?.id??2
+ if(n==='move82')n=data.people.find(p=>p.moved&&p.family.length>1)?.id??2
  if(n==='retire')n=data.people.find(p=>p.events.some(e=>e[1].startsWith('은퇴'))).id
  select(data.byId.has(n)?n:old?.parents[0]??2)
 }
 async function init(){
- const {simulation}=await import('./citizens-10000.js?v=life78')
+ const {simulation}=await import('./citizens-10000.js?v=town80')
  roster=simulation().roster
  try{show=(await import('./scene78.js')).theater(document.querySelector('canvas'))}
- catch(error){console.warn(error);$('scene').textContent='이 기기에서는 3D 미리보기를 사용할 수 없습니다.'}
+ catch(error){console.warn(error);$('scene').classList.add('fallback82');$('scene').append('3D를 사용할 수 없어 일정과 생활 장소를 표시합니다.')}
  for(let i=0;i<=20;i++)$('year').add(new Option(i?i+'년 후':'현재',i))
  for(const [key,place] of new Map(roster.map(p=>[p.group,p.home])))$('area').add(new Option(place,key))
  $('time').oninput=e=>{pause();t=+e.target.value;clock()}
@@ -81,10 +88,10 @@ async function init(){
   $('play').textContent='정지'
   playing=setInterval(()=>{t=(t+1)%1440;clock()},95)
  }
- for(const key of ['couple','graduate','retire'])$(key).onclick=()=>{
-  weekend=key==='couple';t=weekend?840:600;rebuild(10,key);$('scene').scrollIntoView({block:'center'})
+ for(const key of ['couple','graduate','retire','switch82','move82'])$(key).onclick=()=>{
+  weekend=key==='couple';t=weekend?840:600;rebuild(key==='move82'?15:10,key);$('scene').scrollIntoView({block:'center'})
  }
- rebuild(0)
+ rebuild(Math.min(20,Math.max(0,parseInt(params.get('year'),10)||0)))
  $('load').hidden=true;document.querySelector('main').hidden=false
 }
 init().catch(error=>{console.error(error);$('load').textContent='시민 일정을 불러오지 못했습니다. 새로고침해 주세요.'})
