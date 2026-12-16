@@ -1,9 +1,45 @@
-<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>화성의 12달 · SIA CITY</title>
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>도시 시뮬레이션 · 단무지 MCP</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff4ef;color:#153e39;font:15px/1.55 system-ui;word-break:keep-all}main{max-width:1100px;margin:auto;padding:18px}header,nav,.line,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:16px}b,h2{letter-spacing:-.6px}h2{font-size:21px;margin:0}small,summary{font-size:13px;color:#476961}button,a,select{border:0;border-radius:12px;padding:11px;background:white;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-decoration:none}button:hover,a:hover{box-shadow:0 0 0 2px #53b592}button:disabled{opacity:.5;cursor:default}nav>*{flex:1;padding:10px 1px}nav .on,.dark{background:#104c43;color:white}.board{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin:14px 0}section{background:white;border-radius:20px;overflow:hidden}.pad{padding:18px}.stats{background:#103f3b;color:white;border-radius:18px;padding:16px;margin-bottom:14px}.stats small{color:#bae0d4}.stats b{display:block;font-size:clamp(16px,2.3vw,25px)}canvas{width:100%;display:block;background:#c2ebee}.line{margin:8px 0}.line b{font-variant-numeric:tabular-nums}.tile{width:100%;text-align:left;margin:4px 0;background:#f0f6f2;display:flex;justify-content:space-between;align-items:center}.tile small{display:block;font-weight:400}.tile strong{white-space:nowrap;color:#08715e}.go{display:block;background:#ffdc74;width:100%;margin-top:12px;text-align:center;font-size:17px}progress{accent-color:#16866d;width:100%;height:9px}#news{background:#e5f6ee;padding:12px;border-radius:12px;margin:10px 0;font-size:14px}table{width:100%;text-align:right;font-size:14px;border-collapse:collapse}td,th{padding:8px 2px;border-bottom:1px solid #e5eeeb}th:first-child,td:first-child{text-align:left}details{margin-top:14px}summary{cursor:pointer}#people{padding:12px;background:#f1f5ef;border-radius:12px}#save{font-size:12px} @media(max-width:760px){main{padding:10px}.board{display:block}section{margin-bottom:10px}.pad{padding:13px}.stats{padding:12px}.stats small{font-size:11px}table{font-size:12px}header a{font-size:13px}#town{max-width:45%}}
 #family80{margin-top:12px;padding:14px;background:#edf6f2;border-radius:15px;font-size:14px}#family80 .line{flex-wrap:wrap;margin:5px 0}#family80 button{font-size:13px;padding:8px;margin:3px}#family80 button[aria-pressed=true]{background:#124d48;color:white}#family80 .bar{height:9px;border-radius:6px;display:flex;overflow:hidden;margin:10px 0}#family80 small{display:block;margin-top:6px}#family80 em{font-style:normal;color:#9c4419;font-weight:bold}</style>
-<main><header><div><small>SIA CITY　/　도시경영</small><h2>화성의 12달</h2></div><a id=home href="./index.html">드라이브 홈 ↗</a></header>
+<main><header><div><small>단무지 MCP　/　도시경영</small><h2>화성의 12달</h2></div><a id=home href="./index.html">단무지 홈 ↗</a></header>
 <div class=stats id=stats></div><nav id=tabs></nav>
+<style>
+#civic{margin:14px 0;padding:clamp(12px,2vw,22px);border:1px solid #d6e4dd}
+#civic .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#civic select,#civic button{background:#eef4ee;min-height:44px;padding:8px 12px}
+#civic #recommend{background:#ffdb48}
+#civic .numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}
+#civic .numbers div{background:#124b43;padding:12px;border-radius:13px;color:#fff;font-size:13px}
+#civic .numbers b{display:block;font-size:clamp(18px,3vw,26px)}
+#civic .numbers div:last-child b{color:#ffdf61}
+#civic .split{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+#civic .deskrow{display:flex;align-items:center;gap:6px;border-bottom:1px solid #e2eae3;padding:6px 0}
+#civic .deskrow a{flex:1;padding:4px 0;color:#086254}
+#civic .deskrow small{display:block;font-weight:400}
+#civic .deskrow button{width:42px;font-size:18px}
+#civic #bars{display:flex;gap:4px;height:156px;align-items:end}
+#bars div{flex:1;display:grid;gap:3px;justify-items:center;font-size:12px}
+#bars i{width:75%;background:#2a9583;border-radius:5px 5px 0 0;min-height:2px}
+#civic p{margin:8px 0}
+#civic summary{cursor:pointer;padding:10px 0}
+@media(max-width:720px){#civic .split{grid-template-columns:1fr;gap:12px}#civic .numbers div{padding:10px 6px}}
+</style>
+<section id="civic">
+<small>단무지 MCP　/　가상 행정 시뮬레이션</small>
+<h2>우리 동네 민원실</h2>
+<div class="toolbar"><select id="area" aria-label="민원실 읍면동"></select><select id="demand" aria-label="방문 수요"><option value="1">평소 방문량</option><option value="1.5">방문 50% 증가</option><option value="2">방문 2배</option></select></div>
+<small id="basis"></small>
+<div class="numbers" aria-live="polite" id="counts"></div>
+<div class="split"><div>
+<b id="team"></b> <small>업무 이름을 누르면 창구로 이동합니다.</small>
+<div id="allocation"></div>
+<div class="toolbar"><button id="recommend">같은 인원으로 재배치</button><button id="restore">기본 배치</button></div>
+</div><div><b>시간대별 대기 건수</b><div id="bars"></div>
+<p id="delta" role="status"></p></div></div>
+<details><summary>실제 대기 정보가 아닙니다 · 계산 기준 보기</summary>
+도시경영에 저장된 2026년 11월 내국인 인구를 사용한 가상 하루입니다. 방문률·처리 시간은 실측값이 아닙니다. 등·초본은 인구의 0.14%, 전입은 전체 인구와 30~49세 인구의 합에 0.04%를 곱합니다. 가상 2~3월에는 전입량을 1.5배로 봅니다. 복지는 0~5세와 65세 이상 합의 0.3%에 전체의 0.03%를 더합니다. 9시부터 한 시간씩 11·15·12·7·14·14·12·10·5%가 도착하며, 교대로 쉬고 창구는 계속 운영한다고 가정합니다. 1건당 6·15·20분으로 계산해 남은 건을 다음 시간으로 넘깁니다. 재배치는 업무별 최소 한 명을 두고 18시 미처리 건수, 시간별 대기 건수 합 순으로 줄입니다. 배치 실험은 도시 예산에 영향을 주지 않습니다.</details>
+</section>
 <style>
 #view81{position:relative;height:clamp(300px,48vh,540px);overflow:hidden;background:#a9d9e2}
 #view81 canvas{touch-action:none;height:100%}
@@ -222,7 +258,7 @@ function person(){
  balance80(p)
  $('people').innerHTML='<b>시민 '+(p.i+1)+' · '+job+'</b>　가구 '+p.family+'<br>'+p.t+' → '+(p.job>=2?['승용차','버스','철도','도보 등'][mode]+' → '+p.work+' 근무':p.job?'동네 산책':'등원·등교')+' → '+(p.trip?(books80.get(p.family).members.length>1?'가족 ':'')+'공원 방문 · 카페':'동네 장보기')+' → 귀가<br><small>월 소득 '+p.pay+'만 원 · 생활비 지출 후 '+p.left+'만 원'+(p.left<0?' (가족 부담)':'')+'</small>'
 }
-$('another').onclick=()=>{who++;person()};$('town').onchange=()=>{who=0;person();window.focusSite81?.()}
+$('another').onclick=()=>{who++;person()};$('town').onchange=()=>{who=0;person();window.refreshDesk?.();window.focusSite81?.()}
 $('next').onclick=closeMonth
 $('reset').onclick=()=>{if(confirm('저장한 도시를 지우고 다시 시작할까요?')){s=fresh();choose(3)}}
 function render(){
@@ -241,7 +277,7 @@ function render(){
  $('next').disabled=done;$('next').textContent=done?'임기 종료':(s.m+1)+'월 결산하기 · '+booked81()+'/2건 →'
  $('report').innerHTML='<small>'+s.log+'</small><div>'+s.pending.map(([i,j])=>names[i]+' '+plans[j][0]).concat((s.orders||[]).map(([t,j])=>t+' '+works81[j][0])).join(' · ')+'</div>'
  $('compare').innerHTML='<table><tr><th>지역</th><th>시민</th><th>매출(만원)</th><th>혼잡</th><th>만족</th></tr>'+rows.map((x,i)=>'<tr style="background:'+(d===i?'#e1f5e9':'white')+'"><td>'+names[i]+'</td><td>'+fmt(x.pop)+'</td><td>'+fmt(x.sales)+'</td><td>'+x.traffic+'%</td><td>'+x.score+'점</td></tr>').join('')+'</table><small>가상 지표 · 구 이름 옆 숫자는 만족도입니다.</small>'
- person();window.refresh81?.()
+ person();window.refreshDesk?.();window.refresh81?.()
 }
 function invest(j){
  let k=s.pending.findIndex(([i,b])=>i===d&&b===j),c=plans[j][1]
@@ -251,4 +287,5 @@ function invest(j){
 }
 choose(d)
 import('./src/city-map81.js').then(m=>m.start({$,towns,citizens,gu,fmt,state:()=>s})).catch(e=>{$('live81').textContent='지도 로딩 실패 · 새로고침해 주세요. 경영은 계속할 수 있습니다.';console.error(e)})
-</script></html>
+</script>
+<script type="module" src="./civic-panel.js"></script></html>
