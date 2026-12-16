@@ -1,0 +1,71 @@
+#queue{margin-top:12px;border-radius:20px;background:#fff;border:1px solid #dde7de;overflow:hidden;scroll-margin:8px}
+#queue summary{list-style:none;background:#123f37;color:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:7px;padding:14px 18px;font-size:16px;font-weight:800}
+#queue summary::-webkit-details-marker{display:none}
+#queue summary:after{content:'열기 ＋';font-size:13px;color:#ffe46e;white-space:nowrap}
+#queue[open] summary:after{content:'접기 −'}
+.qbody{padding:clamp(12px,2.6vw,22px)}
+.qline{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.qline select,.qline button{border:0;background:#eaf0e9;color:#183e34;min-height:44px;font:700 14px system-ui;border-radius:12px;padding:7px 10px;cursor:pointer}
+.qline button:disabled{opacity:.5}
+.qline .primary{background:#ffd533;color:#193c32}
+.qline button:focus-visible,summary:focus-visible,#queue select:focus-visible{outline:3px solid #2272b1;outline-offset:2px}
+#queueClock{font:850 27px/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.8px}
+#queueSlider{padding:0;min-height:34px;height:34px;width:100%;accent-color:#187865;margin:0;cursor:pointer}
+#queue .qslots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.qslots button{padding:10px 2px;background:#f0f4ed;color:#153f37;font-size:14px;border:2px solid transparent}
+.qslots button[aria-pressed=true]{background:#fff6ca;border-color:#edc22e}
+.qslots strong,.qslots span{display:block}
+.qslots strong{font-size:clamp(16px,4vw,20px);letter-spacing:-.5px}
+.qslots span{font-size:12px;line-height:1.6;font-weight:600}
+.pass{display:grid;grid-template-columns:1fr 2fr;align-items:center;background:#f5f3e8;border-radius:15px;margin:10px 0}
+.pass>div{padding:12px;text-align:left;min-width:0}
+.pass>div:first-child{border-right:2px dashed #c0ccc3;text-align:center}
+#passCode{display:block;color:#0c554a;font-size:clamp(21px,6vw,30px);font-weight:900;line-height:1.2;letter-spacing:-.5px}
+#passStatus{display:block;font-weight:800}
+#passTimeline,#passOwner{font-size:13px;color:#315146}
+#queue .cta{justify-content:flex-start}
+#queue .cta>*{flex:1;white-space:nowrap;font-size:14px}
+#queue .cta a{display:block;text-align:center;background:#164b3f;color:white;border-radius:12px;padding:11px 7px}
+#queueNote{margin-top:10px}
+#queue small{display:block;font-size:12px}
+#queue .qribbon{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#queue .qribbon div{display:flex;align-items:center;gap:6px}
+#queue label{font-size:14px;font-weight:700}
+#queue select{max-width:100%}
+.qfallback{background:#f5f5dc;border-radius:12px;padding:9px;font-weight:700;font-size:13px}
+#queue .qribbon a{font-size:14px;text-decoration:underline}
+#queueProgress{display:flex;gap:2px;overflow:hidden;border-radius:6px;margin:8px 0 2px}
+#queueProgress i{display:block;height:7px;background:#267965}
+#queueProgress i:nth-child(2){background:#64bba3}
+#queueProgress i:nth-child(3){background:#f3be23}
+#queueProgress i:nth-child(4){background:#e7e7dc}
+#queue .compact{font-size:13px;margin-top:5px}
+@media(max-width:380px){#queue summary{font-size:15px;padding:13px}#queue .qline{gap:5px}.qline button,.qline select{font-size:13px;padding:7px}.pass>div{padding:9px}#queue .cta>*{font-size:13px}.qslots button{font-size:13px}}
+#queue canvas{height:clamp(168px,44vw,265px);background:#f6e7b9}
+#queue[open] summary{padding:11px 15px}
+#queue .qbody{padding:12px 16px 14px}
+#queue #seeScene{background:transparent;display:inline-block;margin-top:4px;color:#14554c;text-decoration:underline;font-weight:700;font-size:14px;padding:7px 0}
+#queue:has(canvas[hidden]) #seeScene{display:none}
+@media(max-width:520px){
+ #queue .qbody{padding:9px 10px 12px}
+ #queue[open] summary{font-size:15px}
+ #queue .qslots{margin:6px 0}
+ #queue .qslots button{padding:6px 1px}
+ #queue .qribbon div{gap:4px}
+ #queue .qribbon{gap:6px}
+ #queue .qribbon a,#queue .qribbon label{font-size:13px}
+ #queue .qline select{font-size:13px}
+ #queue .pass{margin:7px 0}
+ #queue .pass>div{padding:9px}
+}
+@media(orientation:landscape) and (max-height:520px) and (min-width:630px){
+ #queue[open] .qstage{display:grid;grid-template-columns:42% 58%;align-items:start}
+ #queue[open] .qstage:has(canvas[hidden]){display:block}
+
+ #queue canvas{height:clamp(155px,29vw,240px);position:sticky;top:10px}
+ #queue .qbody{padding:10px}
+ #queueClock{font-size:20px}
+ #queue .qline{gap:4px}
+ #queue .qline select,#queue .qline button{font-size:13px;padding:6px}
+
+}

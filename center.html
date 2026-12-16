@@ -1,41 +1,241 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffda42"><title>가상 행정복지센터 · 단무지 MCP</title><link rel="icon" href="danmuji.png">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f6ed;color:#143e37;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}main{max-width:940px;margin:auto;padding:14px}header,form,nav,header a,.person{display:flex;gap:10px;align-items:center}header{justify-content:space-between;margin-bottom:12px}a{color:inherit;text-decoration:none;font-weight:750}header img,.person img{width:42px}h1,h2,p{margin:0}h1{font-size:clamp(21px,4vw,32px);letter-spacing:-1px}h2{font-size:21px}small{font-weight:700;color:#46675e}.room{background:linear-gradient(#ffec97,#ffda42);border-radius:24px;overflow:hidden;position:relative}.room>div{padding:16px 20px 8px}canvas{width:100%;height:clamp(190px,31vw,295px);display:block;touch-action:pan-y}nav{padding:10px;gap:6px}button,input,.go{font:inherit;border:0;border-radius:12px;min-height:47px;padding:10px 14px;color:inherit}button,.go{cursor:pointer;background:#154e43;color:white;font-weight:750}nav button{flex:1;background:#fff9dc;color:#19433a;padding:8px 2px;font-size:clamp(13px,2vw,17px)}nav [aria-pressed=true]{background:#154e43;color:white}.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:12px;margin-top:12px}article{background:white;padding:20px;border-radius:20px;min-width:0}form{margin:12px 0 6px;gap:6px}input{width:0;flex:1;border:1px solid #b2c5bc;background:#fafcf9}ol{padding-left:22px;margin:10px 0 16px}li{margin:6px 0}.go{display:block;text-align:center}#answer{margin-top:10px;font-weight:650}#reset{background:transparent;color:#22584b;font-size:14px;text-decoration:underline}footer{text-align:center;padding:15px;font-size:14px}button:hover,.go:hover{filter:brightness(.91)}@media(max-width:690px){.grid{grid-template-columns:1fr}main{padding:9px}article{padding:15px}header{font-size:14px}.room>div{padding:12px 14px 4px}nav{padding:7px}}
-</style></head><body><main><header><a href="./"><img src="danmuji.png" alt="">단무지 MCP</a><a href="./">시작 화면으로 ↗</a></header>
-<section class="room"><div><small>화성시 가상 민원실　/　1층</small><h1 id="officeName">행정복지센터</h1><p>방문할 창구를 선택하세요.</p><p><a id="sim" href="./city.html#civic" style="display:inline-block;padding:10px 0">우리 동네 민원실 배치 실험 →</a></p></div>
+.suggestions:not([hidden]),.voiceControls{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 6px}
+.suggestions button,.voiceControls button{min-height:44px;padding:8px 11px;color:#17564b;background:#e7f2ea;font:700 14px/1.4 system-ui}
+.voiceControls button{background:#16493f;color:white;flex:1}
+.voiceControls button:disabled{background:#ebeee9;color:#56645f;cursor:default}
+.voiceControls [aria-pressed=true]{color:#123e36;background:#ffda42}
+#answer{background:#fff7d9;padding:14px;border-radius:14px;line-height:1.65}
+#voiceNote{display:block}
+#askFollow button{background:white;border:1px solid #afc9bb}
+#detail{scroll-margin-top:10px}
+@media(max-width:420px){.suggestions button{font-size:13px;padding:6px 8px}.person{gap:7px}.person h2{font-size:19px}}
+</style><link rel="stylesheet" href="./civic-queue.css"></head><body><main><header><a href="./"><img src="danmuji.png" alt="">단무지 MCP</a><a href="./">시작 화면으로 ↗</a></header>
+<section class="room"><div><small>화성시 가상 민원실　/　1층</small><h1 id="officeName">행정복지센터</h1><p>담당자나 창구 버튼을 눌러 대화해 보세요.</p><p><a id="sim" href="./city.html#civic" style="display:inline-block;padding:10px 0">우리 동네 민원실 배치 실험 →</a></p></div>
 <canvas aria-label="민원실 3D 전경"></canvas><nav aria-label="민원 창구"><button>1 등·초본</button><button>2 전입신고</button><button>3 복지 신청</button></nav></section>
-<div class="grid"><article><div class="person"><img src="danmuji.png" alt=""><div><small>AI 민원 안내원 · 기기 내 분류</small><h2>무엇을 도와드릴까요?</h2></div></div>
-<form autocomplete="off"><input aria-label="민원 종류" placeholder="예) 이사 왔어요" maxlength="60" required><button>창구 찾기</button></form><small>이름·주소·주민번호 등 개인정보는 입력하지 마세요.</small><p id="answer" role="status">민원 종류만 적어 주세요. 질문은 전송하거나 저장하지 않아요.</p><button id="reset">처음으로</button></article>
+<details id="queue">
+<summary>가상 번호표 · 시민의 하루</summary>
+<div class="qstage"><div class="qbody">
+<div class="qline qribbon"><div><label for="queuePlace">민원실</label><select id="queuePlace"></select></div><a id="qSim" href="./city.html#civic">인력 바꾸기 ↗</a></div>
+<small id="queueConfig"></small>
+<div class="qline" style="margin-top:10px"><time id="queueClock">09:00</time><button id="queuePlay" class="primary">재생</button><select id="queueRate" aria-label="재생 속도"><option value="1">초당 1분</option><option value="4" selected>초당 4분</option><option value="12">초당 12분</option></select><button id="queueEnd">마감</button></div>
+<input id="queueSlider" type="range" min="0" max="540" step="1" value="0" aria-label="모의 시각">
+<div class="qline"><small>09시 개장</small><small>18시 마감</small></div>
+<div id="queueProgress" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<p id="qSummary" class="compact"></p>
+<div id="qCounters" class="qslots" aria-label="모의 창구별 번호표"></div>
+<div class="pass"><div><small>가상 번호표</small><b id="passCode">—</b><div id="passOwner"></div></div>
+<div><span id="passStatus"></span><div id="passTimeline"></div></div></div>
+<div class="qline cta"><button id="nextPass">다음 번호표</button><button id="toCall">호출 보기</button><a id="toGuide" href="#detail">업무 안내</a></div>
+<small id="queueNote">3D에는 창구별 상담 1명과 대기 최대 2명이 나타납니다. 번호표는 기존 가상 방문자의 순번입니다. 실제 대기표 발급이나 민원 접수는 이루어지지 않습니다.</small><button id="seeScene">민원실 장면 보기 ↑</button>
+</div></div></details>
+<div class="grid"><article><div class="person"><img src="danmuji.png" alt=""><div><small>AI 공무원 · 기기 내 분류</small><h2>무엇을 도와드릴까요?</h2></div></div>
+<div class="suggestions" id="askSamples"></div>
+<form autocomplete="off"><input id="question" autocorrect="off" spellcheck="false" aria-label="민원 종류" placeholder="예) 이사 왔어요" maxlength="60" required><button>질문하기</button></form><small>이름·주소·주민번호 등 개인정보는 입력하지 마세요.</small><div class="voiceControls"><button id="listen" disabled>말로 질문</button><button id="speak" disabled>안내 듣기</button></div>
+<small id="voiceNote" role="status">기기 내 한국어 음성 지원 확인 중</small>
+<p id="answer" role="status">민원 종류만 적어 주세요. 질문은 외부로 보내지 않으며 생성형 대화는 상담 중에만 기억합니다.</p><div class="suggestions" id="askFollow" hidden></div>
+<button id="reset">처음으로</button></article>
 <article id="detail" tabindex="-1" aria-live="polite"><small>이용 안내</small><h2>가상 창구에서 절차를 확인하세요</h2><p>창구를 고르면 신청 순서와 공식 사이트 링크가 표시됩니다. 실제 인증과 제출은 해당 사이트에서 진행합니다.</p></article></div>
 <footer>단무지 MCP는 가상 체험 공간입니다. 이곳에서는 민원을 접수하거나 증명서를 발급하지 않습니다.</footer></main>
+<style>
+#talk{width:min(94vw,530px);max-height:94dvh;overflow:auto;border:0;padding:14px;border-radius:22px;color:#113e36;background:#f5f7ef;box-shadow:0 16px 70px #051c1955}
+#talk::backdrop{background:#082921bb}
+#talk .line,#talk .bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#talk .line{margin-bottom:9px;font-size:17px}
+#talk button,#talk a{min-height:42px;border-radius:13px;padding:9px 12px;font:700 14px/1.35 system-ui;cursor:pointer}
+#talk #bye,#talk a{background:#104d43;color:white;text-decoration:none}
+#portrait canvas{width:100%;height:clamp(100px,24dvh,207px);display:block;border-radius:15px}
+#reply{white-space:pre-line;background:white;border-radius:4px 18px 18px;padding:14px;margin:8px 0;font-weight:650;line-height:1.55;overflow-wrap:anywhere}
+#talk #prompts{margin:8px 0}
+#talk #prompts button{background:#ffdf62;color:#203e36}
+#talk .bottom{margin:9px 0}#talk label{display:flex;align-items:center;font-size:14px}
+#auto{width:20px;height:20px;min-height:20px;flex:none}
+#talk summary{cursor:pointer;color:#336759;padding:9px 0}
+#turns{font-size:14px}#talk small{display:block;font-size:12px}
+#talk form{margin:7px 0;display:flex;flex-direction:row;gap:6px}#talk form input{width:0;flex:1;min-width:0}#talk form button{width:auto}
+@media(max-height:480px){#portrait{float:left;width:31%;margin:0 10px 6px 0}#tools{clear:both}}
+</style>
+<dialog id="talk" aria-labelledby="who">
+<div class="line"><strong id="who"></strong><button id="bye" autofocus>상담 종료</button></div>
+<div id="portrait"></div>
+<p id="reply" role="status"></p><div id="prompts" class="suggestions"></div>
+<small>가상 AI 공무원 · 개인정보 입력 금지 · 실제 접수는 공식 사이트에서 진행해 주세요.</small>
+<div style="border:1px solid #bbd4c7;padding:9px;border-radius:14px;margin:8px 0">
+<button id="modelToggle" style="background:#155444;color:white">생성형 AI 켜기</button>
+<small style="margin:6px 0">선택 기능 · 처음 약 540 MB 다운로드 · Wi-Fi 권장<br>질문은 기기에서 처리합니다. AI가 안내 문구를 선택하며 잘못 고를 수 있습니다.</small>
+<small id="modelNote" role="status">기본 상담 중</small></div>
+<div id="tools"></div><div class="bottom"><label><input id="auto" type="checkbox">답변 자동 읽기</label><a id="linkOut" target="_blank" rel="noopener noreferrer"></a></div>
+<details><summary>이번 상담 내용 보기</summary><div id="turns"></div></details>
+</dialog>
 <script type="module">
-import {services,classify} from './services.js'
+import {generative} from './civic-chat.js'
+import {calculate} from './outreach.js'
+import {startQueue} from './civic-queue.js'
+import {parseVisit,towns,readTeams,packedTeams} from './civic-towns.js'
+import {answerFor,prep as checklists,samples,followups} from './civic-guide.js'
+import {voiceControls} from './civic-voice.js'
+import {services} from './services.js'
 const $=s=>document.querySelector(s),buttons=[...document.querySelectorAll('nav button')],panel=$('#detail'),initial=panel.innerHTML,answer=$('#answer'),intro=answer.textContent
-let move=()=>{},selected=-1
-function visit(i){
+let move=()=>{},selected=-1,queue,cancelVoice=()=>{}
+function visit(i,jump=true){
+ cancelVoice()
  selected=i
+ $('#askFollow').hidden=i<0
  buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)))
  move(i)
+ queue?.choose(i)
  if(i<0){panel.innerHTML=initial;answer.textContent=intro;return}
  const s=services[i]
  answer.textContent=(i+1)+'번 '+s.name+' 창구입니다. '+s.site+'로 이동하기 전에 신청 순서를 확인하세요.'
  panel.innerHTML='<small>0'+(i+1)+'　/　'+s.site+'</small><h2>'+s.title+'</h2><ol>'+s.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><a class="go" target="_blank" rel="noopener noreferrer" href="'+s.url+'">'+s.site+'에서 계속하기 ↗</a><small>새 창이 열립니다. 아직 접수되지 않았습니다.</small>'
  const prep=document.createElement('details')
- prep.innerHTML='<summary style="padding:12px 0;cursor:pointer;font-weight:bold">방문 전 확인 목록</summary>'+[['발급할 서류 종류 정하기','표시할 정보 범위 정하기','수령 방법 결정하기'],['이사 날짜 확인하기','이사한 세대원 확인하기','세대주 확인 여부 살펴보기'],['신청할 복지사업 이름 확인하기','사업별 대상과 신청 기간 확인하기','필요 서류와 온라인 신청 여부 확인하기']][i].map(x=>'<label style="display:block;padding:9px 0"><input style="width:20px;height:20px;min-height:0;vertical-align:middle;accent-color:#154e43" type="checkbox"> '+x+'</label>').join('')+'<small>개인 준비용입니다. 창구를 바꾸면 초기화됩니다.</small>'
+ prep.innerHTML='<summary style="padding:12px 0;cursor:pointer;font-weight:bold">방문 전 확인 목록</summary>'+checklists[i].map(x=>'<label style="display:block;padding:9px 0"><input style="width:20px;height:20px;min-height:0;vertical-align:middle;accent-color:#154e43" type="checkbox"> '+x+'</label>').join('')+'<small>개인 준비용입니다. 창구를 바꾸면 초기화됩니다.</small>'
  panel.insertBefore(prep,panel.querySelector('.go'))
- if(matchMedia('(max-width:690px)').matches)panel.scrollIntoView({block:'nearest'})
+ if(jump&&!$('#queue').open&&location.hash!=='#queue'&&matchMedia('(max-width:690px)').matches)panel.scrollIntoView({block:'nearest'})
 }
-buttons.forEach((b,i)=>b.onclick=()=>visit(i))
-$('#reset').onclick=()=>{$('input').value='';visit(-1);window.scrollTo(0,0)}
-$('form').onsubmit=e=>{e.preventDefault();const i=classify($('input').value);$('input').value='';visit(i);if(i<0)answer.textContent='창구를 특정하기 어려워요. 위에서 한 가지 업무를 직접 선택해 주세요.'}
+buttons.forEach((b,i)=>b.onclick=()=>begin(i))
+const question=$('#question')
+function ask(raw){
+ if(chat.open)return converse(raw)
+ cancelVoice()
+ const result=answerFor(raw,selected)
+ question.value=''
+ if(result.index!==selected)visit(result.index,false)
+ answer.textContent=result.message
+ if(/미리 확인/.test(result.message)&&panel.querySelector('details'))panel.querySelector('details').open=true
+ answer.scrollIntoView({block:'nearest'})
+}
+for(const [id,options] of [['#askSamples',samples],['#askFollow',followups]]){
+ for(const prompt of options){
+  const b=document.createElement('button')
+  b.textContent=prompt;b.onclick=()=>ask(prompt)
+  $(id).append(b)
+ }
+}
+$('#reset').onclick=()=>{question.value='';visit(-1);window.scrollTo(0,0)}
+$('form').onsubmit=e=>{e.preventDefault();ask(question.value)}
+cancelVoice=voiceControls({ask,read:()=>answer.textContent})
+const desks=['하늘','도윤','봄'],chat=$('#talk'),reply=$('#reply'),turns=$('#turns')
+const gen=generative(chat)
+const controls=[$('form'),$('.voiceControls'),$('#voiceNote')]
+const slots=controls.map(el=>el.before(document.createComment('자리'))||el.previousSibling)
+let phase=0,active=-1
+const params=new URLSearchParams(typeof window.visitSearch==='string'?window.visitSearch:location.search)
+const context=calculate(params.get('scope'),Number(params.get('rate')),Number(params.get('units')))
+const num=x=>x.toLocaleString('ko-KR')
+function brief(c){
+ return c.name+' 모의 결과입니다. 65세 이상 '+num(c.older)+'명 중 '+c.rate+'%가 원하면 월 '+num(c.wanted)+'명입니다. '+c.teams+'팀이 '+num(c.met)+'명을 상담하면 '+num(c.wanted-c.met)+'명이 남아요.'
+}
+function say(message,choices,read=true){
+ reply.textContent=answer.textContent=message
+ $('#prompts').replaceChildren(...choices.map(label=>{
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>ask(label);return b
+ }))
+ $('#linkOut').href=services[selected].url
+ $('#linkOut').textContent=services[selected].site+' 열기 ↗'
+ $('#who').textContent=(selected+1)+'번 · '+services[selected].name+' 담당 '+desks[selected]
+ move.talk?.(selected)
+ if(read&&$('#auto').checked&&!$('#speak').disabled)$('#speak').click()
+}
+function begin(i){
+ if($('#queue').open)$('#queue').open=false
+ visit(i,false)
+ phase=0;active=i
+ turns.replaceChildren()
+ if(!chat.open){
+  $('#tools').append(...controls)
+  chat.showModal()
+ }
+ $('#portrait').append($('canvas'))
+ $('#portrait').hidden=$('canvas').hidden
+ $('#auto').disabled=$('#speak').disabled
+ if(i===2&&context){say(brief(context),['몇 팀 더 필요해요?','계산 방법','복지 신청']);return}
+ say(['안녕하세요. 하늘입니다. 등본과 초본 중 어떤 서류를 찾으세요?','안녕하세요. 도윤입니다. 이사 후 전입신고를 준비 중이신가요?','안녕하세요. 봄입니다. 어떤 복지서비스를 알아보고 계세요?'][i],
+ [['등본','초본','발급 순서'],['네','준비할 것','어디서 신청해요?'],['보육료','기초연금','돌봄']][i])
+}
+new MutationObserver(()=>$('#auto').disabled=$('#speak').disabled).observe($('#speak'),{attributes:true,attributeFilter:['disabled']})
+new MutationObserver(()=>{if($('#speak').getAttribute('aria-pressed')==='true')move.talk?.(selected,15000);else move.talk?.(-1,0)}).observe($('#speak'),{attributes:true,attributeFilter:['aria-pressed']})
+function converse(raw){
+ gen.interrupt()
+ cancelVoice()
+ question.value=''
+ const q=raw.replace(/\s/g,'').replace(/[.!?]+$/,'')
+ const s=answerFor(raw,active)
+ let msg=s.message,label='민원 문의',opts=['준비물','한 단계씩','신청처','접수됐나요?']
+ const step=/^(네|예|시작|한단계씩|다음|다음단계|계속|이전|다시|그다음)(으로|은|이요|요|은요|알려줘|보여줘|해줘)?$/.test(q)
+ const ambiguous=msg.includes('여러 업무')
+ if(msg.includes('입력하지')||msg.includes('개인정보')){say(msg,opts,false);return}
+ if(s.index>=0&&s.index!==active){gen.forget();active=s.index;phase=0;visit(active,false)}
+ const service=services[active]
+ if(active===2&&context&&/몇팀|더필요|지원팀|계산방법|상담률|예상수요|모의결과|대기인원/.test(q)&&!q.includes('접수')){
+  label='방문 상담 모의실험'
+  msg=/몇팀|더필요|지원팀/.test(q)?(context.more?'현재 가정으로 '+context.more+'팀이 더 필요해요.':'현재 팀으로 예상 수요를 모두 상담할 수 있어요.')+' 한 팀당 하루 8명씩 20일, 월 160명을 가정했어요.':brief(context)+' 한 팀당 월 160명을 가정했어요.'
+  opts=['몇 팀 더 필요해요?','계산 방법','복지 신청']
+ }else if(step){
+  phase=q.startsWith('이전')?Math.max(1,phase-1):/시작|한단계씩|다시/.test(q)?1:phase+1
+  label=q
+  if(phase<=3){
+   msg=phase+' / 3　'+service.steps[phase-1]
+   opts=[...(phase>1?['이전']:[]),...(phase<3?['다음']:['다시']), '준비물','신청처']
+  }else{phase=3;msg='안내가 끝났어요. 실제 접수는 '+service.site+'에서 확인해 주세요.'}
+ }else if(ambiguous){opts=['등본','전입신고','복지 신청'];label='여러 민원'}
+ else if(s.index<0){opts=['등본','전입신고','복지 신청'];label='다른 업무'}
+ else if(/^(보육료|기초연금|돌봄)$/.test(q)){
+  label=q;msg='복지로에서 ‘'+q+'’ 관련 사업을 검색해 대상과 신청 기간을 먼저 확인하세요. 이어서 신청 순서를 볼까요?';opts=['네','준비물','신청처']
+ }else if(/^(등본|초본)$/.test(q)){label=q;msg='정부24에서 '+q+'을 선택하고 표시할 정보와 수령 방법을 정하세요. 한 단계씩 안내할까요?';opts=['네','준비물','신청처']}
+ else if(q==='신청처'||q==='어디서신청해요'){label='신청처';msg=service.site+'에서 진행하세요. 아래 버튼으로 공식 사이트를 열 수 있어요.'}
+ else if(q==='준비물'||q.includes('준비'))label='준비 사항'
+ else if(q==='접수됐나요')label='접수 확인'
+ else if(s.index>=0)label=service.name+' 문의'
+ if(/쉽게|다시말|이해가안|무슨뜻|간단히|요약/.test(q)&&!ambiguous&&!/접수|자격|기간|비용|수수료/.test(q)){
+  msg=service.site+'에서 '+service.title+' 메뉴를 찾으세요. '+service.steps[Math.max(0,phase-1)]
+  label='쉬운 설명';opts=['한 단계씩','준비물','신청처']
+ }
+ const item=document.createElement('p')
+ item.textContent=label+' · '+msg;turns.prepend(item)
+ if(turns.children.length>8)turns.lastChild.remove()
+ const free=!step&&!ambiguous&&!msg.includes("현재 안내하는 업무")&&!/^(보육료|기초연금|돌봄|준비물|신청처|등본|초본|전입신고|복지 신청|발급 순서)$/.test(raw)&&!/(접수|대신|자격|요금|비용|기간|수수료|대상|얼마|비밀번호|번호|내주소|처리됐|신청해줘|발급해줘|완료|승인|몇팀|지원팀|계산방법|상담률|예상수요|모의결과|대기인원|[0-9@<>])/.test(q)
+ say(msg,opts)
+ if(free){
+  const guide={title:service.title,current:Math.max(0,phase-1),options:[
+   ...service.steps,'미리 확인할 항목은 '+checklists[active].join(', ')+'입니다. 정확한 서류는 '+service.site+'에서 확인해 주세요.',
+   service.steps.join(' '),service.site+'에서 '+service.title+' 메뉴를 확인하세요. 아래 공식 사이트 버튼으로 이동할 수 있습니다.',
+   '이 창구에서는 '+service.title+' 업무를 안내합니다. 준비 사항과 신청 순서 중 무엇이 궁금하세요?'
+  ]}
+  gen.ask(raw.slice(0,60),guide,(text,choice)=>{
+   cancelVoice()
+   if(choice<3)phase=choice+1
+   const line='AI 안내 · '+service.site+'　'+(choice<3?(choice+1)+' / 3　':'')+text
+   item.textContent=label+' · '+line
+   say(line,choice<3?[...(choice>0?['이전']:[]),choice<2?'다음':'다시','준비물','신청처']:opts)
+  })
+ }
+}
+chat.onclose=()=>{
+ answer.textContent=intro;
+ cancelVoice();question.value='';move.talk?.(-1,0)
+ controls.forEach((el,i)=>slots[i].after(el))
+ $('.room nav').before($('canvas'));$('#auto').checked=false;$('#turns').parentElement.open=false
+ turns.replaceChildren();reply.textContent='';active=-1;phase=0
+}
+$('#bye').onclick=()=>chat.close()
+$('#auto').onchange=()=>{if($('#auto').checked)$('#speak').click();else cancelVoice()}
+
 const q=new URLSearchParams(location.search)
-if(!/^[1-9]\d?,[1-9]\d?,[1-9]\d?$/.test(q.get('team')))q.delete('team')
-if(!['1','1.5','2'].includes(q.get('load')))q.delete('load')
-const area=q.get('area')
-if((["우정읍","향남읍","남양읍","마도면","송산면","서신면","팔탄면","장안면","양감면","새솔동","봉담읍","매송면","비봉면","정남면","기배동","진안동","병점1동","병점2동","반월동","화산동","동탄1동","동탄2동","동탄3동","동탄4동","동탄5동","동탄6동","동탄7동","동탄8동","동탄9동"]).includes(area)){
- $('#officeName').textContent=area+' 가상 민원실'
- $('#sim').href='./city.html?area='+encodeURIComponent(area)+'&team='+encodeURIComponent(q.get('team')||'')+'&load='+encodeURIComponent(q.get('load')||'')+'#civic'
+window.addEventListener('pagehide',()=>{question.value=''})
+const visitParams=parseVisit(q)
+if(towns.includes(q.get('area'))){
+ $('#officeName').textContent=visitParams.town+' 가상 민원실'
+ $('#sim').href='./city.html?'+new URLSearchParams({area:visitParams.town,team:visitParams.team.join(','),load:visitParams.load,staff:packedTeams(readTeams(q.get('staff')))})+'#civic'
 }
 visit(/^[012]$/.test(q.get('desk'))?Number(q.get('desk')):-1)
-import('./room.js').then(m=>{move=m.setup($('canvas'),visit);move(selected)}).catch(()=>{$('canvas').hidden=true;$('canvas').style.display='none'})
+queue=startQueue({guide:visit,renderPeople:(groups,time,ticket)=>move.people?.(groups,ticket),hidePeople:()=>move.people?.(null)})
+if(q.get('talk')==='1'&&selected>=0)begin(selected)
+import('./room.js?v=voices3').then(m=>{move=m.setup($('canvas'),begin);move(selected);queue.refresh();if(chat.open)move.talk?.(selected)}).catch(()=>{
+ $('#portrait').hidden=true; $('canvas').hidden=true;$('canvas').style.display='none'
+ const msg=document.createElement('p')
+ msg.className='qfallback';msg.textContent='3D 표시가 어려운 환경입니다. 아래에서 번호표와 민원 안내를 이용하세요.'
+ $('.room nav').before(msg)
+})
 </script></body></html>

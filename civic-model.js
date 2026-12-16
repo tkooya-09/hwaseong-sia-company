@@ -5,8 +5,8 @@ export function forecast(row,month,load){
  const total=[population*.0014,(population+young+mid)*.0004*(month===2||month===3?1.5:1),(baby+senior)*.003+population*.0003]
  return total.map(n=>Math.round(n*load))
 }
+export const weights=[11,15,12,7,14,14,12,10,5],minutes=[6,15,20]
 export function run(volumes,staff){
- const weights=[11,15,12,7,14,14,12,10,5],minutes=[6,15,20]
  const rows=volumes.map((n,i)=>{
   let pct=0,arrived=0,left=0
   const queue=weights.map(w=>{
