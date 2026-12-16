@@ -1124,7 +1124,8 @@ const workHour=Number(siaURL.searchParams.get('hour')??Math.floor(Date.now()/360
 const outingStop=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchParams.get('outing'))
 const chosenBus=!racing&&!byeongjeom?await selectedRun(siaURL.searchParams).catch(e=>{console.warn(e);return null}):null
 const residence=startingSite(siaURL.searchParams.get('home71'))
-const westStart=residence|| (chosenBus?chosenBus.entry:outingStop?[outingStop.name,...outingStop.point,0]:!byeongjeom&&new Map([
+const projects=!racing&&siaURL.searchParams.get('city')==='1'?(await import('./projects82.js')).projects82(siaURL.searchParams,local,geo):null
+const westStart=projects?.origin||residence|| (chosenBus?chosenBus.entry:outingStop?[outingStop.name,...outingStop.point,0]:!byeongjeom&&new Map([
  ...lines.filter(r=>r.out===(workHour>=15)).map(r=>[r.id,workOrigin(r)]),
  ['jebu',['제부항',126.62701129,37.17549350,0.27830]],
  ['beach',['제부도 해안',126.61774492,37.16479158,-0.12435]],
@@ -1404,7 +1405,7 @@ async function start(){
  }
  const roads=westStart||racing?await loadRegion(local):network;
  if(roads.regional&&!tourBounds(roads,await limits)&&hwaseongRing)roads.tourArea=hwaseongTourArea(roads.points,roads.edges,hwaseongRing)
- const westRoad=outingStop?outingOrigin(roads,outingStop.point):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
+ const westRoad=outingStop?outingOrigin(roads,outingStop.point):westStart&&roads.nearest(westStart.slice(1,3),(residence||projects?.origin)?1200:120);
  if(westStart&&!westRoad)throw Error('청사 인근 차도를 찾을 수 없습니다.');
  const spawn=westRoad?roads.point(westRoad.edge,outingStop?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
  let driver=new DongtanCar(spawn,null,roads,westStart?.[3]??start?.[2]??0);
@@ -2254,6 +2255,7 @@ async function start(){
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   if(!race&&!foot){drawNav(t);syncRoadview(t);}
   if(notice&&t>notice){notice=0;$('msg').hidden=true;}
+  projects?.update(activeScene,camera,focusX,focusZ,driver.speed)
   const baseY=camera.position.y
   panorama?.update(activeScene,camera,day.phase(),driver.conditions?.weather||'clear',t*.001,sun,skyLight,!overview&&surface> -6)
   const terrainPitch=relief(activeScene,camera,foot?.x??x,foot?.z??z,foot?Math.sin(foot.yaw):dx,foot?-Math.cos(foot.yaw):dz,front||scenic||overview||race||driver.lakeLook||driver.beachLook||panoLocation,foot?.terrain)
