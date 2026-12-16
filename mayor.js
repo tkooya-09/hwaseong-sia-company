@@ -1,4 +1,4 @@
-import {districtNames as names,towns,districtIndex as district} from './civic-towns.js'
+import {districtNames as names,towns,districtIndex as district,packedTeams} from './civic-towns.js'
 import {key,plans} from './city-engine.js'
 import {projection,dispatch,reportCsv} from './mayor-model.js'
 import {desks} from './civic-tickets.js'
@@ -52,7 +52,10 @@ function renderSpot(t){
  $('spotInfo').innerHTML='<h2>'+r.before.left+'건 → '+r.after.left+'건</h2><small>18시 미처리 · '+r.before.total+'건 방문 · '+r.n+'명 추가</small>'+
   desks.map((name,i)=>row(name+' '+r.team[i]+'명',r.volume[i]+'건 중 '+r.after.rows[i].left+'건 남음')).join('')+
   '<p>'+(r.after.left?desks[r.desk]+' 창구에 미처리 '+r.after.rows[r.desk].left+'건이 남습니다.':'추천 배치에서 모든 방문 건을 처리합니다.')+'</p>'
- const params=new URLSearchParams({area:t,team:r.team.join(','),month:city.month,load:val('load')})
+ const staff=packedTeams(new Map(plan.rows.map(item=>[item.town,item.team])))
+ const params=new URLSearchParams({area:t,team:r.team.join(','),month:city.month,load:val('load'),staff})
+ $('tryPlan').href='./city.html?'+params+'#civic'
+ $('tryPlan').textContent=(names[val('group')]||'시 전체')+' 추천 배치로 실험하기 →'
  $('config').href='./city.html?'+params+'#civic'
  $('enter').href='./center.html?'+params+'&desk='+r.desk+'#queue'
  draw?.(plan.rows,t,$('display').value,renderSpot)

@@ -1,5 +1,5 @@
 import {forecast} from './civic-model.js?v=desk2'
-import {population,groupByTown,stats,towns,districtNames,districtIndex,parseVisit} from './civic-towns.js'
+import {population,groupByTown,stats,towns,districtNames,districtIndex,parseVisit,packedTeams,readTeams} from './civic-towns.js'
 import {ticketDay,snapshot,followTicket,desks,stamp,stateOf,close} from './civic-tickets.js'
 const $=id=>document.getElementById(id)
 const options=new URLSearchParams(location.search)
@@ -7,6 +7,8 @@ const display={before:'발급 전',wait:'대기 중',active:'상담 중',done:'�
 export function startQueue({guide,renderPeople,hidePeople}){
  const box=$('queue'),place=$('queuePlace'),toggle=$('queuePlay'),slider=$('queueSlider')
  const config=parseVisit(options)
+ const roster=readTeams(options.get('staff'))
+ roster.set(config.town,config.team)
  let people,tickets=[],desk=2,selected,time=0,playing=false,last=0,frame=0,painted=-1
  const counters=desks.map((name,i)=>{
   const button=document.createElement('button')
@@ -25,8 +27,8 @@ export function startQueue({guide,renderPeople,hidePeople}){
   const {town,team,month,load}=config
   tickets=ticketDay(forecast(stats[town],month,load),team,people.get(town))
   $('queueConfig').textContent=month+'월 모의 하루 · 방문량 '+load+'배 · '+team.reduce((a,b)=>a+b)+'명 근무'
-  $('qSim').href='./city.html?'+new URLSearchParams({area:town,load,team:team.join(',')})+'#civic'
-  $('sim').href=$('qSim').href
+  $('qSim').href='./city.html?'+new URLSearchParams({area:town,load,team:team.join(','),staff:packedTeams(roster)})+'#civic'
+  $('sim').href=$('qSim').getAttribute('href')
   $('officeName').textContent=town+' 가상 민원실'
   selectTicket()
  }
@@ -91,6 +93,7 @@ export function startQueue({guide,renderPeople,hidePeople}){
  slider.oninput=()=>jump(Number(slider.value))
  place.onchange=()=>{
   config.town=place.value
+  config.team=roster.get(config.town)||[2,1,1]
   data();jump(time)
  }
  $('toGuide').onclick=e=>{

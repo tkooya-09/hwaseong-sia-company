@@ -1,12 +1,12 @@
 import {forecast,run,best} from './civic-model.js?v=desk2'
 import {ticketDay,desks,stamp} from './civic-tickets.js'
-import {groupByTown} from './civic-towns.js'
+import {groupByTown,packedTeams,readTeams} from './civic-towns.js'
 export function startDesks({$,sum,fmt,stats,towns,gu,names,citizens,state}){
 const labels=['등·초본','전입신고','복지 신청']
 const params=new URLSearchParams(location.search)
 const initial=params.get('area')
 const residents=groupByTown(citizens)
-const rosters=new Map()
+const rosters=readTeams(params.get('staff'))
 let visits=new Map(),selectedTickets=[],selectedTown='',selectedQuery=''
 const plans=new Map()
 let residentIndex=0
@@ -22,6 +22,11 @@ function refreshVisits(month,load){
   for(const r of list)if(r.person)visits.set(r.person,r)
   plans.set(t,{key,list,team:team.slice(),volumes,result:run(volumes,team)})
  }
+ const all=[...plans.values()]
+ const due=sum(all.map(v=>v.result.left)),visitsAll=sum(all.map(v=>v.result.total))
+ $('citySummary').textContent='시 전체 '+fmt(visitsAll)+'건 방문 · '+fmt(due)+'건 미처리 · 직원 '+sum(all.flatMap(v=>v.team))+'명'
+ $('citySummary').dataset.left=due
+ $('citySummary').dataset.volume=visitsAll
  selectedTickets=plans.get(area.value).list
  if(selectedTown!==area.value){residentIndex=0;selectedTown=area.value}
  showVisitor()
@@ -73,7 +78,7 @@ function update(action){
  $('basis').textContent=month+'월 모의 하루 · '+t+' 가상 시민 '+fmt(citizens.filter(p=>p.t===t).length)+'명 / 전체 1만 명 · 실시간 정보 아님'
  $('team').textContent='배치 '+sum(team)+'명 / 최대 12명'
  $('counts').innerHTML=[['방문',result.total],['처리',result.done],['18시 미처리',result.left]].map(([key,v])=>'<div>'+key+'<b>'+v+'건</b></div>').join('')
- const link='./center.html?area='+encodeURIComponent(t)+'&team='+team.join(',')+'&load='+demand.value+'&month='+month+'&desk='
+ const link='./center.html?staff='+packedTeams(rosters)+'&area='+encodeURIComponent(t)+'&team='+team.join(',')+'&load='+demand.value+'&month='+month+'&desk='
  selectedQuery=link
  refreshVisits(month,Number(demand.value))
  $('playQueue').href=link+'2#queue'
@@ -94,6 +99,7 @@ $('allocation').onclick=e=>{
 }
 $('recommend').onclick=()=>update('auto')
 $('restore').onclick=()=>update('reset')
+$('clearTeams').onclick=()=>{rosters.clear();update('reset')}
 window.refreshDesk=()=>update()
 window.townVisits=visits
 window.resetRosters=()=>{rosters.clear();demand.value='1';residentIndex=0}

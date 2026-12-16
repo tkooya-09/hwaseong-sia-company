@@ -40,7 +40,7 @@
 <footer>단무지 MCP는 가상 체험 공간입니다. 이곳에서는 민원을 접수하거나 증명서를 발급하지 않습니다.</footer></main>
 <script type="module">
 import {startQueue} from './civic-queue.js'
-import {parseVisit,towns} from './civic-towns.js'
+import {parseVisit,towns,readTeams,packedTeams} from './civic-towns.js'
 import {answerFor,prep as checklists,samples,followups} from './civic-guide.js'
 import {voiceControls} from './civic-voice.js'
 import {services} from './services.js'
@@ -88,7 +88,7 @@ window.addEventListener('pagehide',()=>{question.value=''})
 const visitParams=parseVisit(q)
 if(towns.includes(q.get('area'))){
  $('#officeName').textContent=visitParams.town+' 가상 민원실'
- $('#sim').href='./city.html?'+new URLSearchParams({area:visitParams.town,team:visitParams.team.join(','),load:visitParams.load})+'#civic'
+ $('#sim').href='./city.html?'+new URLSearchParams({area:visitParams.town,team:visitParams.team.join(','),load:visitParams.load,staff:packedTeams(readTeams(q.get('staff')))})+'#civic'
 }
 visit(/^[012]$/.test(q.get('desk'))?Number(q.get('desk')):-1)
 queue=startQueue({guide:visit,renderPeople:(groups,time,ticket)=>move.people?.(groups,ticket),hidePeople:()=>move.people?.(null)})

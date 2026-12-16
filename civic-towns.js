@@ -73,3 +73,17 @@ export const groupByTown=people=>{
  for(const p of people)byTown.get(p.t).push(p)
  return byTown
 }
+
+export function packedTeams(records){
+ return towns.map(t=>(records.get(t)||[2,1,1]).map(n=>n.toString(36)).join('')).join('')
+}
+export function readTeams(raw){
+ const result=new Map()
+ if(typeof raw!=='string'||raw.length!==towns.length*3||!/^[1-9a]+$/.test(raw))return result
+ for(let i=0;i<towns.length;i++){
+  const team=[...raw.slice(i*3,i*3+3)].map(x=>parseInt(x,36))
+  if(team.reduce((a,b)=>a+b)>12)return new Map()
+  result.set(towns[i],team)
+ }
+ return result
+}
