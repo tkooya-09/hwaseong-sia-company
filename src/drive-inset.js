@@ -28,6 +28,7 @@ export function driveInset(follow,local,office){
   ctx.save();ctx.translate(ax,ay);ctx.scale(scale,scale);ctx.rotate(-heading);ctx.translate(-x,-z);
   ctx.lineCap=ctx.lineJoin='round';
   function trace(pts){
+   if(!pts?.length)return;
    ctx.moveTo(...pts[0]);
    for(let i=1;i<pts.length;i++)ctx.lineTo(...pts[i]);
   }
@@ -41,7 +42,7 @@ export function driveInset(follow,local,office){
   ctx.beginPath();
   for(const it of items)if(it.type===3)trace(it.points);
   stroke(3.7,'#b4c1c4');stroke(2.3,'#fff');
-  if(line){
+  if(line?.length){
    ctx.beginPath();trace(line);
    stroke(6.5,'#fff');stroke(4.2,'#008366');
    const goal=line[line.length-1];
