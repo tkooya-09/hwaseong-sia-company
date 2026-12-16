@@ -22,7 +22,7 @@ export function setup(canvas,visit){
   shape(new T.CylinderGeometry(.39,.26,.62,24),wood,x,.31,0)
   for(let j=-2;j<=2;j++)ball(x+j*.17,1.08,0,.19,.65-Math.abs(j)*.08,.16,j%2?teal:0x69af62).rotation.z=-j*.38
  }
- const signs=[],hits=[]
+ const signs=[],hits=[],mouths=[],eyes=[];let talking=-1,until=0
  for(let i=0;i<3;i++){
   const x=(i-1)*2.85,skin=[0xffcd9e,0xe9ac80,0xffd5a9][i],hair=[0x493027,0x252323,0x62382b][i]
   box(x,1.4,-2.45,2.66,3.9,.15,0xa7cebc)
@@ -35,10 +35,11 @@ export function setup(canvas,visit){
   ball(x-.15,2.04,.028,.29,.12,.14,hair).rotation.z=.32
   if(i!==1)ball(x+.27,2.2,-.41,.2,.19,.2,hair)
   for(let k of [-1,1]){
-   ball(x+k*.145,1.8,.16,.033,.049,.025,0x221b18)
+   eyes.push(ball(x+k*.145,1.8,.16,.033,.049,.025,0x221b18))
    ball(x+k*.236,1.69,.11,.066,.032,.024,0xf7967e)
    ball(x+k*.34,1.075,.21,.112,.09,.15,skin)
   }
+  mouths.push(ball(x,1.631,.184,.065,.008,.02,0x81352d))
   shape(new T.TorusGeometry(.084,.014,8,20,Math.PI),0x88372b,x,1.68,.18).rotation.z=Math.PI
   box(x+.79,1.31,.28,.62,.4,.09,0x263e42);box(x+.79,1.12,.28,.08,.21,.1,0x263e42)
   const label=document.createElement('canvas');label.width=512;label.height=128
@@ -53,14 +54,20 @@ export function setup(canvas,visit){
  camera.position.set(0,3.6,10)
  function draw(){
   const ratio=camera.aspect,near=index>=0&&!inQueue,x=near?(index-1)*2.85:0
-  target.set(x,near?2.3:3.55,near?Math.max(5.3,5/ratio):Math.max(5.9,14/ratio))
+  target.set(x,near?2.3:3.55,near?Math.max(4.45,4.2/ratio):Math.max(5.9,14/ratio))
   if(inQueue)target.set(0,5.65,Math.max(8.55,16/ratio+1.55))
   const speed=matchMedia('(prefers-reduced-motion:reduce)').matches?1:.14
   camera.position.lerp(target,speed);aim.x+=(x-aim.x)*speed
   aim.z+=((inQueue?1.96:0)-aim.z)*speed;aim.y+=((inQueue?1.15:1.5)-aim.y)*speed
   const now=performance.now(),moving=visitors?.tick(Math.min(.05,(now-last)/1000),speed===1);last=now
+  const live=now<until&&speed!==1&&!inQueue
+  mouths.forEach((m,i)=>{
+   const speaking=live&&talking===i
+   m.scale.y=speaking?.014+.027*Math.abs(Math.sin(now*.018)):.008
+   for(const eye of eyes.slice(i*2,i*2+2))eye.scale.y=speaking&&now%2900<105?.006:.049
+  })
   camera.lookAt(aim);renderer.render(scene,camera)
-  if(moving||camera.position.distanceTo(target)>.008)frame=requestAnimationFrame(draw)
+  if(live||moving||camera.position.distanceTo(target)>.008)frame=requestAnimationFrame(draw)
  }
  function redraw(){cancelAnimationFrame(frame);draw()}
  new ResizeObserver(()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();redraw()}).observe(canvas)
@@ -76,5 +83,6 @@ export function setup(canvas,visit){
   visitors?.update(groups,chosen)
   redraw()
  }
+ choose.talk=(i,duration=2200)=>{talking=i;until=performance.now()+duration;redraw()}
  return choose
 }

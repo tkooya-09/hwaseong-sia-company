@@ -1,3 +1,4 @@
+import {calculate} from './outreach.js'
 import {districtNames as names,towns,districtIndex as district,packedTeams} from './civic-towns.js'
 import {key,plans} from './city-engine.js'
 import {projection,dispatch,reportCsv} from './mayor-model.js'
@@ -119,5 +120,31 @@ plans.forEach(([n],i)=>$('project').add(new Option(n,i)))
 $('policyGu').onchange=$('project').onchange=policy
 $('loadSaved').onclick=loadSaved
 window.addEventListener('pageshow',e=>{if(e.persisted)loadSaved()})
+const areaChoice=$('scope')
+areaChoice.add(new Option('화성시 전체','all'))
+names.forEach((name,i)=>areaChoice.add(new Option(name,String(i))))
+towns.forEach(t=>areaChoice.add(new Option(names[district(t)]+' · '+t,t)))
+function outreach(){
+ const code=areaChoice.value
+ const r=val('interest'),n=val('units')
+ const {count,older,wanted,met}=calculate(code,r,n)
+ const field=(k,v)=>'<div>'+k+'<b>'+v+'</b></div>'
+ $('observed').innerHTML=field('내국인',fmt(count)+'명')+field('65세 이상',fmt(older)+'명')+field('65세 이상 비율',(100*older/count).toFixed(1)+'%')
+
+ $('rateOut').textContent=r+'%';$('unitOut').textContent=n+'팀'
+ $('projected').innerHTML=field('예상 희망자',fmt(wanted)+'명')+field('상담 가능',fmt(met)+'명')+field('대기 인원 변화',fmt(Math.max(0,wanted-160))+' → '+fmt(wanted-met)+'명')
+ const pct=wanted?100*met/wanted:100
+ $('cover').style.width=pct+'%'
+ $('explain').textContent='예상 상담률 '+pct.toFixed(1)+'% · '+(wanted>met?'남은 수요를 모두 상담하려면 '+Math.ceil((wanted-met)/160)+'팀이 더 필요합니다.':'가정한 수요를 모두 상담할 수 있습니다.')+' 도시 예산에 반영되지 않는 모의 계산입니다.'
+}
+for(const id of ['scope','interest','units'])$(id).oninput=outreach
+$('outreachBtn').onclick=()=>{
+ const a=areaChoice.value
+ const link=document.createElement('a')
+ link.href='./center.html?desk=2&talk=1&'+new URLSearchParams({scope:a,rate:val('interest'),units:val('units')})+(towns.includes(a)?'&area='+encodeURIComponent(a):'')
+ document.body.append(link);link.click();link.remove()
+}
+outreach()
+
 page();loadSaved()
 import('./mayor-map.js').then(m=>{draw=m.drawMap;renderSpot(spot)}).catch(()=>{$('geo').textContent='지도를 불러오지 못했습니다. 아래 표에서 지역을 선택해 주세요.'})
