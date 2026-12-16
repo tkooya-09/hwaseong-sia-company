@@ -76,10 +76,13 @@ export async function start({$,towns,citizens,gu,fmt,state}){
  const agents=citizens.map(p=>{
   const [x,z]=hubs[p.t],[u,v]=hubs[p.work],r=p.taste*700+110
   const pt=(a,b)=>[a,b,alt(a,b)*2+9]
-  return {p,home:pt(x+Math.cos(p.i)*r,z+Math.sin(p.i)*r),job:pt(u+Math.sin(p.i*7)*460,v+Math.cos(p.i*3)*460),shop:pt(x-100+p.taste*200,z+80),meal:pt(u+80,v+p.taste*240),park:pt(x-230,z-150),school:pt(x+240,z-170),delta:p.taste*60-30}
+  return {p,center:pt(x+Math.cos(p.i*4)*20,z+Math.sin(p.i*4)*20),home:pt(x+Math.cos(p.i)*r,z+Math.sin(p.i)*r),job:pt(u+Math.sin(p.i*7)*460,v+Math.cos(p.i*3)*460),shop:pt(x-100+p.taste*200,z+80),meal:pt(u+80,v+p.taste*240),park:pt(x-230,z-150),school:pt(x+240,z-170),delta:p.taste*60-30}
  })
- let built=new Set()
+ let built=new Set(),highlight=0
+ window.highlightVisitor=id=>{highlight=id}
+ $('locateVisit').disabled=false
  function refresh(){
+  if(selected!==$('town').value)highlight=0
   selected=$('town').value
   buildings=[...(state().built||[]),...(state().orders||[]).map(([t,j])=>[t,j,true])]
   built=new Set((state().built||[]).map(([t,j])=>t+j));dirty=true
@@ -117,8 +120,8 @@ export async function start({$,towns,citizens,gu,fmt,state}){
   last=now
   if(dirty)backdrop()
   ctx.drawImage(layer,0,0,w,h)
-  let moving=0,buying=0,spent=0
-  for(let {p,home,job,shop,meal,park,school,delta} of agents){
+  let moving=0,buying=0,spent=0,visiting=0,marked=null,atCenter=0
+  for(let {p,home,job,shop,meal,park,school,delta,center} of agents){
    let m=minute-delta,from=home,to=home,f=0,status=0
    if(p.job===0&&built.has(p.t+2))job=school
    const back=p.job===0?960:p.job===1?840:1080
@@ -133,19 +136,36 @@ export async function start({$,towns,citizens,gu,fmt,state}){
      from=park;to=shop;f=clamp(Math.min(m-1170,1240-m)/20,0,1);status=f===1?2:1
     }
    }
+   const ticket=window.townVisits?.get(p.i+1)
+   if(ticket){
+    const arrival=540+ticket.issued,leave=540+(ticket.finish??540)
+    if(minute>=arrival-16&&minute<=leave+16){
+     // Blend from the scheduled position and back, so the rest of the daily route is continuous.
+     const base=[from[0]+(to[0]-from[0])*f,from[1]+(to[1]-from[1])*f,from[2]+(to[2]-from[2])*f]
+     from=base;to=center;f=clamp(Math.min(minute-arrival+16,leave+16-minute)/16,0,1)
+     status=f===1&&minute<leave?4:1
+     if(status===4){visiting++;if(p.t===selected)atCenter++}
+    }
+   }
    if(status===1)moving++
    if(status===2)buying++
    const [lunch,food,cafe]=p.spend81
    spent+=(m>=730?lunch:0)+(m>=1200?food+cafe:0)
    const [x,y]=project(from[0]+(to[0]-from[0])*f,from[1]+(to[1]-from[1])*f,from[2]+(to[2]-from[2])*f)
    if(x<0||x>w||y<0||y>h)continue
-   ctx.fillStyle=['#46566785','#055dec','#ed5d12','#038444'][status]
+   if(highlight===p.i+1)marked=[x,y]
+   ctx.fillStyle=['#46566785','#055dec','#ed5d12','#038444','#7025bd'][status]
    const size=span<5000?4:status?2.2:1.3
    ctx.fillRect(x,y,size,size)
   }
+  if(marked){
+   ctx.beginPath();ctx.arc(marked[0],marked[1],10,0,Math.PI*2)
+   ctx.strokeStyle='#fff';ctx.lineWidth=6;ctx.stroke()
+   ctx.strokeStyle='#6120b0';ctx.lineWidth=3;ctx.stroke()
+  }
   $('time81').value=Math.floor(minute)
   $('clock81').textContent=[Math.floor(minute/60),Math.floor(minute%60)].map(x=>('0'+x).slice(-2)).join(':')
-  $('live81').textContent='시 전체 10,000명 · 이동 '+fmt(moving)+'명 · 소비 중 '+fmt(buying)+'명 · 오늘 '+fmt(spent/30)+'만 원'
+  $('live81').textContent='시 전체 10,000명 · 이동 '+fmt(moving)+'명 · 소비 중 '+fmt(buying)+'명 · 민원실 '+fmt(visiting)+'명 ('+selected+' '+atCenter+'명) · 오늘 '+fmt(spent/30)+'만 원'
  }
  requestAnimationFrame(frame)
  $('source81').textContent='시 경계 · SRTM 표고 2배 · 도로 준비 중'

@@ -1,3 +1,4 @@
+import {visitorLayer} from './room-visitors.js'
 import * as T from './src/game/three.module.js'
 export function setup(canvas,visit){
  const renderer=new T.WebGLRenderer({canvas,antialias:true}),scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.1,80)
@@ -47,16 +48,19 @@ export function setup(canvas,visit){
   plane.position.set(x,2.8,-.28);scene.add(plane)
   const hit=box(x,1.6,.18,2.75,3.2,.01,white);hit.material.visible=false;hits.push(hit)
  }
- let index=-1,frame=0
+ let index=-1,frame=0,visitors=null,inQueue=false,last=0
  const target=new T.Vector3(),aim=new T.Vector3(0,1.5,0)
  camera.position.set(0,3.6,10)
  function draw(){
-  const ratio=camera.aspect,near=index>=0,x=near?(index-1)*2.85:0
+  const ratio=camera.aspect,near=index>=0&&!inQueue,x=near?(index-1)*2.85:0
   target.set(x,near?2.3:3.55,near?Math.max(5.3,5/ratio):Math.max(5.9,14/ratio))
+  if(inQueue)target.set(0,5.65,Math.max(8.55,16/ratio+1.55))
   const speed=matchMedia('(prefers-reduced-motion:reduce)').matches?1:.14
   camera.position.lerp(target,speed);aim.x+=(x-aim.x)*speed
+  aim.z+=((inQueue?1.96:0)-aim.z)*speed;aim.y+=((inQueue?1.15:1.5)-aim.y)*speed
+  const now=performance.now(),moving=visitors?.tick(Math.min(.05,(now-last)/1000),speed===1);last=now
   camera.lookAt(aim);renderer.render(scene,camera)
-  if(camera.position.distanceTo(target)>.008)frame=requestAnimationFrame(draw)
+  if(moving||camera.position.distanceTo(target)>.008)frame=requestAnimationFrame(draw)
  }
  function redraw(){cancelAnimationFrame(frame);draw()}
  new ResizeObserver(()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();redraw()}).observe(canvas)
@@ -65,5 +69,12 @@ export function setup(canvas,visit){
   ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera)
   const hit=ray.intersectObjects(hits)[0];if(hit)visit(hits.indexOf(hit.object))
  }
- return i=>{index=i;signs.forEach((s,n)=>s.material.color.set(n===i?gold:white));redraw()}
+ const choose=i=>{index=i;signs.forEach((s,n)=>s.material.color.set(n===i?gold:white));redraw()}
+ choose.people=(groups,chosen)=>{
+  inQueue=!!groups
+  if(inQueue&&!visitors)visitors=visitorLayer(scene)
+  visitors?.update(groups,chosen)
+  redraw()
+ }
+ return choose
 }
