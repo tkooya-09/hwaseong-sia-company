@@ -8,6 +8,7 @@ export async function start({$,towns,citizens,gu,fmt,state}){
  const [border,dem]=await Promise.all(['hwaseong-boundary.geojson','sia-relief.json'].map(async f=>(await fetch('./data/'+f)).json()))
  install([dem,{},{}])
  const ring=border.geometry.coordinates[0].map(local)
+ const centers=new Map(civic.filter(o=>o.name.endsWith(' 행정복지센터')).map(o=>[o.name.split(' ')[0],o.id]))
  const hubs=Object.fromEntries(civic.filter(o=>o.name.endsWith(' 행정복지센터')).map(o=>[o.name.split(' ')[0],local(o.point)]))
  const view=$('view81'),canvas=view.querySelector('canvas'),ctx=canvas.getContext('2d'),layer=document.createElement('canvas'),g=layer.getContext('2d')
  let cx=-24000,cz=1550,span=59000,yaw=0,w,h,k,ratio,dirty=true,roads=[],minute=480,playing=true,last=0,drag,selected,buildings=[]
@@ -76,14 +77,42 @@ export async function start({$,towns,citizens,gu,fmt,state}){
  const agents=citizens.map(p=>{
   const [x,z]=hubs[p.t],[u,v]=hubs[p.work],r=p.taste*700+110
   const pt=(a,b)=>[a,b,alt(a,b)*2+9]
-  return {p,center:pt(x+Math.cos(p.i*4)*20,z+Math.sin(p.i*4)*20),home:pt(x+Math.cos(p.i)*r,z+Math.sin(p.i)*r),job:pt(u+Math.sin(p.i*7)*460,v+Math.cos(p.i*3)*460),shop:pt(x-100+p.taste*200,z+80),meal:pt(u+80,v+p.taste*240),park:pt(x-230,z-150),school:pt(x+240,z-170),delta:p.taste*60-30}
+  return {p,center:pt(x+Math.cos(p.i*4)*20,z+Math.sin(p.i*4)*20),home:pt(x+Math.cos(p.i)*r,z+Math.sin(p.i)*r),job:pt(u+Math.sin(p.i*7)*460,v+Math.cos(p.i*3)*460),shop:pt(x-100+p.taste*200,z+80),meal:pt(u+80,v+p.taste*240),park:pt(x-230,z-150),school:pt(x+240,z-170),}
  })
- let built=new Set(),highlight=0
- window.highlightVisitor=id=>{highlight=id}
+ let built=new Set(),lastBucket=-1
+ const zones=Object.fromEntries(towns.map(t=>[t,{pop:0,here:0,moving:0,buying:0}]))
+ for(const p of citizens)zones[p.t].pop++
+ const cells=towns.map(t=>{
+  const row=$('towns83').insertRow(),button=document.createElement('button')
+  button.textContent=t
+  button.onclick=()=>{$('focus81').value=t;$('focus81').onchange();view.scrollIntoView({block:'center'})}
+  row.insertCell().append(button)
+  return [t,row.insertCell(),row.insertCell(),row.insertCell()]
+ })
+ for(const b of $('times83').children)b.onclick=()=>{
+  $('time81').value=60*Number(b.dataset.hour);$('time81').dispatchEvent(new Event('input'))
+ }
+ function update83(modes){
+  const current=zones[selected],delta=current.here-current.pop
+  const hour=Math.floor(minute/60)
+  const href=go=>'./dongtan.html?'+new URLSearchParams({station:1,drive:1,models:'on',city:1,go,hour,time:hour<6||hour>=22?3:hour<10?0:hour<17?1:2,v:'lake83'})
+  $('route83').hidden=!centers.has(selected)
+  $('route83').textContent=hour+'시 · 동탄역 → '+selected+' 행정복지센터 ↗'
+  $('route83').href=href(centers.get(selected))
+  $('lake83').href=href('lake')
+  const busiest=towns.reduce((a,b)=>zones[a].moving>=zones[b].moving?a:b)
+  $('activity83').innerHTML='<b>'+selected+' · 현재 '+fmt(current.here)+'명</b><small>거주 '+fmt(current.pop)+'명 대비 '+(delta>0?'+':'')+fmt(delta)+'명 · 이동 '+fmt(current.moving)+'명 · 소비 '+fmt(current.buying)+'명</small><small>시 전체 출퇴근 중　'+modes.map((n,i)=>['승용차','버스','철도','도보 등'][i]+' '+fmt(n)).join(' · ')+'</small>'+(zones[busiest].moving?'<small>이동 인원 최다　'+busiest+' '+fmt(zones[busiest].moving)+'명</small>':'<small>현재 이동 중인 시민이 없습니다.</small>')
+  for(const [t,h,m,b] of cells){
+   h.textContent=fmt(zones[t].here);m.textContent=fmt(zones[t].moving);b.textContent=fmt(zones[t].buying)
+  }
+  for(const b of $('times83').children)b.classList.toggle('on83',Math.floor(minute)===Number(b.dataset.hour)*60)
+ }
+ let highlight=0
+ window.highlightVisitor=id=>{highlight=id;dirty=true}
  $('locateVisit').disabled=false
  function refresh(){
   if(selected!==$('town').value)highlight=0
-  selected=$('town').value
+  lastBucket=-1;selected=$('town').value
   buildings=[...(state().built||[]),...(state().orders||[]).map(([t,j])=>[t,j,true])]
   built=new Set((state().built||[]).map(([t,j])=>t+j));dirty=true
  }
@@ -105,7 +134,7 @@ export async function start({$,towns,citizens,gu,fmt,state}){
   drag=[e.clientX,e.clientY];dirty=true
  }
  $('play81').onclick=()=>{playing=!playing;$('play81').textContent=playing?'일시정지':'재생'}
- $('time81').oninput=e=>{minute=+e.target.value;playing=false;$('play81').textContent='재생'}
+ $('time81').oninput=e=>{minute=+e.target.value;lastBucket=-1;playing=false;$('play81').textContent='재생'}
  function resize(){
   w=view.clientWidth;h=view.clientHeight;ratio=Math.min(2,devicePixelRatio)
   for(let c of [canvas,layer]){c.width=w*ratio;c.height=h*ratio;c.getContext('2d').scale(ratio,ratio)}
@@ -117,25 +146,37 @@ export async function start({$,towns,citizens,gu,fmt,state}){
   if(document.hidden||now-last<65)return
   
   if(playing)minute=(minute+Math.min(250,now-last)*.002*Number($('speed81').value))%1440
+  const tick=Math.floor(minute)
   last=now
   if(dirty)backdrop()
   ctx.drawImage(layer,0,0,w,h)
-  let moving=0,buying=0,spent=0,visiting=0,marked=null,atCenter=0
-  for(let {p,home,job,shop,meal,park,school,delta,center} of agents){
-   let m=minute-delta,from=home,to=home,f=0,status=0
+  let moving=0,buying=0,spent=0,visiting=0,atCenter=0,marked=null
+  const modes=[0,0,0,0]
+  for(const t of towns){const a=zones[t];a.here=0;a.moving=0;a.buying=0}
+  for(let {p,center,home,job,shop,meal,park,school} of agents){
+   let m=tick,from=home,to=home,f=0,status=0
    if(p.job===0&&built.has(p.t+2))job=school
-   const back=p.job===0?960:p.job===1?840:1080
-   if(m>=445&&m<500){to=job;f=(m-445)/55;status=1}
-   else if(m>=500&&m<back){
+   const {start,back,lunch,travel,evening}=p.day83
+   const outbound=m>=start&&m<start+travel,inbound=m>=back&&m<back+travel
+   if(outbound){to=job;f=(m-start)/travel;status=1}
+   else if(m>=start+travel&&m<back){
     from=job
-    if(p.job>=2&&m>=700&&m<770){to=meal;f=clamp(Math.min(m-700,770-m)/15,0,1);status=f===1?2:1}
-   }else if(m>=back&&m<back+55){from=job;to=home;f=(m-back)/55;status=1}
-   else if(m>=1140&&m<1270){
-    to=p.trip?park:shop;f=clamp(Math.min(m-1140,1270-m)/25,0,1);status=f<1?1:p.trip?3:2
-    if(p.trip&&m>=1170&&m<1240){
-     from=park;to=shop;f=clamp(Math.min(m-1170,1240-m)/20,0,1);status=f===1?2:1
+    if(p.job>=2&&m>=lunch&&m<lunch+48){
+     to=meal;f=clamp(Math.min(m-lunch,lunch+48-m)/10,0,1);status=f===1?2:1
+    }
+   }else if(inbound){from=job;to=home;f=(m-back)/travel;status=1}
+   else if(m>=evening){
+    const elapsed=m-evening
+    if(p.trip&&elapsed<90){
+     to=park;f=clamp(Math.min(elapsed,90-elapsed)/14,0,1);status=f<1?1:3
+     if(elapsed>=30&&elapsed<70){
+      from=park;to=shop;f=clamp(Math.min(elapsed-30,70-elapsed)/10,0,1);status=f===1?2:1
+     }
+    }else if(!p.trip&&elapsed<50){
+     to=shop;f=clamp(Math.min(elapsed,50-elapsed)/14,0,1);status=f===1?2:1
     }
    }
+   const workSide=outbound?f>=.5:inbound?f<.5:m>=start+travel&&m<back
    const ticket=window.townVisits?.get(p.i+1)
    if(ticket){
     const arrival=540+ticket.issued,leave=540+(ticket.finish??540)
@@ -147,10 +188,16 @@ export async function start({$,towns,citizens,gu,fmt,state}){
      if(status===4){visiting++;if(p.t===selected)atCenter++}
     }
    }
-   if(status===1)moving++
+   const zone=zones[workSide&&to!==center?p.work:p.t]
+   zone.here++
+   if(status===1){
+    zone.moving++;moving++
+    if(to!==center&&p.job>=2&&(outbound||inbound))modes[p.mode83]++
+   }
+   if(status===2)zone.buying++
    if(status===2)buying++
-   const [lunch,food,cafe]=p.spend81
-   spent+=(m>=730?lunch:0)+(m>=1200?food+cafe:0)
+   const [mealCost,food,cafe]=p.spend81
+   spent+=(m>=lunch+18?mealCost:0)+(m>=evening+(p.trip?50:22)?food+cafe:0)
    const [x,y]=project(from[0]+(to[0]-from[0])*f,from[1]+(to[1]-from[1])*f,from[2]+(to[2]-from[2])*f)
    if(x<0||x>w||y<0||y>h)continue
    if(highlight===p.i+1)marked=[x,y]
@@ -163,6 +210,7 @@ export async function start({$,towns,citizens,gu,fmt,state}){
    ctx.strokeStyle='#fff';ctx.lineWidth=6;ctx.stroke()
    ctx.strokeStyle='#6120b0';ctx.lineWidth=3;ctx.stroke()
   }
+  if(lastBucket!==Math.floor(minute)){update83(modes);lastBucket=Math.floor(minute)}
   $('time81').value=Math.floor(minute)
   $('clock81').textContent=[Math.floor(minute/60),Math.floor(minute%60)].map(x=>('0'+x).slice(-2)).join(':')
   $('live81').textContent='시 전체 10,000명 · 이동 '+fmt(moving)+'명 · 소비 중 '+fmt(buying)+'명 · 민원실 '+fmt(visiting)+'명 ('+selected+' '+atCenter+'명) · 오늘 '+fmt(spent/30)+'만 원'

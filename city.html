@@ -52,6 +52,16 @@
 #build81{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #build81 button{background:#e5f3ea;font-size:14px}
 #build81 .book{background:#ffdf86}
+#times83{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#times83 button,#towns83 button{padding:9px 4px;font-size:12px;min-height:40px}
+#times83 button.on83,#trade83{background:#0c6759;color:white}
+#wallet83,#activity83{background:#eaf3f8;border-radius:14px;padding:14px;margin-top:10px}
+#wallet83 small,#activity83 small{display:block;margin:5px 0}
+#vault83[aria-pressed=true]{background:#135465;color:white}#wallet83 button,#market83 button{font-size:13px;padding:10px}
+#wallet83 .line,#market83 .line{flex-wrap:wrap}
+#market83 .stats{padding:12px;gap:4px}
+#market83 .stats b{font-size:clamp(13px,3vw,22px)}
+#times83 button{font-size:clamp(11px,3.15vw,14px)}
 #time81{width:100%;accent-color:#168474}
 </style>
 <section><div id="peekVisit" class="pad" hidden style="background:#f7f3dc">
@@ -63,11 +73,15 @@
 <div id=live81>지형 불러오는 중…</div>
 <div class=pad><div class=line><button id=play81 class=dark>일시정지</button><b id=clock81></b><select id=speed81 aria-label="재생 속도"><option value=1>1배</option><option value=4>4배</option><option value=12>12배</option></select></div>
 <input type=range min=0 max=1439 value=480 id=time81 aria-label="가상 시각">
+<div class="line" id=times83><button data-hour="8">출근 08시</button><button data-hour="12">점심 12시</button><button data-hour="18">퇴근 18시</button><button data-hour="20">저녁 20시</button></div>
+<div id=activity83></div><a id=route83 hidden style="font-weight:bold;color:#075c56;padding:10px 0"></a><details id=regions83><summary>29개 읍면동별 체류·이동·소비</summary><small>이동 중인 시민은 경로 중간을 지나면 도착 생활권에 집계합니다. 지역 이름을 누르면 지도가 확대됩니다.</small>
+<table><thead><tr><th>읍면동</th><th>현재 인원</th><th>이동 중</th><th>소비 중</th></tr></thead><tbody id=towns83></tbody></table></details>
+<a id="lake83" href="./dongtan.html?station=1&amp;drive=1&amp;models=on&amp;go=lake&amp;city=1&amp;v=lake83" style="display:block;background:#125550;color:white;margin:10px 0;text-align:center">동탄역 → 호수공원 주행 ↗</a>
 <small>파랑 이동 · 주황 소비 · 초록 공원 · 보라 민원실 · 회색 체류　|　드래그 이동<br>가상 하루를 반복합니다. 금액은 월 소비를 30일로 나눈 누계이며 재생으로 예산이 변하지 않습니다. 민원실을 오가는 구간은 가상 직선 경로이며, 민원 방문으로 소비액을 조정하지 않습니다. 시민 동선과 건설 부지는 모의 배치입니다.</small>
 <div><small id=source81></small> <a style="padding:0;font-size:12px" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div></div></section>
-<div class=board><section><div class=pad><h2 id=site81></h2><div id=build81></div><small>읍면동별 시설 1종당 1개 · 결산 시 준공 · 매월 시설당 유지비 80만 원. 예약을 다시 누르면 취소됩니다.</small></div>
+<section class="pad" id=market83></section><div class=board><section><div class=pad><h2 id=site81></h2><div id=build81></div><small>읍면동별 시설 1종당 1개 · 결산 시 준공 · 매월 시설당 유지비 80만 원. 예약을 다시 누르면 취소됩니다.</small></div>
 <div class=pad><div class=line><h2 id=title></h2><a class=dark id=drive>구청 출발 ↗</a></div><div id=info></div>
-<div class=line><b>시민의 하루</b><select id=town aria-label=읍면동></select><button id=another>다른 시민</button></div><div id=people></div><div id=family80></div></div></section>
+<div class=line><b>시민의 하루</b><select id=town aria-label=읍면동></select><button id=another>다른 시민</button></div><div id=people></div><div id=family80></div><div id=wallet83></div></div></section>
 <section class=pad><small id=save></small><h2>이번 달 투자</h2>
 <div id=news role=status></div><div id=projects></div><small>매달 최대 2건 · 사업별 3단계 · 효과는 결산 때 반영</small>
 <button class=go id=next>한 달 결산하기 →</button><div id=report></div></section></div>
@@ -106,22 +120,46 @@ function panel81(){
 }
 $('focus81').innerHTML=towns.map(t=>'<option>'+t+'</option>').join('')
 $('focus81').onchange=()=>{const t=$('focus81').value;choose(gu(t));$('town').value=t;$('town').onchange()}
+import {housing,schedule83,stamp83} from './market83.js'
+let housing83
+function showResident(p){
+ choose(p.d);$('town').value=p.t;who=citizens.filter(q=>q.t===p.t).indexOf(p)
+ person();window.refreshDesk?.();window.refresh81?.()
+}
 let books80
 function simulate(m){
  const result=simulateMonth(s,m,citizens,homes80)
  books80=result.books
+ for(const [id,h] of books80){
+  for(const p of h.members)p.mode83=p.mode===0&&p.taste<s.pol[p.d][0]*.13?1:p.mode
+  schedule83(h,id)
+  h.end-=s.put83?.[id]||0
+ }
+ housing83=housing({s,$,towns,gu,books80,rows:result.rows,fmt,sum,save,select:showResident})
  return result.rows
+}
+function count81(i,j){return (s.built||[]).filter(([t,k])=>gu(t)===i&&j===k).length}
+function flow83(){
+ const totals=Object.fromEntries(towns.map(t=>[t,{pop:0,cars:0,jobs:0,trip:0}]))
+ for(const p of citizens){
+  totals[p.t].pop++;if(p.trip)totals[p.t].trip++
+  if(p.job>=2){totals[p.work].jobs++;if(p.mode83===0)totals[p.work].cars++}
+ }
+ return Object.fromEntries(towns.map(t=>{
+  const i=gu(t),a=totals[t]
+  return [t,[.8+Math.min(.48,a.cars/Math.max(1,a.pop+a.jobs))-.025*count81(i,0),1+a.trip/a.pop*.45+s.pol[i][2]*.06]]
+ }))
 }
 function save(){
  try{localStorage.setItem(key,JSON.stringify(s));sessionStorage.cityDistrict=d
- localStorage.setItem('sia.city.flow',JSON.stringify(Object.fromEntries(towns.map(t=>{let i=gu(t),a=rows[i];return [t,[.78+a.traffic/200,1+a.visits/a.pop*.45+s.pol[i][2]*.06]]}))))
+ localStorage.setItem('sia.city.flow',JSON.stringify(flow83()))
  $('save').textContent='이 브라우저에 자동 저장됨'}catch{$('save').textContent='저장 불가 · 현재 탭에서만 진행'}
 }
 function closeMonth(){
  if(s.m>=12||s.cash<0)return
  for(let [i,j] of s.pending)s.pol[i][j]++
  if(s.m>0)s.open80=Object.fromEntries(Array.from(books80,([id,h])=>[id,h.end]))
- s.built=[...(s.built||[]),...(s.orders||[])];s.orders=[];s.pending=[];s.m++;rows=simulate(s.m)
+ s.built=[...(s.built||[]),...(s.orders||[])];s.orders=[];s.pending=[];s.m++;s.put83={};rows=simulate(s.m);housing83.settle()
  const {tax,cost}=projectBudget(s,rows)
  s.cash+=tax-cost;s.log=s.m+'월 세입 '+fmt(tax)+'만 원 · 유지비 '+fmt(cost)+'만 원'
  s.past.push(rows.map(a=>a.score));render()
@@ -133,13 +171,14 @@ function balance80(p){
  const h=books80.get(p.family),box=$('family80')
  const fields=[['주거·생활·돌봄',h.fixed,'#386f85'],['장보기·점심',h.shopping,'#168474'],['교통',h.travel,'#d68536'],['카페',h.leisure,'#9770b7']]
  const cost=sum(fields.map(x=>x[1]))
- const time=p.job===0?'08시 등교·등원 → 16시 하교':p.job===1?'09시 산책 → 14시 동네 활동':(p.mode===0&&p.taste<s.pol[d][0]*.13?'08시 버스 출근':'08시 출근')+' → 12시 점심 → 18시 퇴근'
- box.innerHTML='<b>'+p.t+' · '+h.members.length+'인 가구</b><small>'+time+(p.trip?' → 가족 공원 산책':' → 귀가')+'</small><div class="members"></div>'+
+ const {start,back,lunch,evening}=p.day83
+ const time=stamp83(start)+(p.job===0?' 등교·등원':p.job===1?' 산책':' 출근 → '+stamp83(lunch+10)+' 점심')+' → '+stamp83(back)+(p.job===0?' 하교':p.job===1?' 귀가':' 퇴근')+' → '+stamp83(evening)
+ box.innerHTML='<b>'+p.t+' · '+h.members.length+'인 가구</b><small>'+time+(p.trip?' 공원 산책':' 장보기')+'</small><div class="members"></div>'+
  '<div class=line><b>'+(s.m?s.m+'월 결산':'1월 전망')+'</b><small>단위 만 원</small></div>'+
  '<div class=line>월초 잔액 <b>'+fmt(h.opening)+'</b></div><div class=line>가구 소득 <b>+ '+fmt(h.income)+'</b></div>'+
  '<div class=line>지출 합계 <b>− '+fmt(cost)+'</b></div><div class=bar>'+fields.map(([k,v,c])=>'<i style="background:'+c+';flex:'+v+'"></i>').join('')+'</div>'+
  fields.map(([k,v,c])=>'<div class=line><span><span style="color:'+c+'">●</span> '+k+'</span><b>'+fmt(v)+'</b></div>').join('')+
- '<hr><div class=line>이달 수지 <b>'+fmt(h.net)+'</b></div><div class=line>월말 잔액 <b>'+fmt(h.end)+'</b></div>'+
+ '<hr><div class=line>이달 수지 <b>'+fmt(h.net)+'</b></div>'+(s.put83?.[p.family]?'<div class=line>주택 자금 이체<b>− '+fmt(s.put83[p.family])+'</b></div>':'')+'<div class=line>월말 생활비 잔액 <b>'+fmt(h.end)+'</b></div>'+
  (h.care?'<small>돌봄 지원으로 '+fmt(h.care)+'만 원 절감</small>':'')+
  (h.opening<0?'<em>전월 적자로 선택 지출을 줄였어요.</em>':'')+
  '<small>가상 가구의 월별 모의 계산입니다. 최초 잔액은 소득의 35%로 설정했습니다. 음수 잔액도 이월됩니다.</small>'
@@ -153,7 +192,7 @@ function balance80(p){
 function person(){
  panel81()
  let list=citizens.filter(p=>p.t===$('town').value),p=list[who%list.length],job=['학생·아동','은퇴자','생산직','회사원','상인','공공기관 직원'][p.job],mode=p.mode===0&&p.taste<s.pol[d][0]*.13?1:p.mode
- balance80(p)
+ balance80(p);housing83.display(p,books80.get(p.family))
  $('people').innerHTML='<b>시민 '+(p.i+1)+' · '+job+'</b>　가구 '+p.family+'<br>'+p.t+' → '+(p.job>=2?['승용차','버스','철도','도보 등'][mode]+' → '+p.work+' 근무':p.job?'동네 산책':'등원·등교')+' → '+(p.trip?(books80.get(p.family).members.length>1?'가족 ':'')+'공원 방문 · 카페':'동네 장보기')+' → 귀가<br><small>월 소득 '+p.pay+'만 원 · 생활비 지출 후 '+p.left+'만 원'+(p.left<0?' (가족 부담)':'')+'</small>'
 }
 $('another').onclick=()=>{who++;person()};$('town').onchange=()=>{who=0;person();window.refreshDesk?.();window.focusSite81?.()}
@@ -175,7 +214,7 @@ function render(){
  $('next').disabled=done;$('next').textContent=done?'임기 종료':(s.m+1)+'월 결산하기 · '+booked81()+'/2건 →'
  $('report').innerHTML='<small>'+s.log+'</small><div>'+s.pending.map(([i,j])=>names[i]+' '+plans[j][0]).concat((s.orders||[]).map(([t,j])=>t+' '+works81[j][0])).join(' · ')+'</div>'
  $('compare').innerHTML='<table><tr><th>지역</th><th>시민</th><th>매출(만원)</th><th>혼잡</th><th>만족</th></tr>'+rows.map((x,i)=>'<tr style="background:'+(d===i?'#e1f5e9':'white')+'"><td>'+names[i]+'</td><td>'+fmt(x.pop)+'</td><td>'+fmt(x.sales)+'</td><td>'+x.traffic+'%</td><td>'+x.score+'점</td></tr>').join('')+'</table><small>가상 지표 · 구 이름 옆 숫자는 만족도입니다.</small>'
- person();window.refreshDesk?.();window.refresh81?.()
+ housing83.summary();person();window.refreshDesk?.();window.refresh81?.()
 }
 function invest(j){
  let k=s.pending.findIndex(([i,b])=>i===d&&b===j),c=plans[j][1]
@@ -196,6 +235,6 @@ if(/^[0-3]$/.test(previewId)){
   $('projects').prepend(hint)
  }
 }
-import('./src/city-map81.js?v=visits2').then(m=>m.start({$,towns,citizens,gu,fmt,state:()=>s})).catch(e=>{$('live81').textContent='지도 로딩 실패 · 새로고침해 주세요. 경영은 계속할 수 있습니다.';console.error(e)})
+import('./src/city-map81.js?v=joint83').then(m=>m.start({$,towns,citizens,gu,fmt,state:()=>s})).catch(e=>{$('live81').textContent='지도 로딩 실패 · 새로고침해 주세요. 경영은 계속할 수 있습니다.';console.error(e)})
 </script>
 </html>
