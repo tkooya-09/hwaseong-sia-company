@@ -79,6 +79,31 @@
 <a id="lake83" href="./dongtan.html?station=1&amp;drive=1&amp;models=on&amp;go=lake&amp;city=1&amp;v=lake83" style="display:block;background:#125550;color:white;margin:10px 0;text-align:center">동탄역 → 호수공원 주행 ↗</a>
 <small>파랑 이동 · 주황 소비 · 초록 공원 · 보라 민원실 · 회색 체류　|　드래그 이동<br>가상 하루를 반복합니다. 금액은 월 소비를 30일로 나눈 누계이며 재생으로 예산이 변하지 않습니다. 민원실을 오가는 구간은 가상 직선 경로이며, 민원 방문으로 소비액을 조정하지 않습니다. 시민 동선과 건설 부지는 모의 배치입니다.</small>
 <div><small id=source81></small> <a style="padding:0;font-size:12px" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div></div></section>
+<style>
+#store85{background:#f9fcf8;border-top:4px solid #126657;scroll-margin-top:8px}
+#store85 label{display:block;margin:10px 0}
+#store85 select,#store85 input[type=file]{display:block;width:100%;min-height:42px;margin-top:4px}
+#store85 button{margin:4px 3px 4px 0;padding:11px;font-size:14px}
+#quote85,#refData85{background:#e2f2ee;padding:12px;border-radius:12px;margin:10px 0}
+#store85 a{display:inline-block;padding:6px;color:#154f57}
+#store85 code{overflow-wrap:anywhere;word-break:break-all}
+#store85 small{display:block}
+</style>
+<section class=pad id=store85>
+<div class=line><b>우리 동네 가게</b><button id=pick85>창업 가능 가구 찾기</button></div>
+<div id=shop85></div>
+<div id=refData85></div>
+<details><summary>공개 통계와 게임 계산 방법</summary>
+<p>2022년 상권 6곳 중 비교할 곳을 선택하세요. 선택한 상권과 가구 거주지는 다를 수 있습니다. 점포당 매출을 12로 나눈 뒤 게임의 업종별 소비, 점포 수, 경쟁 가게와 광고를 반영합니다. 가구당 한 곳만 운영하며 개업비와 손익은 결산 때 생활비 잔액에 반영됩니다. 폐업 시 추가 비용과 환급은 없습니다. 시 세입에 매출을 중복 반영하지 않습니다.</p>
+<p>교통 자료는 2022년 평일 08~09시 영통로 동수원자이3차사거리에서 망포동협사거리 방면의 도착지 비중입니다. 해당 시간의 연계 주행에서 반월동 25.2%, 진안동 5.2%, 동탄2동 4.9%, 병점1동 1.6%의 절반만큼 차량 밀도를 높이는 게임 규칙을 적용합니다. 지도 위 인원과 손익은 모의 값입니다.</p>
+<a href="https://www.gmr.or.kr/storage/board/gallery/2024/11/15/GALLERY_ATTACH_1731629532693.pdf#page=136" target="_blank" rel="noopener">경기도시장상권진흥원 · 2022 생활밀접업종 연간보고서</a>
+<a href="https://www.suwon.re.kr/data/file/sri_policy_report/9a18cb18b51051343b55f6e23616a830_v0XJwl31_f83ebc4bde4febefd14d52e9b80fcdd0e40bd3b5.pdf#page=11" target="_blank" rel="noopener">수원시정연구원 · 동탄도시철도 수원구간 교통성 검토 그림 5</a>
+</details>
+<details><summary>읍면동 통계 CSV 교체</summary>
+<p>UTF-8, 읍면동당 한 줄, 정수로 입력합니다. 교통량은 지정 시간 한 시간의 차량 수, 매출은 연간 기준입니다. 같은 연도와 시각에 입력된 지역 평균 대비 차이의 12%를 차량 밀도에 적용합니다. 비교 지역이 없으면 보정하지 않습니다. 파일은 이 기기에만 저장되며 이전 입력 자료를 대체합니다.</p>
+<code>읍면동,기준연도,시각,교통량,점포수,점포당매출만원</code>
+<label>통계 불러오기<input id=file85 type=file accept=".csv"></label><button id=clear85>입력 자료 해제</button><span role=status id=result85></span>
+</details></section>
 <section class="pad" id=market83></section><div class=board><section><div class=pad><h2 id=site81></h2><div id=build81></div><small>읍면동별 시설 1종당 1개 · 결산 시 준공 · 매월 시설당 유지비 80만 원. 예약을 다시 누르면 취소됩니다.</small></div>
 <div class=pad><div class=line><h2 id=title></h2><a class=dark id=drive>구청 출발 ↗</a></div><div id=info></div>
 <div class=line><b>시민의 하루</b><select id=town aria-label=읍면동></select><button id=another>다른 시민</button></div><div id=people></div><div id=family80></div><div id=wallet83></div></div></section>
@@ -120,6 +145,7 @@ function panel81(){
 }
 $('focus81').innerHTML=towns.map(t=>'<option>'+t+'</option>').join('')
 $('focus81').onchange=()=>{const t=$('focus81').value;choose(gu(t));$('town').value=t;$('town').onchange()}
+import {business,settleShops,parseStats,shares,factors} from './shop85.js'
 import {housing,schedule83,stamp83} from './market83.js'
 let housing83
 function showResident(p){
@@ -127,8 +153,19 @@ function showResident(p){
  person();window.refreshDesk?.();window.refresh81?.()
 }
 let books80
+function applyBusiness(result){
+ for(const [key,record] of Object.entries(s.payout85||{})){
+  const h=result.books.get(+key)
+  if(!h||!record.net)continue
+  const a=result.rows[h.members[0].d],v=record.net
+  a.deficit+=Number(h.net+v<0)-Number(h.net<0)
+  a.saving+=v;h.net+=v;h.end+=v
+  if(v>0){a.income+=v;h.income+=v}else h.loss85=-v
+ }
+}
 function simulate(m){
  const result=simulateMonth(s,m,citizens,homes80)
+ applyBusiness(result)
  books80=result.books
  for(const [id,h] of books80){
   for(const p of h.members)p.mode83=p.mode===0&&p.taste<s.pol[p.d][0]*.13?1:p.mode
@@ -152,6 +189,8 @@ function flow83(){
 }
 function save(){
  try{localStorage.setItem(key,JSON.stringify(s));sessionStorage.cityDistrict=d
+ const boost=Object.fromEntries(towns.map(t=>[t,Array.from({length:24},(_,hour)=>factors(t,hour,s.stats85))]))
+ localStorage.setItem('sia.city.hour85',JSON.stringify(boost))
  localStorage.setItem('sia.city.flow',JSON.stringify(flow83()))
  $('save').textContent='이 브라우저에 자동 저장됨'}catch{$('save').textContent='저장 불가 · 현재 탭에서만 진행'}
 }
@@ -159,7 +198,10 @@ function closeMonth(){
  if(s.m>=12||s.cash<0)return
  for(let [i,j] of s.pending)s.pol[i][j]++
  if(s.m>0)s.open80=Object.fromEntries(Array.from(books80,([id,h])=>[id,h.end]))
- s.built=[...(s.built||[]),...(s.orders||[])];s.orders=[];s.pending=[];s.m++;s.put83={};rows=simulate(s.m);housing83.settle()
+ s.built=[...(s.built||[]),...(s.orders||[])];s.orders=[];s.pending=[];s.m++;s.put83={};s.payout85={};rows=simulate(s.m)
+ settleShops(s,books80,citizens)
+ applyBusiness({books:books80,rows})
+ housing83.settle()
  const {tax,cost}=projectBudget(s,rows)
  s.cash+=tax-cost;s.log=s.m+'월 세입 '+fmt(tax)+'만 원 · 유지비 '+fmt(cost)+'만 원'
  s.past.push(rows.map(a=>a.score));render()
@@ -170,6 +212,7 @@ function choose(i){
 function balance80(p){
  const h=books80.get(p.family),box=$('family80')
  const fields=[['주거·생활·돌봄',h.fixed,'#386f85'],['장보기·점심',h.shopping,'#168474'],['교통',h.travel,'#d68536'],['카페',h.leisure,'#9770b7']]
+ if(h.loss85)fields.push(['가게 손실·개업비 순액',h.loss85,'#a74c43'])
  const cost=sum(fields.map(x=>x[1]))
  const {start,back,lunch,evening}=p.day83
  const time=stamp83(start)+(p.job===0?' 등교·등원':p.job===1?' 산책':' 출근 → '+stamp83(lunch+10)+' 점심')+' → '+stamp83(back)+(p.job===0?' 하교':p.job===1?' 귀가':' 퇴근')+' → '+stamp83(evening)
@@ -192,6 +235,9 @@ function balance80(p){
 function person(){
  panel81()
  let list=citizens.filter(p=>p.t===$('town').value),p=list[who%list.length],job=['학생·아동','은퇴자','생산직','회사원','상인','공공기관 직원'][p.job],mode=p.mode===0&&p.taste<s.pol[d][0]*.13?1:p.mode
+ business({$,s,books:books80,citizens,towns,select:showResident,save,p})
+ const r=s.stats85?.[p.t]
+ $('refData85').textContent=r?p.t+' · 입력 통계 '+r.year+'년 '+r.hour+'시 교통량 '+fmt(r.flow)+'대 · '+fmt(r.n)+'곳 · 점포당 '+fmt(r.sales)+'만 원':p.t+' · '+(shares[p.t]?'2022년 영통로 오전 8시 도착 비중 '+shares[p.t]+'%':'이 지역의 교통 통계가 없어 모의 교통량을 사용합니다.')
  balance80(p);housing83.display(p,books80.get(p.family))
  $('people').innerHTML='<b>시민 '+(p.i+1)+' · '+job+'</b>　가구 '+p.family+'<br>'+p.t+' → '+(p.job>=2?['승용차','버스','철도','도보 등'][mode]+' → '+p.work+' 근무':p.job?'동네 산책':'등원·등교')+' → '+(p.trip?(books80.get(p.family).members.length>1?'가족 ':'')+'공원 방문 · 카페':'동네 장보기')+' → 귀가<br><small>월 소득 '+p.pay+'만 원 · 생활비 지출 후 '+p.left+'만 원'+(p.left<0?' (가족 부담)':'')+'</small>'
 }
@@ -214,7 +260,7 @@ function render(){
  $('next').disabled=done;$('next').textContent=done?'임기 종료':(s.m+1)+'월 결산하기 · '+booked81()+'/2건 →'
  $('report').innerHTML='<small>'+s.log+'</small><div>'+s.pending.map(([i,j])=>names[i]+' '+plans[j][0]).concat((s.orders||[]).map(([t,j])=>t+' '+works81[j][0])).join(' · ')+'</div>'
  $('compare').innerHTML='<table><tr><th>지역</th><th>시민</th><th>매출(만원)</th><th>혼잡</th><th>만족</th></tr>'+rows.map((x,i)=>'<tr style="background:'+(d===i?'#e1f5e9':'white')+'"><td>'+names[i]+'</td><td>'+fmt(x.pop)+'</td><td>'+fmt(x.sales)+'</td><td>'+x.traffic+'%</td><td>'+x.score+'점</td></tr>').join('')+'</table><small>가상 지표 · 구 이름 옆 숫자는 만족도입니다.</small>'
- housing83.summary();person();window.refreshDesk?.();window.refresh81?.()
+ $('pick85').disabled=done;housing83.summary();person();window.refreshDesk?.();window.refresh81?.()
 }
 function invest(j){
  let k=s.pending.findIndex(([i,b])=>i===d&&b===j),c=plans[j][1]
@@ -222,6 +268,20 @@ function invest(j){
  else if(booked81()<2&&s.cash>=c&&s.pol[d][j]<3){s.pending.push([d,j]);s.cash-=c}
  render()
 }
+$('pick85').onclick=()=>{
+ const h=[...books80.values()].find(h=>h.end>=110&&!s.shops85?.[h.members[0].family]&&!s.pending85?.[h.members[0].family])
+ if(h)showResident(h.members.find(p=>p.job>0)||h.members[0])
+}
+$('file85').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return
+ try{
+  if(file.size>32000)throw Error('32KB 이하의 파일을 선택하세요.')
+  const data=parseStats(await file.text(),towns)
+  s.stats85=data;save();person();$('result85').textContent=Object.keys(data).length+'개 지역에 적용했습니다.'
+ }catch(err){$('result85').textContent=err.message}
+ e.target.value=''
+}
+$('clear85').onclick=()=>{delete s.stats85;save();person();$('result85').textContent='기본 자료로 돌아왔습니다.'}
 Object.assign(window,{choose,build81,invest})
 choose(d)
 startDesks({$,sum,fmt,stats,towns,gu,names,citizens,state:()=>s})

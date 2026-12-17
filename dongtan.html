@@ -273,6 +273,14 @@ if(new URLSearchParams(location.search).get('city')==='1'){
  back.setAttribute('aria-label','도시경영 복귀')
  back.textContent='← 경영'
  try{const flow=JSON.parse(localStorage.getItem('sia.city.flow'))
- if(flow)window.siaCityFlow=flow}catch{}
+ if(flow){
+   window.siaCityFlow=flow
+   const hour=Number(new URLSearchParams(location.search).get('hour')??Math.floor(Date.now()/3600000+9)%24)
+   const boosts=JSON.parse(localStorage.getItem('sia.city.hour85'))
+   for(const [town,pair] of Object.entries(flow)){
+    const value=boosts?.[town]?.[hour]
+    if(Number.isFinite(value)&&Array.isArray(pair))pair[0]*=Math.max(.85,Math.min(1.15,value))
+   }
+ }}catch{}
 }
 </script></body></html>
