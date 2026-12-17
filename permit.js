@@ -1,3 +1,5 @@
+import {showBook} from './handbook.js'
+import {showSite} from './permit-site.js'
 import {towns,districtNames,districtIndex} from './civic-towns.js'
 import {generative} from './civic-chat.js'
 const $=id=>document.getElementById(id), key='sia.permit.1'
@@ -65,7 +67,7 @@ function configure(){
 configure()
 $('kind').onchange=configure
 function clear(){try{sessionStorage.removeItem(key);sessionStorage.removeItem('sia.permit.stop')}catch{}}
-$('reset').onclick=()=>{clear();$('case').reset();configure();$('result').hidden=true;$('notice').textContent='입력 내용을 지웠습니다.';$('q').value='';$('prompt').value='';$('askText').textContent='';$('area').textContent='';$('title').textContent='';scrollTo(0,0)}
+$('reset').onclick=()=>{clear();$('book').replaceChildren();$('site').replaceChildren();$('case').reset();configure();$('result').hidden=true;$('notice').textContent='입력 내용을 지웠습니다.';$('q').value='';$('prompt').value='';$('askText').textContent='';$('area').textContent='';$('title').textContent='';scrollTo(0,0)}
 $('case').oninput=()=>{clear();$('result').hidden=true;$('notice').textContent=''}
 $('print').onclick=()=>window.print()
 $('close').onclick=()=>$('qa').close()
@@ -137,6 +139,9 @@ function report(){
   $('answer').textContent=j<0?'점검표에서 바로 찾기 어렵습니다. 담당자에게 물어볼 내용입니다.\n'+ask:options[j]
   ai.ask(q,{title:kind+' '+a+' '+b,options,current:0},s=>$('answer').textContent=s)
  }
+ const snapshot=[town,place,kind,a,b,topic]
+ showBook($('book'),snapshot)
+ showSite($('site'),snapshot)
  $('result').hidden=false;$('title').focus();$('result').scrollIntoView()
 }
 $('case').onsubmit=e=>{
