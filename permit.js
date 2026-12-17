@@ -1,5 +1,5 @@
 import {showBook} from './handbook.js'
-import {showSite} from './permit-site.js'
+import {showSite} from './permit-site.js?v=book2'
 import {towns,districtNames,districtIndex} from './civic-towns.js'
 import {generative} from './civic-chat.js'
 const $=id=>document.getElementById(id), key='sia.permit.1'

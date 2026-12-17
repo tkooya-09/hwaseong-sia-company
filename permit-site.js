@@ -9,11 +9,10 @@ function request(path,args){
  if(location.hostname!==config?.hostname||!config?.apiKey)return Promise.resolve(null)
  const url=new URL('https://api.vworld.kr/'+path)
  url.search=new URLSearchParams({...args,domain:location.hostname,key:config.apiKey,format:'json',errorformat:'json'})
- if(path.startsWith('ned/'))return fetch(url,{signal:AbortSignal.timeout(9000),credentials:'omit'}).then(r=>r.json()).catch(()=>null)
  return new Promise(resolve=>{
   const cb='vwPermit'+crypto.getRandomValues(new Uint32Array(2)).join('')
   const script=document.createElement('script')
-  function finish(x){clearTimeout(timer);script.remove();delete window[cb];resolve(x?.response?.result)}
+  function finish(x){clearTimeout(timer);script.remove();delete window[cb];resolve(path.startsWith('ned/')?x:x?.response?.result)}
   const timer=setTimeout(()=>finish(null),8500)
   window[cb]=finish;url.searchParams.set('callback',cb)
   script.onerror=()=>finish(null);script.src=url.href;document.head.append(script)
