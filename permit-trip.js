@@ -1,11 +1,12 @@
 import {ledger} from './ledger.js'
-import {showBook} from './handbook.js'
+import {showBook} from './handbook.js?v=offices3'
 if(new URLSearchParams(location.search).get('permit')==='1'){
+ const office=new URLSearchParams(location.search).get('deskType')==='city'?'city':'district'
  const field=document.getElementById('drive-address'),status=document.getElementById('trip-status')
  let data
  try{data=JSON.parse(sessionStorage.getItem('sia.permit.1'))}catch{}
  const box=document.createElement('a')
- box.href='./permit.html?return'
+ box.href='./permit.html?return&office='+office
  box.style.cssText='position:fixed;z-index:99999;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));width:max-content;max-width:68vw;white-space:normal;border-radius:16px;padding:10px 14px;background:#ffdf76;color:#123d36;font:bold 14px/1.4 system-ui;text-align:center;text-decoration:none;box-shadow:0 2px 12px #0003'
  document.body.append(box)
  const valid=Array.isArray(data)&&data.length===6&&data.every(x=>typeof x==='string')
@@ -23,11 +24,11 @@ if(new URLSearchParams(location.search).get('permit')==='1'){
   const compact=s=>s.replace(/\s/g,'')
   const match=data[1]&&compact(arrival.replace(' 인근에 도착했습니다.','').split(' · ')[0])===compact(data[1])
   d.querySelector('strong').textContent=(match?'장소명이 일치해도 실제 필지는 별도 확인하세요.':'도착지와 예정지의 일치를 확인할 수 없습니다. ' )+'입력한 지역과 민원을 기준으로 아래 서류와 담당 부서를 대조하세요.'
-  d.querySelector('a').onclick=remember
+  d.querySelector('a').href=box.href;d.querySelector('a').onclick=remember
   d.querySelector('button').onclick=()=>d.close()
   d.onclose=()=>d.remove()
   document.body.append(d);d.showModal()
-  showBook(d.querySelector('div'),data)
+  showBook(d.querySelector('div'),data,office)
   const property=document.createElement('div');d.append(property);ledger(property,data)
  }
  function update(){

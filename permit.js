@@ -1,9 +1,26 @@
-import {showBook} from './handbook.js'
+import {showBook} from './handbook.js?v=offices3'
 import {showSite} from './permit-site.js?v=book2'
 import {towns,districtNames,districtIndex} from './civic-towns.js'
 import {generative} from './civic-chat.js'
 const $=id=>document.getElementById(id), key='sia.permit.1'
 const fields=['town','place','kind','a','b','topic']
+const offices={center:'복지센터 업무',district:'구청 업무',city:'시청 업무'}
+const params=new URLSearchParams(location.search)
+const office=params.get('office')||(params.has('return')?'district':'')
+const center=office==='center'
+if(Object.hasOwn(offices,office)){
+ $('entry').hidden=$('reset').hidden=$('terms').hidden=false
+ $('offices').hidden=true
+ $('officeTitle').textContent=offices[office]
+ $('intro').textContent=center?'주민등록과 복지 신청에 필요한 서류를 확인하세요.':'방문 전에 담당 부서와 구비서류를 확인하세요.'
+ $('centerLink').hidden=!center
+ if(!center){
+  for(const i of (office==='district'?[3]:[0,1,2,6]))$('kind').options[i].hidden=true
+ }
+ for(const id of ['locationFields','kindLabel','drive','driveNote'])$(id).hidden=center
+ if(center)$('topic').placeholder='예시  전입신고'
+ if(office==='city')$('topic').placeholder='예시  자동차 이전등록'
+}
 const ai=generative($('qa'))
 for(const town of towns)$('town').add(new Option(districtNames[districtIndex(town)]+' · '+town,town))
 // Search suggestions are starting points for consultation, never eligibility rules.
@@ -35,13 +52,17 @@ const topics=[
 const matches=()=>topics.filter(([,pattern])=>pattern.test($('topic').value.replace(/\s/g,'')))
 function suggest(){
  const names=matches().map(m=>m[0])
+ if(center){$('suggest').textContent='';return}
  $('suggest').textContent=!$('topic').value?'':names.length?'관련 검색어 후보 · '+names.join(' / '):'직접 입력한 내용으로 공통 상담표를 만들 수 있습니다.'
 }
 $('topic').oninput=suggest
-for(const [name] of topics.slice(0,5)){
+const shortcuts={center:['전입신고','등초본','인감증명','기초연금','주민등록증 재발급'],district:['음식점 영업신고','미용업 영업신고','건축허가','공장설립','개발행위허가'],city:['전기사업허가','자동차 이전등록','식품제조가공업','여객자동차','건축허가']}
+for(const name of Object.hasOwn(shortcuts,office)?shortcuts[office]:[]){
  const button=document.createElement('button')
  button.type='button';button.textContent=name
- button.onclick=()=>{$('topic').value=name;$('topic').dispatchEvent(new Event('input',{bubbles:true}))}
+ button.onclick=()=>{
+  if(name==='음식점 영업신고'){$('kind').selectedIndex=0;configure();$('kind').dispatchEvent(new Event('input',{bubbles:true}));return}
+  $('topic').value=name;$('topic').dispatchEvent(new Event('input',{bubbles:true}))}
  $('examples').append(button)
 }
 $('copy').onclick=async()=>{
@@ -54,7 +75,7 @@ function configure(){
  $('topic').required=i===7
  if(i!==7)$('topic').value=''
  suggest()
- const pairs=i<3?['영업 상황|아직 모름|신규|기존 가게 인수|영업 내용 변경','음용·조리·세척용 물|미확인|수돗물만|지하수 등 사용']:
+ const pairs=center?['신청인|본인|대리인|기타','진행 단계|처음 문의|신청 준비 중|보완 요청을 받음']:i<3?['영업 상황|아직 모름|신규|기존 가게 인수|영업 내용 변경','음용·조리·세척용 물|미확인|수돗물만|지하수 등 사용']:
  i===3?['설치 장소|미확인|건물 지붕|농지|산지|그 밖의 토지','발전 목적|미정|전기 판매|자가 소비']:
  i===7?['신청 유형|아직 모름|신규|변경|지위승계|갱신|휴업·폐업|재개업','진행 단계|계약·착수 전|신청 준비 중|보완 요청을 받음|이미 운영 중']:
  ['현재 상태|미확인|빈 땅|기존 건물|농지·산지','계획 단계|계약 전|설계 중|공사 중']
@@ -66,8 +87,9 @@ function configure(){
 }
 configure()
 $('kind').onchange=configure
+$('town').onchange=()=>{$('centerLink').href='./center.html?area='+encodeURIComponent($('town').value)}
 function clear(){try{sessionStorage.removeItem(key);sessionStorage.removeItem('sia.permit.stop')}catch{}}
-$('reset').onclick=()=>{clear();$('book').replaceChildren();$('site').replaceChildren();$('case').reset();configure();$('result').hidden=true;$('notice').textContent='입력 내용을 지웠습니다.';$('q').value='';$('prompt').value='';$('askText').textContent='';$('area').textContent='';$('title').textContent='';scrollTo(0,0)}
+$('reset').onclick=()=>{clear();location.replace('./permit.html');$('book').replaceChildren();$('site').replaceChildren();$('case').reset();configure();$('result').hidden=true;$('notice').textContent='입력 내용을 지웠습니다.';$('q').value='';$('prompt').value='';$('askText').textContent='';$('area').textContent='';$('title').textContent='';scrollTo(0,0)}
 $('case').oninput=()=>{clear();$('result').hidden=true;$('notice').textContent=''}
 $('print').onclick=()=>window.print()
 $('close').onclick=()=>$('qa').close()
@@ -75,7 +97,7 @@ $('chat').onclick=()=>$('qa').showModal()
 function report(){
  const [town,place,kind,a,b,topic]=fields.map(id=>$(id).value.trim())
  const i=$('kind').selectedIndex, district=districtNames[districtIndex(town)]
- const area=district+' '+town+(place?' · '+place:'')
+ const area=offices[office]+' · '+district+' '+town+(place?' · '+place:'')
  const hygiene='https://hygiene-onestop.vercel.app/'
  const links=[],law=(name,num)=>links.push([name+' 제'+num+'조','https://www.law.go.kr/법령/'+name.replaceAll(' ','')+'/제'+num+'조'])
  let first,site,condition,docs,ask
@@ -112,20 +134,27 @@ function report(){
   ask=topic+' 관련 '+a+' 상담입니다. 허가·인가·등록·신고 중 적용 절차와 면제 기준, 담당 기관, 처리기간, 비용과 온라인 신청 방법을 알려주세요.'
   if(candidates.some(m=>/식품|숙박|미용/.test(m[0])))links.push(['위-원 · 대상 업종 확인',hygiene+'applicant'])
   if(candidates.some(m=>m[0].includes('태양광')))links.push(['LX 입지 분석','https://land.lx.or.kr/solar/'])
-  links.push(['가상 행정복지센터','./center.html?area='+encodeURIComponent(town)])
+  if(center)links.push(['가상 행정복지센터','./center.html?area='+encodeURIComponent(town)])
+ }
+ if(center){
+  first='아래 편람에서 '+town+' 행정복지센터에 문의할 업무와 준비서류를 확인하세요.'
+  site='주소지 관할 센터에서만 처리하는지, 다른 센터나 온라인에서도 신청할 수 있는지 확인하세요.'
+  condition=b==='보완 요청을 받음'?'보완 기한과 요청받은 자료를 확인하세요.':'신청 대상과 신청 기간, 발급할 서류의 용도를 확인하세요.'
+  docs=a==='대리인'?'대리 신청이 가능한지, 위임장과 어떤 신분증이 필요한지 확인하세요.':'본인 확인 방법과 추가 증빙자료를 확인하세요.'
+  ask=topic+' 업무를 '+town+' 행정복지센터에서 처리할 수 있나요? '+a+' 신청 시 필요한 서류와 온라인 처리 방법을 알려주세요.'
  }
  if(i>=3&&i<7){links.push(['토지이음 · 토지이용계획','https://www.eum.go.kr/']);law('국토의 계획 및 이용에 관한 법률',56)}
  links.push(['정부24 · 민원 찾기','https://plus.gov.kr/minwon/'],['정부24 · 주제별 보기','https://plus.gov.kr/topic/'],['화성시 민원편람 및 서식','https://www.hscity.go.kr/www/user/bbs/BD_selectBbsList.do?q_bbsCode=1018'],['화성시 부서 전화 안내 · 위-원',hygiene+'applicant/departments'])
  $('area').textContent=area+' · '+a+' · '+b
  $('title').textContent=(i===7?topic:kind)+' 점검표'
  $('focus').textContent=first
- $('askText').textContent=area+'에서 '+kind+' 관련 문의드립니다. ('+a+' / '+b+')\n'+ask
+ $('askText').textContent=area+'에서 '+(i===7?topic:kind)+' 관련 문의드립니다. ('+a+' / '+b+')\n'+ask
  const items=[site,condition,docs,i<3?'위-원에서 위생교육과 건강진단 대상·시기, 추가 제출 자료를 확인하세요.':'관할 부서에 자료 목록과 방문 필요 여부를 확인하세요.']
  const count=()=>$('progress').textContent='내가 확인한 항목 '+$('checks').querySelectorAll(':checked').length+' / '+items.length+' · 허가 판정과 무관'
  $('checks').replaceChildren(...items.map(s=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.onchange=count;l.append(c,s);return l}))
  count()
  $('links').replaceChildren(...links.map(([name,url])=>{const l=document.createElement('a');l.href=url;l.target='_blank';l.rel='noopener noreferrer';l.textContent=name+' ↗';return l}))
- $('prompt').value='경기도 화성시 '+district+' '+town+'에서 '+(i===7?topic:kind)+' 관련 상담을 준비합니다. '+a+' / '+b+'. '+(i===7?'':ask)+' 적용 가능한 인허가·신고 유형, 예외, 사전 협의, 구비서류, 처리기간·수수료, 관할 창구를 순서대로 정리해 주세요. 최신 법령·조례 조문과 정부24·화성시 원문 링크, 기준일을 표시하고 확인이 어려운 내용은 미확인으로 구분하세요. 신청이나 예약은 하지 마세요.'
+ $('prompt').value='경기도 화성시 '+district+' '+town+'에서 '+(i===7?topic:kind)+' 관련 상담을 준비합니다. '+a+' / '+b+'. '+(i===7?'':ask)+' '+offices[office]+' 기준으로 신청 대상, 예외, 구비서류, 처리기간·수수료, 관할 창구를 순서대로 정리해 주세요. 최신 법령·조례 조문과 정부24·화성시 원문 링크, 기준일을 표시하고 확인이 어려운 내용은 미확인으로 구분하세요. 신청이나 예약은 하지 마세요.'
  $('copied').textContent=''
  const options=[first,site,condition,docs,first+' → '+docs+' → 관할 부서 상담',links.map(l=>l[0]).join(' · '),ask]
  $('answer').textContent='준비물, 순서, 입지, 관련 사이트 등을 물어보세요.'
@@ -140,8 +169,9 @@ function report(){
   ai.ask(q,{title:kind+' '+a+' '+b,options,current:0},s=>$('answer').textContent=s)
  }
  const snapshot=[town,place,kind,a,b,topic]
- showBook($('book'),snapshot)
- showSite($('site'),snapshot)
+ showBook($('book'),snapshot,office)
+ $('site').hidden=center
+ if(!center)showSite($('site'),snapshot)
  $('result').hidden=false;$('title').focus();$('result').scrollIntoView()
 }
 $('case').onsubmit=e=>{
@@ -150,10 +180,10 @@ $('case').onsubmit=e=>{
   const n=districtIndex($('town').value)
   try{sessionStorage.setItem(key,JSON.stringify(fields.map(id=>$(id).value)))}
   catch{$('notice').textContent='임시 저장을 사용할 수 없어 점검표만 표시합니다.';report();return}
-  location.href='./dongtan.html?permit=1&drive=1&models=on&hero=koriyo&'+['office=manse','office=hyohaeng','district=byeongjeom&office=1','travel=1'][n]
+  location.href='./dongtan.html?permit=1&deskType='+office+'&drive=1&models=on&hero=koriyo&'+['office=manse','office=hyohaeng','district=byeongjeom&office=1','travel=1'][n]
  }else report()
 }
-if(location.search==='?return'){
+if(params.has('return')){
  try{
   const data=JSON.parse(sessionStorage.getItem(key))
   if(!Array.isArray(data)||data.length!==fields.length||!towns.includes(data[0]))throw Error()
