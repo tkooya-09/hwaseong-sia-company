@@ -42,6 +42,26 @@ function drawShop(building,shop,draw,signs){
  // Keep highlights and display shelves within the glazing. No invented tenant names.
  const door=Math.floor(bays/2),display=width/bays>1.02&&sill>2&&shop.style!=='stairs'&&!warehouse;
  if(display){
+  // Fold the fascia around the revealing edges of the glazing.
+  for(const x of [0,width]){
+   draw('#485656',at(x,.12,.04),at(x,.12,.33),at(x,top,.33),at(x,top,.04))
+   rect(shop.trim,Math.max(0,x-.083),Math.min(width,x+.083),.12,top,.334)
+  }
+  const l=door*width/bays,r=(door+1)*width/bays
+  for(const x of [l,r]){
+   draw('#374751',at(x,.14,.225),at(x,.14,.38),at(x,sill-.12,.38),at(x,sill-.12,.225))
+   rect('#c9cecc',x-.043,x+.043,.14,sill-.12,.385)
+  }
+  if(shop.floor===1){
+   draw('#9fa5a3',at(l,.151,.22),at(r,.151,.22),at(r,.151,.56),at(l,.151,.56))
+   rect('#626b6e',l,r,.015,.151,.56)
+  }
+  if(shop.style!=='awning'&&sill>2.38){
+   const shade=shop.style==='timber'?'#936845':'#4a5b62'
+   draw(shade,at(l-.1,sill-.13,.25),at(r+.1,sill-.13,.25),at(r+.1,sill-.13,.68),at(l-.1,sill-.13,.68))
+   rect(shade,l-.1,r+.1,sill-.15,sill-.045,.68)
+   rect('#fff2c7',l+.06,r-.06,sill-.145,sill-.123,.685)
+  }
   rect('#293e45',0,width,sill-.22,sill-.15,.281);
   rect('#829294',width-.08,width,.1,sill,.27);
   draw('#39484c',at(0,top,.18),at(width,top,.18),at(width,top,.35),at(0,top,.35));
@@ -56,11 +76,23 @@ function drawShop(building,shop,draw,signs){
    rect('#9ab2b6',a,b,sill*.76,sill-.24,.24);
    rect('#fff1c6',a+.1,b-.1,sill*.76,sill*.76+.044,.252);
    if(i!==door){
+    if(shop.style==='timber'){
+     // Cafe seating, pot and leaves behind the pane.
+     const m=(a+b)/2
+     rect('#5b483b',m-.03,m+.03,.34,.96,.258)
+     rect('#c5a071',a+.07,b-.07,.95,1.02,.261)
+     rect('#a26645',m-.085,m+.085,1.02,1.18,.265)
+     for(const k of [-1,0,1]){
+      const t=m+k*.09
+      draw('#567956',at(m,1.15,.269),at(t-.052,1.315,.269),at(t,1.44-Math.abs(k)*.09,.269),at(t+.052,1.315,.269))
+     }
+    }else{
     rect('#243a40',a,b,.2,.79,.245);
     rect('#b79978',a,b,.76,.81,.255);
     for(let j=0;j<3;j++){
      const unit=(b-a)/4,u=a+unit*(j+.6);
      rect(['#e8c7a1','#91afa3','#ca8b67'][(i+j)%3],u,u+unit*.78,.82,1+((i+j)%3)*.115,.256);
+    }
     }
    }
    const span=b-a;
