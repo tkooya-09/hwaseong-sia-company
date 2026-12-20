@@ -1,3 +1,4 @@
+import {mountPurposes} from './drive-purpose93.js';
 import {facilities} from './facilities.js?v=school196';
 import {visits} from './town-guide.js?v=school196';
 import {coast} from './jebu-outline.js';
@@ -113,12 +114,13 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  for(const stream of data.streams||[])for(const line of stream.lines)index(1.5,line,{name:stream.name,w:stream.width});
  for(const bridge of data.bridges||[])for(const line of bridge.lines)index(3.5,line,{name:bridge.name});
  let indexedVisits=0;
+ let pendingPurpose=null,activePurpose=null,purposes;
  let revisionTrip=0,regionPromise;
  let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
  const status=document.getElementById('trip-status'),stop=document.getElementById('trip-stop');
  const progress=addTripProgress(document.getElementById('trip-controls'));
  function stopTrip(message=''){
-  revisionTrip++;driver.loadingTrip=false;
+  activePurpose=null;revisionTrip++;driver.loadingTrip=false;
   trips.clear();progress(null);
   if(driver.destinationDrive)driver.halt();
   driver.destinationDrive=false;goal=null;route=[];selected='';failed=false;select.value='';stop.hidden=true;status.textContent=message;lastFrame='';
@@ -126,11 +128,12 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  select.onchange=async()=>{
   const choice=select.value;
   if(choice===''){stopTrip();return;}
-  const wide=trips.wide(Number(choice));
+  const request=pendingPurpose;pendingPurpose=null;
+  const wide=request?'ride':trips.wide(Number(choice));
   if(wide===true)return;
   select.dispatchEvent(new Event('tripstart'));
   stopTrip();
-  selected=choice;select.value=choice;
+  activePurpose=request;selected=choice;select.value=choice;
   const [label,coords]=destinations[Number(choice)];
   if(wide&&!driver.roads.regional){
    const token=revisionTrip;
@@ -155,7 +158,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   const legs=goal&&officeRoute(network,driver,goal);
   if(!legs){stop.hidden=true;select.value='';if(wide||trips.local.has(+choice))trips.failed();failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
   const distance=legs.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign>0?0:1)),0);
-  if(distance<.1){stopTrip(label+' 인근에 도착했습니다.');trips.arrive(+choice);return;}
+  if(distance<.1){stopTrip(label+' 인근에 도착했습니다.');if(request)purposes.arrive(request,driver.point);else trips.arrive(+choice);return;}
   driver.officeDeparture=nearStart(driver.point)&&Math.cos(driver.heading)>.94?driver.distance:null;
   driver.requestTurn(0);driver.reverse=false;
   if(legs[0].sign!==driver.sign&&legs[0].edge===driver.position.edge)driver.speed=0;
@@ -168,9 +171,14 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  if(preset>=0){select.value=String(preset);select.onchange();}
  function updateRoute(){
   if(driver.destinationDrive&&!driver.target){const index=Number(selected),arrived=driver.distance>=driver.destinationEnd-.2;
+   const request=activePurpose;
    stopTrip(arrived?destinations[index][0]+' 인근에 도착했습니다.':'주행이 중지되었습니다.');
-   if(arrived)trips.arrive(index);return;}
-  if(driver.destinationDrive)trips.progress(Number(selected),Math.max(0,driver.destinationEnd-driver.distance));
+   if(arrived){if(request)purposes.arrive(request,driver.point);else trips.arrive(index)}return;}
+  if(driver.destinationDrive){
+   const remaining=Math.max(0,driver.destinationEnd-driver.distance);
+   if(activePurpose)purposes.progress(activePurpose,remaining);
+   else trips.progress(Number(selected),remaining);
+  }
   route=driver.target||[];
  }
  const form=document.getElementById('address-search'),input=document.getElementById('drive-address'),results=document.getElementById('address-results');
@@ -228,6 +236,20 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  window.addEventListener('blur',dismissSearch);
  input.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.isComposing)dismissSearch()});
  form.onsubmit=event=>{event.preventDefault();clearTimeout(timer);if(!composing)searchAddress(true);};
+ if(query.get('drive')==='1'&&!query.has('race')&&!query.has('permit')){
+  purposes=mountPurposes({driver,query,civic,facilities,visits,local:trips.local,region,gz,ring:data.hwaseongRing,
+   loadIndex:()=>loadIndex().catch(e=>{placeIndex=null;throw e}),
+   depart(id,row){
+    dismissSearch();
+    if(id==='tour'&&row.index!=null){
+     const map=document.getElementById('wide-map');if(map)map.checked=false;
+     select.value=String(row.index);select.dispatchEvent(new Event('change'));return;
+    }
+    pendingPurpose={id,label:row.label,coords:row.coords};
+    use(row);
+   }
+  });
+ }
  function draw(t){
   if(t-lastTime<120)return;lastTime=t;
   progress(driver.destinationDrive?driver.destinationEnd:null,driver.distance,driver.tripLimitKmh);
