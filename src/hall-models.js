@@ -358,8 +358,8 @@ export function buildHall(id,street=false){
 
   lobby(Z+2.2,13,'#2c6865');
   for(const s of [-1,1])for(let j=0;j<5;j++){
-   box('#c9cebf',s*(10+j*3.7),.46,Z+4.5,2.8,.88,1.9)
-   solid('orb','#44744c',s*(10+j*3.7),1.16,Z+4.5,2.59,1.09,1.69)
+   box('#c9cebf',s*(11+j*3.7),.46,Z+3.34,2.8,.88,1.9)
+   solid('orb','#44744c',s*(11+j*3.7),1.16,Z+3.34,2.59,1.09,1.69)
   }
   // Curved crown and joints in the stone cladding.
   for(let j=-12;j<=12;j++){
@@ -602,15 +602,44 @@ export function buildHall(id,street=false){
     for(let i=-1;i<=1;i++)solid('orb',i?'#49754e':'#75a55b',19.64,.84,z+1.3*i,1.24,.91,1.53);
    }
   }
+  if(id==='cityhall'){
+   // Keep plaza paving below the first step and parking north of the access road.
+   for(let j=0;j<6;j++)for(let i=-16;i<6;i++){
+    const x=(i+.5)*1.44,z=Z+3.2+(j+.5)*1.44;
+    const rim=Math.abs(i+6)===9||j===4;
+    box(rim?'#909896':(i+j)%2?'#c8c7bf':'#deddd6',x,.049,z,1.423,.098,1.423);
+   }
+   for(let j=0;j<10;j++){
+    const z=Z+8.12+.38*j;
+    box('#deb14a',0,.112,z,.4,.026,.367);
+    for(const k of [-1,0,1])box('#f3cd69',k*.107,.134,z,.043,.019,.35);
+   }
+   for(const x of [-26,-12]){
+    const z=Z+8.9;
+    box('#90988d',x,.32,z,2.6,.64,4.3);
+    box('#deded4',x,.66,z,2.73,.1,4.45);
+    for(const side of [-1,1])solid('orb','#48704b',x,1.05,z+side*1.09,2.2,.92,1.96);
+    pole('#745a46',x,1.81,z,.25,2.36,.25);
+    for(let i=0;i<3;i++)solid('orb',['#244e42','#35664b','#577e4e'][i],x+.3*Math.sin(i*4),2.59+i*.63,z+.28*Math.cos(i*4),3.2-i*.56,1.24,2.77-i*.35);
+   }
+   for(const x of [-8,-5,5,8]){
+    pole(steel,x,.54,Z+11,.17,.88,.17);
+    pole('#f6e7a1',x,.87,Z+11,.18,.09,.18);
+   }
+  }
   const stadium=id==='manse-office',deck=id==='dongtan-office';
   const side=deck||id==='hyohaeng-office'?-1:1;
   const bays=id==='ai-center'?3:stadium?16:deck?4:id==='cityhall'?8:5;
-  const x=id==='ai-center'?-14:side*(stadium?16:deck?12:10),z=Z+(stadium?16:deck?4.8:5.8);
-  box('#535e65',x+side*(bays-1)*1.4,.056,z+2,bays*2.8,.1,9.5);
+  const x=id==='ai-center'?-14:side*(stadium?16:deck?12:10),z=Z+(stadium?16:deck?4.8:id==='cityhall'?8.44:5.8);
+  box('#535e65',x+side*(bays-1)*1.4,.056,id==='cityhall'?z:z+2,bays*2.8,.1,id==='cityhall'?6:9.5);
   for(let j=0;j<bays;j++){
    const u=x+side*j*2.8;
    for(const k of [-1,1])box(white,u+k*1.36,.126,z,.07,.033,5.12);
    box('#ecd678',u,.179,z-2.03,1.5,.14,.17);
+   if(id==='cityhall'){
+    for(const k of [-1,1])box('#4c5051',u+k*.5,.251,z-2.03,.17,.024,.18);
+    if(j===0)box('#356d94',u,.12,z,2.61,.016,5.02);
+   }
    if(j%3!==1){
     const c=j%2?'#eceeea':'#596e79';
     box(c,u,.76,z,1.85,.86,4.38);box(ink,u,1.31,z,1.7,.68,2.73);
