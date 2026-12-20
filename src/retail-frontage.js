@@ -39,9 +39,33 @@ function drawShop(building,shop,draw,signs){
  }
  rect(shop.background,0,width,.06,top,.19);
  const bays=Math.max(3,Math.round(width/2));
+ // Keep highlights and display shelves within the glazing. No invented tenant names.
+ const door=Math.floor(bays/2),display=width/bays>1.02&&sill>2&&shop.style!=='stairs'&&!warehouse;
+ if(display){
+  rect('#293e45',0,width,sill-.22,sill-.15,.281);
+  rect('#829294',width-.08,width,.1,sill,.27);
+  draw('#39484c',at(0,top,.18),at(width,top,.18),at(width,top,.35),at(0,top,.35));
+  rect('#b7bdb8',0,width,top-.056,top,.35);
+ }
  for(let i=0;i<bays;i++){
   const l=width*i/bays,r=width*(i+1)/bays;
   rect(i===Math.floor(bays/2)?'#405457':'#688087',l+.07,r-.07,.14,sill-.13,.22);
+  if(display){
+   const a=l+.13,b=r-.13;
+   rect(['#3d5861','#4c6971','#445b61'][i%3],a,b,.18,sill*.71,.232);
+   rect('#9ab2b6',a,b,sill*.76,sill-.24,.24);
+   rect('#fff1c6',a+.1,b-.1,sill*.76,sill*.76+.044,.252);
+   if(i!==door){
+    rect('#243a40',a,b,.2,.79,.245);
+    rect('#b79978',a,b,.76,.81,.255);
+    for(let j=0;j<3;j++){
+     const unit=(b-a)/4,u=a+unit*(j+.6);
+     rect(['#e8c7a1','#91afa3','#ca8b67'][(i+j)%3],u,u+unit*.78,.82,1+((i+j)%3)*.115,.256);
+    }
+   }
+   const span=b-a;
+   draw('#64818a',at(a,.24,.257),at(a+span*.09,.24,.257),at(a+span*.42,sill*.7,.257),at(a+span*.33,sill*.7,.257));
+  }
   rect(shop.trim,l,l+.09,.08,sill,.26);
   rect('#9da9a7',l+.1,r-.1,sill*.72,sill*.72+.05,.27);
  }
