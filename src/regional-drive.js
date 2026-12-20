@@ -3,7 +3,7 @@ import {repair} from './road-repairs.js?v=46'
 import {finish} from './surface-light.js?v=sky6';
 import {islandView} from './jebu-shore.js?v=city84';
 import {skyline} from './streetscape.js';
-import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=city84';
+import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=atlas88';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 
@@ -83,6 +83,7 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
  finish(batches[0].material,'road');
  const skylineGroup=new T.Group();scene.add(skylineGroup);
  const horizon=texture.ridges?.(skylineGroup)??skyline(T,skylineGroup);
+ scene.userData.hasTerrainHorizon=!!skylineGroup.userData.hasTerrainHorizon;
  const drawDetail=districtDetail(scene,roads,city,{...texture,groundHeight:()=>0});
  let last=null;
  return (x,z,height=0)=>{
