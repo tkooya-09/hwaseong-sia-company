@@ -142,7 +142,7 @@ export function resetRelief(scene){
 }
 export function ridges(scene){
  if(!heights)return null
- const count=384,group=new T.Group()
+ const count=448,group=new T.Group()
  scene.userData.hasTerrainHorizon=true
  scene.add(group)
  const layers=[780,1400,2300].map((radius,j)=>{
@@ -151,21 +151,31 @@ export function ridges(scene){
   geo.setAttribute('color',colors)
   const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   mesh.frustumCulled=false;group.add(mesh)
-  return {radius,geo,attr,colors,tone:new T.Color([0x66845d,0x718e79,0x8297a0][j])}
+  return {radius,geo,attr,colors,target:new Float32Array(count+1),tone:new T.Color([0x66845d,0x718e79,0x8297a0][j])}
  })
- let X=Infinity,Z=Infinity
+ let X=Infinity,Z=Infinity,last=0,settled=false
  return (x,z,hide=false)=>{
   group.visible=!hide
   if(hide)return
   group.position.set(x,0,z)
-  if(Math.hypot(x-X,z-Z)<12)return
-  X=x;Z=z
+  const distance=Math.hypot(x-X,z-Z),refresh=distance>=10;
+  const now=performance.now(),mix=distance>75||now-last>700?1:1-Math.exp(-Math.max(1,now-last)/115);
+  last=now;
+  if(!refresh&&settled)return
+  if(refresh){X=x;Z=z}
+  settled=true
   const base=alt(x,z)
-  for(const {radius,geo,attr,colors,tone} of layers){
+  for(const {radius,geo,attr,colors,target,tone} of layers){
    for(let i=0;i<=count;i++){
     const a=i*Math.PI*2/count,c=Math.cos(a),s=Math.sin(a)
-    let h=0
-    for(let r=radius-250;r<=radius+550;r+=100)h=Math.max(h,(alt(x+c*r,z+s*r)-base)*radius/r)
+    if(refresh){
+     let peak=0;
+     for(let r=radius-250;r<=radius+550;r+=80)peak=Math.max(peak,(alt(x+c*r,z+s*r)-base)*radius/r)
+     target[i]=peak;
+    }
+    const previous=attr.getY(i),diff=target[i]-previous;
+    if(Math.abs(diff)>.025&&mix<1)settled=false;
+    const h=Math.abs(diff)<.025?target[i]:previous+diff*mix;
     attr.setXYZ(i,c*radius,h,s*radius);attr.setXYZ(i+count+1,c*radius,-14,s*radius)
    }
    // Shade opposing slopes from adjacent DEM samples; fade distant slopes into haze.

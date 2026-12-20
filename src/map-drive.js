@@ -103,6 +103,7 @@ export class MapDriver extends MapWalker {
       const available = Math.abs(leg.end - from) * leg.edge.length;
       const travel = Math.min(available, remaining);
       const nextT = travel === available ? leg.end : from + leg.sign * travel / leg.edge.length;
+      if(leg.edge!==edge||leg.sign!==this.sign)options.onTransition?.(edge,this.sign,leg.edge,leg.sign);
       this.position = {edge: leg.edge, t: nextT};
       this.sign = leg.sign;
       this.heading = headingOf(leg);
