@@ -1,0 +1,20 @@
+#drive-purpose{width:min(440px,94vw);max-width:94vw;max-height:90dvh;margin:auto;padding:0;border:0;border-radius:20px;color:#143b35;background:#f6f8f5;font:500 15px/1.45 system-ui;box-shadow:0 16px 64px #00191548;overflow:hidden;touch-action:pan-y}
+#drive-purpose::backdrop{background:#071c24a8}
+#drive-purpose .purpose-top{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#103f38;color:#fff;font-size:18px}
+#drive-purpose .purpose-body{padding:14px 16px;overflow:auto;max-height:calc(90dvh - 68px);overscroll-behavior:contain}
+#drive-purpose :is(button,input),body aside button.purpose-map{font:inherit;min-height:44px;border:0;cursor:pointer;touch-action:manipulation}
+#drive-purpose button{border-radius:12px;background:transparent;color:inherit;padding:8px 12px;white-space:normal}
+#drive-purpose .purpose-top button{background:#ffffff1c;font-size:14px}
+#drive-purpose h2{font-size:21px;line-height:1.25;margin:2px 0 14px;overflow-wrap:anywhere}
+#drive-purpose p{color:#47605d;font-size:13px;margin:4px 0 12px}
+#drive-purpose button.purpose-row{position:relative;width:100%;display:grid;text-align:left;background:#fff;border:1px solid #d8e3df;padding:12px 34px 12px 14px;gap:3px;margin-bottom:7px;overflow-wrap:anywhere}
+#drive-purpose .purpose-row:after{content:'›';position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:24px;color:#157463}
+#drive-purpose .purpose-row span{font-size:13px;color:#516a63}
+#drive-purpose .purpose-row:is(:hover,:focus-visible){background:#fff5c2;border-color:#d9ae25}
+#drive-purpose :focus-visible{outline:3px solid #229d89}
+#drive-purpose input[type=search]{width:100%;background:white;color:#133b34;border:1px solid #92ada4;border-radius:11px;padding:11px;font-size:16px;cursor:text;margin-bottom:6px}
+#drive-purpose label{display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid #dae4dd}
+#drive-purpose input[type=checkbox]{width:21px;accent-color:#106858;flex-shrink:0}
+#drive-purpose .purpose-back{padding-left:0;font-size:14px;color:#286756}
+#drive-purpose .purpose-next,#drive-purpose .purpose-other,body aside button.purpose-map{width:100%;display:block;background:#e1eee8;color:#144c42;margin:6px 0;border-radius:10px;font-weight:700}
+#drive-purpose .purpose-next,body aside button.purpose-map{background:#ffdc59;color:#253720}
