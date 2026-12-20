@@ -335,16 +335,9 @@ export function publicDetail(root,s,hall=false,plan=null){
    for(let j=0;j<4;j++)b('#ce9a56',dir*(w*.48+j*.12),2,1.91,.046,3.68,.22,'wood');
   }
   if(s.id==='cityhall'){
-   for(let j=-3;j<=3;j++)if(j){
-    const a=j*.105,h=(Math.abs(j)===3?4:5)*4.05;
-    const v=face(143*Math.sin(a),13+143*(Math.cos(a)-1),a);
-    for(const side of [-1,1]){
-     v(trim,0,h+.68,side*10.89-11,15.2,.5,.2);
-     v(metal,0,h+.96,side*10.89-11,15.31,.09,.26,'metal');
-     solar(v,side*3.3,h+.44,-5.2,4);
-    }
-    for(let k=-3;k<=3;k++)v(pale,k*2.17-1.04,h/2,.33,.125,h,.63,'metal');
-    for(let k=-1;k<=1;k++)for(let l=0;l<5;l++)v(dark,k*3,h+1.72,-12.5+l*.4,2.1,.075,.09,'metal');
+   for(const side of [-1,1])for(let j=0;j<4;j++){
+    const v=face(side*(12+8*j),0,0);
+    solar(v,0,20.34,-.7,4);
    }
   }else if(s.id==='ai-center'){
    for(const side of [-1,1]){
