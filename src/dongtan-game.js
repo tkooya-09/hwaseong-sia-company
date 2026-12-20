@@ -47,7 +47,7 @@ if(siaButton){
  siaButton.onclick=()=>{const u=new URL(location.href);u.searchParams.set('models',siaEnabled?'off':'on');location.assign(u)};
 }
 import {lowBeam} from './night-drive.js?v=light8';
-import {halls,detailedHall,entranceView} from './hall-models.js?v=portal86';
+import {halls,detailedHall,entranceView} from './hall-models.js?v=survey87';
 import {openView as showOffice} from './sight-view.js?v=campus2';
 import {windshield as createWindshield} from './windshield.js?v=live7';
 import {travelConditions} from './travel-conditions.js?v=town80';
