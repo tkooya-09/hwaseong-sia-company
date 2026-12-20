@@ -1,15 +1,39 @@
 import * as T from './game/three.module.js'
+import {reflectedSky} from './atmosphere84.js'
 let heights,names={},W,H
 const cells=new Map(),key=(x,z)=>Math.floor(x/300)*10000+Math.floor(z/300)
 export function install([dem,places,rivers]){
+ cells.clear();heights=null
  names=places.names||{}
  if(dem.data){W=dem.w;H=dem.h;heights=Uint8Array.from(atob(dem.data),c=>c.charCodeAt(0))}
- for(const [w,...pts] of rivers.lines||[])for(let i=2;i<pts.length;i+=2){
-  const [x,z,u,v]=pts.slice(i-2,i+2),n=Math.ceil(Math.hypot(u-x,v-z)/35)
-  for(let j=0;j<n;j++){
-   const dx=(u-x)/n,dz=(v-z)/n,a=x+j*dx,b=z+j*dz,id=key(a,b)
-   if(!cells.has(id))cells.set(id,[])
-   cells.get(id).push([a,b,dx,dz,w])
+ // Share a bounded normal at each bend so both banks meet across streamed cells.
+ for(const [w,...pts] of rivers.lines||[]){
+  if(!(w>0))continue
+  const line=[]
+  for(let i=0;i<pts.length;i+=2){
+   const x=pts[i],z=pts[i+1],prev=line.at(-1)
+   if(!prev||prev.x!==x||prev.z!==z)line.push({x,z})
+  }
+  for(let i=0;i<line.length;i++){
+   const a=line[i-1],b=line[i],c=line[i+1]
+   if(!a&&!c)continue
+   const normal=(l,r)=>{
+    const dx=r.x-l.x,dz=r.z-l.z,len=Math.hypot(dx,dz)
+    return [-dz/len,dx/len]
+   }
+   const left=a?normal(a,b):normal(b,c),right=c?normal(b,c):left
+   const nx=left[0]+right[0],nz=left[1]+right[1],len=Math.hypot(nx,nz)
+   const scale=Math.min(1.65,2/len)/len
+   b.normal=len<.001?left:[nx*scale,nz*scale]
+  }
+  for(let i=1;i<line.length;i++){
+   const l=line[i-1],r=line[i],u=r.x-l.x,v=r.z-l.z,len=Math.hypot(u,v)
+   const n=Math.ceil(len/35),dx=u/n,dz=v/n,mid=[-v/len,u/len]
+   for(let j=0;j<n;j++){
+    const a=l.x+j*dx,b=l.z+j*dz,id=key(a,b)
+    if(!cells.has(id))cells.set(id,[])
+    cells.get(id).push([a,b,dx,dz,w,j?mid:l.normal,j===n-1?r.normal:mid])
+   }
   }
  }
 }
@@ -119,34 +143,68 @@ export function resetRelief(scene){
 export function ridges(scene){
  if(!heights)return null
  const count=384,group=new T.Group()
+ scene.userData.hasTerrainHorizon=true
  scene.add(group)
  const layers=[780,1400,2300].map((radius,j)=>{
   const geo=new T.PlaneGeometry(1,1,count,1),attr=geo.attributes.position
-  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({color:[0x5f805c,0x6b8777,0x8297a0][j],side:T.DoubleSide}))
+  const colors=new T.BufferAttribute(new Float32Array(attr.count*3),3)
+  geo.setAttribute('color',colors)
+  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   mesh.frustumCulled=false;group.add(mesh)
-  return {radius,geo,attr}
+  return {radius,geo,attr,colors,tone:new T.Color([0x66845d,0x718e79,0x8297a0][j])}
  })
  let X=Infinity,Z=Infinity
- return (x,z)=>{
+ return (x,z,hide=false)=>{
+  group.visible=!hide
+  if(hide)return
   group.position.set(x,0,z)
   if(Math.hypot(x-X,z-Z)<12)return
   X=x;Z=z
   const base=alt(x,z)
-  for(const {radius,geo,attr} of layers){
+  for(const {radius,geo,attr,colors,tone} of layers){
    for(let i=0;i<=count;i++){
     const a=i*Math.PI*2/count,c=Math.cos(a),s=Math.sin(a)
     let h=0
     for(let r=radius-250;r<=radius+550;r+=100)h=Math.max(h,(alt(x+c*r,z+s*r)-base)*radius/r)
     attr.setXYZ(i,c*radius,h,s*radius);attr.setXYZ(i+count+1,c*radius,-14,s*radius)
    }
-   attr.needsUpdate=true;geo.computeVertexNormals()
+   // Shade opposing slopes from adjacent DEM samples; fade distant slopes into haze.
+   for(let i=0;i<=count;i++){
+    const dy=attr.getY((i+1)%count)-attr.getY((i+count-1)%count);
+    const value=.92+.19*Math.tanh(dy/9)+.09*Math.min(1,attr.getY(i)/120)
+    colors.setXYZ(i,tone.r*value,tone.g*value,tone.b*value)
+    colors.setXYZ(i+count+1,tone.r*.62,tone.g*.67,tone.b*.66)
+   }
+   colors.needsUpdate=true;attr.needsUpdate=true;geo.computeVertexNormals()
   }
  }
 }
 export function waterways(){
  const group=new T.Group(),mats=['#508896','#759e9c','#b1b18a','#758f51'].map(color=>new T.MeshLambertMaterial({color,side:T.DoubleSide}))
+ const time={value:0}
+ // A shared clock keeps the ripples continuous when the camera crosses a tile boundary.
+ for(const mat of mats.slice(0,2)){
+  mat.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,reflectedSky,{riverTime:time})
+   shader.vertexShader='varying vec3 waterSite;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    waterSite=(modelMatrix*vec4(position,1.)).xyz;
+   `)
+   shader.fragmentShader='varying vec3 waterSite;uniform float riverTime;uniform vec3 siaSky,siaSun,siaWeather;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec2 wp=waterSite.xz;
+    vec2 ripple=vec2(sin(dot(wp,vec2(.79,1.62))+riverTime*1.15),cos(dot(wp,vec2(-2.7,.65))-riverTime*1.71));
+    vec3 look=normalize(cameraPosition-waterSite);
+    vec3 waveN=normalize(vec3(ripple.x*.036,1.,ripple.y*.056));
+    float fresnel=.06+.52*pow(1.-clamp(dot(look,waveN),0.,1.),3.);
+    float spark=pow(max(0.,dot(reflect(-look,waveN),siaSun)),94.);
+    outgoingLight=mix(outgoingLight,siaSky,fresnel)+siaSky*spark*(1.-siaWeather.z)*.65;
+    #include <opaque_fragment>
+   `)
+  }
+ }
  let prev
- return (scene,x,z)=>{
+ return (scene,x,z,seconds=0)=>{
+  time.value=seconds
   if(group.parent!==scene)scene.add(group)
   const id=key(x,z)
   if(id===prev)return
@@ -154,9 +212,8 @@ export function waterways(){
   for(const m of group.children)m.geometry.dispose()
   group.clear()
   const pos=mats.map(()=>[])
-  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)for(const [a,b,dx,dz,w] of cells.get(id+i*10000+j)||[]){
-   const len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len
-   const p=(t,k,y)=>[a+dx*t+nx*k,y,b+dz*t+nz*k]
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)for(const [a,b,dx,dz,w,start,end] of cells.get(id+i*10000+j)||[]){
+   const p=(t,k,y,[nx,nz]=t?end:start)=>[a+dx*t+nx*k,y,b+dz*t+nz*k]
    const strip=(index,l,r,y,h)=>pos[index].push(...p(0,l,y),...p(1,l,y),...p(1,r,h),...p(0,l,y),...p(1,r,h),...p(0,r,h))
    strip(0,-w*.78,w*.78,.046,.046)
    for(const s of [-1,1]){
