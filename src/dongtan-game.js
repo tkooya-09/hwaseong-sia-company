@@ -92,7 +92,7 @@ import {DongtanCar} from './dongtan-car.js?v=joins89';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station82';
 import {stationTraffic} from './station-traffic.js?v=ped78';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=route79';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=purpose93';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -2155,7 +2155,7 @@ async function start(){
  if(query.get('drive')==='1'||(beginWalk&&query.get('travel')==='1'))document.querySelector('#sights[open]')?.close()
  function frame(t){
   if(walking?.choosing||walking?.life?.paused||walking?.life?.render(renderer,t)){prev=t;requestAnimationFrame(frame);return}
-  if(document.querySelector('#outing-panel[open],#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(document.querySelector('#drive-purpose[open],#outing-panel[open],#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
