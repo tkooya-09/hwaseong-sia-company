@@ -18,12 +18,12 @@ import {cityRelief} from './city-relief.js?v=46'
 import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
-import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=stride64'
+import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=atlas88'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=mob52'
 import {driveModel} from '../sculta/live.js'
-import {skyView,tintTrees} from './sky.js?v=city84'
+import {skyView,tintTrees} from './sky.js?v=atlas88'
 import {commuters} from './commute.js?v=jobs74'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
@@ -54,7 +54,7 @@ import {travelConditions} from './travel-conditions.js?v=town80';
 import {finish,carLight} from './surface-light.js?v=town80';
 import {streetElevation} from './public-architecture.js?v=school196';
 import {civicBuilding} from './civic-places.js?v=school196';
-import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=city32';
+import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=atlas88';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
 import {shore,lakePark} from './dongtan-lake.js?v=city84';
@@ -81,7 +81,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=city84';
+import {loadRegion,regionalScene} from './regional-drive.js?v=atlas88';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -517,6 +517,10 @@ function city(scene,data,texture){
  for(const [i,[ring,h,,detail]] of data.buildings.entries()){
   if(data.buildings[i].siaShape||data.buildings[i].campus55)continue;
   const [kind,name]=detail||[];
+  const building=data.buildings[i];
+  const floorCount=building.register?.floors||building.mappedLevels||Math.max(1,Math.round(h/3.2));
+  const baseFloor=Math.min(h*.8,building.streetShops?.length?Math.max(4.1,h/floorCount):h/floorCount);
+  const pitch=floorCount>1?(h-baseFloor)/ (floorCount-1):h;
   const civicSite=civicBuilding(ring);
   // The old cadastral address is just outside the L-shaped Bongdam building.
   if(halls.has(civicSite?.id)||ring.some(([x,z])=>Math.abs(x+12201)<.4&&Math.abs(z+998.25)<.4))continue;
@@ -530,7 +534,7 @@ function city(scene,data,texture){
   const factory=kind==='industrial'||kind==='warehouse';
   const style=data.buildings[i][5], finish=finishes[style];
   let mainEdge=0;
-  if(finish||factory||smallHome||kind==='residential'){
+  if(finish||factory||smallHome||kind==='residential'||kind==='apartments'||glazed){
    let best=0;
    ring.forEach(([x,z],j)=>{const q=ring[(j+1)%ring.length],sq=(q[0]-x)**2+(q[1]-z)**2;if(sq>best){best=sq;mainEdge=j;}});
   }
@@ -548,7 +552,7 @@ function city(scene,data,texture){
    surface(roofPhotos,roofRing,h,new T.Color('white'),(x,z)=>imageryUV(x,z,texture.imagery.bounds),holes);
   }else surface(flat,roofRing,h,new T.Color(data.buildings[i].roofColor??finish?.roof??(smallHome?'#8c8580':'#b0b8b6')),null,holes);
   for(let j=0;j<ring.length;j++){
-   const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=Math.max(1,Math.round(h/3.2));
+   const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],n=Math.max(1,Math.round(Math.hypot(u-x,v-z)/5.6)),levels=floorCount;
    const length=Math.hypot(u-x,v-z);
    if(!length)continue
    if(civicSite&&length>6){
@@ -579,7 +583,7 @@ function city(scene,data,texture){
    const layout=data.buildings[i][6]?.get(j);
    if(layout){
     const [cols,rows]=layout,dx=(v-z)*winding*.045/length,dz=(x-u)*winding*.045/length;
-    const low=h-.4-rows*3.2,high=h-.4;
+    const high=h-.4,low=Math.max(.16,building.mappedLevels?baseFloor:high-rows*3.2);
     quad(glazed?storeys:apartments,new T.Color('white'),[x+dx,low,z+dz],[u+dx,low,v+dz],[u+dx,high,v+dz],[x+dx,high,z+dz],
      [[0,0],[cols/4,0],[cols/4,rows/4],[0,rows/4]]);
    }
@@ -620,8 +624,35 @@ function city(scene,data,texture){
      quad(bands,new T.Color('#eeeae0'),point(t,1),point(t+.48,1),point(t+.48,h),point(t,h));
     }
    }
-   if(kind==='apartments'&&length>12){
-    for(let y=3.2;y<h-.4;y+=6.4)quad(bands,new T.Color('#c0bab0'),[x,y,z],[u,y,v],[u,y+.21,v],[x,y+.21,z]);
+   if((kind==='apartments'||glazed)&&length>8&&h>=6&&!frontage){
+    // Place facade joints in the footprint edge's local frame, including rotated towers.
+    const point=(t,y,out)=>[x+(u-x)*t+(v-z)*winding*out/length,y,z+(v-z)*t-(u-x)*winding*out/length];
+    const band=(c,l,r,y,top,out)=>quad(bands,c,point(l,y,out),point(r,y,out),point(r,top,out),point(l,top,out));
+    const stone=new T.Color(kind==='apartments'?'#d6d6cd':'#a8b8be');
+    const shadow=new T.Color('#53656b');
+    if(kind==='apartments'){
+     for(let f=0;f<floorCount-1;f+=2){
+      const y=baseFloor+pitch*f;
+      if(y+.18<h)band(stone,.002,.998,y,y+.18,.095);
+     }
+    }
+    if(j===mainEdge&&floorCount>1){
+     const glass=new T.Color('#476978'),cap=new T.Color('#dfe6e2');
+     const sections=Math.min(10,Math.max(2,Math.round(length/(glazed?5.5:8))));
+     for(let k=1;k<sections;k++){
+      const t=k/sections,half=.15/length;
+      band(shadow,t-half,t+half,baseFloor,h,.12);
+      band(stone,t-half,t+half*.4,baseFloor,h,.16);
+     }
+     if(glazed&&!layout&&!building.streetShops?.length&&!stationBlock){
+      for(let f=0;f<Math.min(18,floorCount-1);f++){
+       const y=baseFloor+f*pitch;
+       band(glass,.015,.985,y+.12*pitch,y+.74*pitch,.081);
+       band(cap,.015,.985,y+.74*pitch,y+.78*pitch,.09);
+      }
+     }
+     band(cap,0,1,h-.29,h,.19);
+    }
    }
    if(data.district&&x< -6000&&factory&&j===mainEdge&&length>12&&h>5.5&&!frontage){
     const at=(t,y,r)=>[x+(u-x)*t+(v-z)*winding*r/length,y,z+(v-z)*t-(u-x)*winding*r/length];
@@ -954,6 +985,9 @@ function city(scene,data,texture){
     }
     const paint=bansong?new T.Color('#f2bf3d'):crossingPaint;
     for(let offset=-width/2+1;offset<width/2-.5;offset+=1.1)strip(.30,.205,paint,start,end,offset);
+    // Two close crossings must not paint their stop bars over each other.
+    const room=crossA&&crossB?pathEnd-pathStart-2*(end-start):pathEnd-pathStart-(end-start);
+    if(room<(crossA&&crossB?2.6:1.3))continue;
     const t=near?end+.85:start-1.25;
     if(t>pathStart&&t+.4<pathEnd&&(!direction||direction===(near?-1:1)))
      strip(width/(direction?2:4)-.35,.206,paint,t,t+.4,direction?0:(near?-1:1)*width/4);
@@ -1016,7 +1050,7 @@ function city(scene,data,texture){
  mesh(scene,pavement,{map:texture.road,roughness:.79,normalMap:texture.grain,normalScale:new T.Vector2(.64,.64)});mesh(scene,road);
  const obj=new T.Object3D();
  function instances(items,geometry,color,transform,options={}){
-  if(texture.tunnelFree&&(items===lamps||items===data.canopy||items===data.shrubs||options.map===texture.tree||options.map===texture['tree-ginkgo']))items=items.filter(texture.tunnelFree);
+  if(texture.tunnelFree&&(items===lamps||items===data.canopy||items===data.shrubs))items=items.filter(texture.tunnelFree);
   if(!items.length){geometry.dispose();return;}
   const group=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({color,...options}),items.length);
   if(options.map===texture.tree||options.map===texture["tree-ginkgo"]||items===data.shrubs||items===data.grass)tintTrees(group.material)
@@ -1029,10 +1063,15 @@ function city(scene,data,texture){
  if(siaEnabled)scene.userData.gardenSites=(data.grass||[]).filter(([x,z,seed])=>seed%3===0&&data.clear(x,z,1)).map(([x,z,seed])=>[x,z,seed,texture.groundHeight(x,z)+.04]);
  const canopy=[{k:76,planes:[]},{k:68,planes:[]}]
  if(siaEnabled)scene.userData.studioTrees=[...canopy,{k:76,planes:parkCanopy,park:true}]
+ const streetTrees=texture.tunnelFree?trees.filter(texture.tunnelFree):trees;
+ // Low ground contact shadows are batched with the tree row. Keep the same filtered indices.
+ instances(streetTrees,new T.CircleGeometry(1,12),0x283d32,([x,z],i,o)=>{
+  o.position.set(x,.315,z);o.rotation.x=-Math.PI/2;o.scale.set(.78,.71,1);
+ },{transparent:true,opacity:.24,depthWrite:false});
  for(const angle of [0,Math.PI/3,Math.PI*2/3]){
   // Korean streets are usually planted with one species per street: ginkgo or zelkova.
   for(const ginkgo of [false,true]){
-   const list=trees.filter(([x,z])=>((Math.floor(x/260)*7+Math.floor(z/260)*3)&1)===Number(ginkgo));
+   const list=streetTrees.filter(([x,z])=>((Math.floor(x/260)*7+Math.floor(z/260)*3)&1)===Number(ginkgo));
    const sheet=instances(list,new T.PlaneGeometry(1,1),0xffffff,([x,z],i,o)=>{
     const h=(ginkgo?8.6:7.2)+Math.abs((x*13.7+z*7.1)%3)*.55;o.position.set(x,h/2,z);o.scale.set(h*(ginkgo?.56:.86),h,1);o.rotation.y=angle+Math.sin(z);
    },{map:ginkgo?texture['tree-ginkgo']:texture.tree,alphaTest:.44,side:T.DoubleSide});
@@ -1046,7 +1085,7 @@ function city(scene,data,texture){
    }
   }
  }
- if(siaEnabled)scene.userData.treeSites=texture.tunnelFree?trees.filter(texture.tunnelFree):trees
+ if(siaEnabled)scene.userData.treeSites=streetTrees
  if(siaEnabled)scene.userData.lampSites=texture.tunnelFree?lamps.filter(texture.tunnelFree):lamps
  instances(lamps,new T.CylinderGeometry(.08,.14,7,6),0x66747a,([x,z],i,o)=>o.position.set(x,3.5,z));
  instances(lamps,new T.CylinderGeometry(.24,.3,.6,8),0x55605f,([x,z],i,o)=>o.position.set(x,.3,z));
@@ -1409,6 +1448,7 @@ async function start(){
  install(await landscape)
  const sampleSteps=stairSampler(data.paths)
  const drawRivers=waterways()
+ const localRidges=ridges(scene)
  texture.ridges=ridges
  const stops=data.boarding.slice()
  const drawSurvey=siaEnabled?surveyLayer(detail.lots,stops):null;
@@ -2201,7 +2241,8 @@ async function start(){
   const signalScene=regional&&!nearHome&&!race&&(wideScene||westActive||Math.hypot(x,z)>1050);
   followLights.update(signalScene?activeScene:null,driver.roads,x,z);
   if(car.parent!==activeScene)activeScene.add(car,sun,sun.target);
-  drawRivers(activeScene,focusX,focusZ)
+  if(!wideScene)localRidges?.(focusX,focusZ,overview)
+  drawRivers(activeScene,focusX,focusZ,t*.001)
   drawSurvey?.(activeScene,focusX,focusZ);
   review?.frame(activeScene,focusX,focusZ);
   scan?.(activeScene,focusX,focusZ);
