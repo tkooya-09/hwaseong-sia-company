@@ -1,10 +1,11 @@
+import {alignRuns} from './road-runs91.js'
 import {extendProfile} from './profile90.js'
 import {points60} from './matched60.js?v=visit60'
 import {repair} from './road-repairs.js?v=46'
 import {finish} from './surface-light.js?v=sky6';
 import {islandView} from './jebu-shore.js?v=city84';
 import {skyline} from './streetscape.js';
-import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=atlas88';
+import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=street91';
 import * as T from './game/three.module.js';
 import {RoadNetwork} from './road-network.js';
 
@@ -15,12 +16,8 @@ export async function loadRegion(local){
  const patches=repair(data,local);
  const roads=new RoadNetwork(data);
  roads.regional=true;
- const profile=await streetProfile(data);
- extendProfile(data,profile.widths);
- for(const [a,b] of patches)profile.widths.set(a*1000000+b,[5,1]);
- applyProfile(roads,profile);
- // Optional names use the original hwaseong-roads way indices, not edge indices.
- fetch('./data/drive-roads.gz').then(async response=>{
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),3500);
+ const labels=fetch('./data/drive-roads.gz',{signal:controller.signal}).then(async response=>{
   if(!response.ok)return;
   const [names,spans]=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
   for(let i=0;i<spans.length;i+=3){
@@ -31,8 +28,18 @@ export async function loadRegion(local){
     if(edge)edge.name=names[spans[i+2]];
    }
   }
- }).catch(()=>{});
- const cells=new Map(),points=roads.points.map(local);
+  return true;
+ }).catch(()=>false);
+ const profile=await streetProfile(data);
+ extendProfile(data,profile.widths);
+ for(const [a,b] of patches)profile.widths.set(a*1000000+b,[5,1]);
+ // Optional names use the original hwaseong-roads way indices, not edge indices.
+ const points=roads.points.map(local);
+ const ready=await labels;
+ clearTimeout(timeout);
+ roads.profileStats=alignRuns(roads,points,profile.widths,ready===true);
+ applyProfile(roads,profile);
+ const cells=new Map();
  const tile=240,key=(x,z)=>x*10000+z;
  for(const edge of roads.edges){
   const [x,z]=points[edge.a],[u,v]=points[edge.b];
