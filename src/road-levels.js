@@ -46,8 +46,25 @@ export function attachLevels(net,local,tags){
   }
   return Math.min(130,d);
  }
+ // Close the outside wedge at bends without adding any traversable links.
+ // Only degree-two internal joints on a single level may receive a cap.
  const cells=new Map();
  for(const e of segments){
+  e.deckJoint=null;
+  for(const node of [e.a,e.b]){
+   const legs=incident.get(node);
+   if(groundNodes.has(node)||legs.length!==2||legs[0]!==e||legs[1].level!==e.level)continue;
+   const other=legs[1],o=exact[node];
+   const unit=leg=>{
+    const p=exact[leg.a===node?leg.b:leg.a],l=Math.hypot(p[0]-o[0],p[1]-o[1]);
+    return l>0?[(p[0]-o[0])/l,(p[1]-o[1])/l]:null;
+   };
+   const a=unit(e),b=unit(other);
+   if(!a||!b)continue;
+   const dot=a[0]*b[0]+a[1]*b[1];
+   if(dot>-.5||dot<-.99999)continue;
+   (e.deckJoint??=[]).push({node,otherWidth:other.width,turn:Math.acos(clamp(-dot)),axis:[a[0]-b[0],a[1]-b[1]]});
+  }
   e.rise=[approach(e.a,e),approach(e.b,e)];
   const [x,z]=points[e.a],[u,v]=points[e.b];
   for(let i=Math.floor(Math.min(x,u)/200);i<=Math.floor(Math.max(x,u)/200);i++)
@@ -78,7 +95,7 @@ export function attachLevels(net,local,tags){
  return {points,exact,cells,segments};
 }
 export function elevation(e,t){
- if(!e?.rise)return 0;
+ if(!e?.rise||!(e.length>0))return 0;
  const left=e.rise[0]+t*e.length,right=e.rise[1]+(1-t)*e.length;
  // Round off the meeting point of the two ramps without altering either endpoint.
  const radius=Math.min(24,(left+right)/2);
@@ -88,6 +105,7 @@ export function elevation(e,t){
  return e.level*6.6*f*f*(3-2*f);
 }
 export function slope(e,t,sign){
+ if(!(e?.length>0))return 0;
  const delta=Math.min(.1,2/e.length),a=clamp(t-delta),b=clamp(t+delta);
  return Math.atan2(sign*(elevation(e,b)-elevation(e,a)),e.length*(b-a));
 }
@@ -179,6 +197,14 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
  }
  const lanes=yeoul?2:Math.max(1,Math.min(6,e.deckWidth?Math.floor(w/3.15):e.lanes||Math.floor(w/3.15)));
  const tunnel=e.level<0;
+ for(const {node,otherWidth,turn,axis} of e.deckJoint||[]){
+  const [X,Z]=points[node],norm=Math.hypot(...axis);
+  const width=Math.min(w,Math.max(5.6,otherWidth||8));
+  const deck=elevation(e,node===e.a?0:1);
+  if(norm<.01||Math.abs(deck)<.1)continue;
+  const depth=width*Math.sin(turn/2)+.12;
+  add(tunnel&&deck< -6.16?0x434c57:0x515b66,X,deck-.067,Z,width*Math.cos(turn/2),.49,depth,axis[0]/norm,axis[1]/norm,0);
+ }
  let entry=null;
  for(let i=0;i<count;i++){
   const a=elevation(e,i/count),b=elevation(e,(i+1)/count),h=(a+b)/2;
@@ -187,9 +213,9 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
    add(c,px-offset*dz,y+up,pz+offset*dx,width,height,length,dx,dz,gradient);
   }
   const covered=tunnel&&Math.max(a,b)< -6.16;
-  const portal=covered&&(
-   (i>0&&elevation(e,(i-1)/count)>=-6.16)||
-   (i+1<count&&elevation(e,(i+2)/count)>=-6.16));
+  // Check adjacent fragments too when the roof threshold falls at an edge boundary.
+  const portal=covered&&((i>0||e.rise[0]>0)&&elevation(e,(i-1)/count)>=-6.16||
+   (i+1<count||e.rise[1]>0)&&elevation(e,(i+2)/count)>=-6.16);
   if(tunnel&&!covered){
    entry??=i;
    if(i===count-1||(b< -6.16&&elevation(e,(i+2)/count)< -6.16)){
@@ -223,7 +249,11 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
      box(0xfff7d5,r-1.16,5.92,.71,.09,.32,0)
     }
     // Longitudinal concrete girders and outward-facing acoustic screens.
-    if(h>1.9)box(0x888986,side*r*.64,-.76,.57,.66);
+    if(h>1.9){
+     box(0x888986,side*r*.64,-.76,.57,.66);
+     box(0x626e75,side*r*.64,-1.09,.96,.13);
+     if(i%4===0)box(0x788489,side*r*.33,-.77,r*.63,.38,.22,0);
+    }
     const outer=e.forward&&e.backward||side===(e.forward?1:-1);
     if(outer&&w>=7.8&&h>2.5&&len>36){
      const span=side*(r+.04);
@@ -269,6 +299,9 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
      box(0xf2fcff,side*(r-.95),wall+5.29,.76,.13,.28,0);
     }
    }else if(covered){
+    // Linear cable tray and reflective lower kerb follow the deck gradient.
+    box(0x354353,side*(r-.31),4.86,.20,.13);
+    box(0x91acaf,side*(r-.34),.36,.09,.045);
     // Recessed seams between precast wall panels and a high lighting tray.
     if(i%2===0){
      box(0x63747b,side*(r-.24),3.42,.058,2.15,.064,0);
@@ -316,6 +349,10 @@ export function structure(points,e,add,cuts,sign=()=>{},allowPier=()=>true){
   }
   if(portal){
    const dir=a>b?1:-1;
+   for(const side of [-1,1]){
+    box(0x354756,side*(r-.02),2.64,.48,5.28,.73,0);
+    box(0xdee9e8,side*(r-.20),3.57,.17,2.25,.81,0);
+   }
    for(const side of [-1,1]){
     box(0x415565,side*(r+.32),2.94,.52,5.91,1.26,0)
     for(let stripe=0;stripe<5;stripe++)box(stripe%2?0x364551:0xffca57,side*(r-.19),.43+stripe*.44,.26,.42,1.07,0)
