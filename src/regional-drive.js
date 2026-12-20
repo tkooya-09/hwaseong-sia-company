@@ -1,3 +1,4 @@
+import {extendProfile} from './profile90.js'
 import {points60} from './matched60.js?v=visit60'
 import {repair} from './road-repairs.js?v=46'
 import {finish} from './surface-light.js?v=sky6';
@@ -15,6 +16,7 @@ export async function loadRegion(local){
  const roads=new RoadNetwork(data);
  roads.regional=true;
  const profile=await streetProfile(data);
+ extendProfile(data,profile.widths);
  for(const [a,b] of patches)profile.widths.set(a*1000000+b,[5,1]);
  applyProfile(roads,profile);
  // Optional names use the original hwaseong-roads way indices, not edge indices.
@@ -110,7 +112,7 @@ export function regionalScene(roads,local,source,car,sun,city,texture){
     // Low-detail markings sit below the near-field asphalt as it streams in.
     if(e.width>=7&&L>6&&r<=6){
      const end=Math.min(e.width*.42,L*.29);
-     if(e.forward&&e.backward)centre(m,.109,p,.18,.012,L-2*end,yaw);
+     if(e.forward&&e.backward&&e.lanes!==1)centre(m,.109,p,.18,.012,L-2*end,yaw);
      for(const side of [-1,1]){
       const off=side*(e.width/2-.3)/L;
       margin(m+dz*off,.108,p-dx*off,.15,.01,L-2*end,yaw);
