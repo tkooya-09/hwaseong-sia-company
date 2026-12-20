@@ -86,7 +86,7 @@ import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
 import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
-import {DongtanCar} from './dongtan-car.js?v=visit60';
+import {DongtanCar} from './dongtan-car.js?v=joins89';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station82';
 import {stationTraffic} from './station-traffic.js?v=ped78';
@@ -377,8 +377,10 @@ async function photoMaterials(renderer){
  return maps;
 }
 // Model the station mall on its mapped perimeter. Dimensions of facade details are estimates.
-function stationMall(scene,ring,texture){
- const panels=batch(),glass=batch(),shopfront=batch(),roof=batch(),height=34;
+function stationMall(scene,ring,texture,record){
+ const panels=batch(),glass=batch(),shopfront=batch(),roof=batch(),height=record?.height>9?record.height:34;
+ const floors=record?.floors||8;
+ const pitch=(height-9)/Math.max(1,floors-1);
  const charcoal=new T.Color('#474f54'),silver=new T.Color('#b9c3c6'),blue=new T.Color('#7295a8');
  const area=ring.reduce((sum,[x,z],i)=>{const [u,v]=ring[(i+1)%ring.length];return sum+x*v-u*z;},0);
  surface(roof,ring,height,silver);
@@ -419,12 +421,12 @@ function stationMall(scene,ring,texture){
   for(let k=0;k<bays;k++){
    const a=k*step,b=a+step*.68;
    face(glass,blue,a,b,7,height-2,.08);
-   for(let y=10;y<height-2;y+=3.5){
+   for(let y=7+pitch;y<height-2.01;y+=pitch){
     quad(panels,charcoal,at(a,y,.15),at(b,y,.15),at(b,y,.55),at(a,y,.55))
     face(panels,silver,a,b,y,y+.055,.56)
    }
    for(let t=a;t<b;t+=2.4)face(panels,silver,t,Math.min(b,t+.12),7,height-2,.19);
-   for(let y=10;y<height-2;y+=3.5)face(panels,charcoal,a,b,y,y+.13,.16);
+   for(let y=7+pitch;y<height-2.01;y+=pitch)face(panels,charcoal,a,b,y,y+.13,.16);
    for(let t=b;t<a+step;t+=.85)face(panels,silver,t,Math.min(len,t+.13),7,height-.9,.22);
   }
   // Pale patterned stone around the station-side corner, with a glazed strip below.
@@ -528,7 +530,7 @@ function city(scene,data,texture){
   if(kind==='construction'){surface(flat,ring,.035,new T.Color('#a8c980'));continue;}
   const frontage=data.buildings[i][4],holes=data.buildings[i].holes||[];
   if(data.buildings[i][2])continue;
-  if(name==='롯데백화점'){stationMall(scene,ring,texture);continue;}
+  if(name==='롯데백화점'){stationMall(scene,ring,texture,building.register);continue;}
   const smallHome=['house','detached','semidetached_house','terrace'].includes(kind);
   const glazed=['commercial','office','retail'].includes(kind);
   const factory=kind==='industrial'||kind==='warehouse';
