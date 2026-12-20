@@ -111,7 +111,22 @@ export function buildHall(id,street=false){
    box('#fff1b9',x+k*(w*.5-.31),2.08,z+2.02,.09,2.98,.06);
   }
   for(let j=-3;j<=3;j++)box('#f5f1df',x+j*w/8,3.77,z+3.97,.33,.08,.24);
-  box('#e9bb52',x,.182,z+5.41,w*.44,.055,.39);
+  // Tactile tiles, anti-slip nosings and a contrasting threshold on the canopy axis.
+  for(let i=-4;i<=4;i++){
+   box('#e9bb52',x+i*.39,.182,z+5.41,.374,.055,.38);
+   for(let j=-1;j<=1;j++)box('#ffda76',x+i*.39,.216,z+5.41+j*.102,.308,.014,.032);
+  }
+  for(let i=0;i<4;i++){
+   box('#526668',x,.164+i*.18,z+5.66-i*.8,w+.96,.012,.07);
+   for(const k of [-1,1])box('#f7e5b7',x+k*w*.41,.166+i*.18,z+5.66-i*.8,.58,.017,.07);
+  }
+  for(const k of [-1,1]){
+   const u=x+k*w*.36;
+   box('#1f3941',u,2.01,z+1.82,1.08,1.45,.12);
+   box('#f3efe0',u,2.02,z+1.9,.92,1.27,.05);
+   box(bg,u,2.51,z+1.94,.9,.22,.03);
+   for(let j=0;j<5;j++)box('#778e8c',u-.055*(j%2),2.27-j*.17,z+1.94,.73-.11*(j%2),.043,.02);
+  }
   box(bg,x,4.34,z+2,w+1.4,1.1,4.3);
   box(silver,x,4.95,z+2,w+1.6,.13,4.45);
   sign(name.split('').join(' '),x,4.36,z+4.17,Math.min(w,10),1.02,bg,'#fff');
@@ -329,7 +344,15 @@ export function buildHall(id,street=false){
   const X=-19,z=Z+13;
   pole('#958c7d',X,.49,z,6,.98,6);
   for(let i=-1;i<=1;i++)box('#b0a38d',X+i*.91,7,z,.8,15-Math.abs(i)*2,.8);
-  solid('orb','#60859a',X,4.6,z+1.45,3.45,3.45,3.45);
+  // A panoramic sky / ground reflection, independent of HDR environment support.
+  const cv=document.createElement('canvas');cv.width=256;cv.height=256;
+  const ctx=cv.getContext('2d'),reflection=ctx.createLinearGradient(0,0,0,256);
+  for(const [t,c] of [[0,'#69849e'],[.32,'#deedf7'],[.47,'#ffffff'],[.51,'#50615f'],[.58,'#808581'],[.76,'#d7d4c5'],[1,'#747c83']])reflection.addColorStop(t,c);
+  ctx.fillStyle=reflection;ctx.fillRect(0,0,256,256);
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+  const globe=new T.Mesh(new T.SphereGeometry(1.725,36,24),new T.MeshBasicMaterial({map}));
+  globe.position.set(X,4.6,z+1.45);globe.castShadow=true;root.add(globe);
+  for(let i=-1;i<=1;i++)box('#e8e6dc',X+i*.91,7,z+.42,.17,14.8-Math.abs(i)*2,.05);
   solid('ring','#d4c9b6',X,5.4,z+1.65,5.6,9,5,.1,.3,-.59);
  }else if(id==='dongtan-office'){
   wing(0,Z,W,D,8,'#dfe3e4','#344852',3.62,2.7);
@@ -346,7 +369,13 @@ export function buildHall(id,street=false){
     panel(white,w*.33,y+dy,1,w*.34,1.96,.38);
    }
    for(const y of [17.6,21.24,24.86]){
-    panel('#355569',0,y,1.31,w*.55,2.58,.54);
+    panel('#273e49',0,y,1.31,w*.55,2.58,.54);
+    const pitch=w*.032;
+    for(let j=-8;j<8;j++){
+     const dx=(j+.5)*pitch;
+     panel(['#537584','#638594','#4f717f','#6a8792'][(j+8+k)%4],dx,y,1.61,pitch-.13,2.48,.09);
+     panel('#adc0c5',dx,y+.86,1.67,pitch-.14,.055,.05);
+    }
     for(let i=-8;i<=8;i++)panel(silver,i*w*.032,y,1.65,.15,2.66,.25);
     panel(white,0,y-1.43,1.33,w*.56,.39,1.03);
    }
@@ -356,7 +385,32 @@ export function buildHall(id,street=false){
   sign('동탄구청    |    그린파킹파크',0,27.65,Z+1.6,32,2.42,'#fafafa','#17415a');
   box(ink,22,1.95,Z+1.45,9,3.9,.65);
   for(const k of [-1,1])box(white,22+k*4.46,2,Z+1.92,.5,4,.8);
-  sign('P    그린파킹파크',22,3.65,Z+2.39,8.9,.94,'#165482',white);
+  sign('OUT    P  PARKING    IN',22,3.65,Z+2.43,8.9,.94,'#173e54',white);
+  // Twin parking portals are visual only. Keep the existing vehicle routes.
+  box('#19242b',22,1.58,Z+2.05,8.46,3.14,.22);
+  box('#c4cacc',22,1.6,Z+2.34,.31,3.2,.71);
+  for(const k of [-1,1]){
+   const u=22+k*2.17;
+   box('#575e61',u,.46,Z+2.19,3.97,.91,.04);
+   for(let j=0;j<3;j++)box('#ffeec2',u,2.38+j*.235,Z+2.22,1.22+j*.44,.049,.08);
+   for(const a of [-1,1]){
+    const v=u+a*1.84;
+    box('#353c42',v,.62,Z+2.39,.22,1.24,.43);
+    for(const y of [.32,.78,1.17])box('#f1bb46',v,y,Z+2.62,.22,.16,.035);
+   }
+   box('#c3cecd',u,3.11,Z+2.32,4.1,.09,.48);
+  }
+  for(const k of [-1,1]){
+   const u=k<0?-31:34;
+   for(let j=-2;j<=2;j++){
+    const v=u+j*2.36;
+    pane(j%2?'#7395a2':'#608492',v,1.83,Z+1.53,2.29,3.42,.14);
+    box(silver,v,2.68,Z+1.66,2.34,.09,.11);
+    box(ink,v-1.15,1.85,Z+1.66,.085,3.6,.15);
+   }
+   box(ink,u,3.73,Z+1.61,11.81,.29,.97);
+   box('#eef1e9',u,3.74,Z+2.11,11.79,.12,.06);
+  }
   // Louvered parking bays behind the sloping white bands.
   for(const a of [-1,1]){
    const x=a*28.94;
@@ -460,7 +514,7 @@ export function buildHall(id,street=false){
    for(let i=0;i<4;i++)box('#802b35',a*(W/2+1.12),y,-D*.36+i*.82,.3,3.55,.23);
    box('#8298a0',a*(W/2+.74),y+1.8,1,1,.22,32);
   }
-  for(let i=0;i<14;i++)box('#bfc7c4',17.9+.63*i,1.82,Z+1.84,.07,3.21,.11);
+
  }else if(id==='byeongjeom-office'){
   for(let j=-5;j<5;j++)for(let k=1;k<=2;k++){
    const x=6.38*j+3.19;
