@@ -3,10 +3,10 @@
 import {details} from './sculta-detail.js';
 import * as T from './game/three.module.js';
 export const halls=new Map([
- ['ai-center',[-23657,-15,-.83,32,25,'AI혁신센터','남양읍 · 4층']],
- ['cityhall',[-23521,34,-.7,106,26,'화성시청','남양읍 · 본관 5층']],
- ['dongtan-office',[-12,308,0,82,38,'동탄구청','그린파킹파크 · 8층']],
- ['byeongjeom-office',[-5406,-976,-.015,71,15,'병점구청','병점3로 · 본관 3층']],
+ ['ai-center',[-23658.05321,-14.55919,-.831876,32,25,'AI혁신센터','남양읍 · 4층']],
+ ['cityhall',[-23534.52857,50.06169,-.7,142,26,'화성시청','남양읍 · 본관 5층']],
+ ['dongtan-office',[-11.98714,307.97806,-.011904,82,38,'동탄구청','그린파킹파크 · 8층']],
+ ['byeongjeom-office',[-5405.98518,-976.79380,-.018524,71,15,'병점구청','병점3로 · 본관 3층']],
  ['hyohaeng-office',[-12192,-1028,.96,57,10,'효행구청','봉담읍 · 본관 4층']],
  ['manse-office',[-15272,6983,Math.PI/2,250,176,'만세구청','화성종합경기타운 · 1층 동측']]
 ]);
@@ -199,6 +199,9 @@ export function buildHall(id,street=false){
   // Rounded western corner with tiled bands and a continuous fourth-floor ribbon.
   box(tile,2,8,0,28,16,D);
   box(tile,-14,8,-2,4,16,D-4);
+  // Rear return in the mapped footprint.
+  box(tile,13.15,8,-14.175,5.7,16,3.35);
+  for(let f=0;f<4;f++)box(glass,13.15,2+4*f,-15.90,5.45,1.84,.14);
   pole(tile,-12,8,Z-4,8,16,8);
   for(const [y,h,c] of [[4.5,.34,navy],[8.57,.22,navy],[12.39,.36,navy],[13.62,1.59,glass],[15.95,.22,silver]]){
    const end=y===8.57?-1:15;
@@ -291,15 +294,48 @@ export function buildHall(id,street=false){
   }
   lobby(Z+1.6,10,'#364c59',-4);
  }else if(id==='cityhall'){
-  for(let i=-3;i<=3;i++){
-   const a=i*.105,r=143,x=r*Math.sin(a),z=Z+r*(Math.cos(a)-1);
-   const g=new T.Group(),save=items.get('box')?.length||0,glassStart=items.get('pane')?.length||0;
-   wing(0,0,15.2,22,Math.abs(i)===3?4:5,'#e7e5dc','#2b706f',4.05,2.16,i);
-   g.rotation.y=a;g.position.set(x,0,z);g.updateMatrix();
-   for(const [m]of items.get('box').slice(save))m.premultiply(g.matrix);
-   for(const [m]of items.get('pane').slice(glassStart))m.premultiply(g.matrix);
+  // Simplified local outline derived from site-scale.js (OSM contributors, ODbL;
+  // Seo et al. CC BY 4.0). The address point is not the centre of the curved facade.
+  const outline=[[-59.8,-11.2],[-59.5,-7.8],[-55.5,-6.6],[-49.9,-1.9],[-42.3,-1.8],[-42.2,6.6],[-22.8,6.6],[-14.2,11.9],[-4.7,14.7],[.5,14.9],[10.5,13.6],[19.6,9.6],[23.7,6.7],[44.1,6.9],[43.8,0],[52.6,-.9],[56.7,-5.6],[60.3,-6.5],[60.4,-9.8],[71.4,-21.3],[-70,-21.5]];
+  const shape=new T.Shape(outline.map(([x,z])=>new T.Vector2(x,-z)));
+  const shell=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:20.25,bevelEnabled:false}),
+   new T.MeshStandardMaterial({color:'#e9e6db'}));
+  shell.rotation.x=-Math.PI/2;shell.castShadow=shell.receiveShadow=true;
+  shell.name='cityhall-footprint';root.add(shell);
+  for(let i=0;i<outline.length;i++){
+   const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
+   const length=Math.hypot(u-x,v-z),a=Math.atan2(z-v,u-x),n=Math.round(length/2.32);
+   function band(c,t,y,out,w,h,d,glass=false){
+    (glass?pane:box)(c,x+t*Math.cos(a)+out*Math.sin(a),y,z-t*Math.sin(a)+out*Math.cos(a),w,h,d,a);
+   }
+   band(white,length/2,20.45,0,length+.08,.46,.36);
+   band('#30736b',length/2,20.17,.22,length,.13,.16);
+   for(let f=0;f<5;f++){
+    const y=2+4.05*f;
+    band('#244d53',length/2,y,.064,length-.2,2.66,.12);
+    band('#417a71',length/2,y-1.41,.27,length,.18,.67);
+    band('#e5e4da',length/2,y-1.56,.27,length,.14,.65);
+    for(let j=0;j<n;j++){
+     const t=length*(j+.5)/n;
+     band(['#417b7b','#64938e','#4a8587'][(j+f+i)%3],t,y,.142,length/n-.19,2.52,.03,true);
+     band('#b9d1ca',t,y+.57,.18,length/n-.18,.06,.04);
+     band('#dfddd1',length*j/n,y,.18,.145,3.99,.32);
+    }
+   }
   }
-  wing(0,Z+2,14,14,5,'#e8e7de','#297069',4.12,1.8);
+  for(const side of [-1,1]){
+   for(let j=0;j<4;j++){
+    const x=side*(9+j*3.7),z=Z+1.04-j*1.79;
+    pole(white,x,2.24,z,.57,4.48,.57);
+    pole('#a1aaa4',x,.24,z,.88,.48,.88);
+    box('#d1d4ca',x,4.52,z-1.4,4,.24,3.65);
+   }
+   for(let j=0;j<4;j++){
+    const x=side*(13+j*10);
+    box('#99a4a5',x,20.92,-12,6.1,1.32,4);
+    vent(x,20.86,-12,6.1,4);
+   }
+  }
   pole(white,0,21.33,Z-4,15,1.75,14);
   // Central glass atrium framed in warm stone.
   box('#22545e',0,11.86,Z+2.47,12.4,13.83,.54);
@@ -319,17 +355,8 @@ export function buildHall(id,street=false){
   box(white,0,19.94,Z+2.82,14.1,2.14,1.34);
   box('#316668',0,21.09,Z+2.77,14.8,.26,1.95);
   sign('화 성 시 청',0,19.94,Z+3.52,13,2,white,'#185378');
-  for(const k of [-1,1])for(let j=0;j<4;j++)pole(white,k*(9+j*3.7),2.24,Z+1.04,.57,4.48,.57);
+
   lobby(Z+2.2,13,'#2c6865');
-  // Projecting green sun shades and two banks of stone sill panels.
-  for(let i=-2;i<=2;i++)if(i){
-   const yaw=.105*i
-   for(let f=1;f<5;f++){
-    const r=143+1.12
-    box('#317972',r*Math.sin(yaw),4.05*f-.28,Z+r*Math.cos(yaw)-143,14.82,.19,1.51,yaw)
-    box('#d6ddce',r*Math.sin(yaw),4.05*f,Z+r*Math.cos(yaw)-143,14.82,.34,.52,yaw)
-   }
-  }
   for(const s of [-1,1])for(let j=0;j<5;j++){
    box('#c9cebf',s*(10+j*3.7),.46,Z+4.5,2.8,.88,1.9)
    solid('orb','#44744c',s*(10+j*3.7),1.16,Z+4.5,2.59,1.09,1.69)
@@ -443,25 +470,51 @@ export function buildHall(id,street=false){
    arc('#8b9faa',h-1,11,.3,1.28,34,.15);
    for(let j=0;j<4;j++)arc(j%2?'#376791':'#6197b8',14-j*2,8+j*4,width+.18,1.3,5,.38);
   }
-  for(let i=0;i<96;i++){
-   const a=2*Math.PI*i/96;
-   for(const r of [0,2,4,6])box('#f3dcd0',(86+r)*Math.sin(a),.277,(50+r)*Math.cos(a),.11,.025,6,Math.atan2(86*Math.cos(a),-50*Math.sin(a)));
-   box(white,9.15*Math.sin(a),.575,9.15*Math.cos(a),.62,.035,.15,a);
+  // HU main stadium specifications. World Athletics standard curve assumed;
+  // local kerb shape, board position and start/finish placement are illustrative.
+  const straight=84.39,inner=36.5,laneWidth=1.22,lanes=8;
+  const outer=inner+lanes*laneWidth;
+  // Bake coplanar markings into one metre-scaled texture to avoid distant depth flicker.
+  const cv=document.createElement('canvas');cv.width=2048;cv.height=1536;
+  const g=cv.getContext('2d');
+  g.scale(cv.width/244,cv.height/170);g.translate(122,85);
+  g.fillStyle='#758982';g.fillRect(-122,-85,244,170);
+  function oval(r,fill){
+   g.beginPath();g.arc(straight/2,0,r,-Math.PI/2,Math.PI/2);
+   g.arc(-straight/2,0,r,Math.PI/2,Math.PI*1.5);g.closePath();
+   if(fill){g.fillStyle=fill;g.fill()}else g.stroke();
   }
+  oval(outer+3,'#984837');oval(outer,'#b85240');oval(inner,'#49854b');
+  g.strokeStyle='#fff3ea';g.lineWidth=.08;
+  for(let i=0;i<=lanes;i++)oval(inner+laneWidth*i);
+  g.fillStyle='#fff';g.fillRect(straight/2,inner,.1,lanes*laneWidth);
+  for(let j=0;j<14;j++){
+   g.fillStyle=j%2?'#569452':'#609f58';g.fillRect(-52.5+j*7.5,-34,7.5,68);
+  }
+  const arc=(x,z,r,lo=0,hi=Math.PI*2)=>{
+   g.beginPath();g.arc(x,z,r,lo,hi);g.stroke();
+  };
+  g.lineWidth=.12;g.strokeStyle='#fff';
+  g.strokeRect(-52.5,-34,105,68);g.fillStyle='#fff';g.fillRect(-.06,-34,.12,68);
+  arc(0,0,9.15);arc(0,0,.09);
   for(const k of [-1,1]){
-   box(white,0,.58,k*33.9,105,.048,.15);
-   box(white,k*52.45,.58,0,.15,.048,68);
-   box(white,k*36,.58,0,.16,.048,40.32);
-   for(const a of [-1,1]){
-    box(white,k*44.25,.58,a*20.16,16.5,.048,.16);
-    pole(white,k*52.45,1.8,a*3.66,.14,2.5,.14);
+   const mid=k>0?Math.PI:0,angle=Math.acos(5.5/9.15);
+   arc(k*41.5,0,.09);arc(k*41.5,0,9.15,mid-angle,mid+angle);
+   for(const [depth,span] of [[16.5,40.32],[5.5,18.32]])g.strokeRect(k*52.5,-span/2,-k*depth,span);
+   for(const dir of [-1,1]){
+    pole(white,k*52.45,1.78,dir*3.72,.12,2.46,.12);
+    box(white,k*53.45,2.97,dir*3.72,2,.08,.08);
    }
-   box(white,k*52.45,3.02,0,.14,.14,7.45);
+   box(white,k*52.45,3.05,0,.12,.12,7.56);
   }
-  box(white,0,.58,0,.16,.048,68);
-  pole('#ae6051',0,.14,0,190,.23,119);
-  pole('#538f63',0,.3,0,169,.19,98);
-  for(let j=-5;j<=5;j++)box(j%2?'#568e4a':'#609750',j*9.6,.49,0,9.61,.12,68);
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const field=new T.Mesh(new T.CircleGeometry(1,96),new T.MeshStandardMaterial({map,roughness:.95}));
+  field.name='main-stadium-track';field.scale.set(122,85,1);field.rotation.x=-Math.PI/2;
+  field.position.y=.55;field.receiveShadow=true;root.add(field);
+  // Static display, no fictional match results or live information.
+  for(const z of [-8,8])box(steel,-98,10,z,.6,20,.6);
+  box(ink,-97.8,14.2,0,.94,9.65,23.48);
+  sign('화성종합경기타운',-97.29,14.2,0,22.8,9,'#163448','#f2faf7',Math.PI/2);
   for(let i=-4;i<=4;i++){
    box('#b5c7cb',i*4,4.2,Z-.25, .25,8.4,1.2);
    if(Math.abs(i)>2)box('#b3c5cb',i*4,4.95,Z+.1,3.95,.35,1.5);
@@ -484,22 +537,7 @@ export function buildHall(id,street=false){
  }
  // Distinct rooflines and front elevations. Dimensions are illustrative.
  if(id==='cityhall'){
-  for(const side of [-1,1]){
-   for(let i=1;i<=3;i++){
-    const a=side*i*.105,h=i===3?16.2:20.25;
-    for(let j=-3;j<=3;j++){
-     const t=a+j*.0147;
-     box('#bfd0c6',143.54*Math.sin(t),h+.37,Z-143+143.54*Math.cos(t),2.14,.59,.55,t);
-     box('#52736f',143.7*Math.sin(t),h+.09,Z-143+143.7*Math.cos(t),2.14,.12,.52,t);
-    }
-   }
-   for(let j=0;j<4;j++){
-    const u=side*(9+j*3.7);
-    pole('#a1aaa4',u,.24,Z+1.04,.88,.48,.88);
-    pole('#deded4',u,4.29,Z+1.04,.91,.28,.91);
-   }
-   box('#366660',side*6.48,11.92,Z+3.14,.25,13.64,.34);
-  }
+  for(const side of [-1,1])box('#366660',side*6.48,11.92,Z+3.14,.25,13.64,.34);
  }else if(id==='manse-office'){
   for(let i=0;i<96;i++){
    const a=i*Math.PI/48,c=Math.cos(a),s=Math.sin(a),r=Math.atan2(125*s,88*c);
@@ -595,9 +633,13 @@ export function buildHall(id,street=false){
  return root;
 }
 
-import {publicDetail} from './design-detail.js?v=hall40';
+import {publicDetail} from './design-detail.js?v=survey87';
 export function detailedHall(id,street=false){
- return publicDetail(buildHall(id,street),{id},true);
+ const model=publicDetail(buildHall(id,street),{id},true);
+ // Driving scale only: the indoor viewer anchors stairs and doors in its own coordinates.
+ const fit={'ai-center':[1.040661,1.078222],'dongtan-office':[1.024459,1.025081],'byeongjeom-office':[1.004697,1.073526]}[id];
+ if(street&&fit)model.scale.set(fit[0],1,fit[1]);
+ return model;
 }
 export function entranceView(id,aspect,position,target){
  const [x,z,yaw,w,d]=halls.get(id);
