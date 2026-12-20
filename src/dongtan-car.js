@@ -1,5 +1,5 @@
 import {trimDistance,curvePace} from './road-curves.js?v=grade26'
-import {MapDriver} from './map-drive.js?v=record-travel';
+import {MapDriver} from './map-drive.js?v=joins89';
 import {turnAngle} from './road-network.js';
 import {offsetMetres} from './map-motion.js';
 
@@ -157,7 +157,20 @@ export class DongtanCar extends MapDriver {
     if(this.reverse){this.halt();this.pedals(.001,0,true,false,false,false,false);}
     this.requestTurn(0);
     this.prepareHistory();
-    const {edge}=this.position;
+    let {edge,t}=this.position;
+    // Snapping a shared endpoint can return an excluded road first.
+    // Only change to an allowed outbound edge at that exact node while stationary.
+    if(this.continuousTour&&!this.inTourArea(edge)&&this.speed<.1&&(t===0||t===1)){
+      const node=t===0?edge.a:edge.b;
+      const next=this.tourExit(this.roads.outgoing[node],this.heading);
+      if(next){
+        edge=next.edge;
+        this.position={edge,t:next.sign>0?0:1};
+        this.sign=next.sign;
+        this.heading=edge.heading+(next.sign<0?Math.PI:0);
+        this.lastCorner=null;this.steer=0;this.alignLane();
+      }
+    }
     this.touring=true;
     if(this.continuousTour){
       if(!this.inTourArea(edge)){this.touring=false;return false;}
@@ -370,24 +383,21 @@ export class DongtanCar extends MapDriver {
     }
     const gap=Math.min(this.reverse?Infinity:(this.signalGap??Infinity),this.crossingGap?.(this.point,this.heading)??Infinity);
     const signalLimit=Math.min(Math.sqrt(2*3*gap),dt>0?gap/dt:Infinity);
-    const oldSign=this.sign;
+    // A frame can traverse multiple metre-scale connectors. Remember the last actual join.
+    this.recordJoin??=((from,dir,to,nextDir)=>{
+      this.lastCorner=from===to?null:this.corner(from,dir,to,nextDir);
+      if(from===to&&dir!==nextDir)this.offset=-this.offset;
+    });
     this.recordManualTravel??=edge=>{
       if(this.lastRecordedEdge===edge)return;
       this.prepareHistory();this.markTourEdge(edge);this.lastRecordedEdge=edge;
     };
     super.drive(dt,[stop?0:steer,throttle?1:0],boost||selected>320,0,stop,
-      {returnAtDeadEnd:!this.reverse&&(!this.touring||this.continuousTour),speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:this.destinationDrive&&departure>=450?12:3)*dt)),
+      {onTransition:this.recordJoin,returnAtDeadEnd:!this.reverse&&(!this.touring||this.continuousTour),speedLimit:Math.min(signalLimit,Math.max(limitKmh/3.6,this.speed-(stop?7:this.destinationDrive&&departure>=450?12:3)*dt)),
        onTravel:this.touring||this.roads.regional?null:this.recordManualTravel,acceleration:(this.conditions?.grip??1)*(!steerAccelerates&&!throttle?-2.8:this.destinationDrive?Math.min(14,2.6+Math.max(0,departure-160)*.032):boost&&forward&&!this.reverse?3:2),braking:7*(this.conditions?.grip??1),coasting:2.8});
     if(this.touring&&this.blocked){if(!this.continuousTour)this.newTourStart();return;}
     const current=this.position.edge;
 
-    if(current!==edge)this.lastCorner=this.corner(edge,oldSign,current,this.sign);
-    if(oldSign!==this.sign && current===edge){
-      this.lastCorner=null;
-      // The lane normal flips at a dead end. Preserve the world position,
-      // then let ordinary lane centring ease toward the return lane.
-      this.offset=-this.offset;
-    }
     const pose=!this.reverse&&this.bendPose(current,steer);
     const body=pose?pose.heading:current.heading+(this.sign<0?Math.PI:0)+(this.reverse?Math.PI:0);
     const travel=this.distance-before;
