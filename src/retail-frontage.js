@@ -1,9 +1,9 @@
 // Facades are reconstructed shapes. The source photos stay on their publishers' sites.
-export function streetShop(building,draw,signs){
- for(const shop of building.streetShops||[])drawShop(building,shop,draw,signs);
+export function streetShop(building,draw,signs,light){
+ for(const shop of building.streetShops||[])drawShop(building,shop,draw,signs,light);
 }
 
-function drawShop(building,shop,draw,signs){
+function drawShop(building,shop,draw,signs,light){
  const [ring,height]=building;
  const a=ring[shop.edge],b=ring[(shop.edge+1)%ring.length];
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -41,6 +41,8 @@ function drawShop(building,shop,draw,signs){
  const bays=Math.max(3,Math.round(width/2));
  // Keep highlights and display shelves within the glazing. No invented tenant names.
  const door=Math.floor(bays/2),display=width/bays>1.02&&sill>2&&shop.style!=='stairs'&&!warehouse;
+ const warm=shop.style==='timber'||shop.style==='awning'||shop.style==='pub'
+ const tint=warm?'#ffbf77':'#bbe3ff'
  if(display){
   // Fold the fascia around the revealing edges of the glazing.
   for(const x of [0,width]){
@@ -52,7 +54,17 @@ function drawShop(building,shop,draw,signs){
    draw('#374751',at(x,.14,.225),at(x,.14,.38),at(x,sill-.12,.38),at(x,sill-.12,.225))
    rect('#c9cecc',x-.043,x+.043,.14,sill-.12,.385)
   }
+  // Recessed vestibule, soffit, brass kick plate and laminated transom.
+  rect('#364752',l+.07,r-.07,sill-.46,sill-.25,.31)
+  rect('#a5b5b5',l+.07,r-.07,sill-.27,sill-.24,.315)
+  rect(warm?'#bb9566':'#879da7',l+.075,r-.075,.16,.29,.332)
+  for(const t of [l+.06,r-.06]){
+   rect('#121e23',t-.023,t+.023,.18,sill-.2,.354)
+   rect('#dbe0d7',t-.009,t+.009,.18,sill-.2,.361)
+  }
   if(shop.floor===1){
+   const mid=(l+r)*.5,reach=Math.min(width*.47,2.35)
+   light?.(tint,.31,2,at(mid-reach,.307,.39),at(mid+reach,.307,.39),at(mid+reach,.307,2.62),at(mid-reach,.307,2.62))
    draw('#9fa5a3',at(l,.151,.22),at(r,.151,.22),at(r,.151,.56),at(l,.151,.56))
    rect('#626b6e',l,r,.015,.151,.56)
   }
@@ -72,6 +84,21 @@ function drawShop(building,shop,draw,signs){
   rect(i===Math.floor(bays/2)?'#405457':'#688087',l+.07,r-.07,.14,sill-.13,.22);
   if(display){
    const a=l+.13,b=r-.13;
+   const lamp=(c,k,p,u,v,low,high,d)=>light?.(c,p,k,at(u,low,d),at(v,low,d),at(v,high,d),at(u,high,d))
+   lamp(tint,1,i===door ? .21:.31,a,b,.3,sill*.7,.242)
+   lamp(tint,1,.35,a,b,sill*.76,sill-.24,.245)
+   lamp('#fff1cc',0,.81,a+.1,b-.1,sill*.76,sill*.76+.044,.255)
+   if(i!==door){
+    const mid=(a+b)*.5
+    if(warm&&b-a>.85){
+     rect('#273635',mid-.012,mid+.012,sill*.62,sill*.72,.272)
+     draw('#b18054',at(mid-.147,sill*.59,.273),at(mid+.147,sill*.59,.273),at(mid+.06,sill*.63,.273),at(mid-.06,sill*.63,.273))
+     rect('#ffebbd',mid-.11,mid+.11,sill*.59-.04,sill*.59,.274)
+     lamp('#ffe4a6',0,.93,mid-.11,mid+.11,sill*.59-.04,sill*.59,.275)
+    }
+    draw('#6b7a7d',at(a,.16,.231),at(b,.16,.231),at(b,.16,.345),at(a,.16,.345))
+    rect(shop.trim,a,b,.12,.16,.345)
+   }
    rect(['#3d5861','#4c6971','#445b61'][i%3],a,b,.18,sill*.71,.232);
    rect('#9ab2b6',a,b,sill*.76,sill-.24,.24);
    rect('#fff1c6',a+.1,b-.1,sill*.76,sill*.76+.044,.252);

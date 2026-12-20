@@ -1,4 +1,5 @@
-import {windowStacks} from './facade91.js'
+import {lightBatch,shopLevel,shopBrightness,streetPool} from './street-light92.js'
+import {windowStacks} from './facade91.js?v=night92'
 import {loadRegister,applyRegister} from './register84.js'
 import {guardTour} from './tour-clearance84.js?v=realm90'
 import {parkView,outsideParkModel} from './yeoul-drive.js?v=83'
@@ -74,7 +75,7 @@ import {bansongStreet} from './bansong-street.js';
 import {nextBlock,bansongTower,towerFace} from './bansong-block.js';
 import {initKakaoDrive} from './kakao-drive.js?v=block-view';
 import {attachBridges} from './dongtan-bridges.js';
-import {streetShop} from './retail-frontage.js?v=street91';
+import {streetShop} from './retail-frontage.js?v=night92';
 import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {shelters83} from './lake-road83.js';
 import {boardingSigns} from './dongtan-boarding.js';
@@ -247,7 +248,8 @@ function windowGlow(material,g,home=false,residential=false){
  #ifdef USE_MAP
  if(dtNight>.0){
   vec2 q=vMapUv*vec2(4.,${home?'1.':'4.'}),f=fract(q),cell=floor(q);
-  float h=fract(sin(dot(cell,vec2(12.9898,78.233))+buildingSeed*93.)*43758.5453);
+  float seed=floor(buildingSeed*1024.+.5);
+  float h=fract(sin(dot(cell,vec2(12.9898,78.233))+seed*.093)*43758.5453);
   float tone=fract(h*53.4);
   vec2 pane=smoothstep(vec2(.14,.235),vec2(.165,.27),f)*(1.-smoothstep(vec2(.835,.82),vec2(.86,.85),f));
   float frame=.17+.83*smoothstep(.01,.025,abs(f.x-.5));
@@ -255,6 +257,11 @@ function windowGlow(material,g,home=false,residential=false){
   vec3 tint=mix(vec3(1.,.49,.19),vec3(1.,.84,.58),tone);
   if(tone>.86)tint=vec3(.59,.81,1.);
   float w=pane.x*pane.y*frame*curtain;
+  ${residential?`float midrail=smoothstep(.008,.029,abs(f.y-.425));
+  float casing=smoothstep(.012,.033,abs(f.x-mix(.28,.70,mod(cell.x,2.))));
+  w*=mix(.16,1.,midrail*casing);
+  w*=.82+.18*smoothstep(.0,.32,abs(f.x-.5));
+  if(tone<.15)tint=vec3(1.,.63,.36);`:''}
   ${home?'w*=1.-step(2.5,cell.x);w*=1.-.93*step(.69,f.y)*step(f.y,.74);':''}
   totalEmissiveRadiance+=w*step(h,${home||residential?'siaLit':'.29+.2*buildingSeed'})*tint*(.42+1.32*fract(h*17.))*(.7+.5*f.y);
  }
@@ -505,6 +512,7 @@ function city(scene,data,texture){
  scene.userData.surveyPlot={buildings:data.buildings,parks:data.parks,water:data.water,fields:data.fields};
  if(siaEnabled&&data.district)westStudio(scene,{...data,buildings:data.buildings.filter(r=>!r.specialSite)});
  drawModels(scene,data.siaModels);
+ const illumination=lightBatch(T);
  const offices=batch(),industrial=batch(),bands=batch(),lobbies=batch(),tiled=batch(),signs=[];
  const sidewalk=batch(),pavement=batch(),wall=batch(),flat=batch(),road=batch(),roadNodes=new Map(), trees=[],lamps=[...data.lamps];
  const asphalt=new T.Color(finishRoad[2]||'#bbbbbb'),pave=new T.Color('#b6ada0'),yellow=new T.Color(finishRoad[3]),white=new T.Color(finishRoad[4]),crossingPaint=white.clone();
@@ -651,8 +659,8 @@ function city(scene,data,texture){
      if(kind==='apartments'&&length>=12&&pitch>=2.2&&!bansongTower(building)){
       const mid=(Math.floor(sections/2)+.5)/sections,half=Math.min(1.28/length,.35/sections);
       const l=mid-half,r=mid+half;
-      windowStacks({length,floors:floorCount,base:baseFloor,top:h-.4,point,columns:layout?.[0],seed:facadeSeed,core:mid,sign:!!building.apartmentSign},
-       (c,...pts)=>quad(bands,new T.Color(c),...pts),(...pts)=>quad(apartments,new T.Color('white'),...pts));
+      windowStacks({length,floors:floorCount,base:baseFloor,top:h-.4,point,columns:layout?.[0],seed:facadeSeed,core:mid,sign:!!building.apartmentSign,entry:!stationBlock&&!building.streetShops?.length&&!building.specialSite},
+       (c,...pts)=>quad(bands,new T.Color(c),...pts),(...pts)=>quad(apartments,new T.Color('white'),...pts),illumination.light);
       band(shadow,l,r,baseFloor,h-.32,.19);
       for(const t of [l,r]){
        const edge=t===l?t-.11/length:t+.11/length;
@@ -758,7 +766,7 @@ function city(scene,data,texture){
    const [x,z]=hole[j],[u,v]=hole[(j+1)%hole.length];
    quad(wall,tint,[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[Math.hypot(u-x,v-z)/9,0],[Math.hypot(u-x,v-z)/9,h/12],[0,h/12]]);
   }
-  streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs);
+  streetShop(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs,illumination.light);
   if(siaEnabled)shopFront(data.buildings[i],(color,...corners)=>quad(bands,new T.Color(color),...corners),signs,scene,data.clear);
   if(siaEnabled){
    const row=data.buildings[i]
@@ -1070,6 +1078,7 @@ function city(scene,data,texture){
  mesh(scene,homes,{map:texture.home,roughness:.47,metalness:.14},false,'home');
  mesh(scene,lowRoofs,{map:texture.roofSheet},true);
  if(texture.imagery)mesh(scene,roofPhotos,{map:texture.imagery.texture,roughness:.92},true);
+ illumination.attach(scene);
  mesh(scene,apartments,{map:texture.residence,roughness:.60,metalness:.12},false,'residence');
  mesh(scene,storeys,{map:texture.office,roughness:.43,metalness:.25},false,true);
  mesh(scene,pavers,{map:texture.paver,roughness:.95});
@@ -1133,7 +1142,7 @@ function city(scene,data,texture){
  },{emissive:0xffdf99,emissiveIntensity:1.6});
  const halo=instances(lamps,new T.PlaneGeometry(4.4,4.4),0xffebbf,([x,z,nx,nz],i,o)=>{
   o.position.set(x+nx*.85,6.81,z+nz*.85);o.rotation.y=Math.atan2(nx,nz);
- },{map:texture.lampGlow,transparent:true,side:T.DoubleSide,depthWrite:false,opacity:.61,emissive:0xffd898,blending:T.AdditiveBlending});
+ },{map:texture.lampGlow,transparent:true,side:T.DoubleSide,depthWrite:false,opacity:.44,emissive:0xffdcab,blending:T.AdditiveBlending});
  if(halo){
   // Face the viewer from every approach, including along the lamp arm.
   halo.material.onBeforeCompile=s=>{
@@ -1144,9 +1153,9 @@ function city(scene,data,texture){
   };
   halo.layers.set(1);halo.castShadow=false;halo.receiveShadow=false;}
  if(lens){lens.layers.set(1);lens.castShadow=false;}
- const glow=instances(lamps,new T.PlaneGeometry(12,19),0xffe7bf,([x,z,nx,nz],i,o)=>{
-  o.rotation.x=-Math.PI/2;o.rotation.z=-Math.atan2(nx,nz);o.position.set(x+nx*2,.23,z+nz*2);
- },{map:texture.lampGlow,transparent:true,opacity:.31,depthWrite:false,emissive:0xffda9e,blending:T.AdditiveBlending});
+ const glow=instances(lamps,new T.PlaneGeometry(10.8,21.4),0xffe7bf,([x,z,nx,nz],i,o)=>{
+  streetPool(o,x,z,nx,nz);
+ },{map:texture.lampGlow,transparent:true,opacity:.33,depthWrite:false,emissive:0xffdfae,blending:T.AdditiveBlending});
  if(glow){glow.layers.set(1);glow.castShadow=false;glow.receiveShadow=false;}
  if(siaEnabled)finishWalkways(scene,data,trees,lamps);
  // Cut the newly streamed surface before its first visible frame.
@@ -1667,6 +1676,7 @@ async function start(){
   const phase=day.phase()
   const hour=hourPicker.value==='auto'?Math.floor(Date.now()/3600000+9)%24:+hourPicker.value
   const simulated=hour>=17||hour<7?hour:21
+  shopLevel.value=shopBrightness(simulated)
   HOME_LIGHTS.value=homeGlow(simulated*2,mobility?.away??0,1)
   if(phase===lastPhase)return
   lastPhase=phase
