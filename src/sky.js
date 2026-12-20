@@ -8,9 +8,19 @@ export const seasonIndex=(m)=>Math.floor((m%12)/3+3)%4
 // Keep the green leaf texture in automatic winter lighting. Explicit winter retains frost.
 export const canopySeason=(i,auto)=>auto&&i===3?1:i
 export const foliage={value:1}
+const breeze={value:0}
 export function tintTrees(material){
  material.onBeforeCompile=shader=>{
   shader.uniforms.siaSeason=foliage
+  shader.uniforms.canopyTime=breeze
+  shader.vertexShader='uniform float canopyTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   #ifdef USE_INSTANCING
+    vec2 loc=instanceMatrix[3].xz;
+    float sway=sin(canopyTime*1.63+dot(loc,vec2(.083,.052)))+.32*sin(canopyTime*3.6+loc.y);
+    transformed.x+=.009*sway*smoothstep(.12,.48,position.y);
+   #endif
+  `)
   shader.fragmentShader='uniform float siaSeason;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    vec3 leaf=diffuseColor.rgb;
@@ -34,7 +44,7 @@ function noise(){
 const fragment=`
 uniform sampler2D field;
 uniform vec3 highSky,lowSky,body,lit,shade,halo;
-uniform float seconds,cover,night,veil,wind;
+uniform float seconds,cover,night,veil,wind,terrainView;
 varying vec3 ray;
 float n(vec2 p){return texture2D(field,p/256.).r;}
 float vapor(vec2 p){
@@ -87,7 +97,10 @@ void main(){
  sky=mix(sky,clouds,alpha);
  sky+=halo*glow*(1.-night)*exp(-y*9.)*.21;
  sky=mix(lowSky,sky,smoothstep(-.035,.074,d.y)*(1.-veil));
- if(d.y<.08){
+ // The driving map supplies actual elevation samples instead of procedural towers.
+ float air=exp(-y*12.)*(1.-night)*(1.-veil);
+ sky+=halo*air*pow(max(dot(d,body),0.),6.)*.18;
+ if(d.y<.08&&terrainView<.5){
   vec2 r=d.xz*8.;
   float farHill=.013+.082*(vapor(r)-.35)+.01*n(r*16.);
   float nearHill=-.014+.065*(vapor(r*1.35+23.)-.32)+.009*n(r*24.);
@@ -122,6 +135,7 @@ export function skyView(day,shop=false){
  const uniforms={field:{value:noise()},body:{value:new T.Vector3()}}
  for(const key of ['highSky','lowSky','lit','shade','halo'])uniforms[key]={value:new T.Color()}
  for(const key of ['seconds','cover','night','veil','wind'])uniforms[key]={value:0}
+ uniforms.terrainView={value:0}
  const dome=new T.Mesh(new T.SphereGeometry(1,40,24),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,toneMapped:false,
   vertexShader:'varying vec3 ray;void main(){ray=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}',fragmentShader:fragment}))
  dome.frustumCulled=false;dome.renderOrder=-9999;dome.name='화성 하늘'
@@ -218,6 +232,8 @@ export function skyView(day,shop=false){
   }
   if(!shop)syncSky(uniforms,phase,mode)
   uniforms.seconds.value=t
+  uniforms.terrainView.value=scene.userData.hasTerrainHorizon?1:0
+  breeze.value=t
   if(scene.fog){
    scene.fog.color.copy(uniforms.lowSky.value).convertSRGBToLinear()
    if(shop){scene.fog.near=fog?3:26;scene.fog.far=fog?28:wet?56:82}
