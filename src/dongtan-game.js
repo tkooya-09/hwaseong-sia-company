@@ -47,7 +47,7 @@ if(siaButton){
  siaButton.onclick=()=>{const u=new URL(location.href);u.searchParams.set('models',siaEnabled?'off':'on');location.assign(u)};
 }
 import {lowBeam} from './night-drive.js?v=light8';
-import {halls,detailedHall,entranceView} from './hall-models.js?v=hall40';
+import {halls,detailedHall,entranceView} from './hall-models.js?v=portal86';
 import {openView as showOffice} from './sight-view.js?v=campus2';
 import {windshield as createWindshield} from './windshield.js?v=live7';
 import {travelConditions} from './travel-conditions.js?v=town80';
@@ -73,7 +73,7 @@ import {bansongStreet} from './bansong-street.js';
 import {nextBlock,bansongTower,towerFace} from './bansong-block.js';
 import {initKakaoDrive} from './kakao-drive.js?v=block-view';
 import {attachBridges} from './dongtan-bridges.js';
-import {streetShop} from './retail-frontage.js?v=station-shops';
+import {streetShop} from './retail-frontage.js?v=display86';
 import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {shelters83} from './lake-road83.js';
 import {boardingSigns} from './dongtan-boarding.js';
@@ -857,10 +857,16 @@ function city(scene,data,texture){
       }
       })
      }else strip(depth/2,.28,pave,pathStart,pathEnd,side*(width/2+depth/2));
-     if(!bridge&&pathEnd-pathStart>16&&width>=7){
-      const t=pathStart+3.1,offset=side*(width/2-.53);
-      strip(.198,.168,new T.Color('#30373a'),t,t+.72,offset);
-      for(let j=0;j<8;j++)strip(.181,.175,new T.Color('#787e7c'),t+.044+j*.087,t+.076+j*.087,offset);
+     // Keep grates out of the zebra stripes and off elevated spans.
+     const gutterStart=pathStart+(crossA?7:2),gutterEnd=pathEnd-(crossB?7:2);
+     if(markedSpan&&width>=7&&gutterEnd-gutterStart>6){
+      const offset=side*(width/2-.53),frameColor=new T.Color('#818888'),slot=new T.Color('#30373a');
+      const count=stationBlock||avenue?Math.min(4,1+Math.floor((gutterEnd-gutterStart)/32)):1;
+      for(let i=0;i<count;i++){
+       const t=gutterStart+(gutterEnd-gutterStart-.72)*(i+.5)/count;
+       strip(.208,.166,frameColor,t,t+.72,offset);
+       for(let j=0;j<7;j++)strip(.17,.174,slot,t+.048+j*.094,t+.101+j*.094,offset);
+      }
      }
      strip(.14,.285,new T.Color('#c6c7bf'),pathStart,pathEnd,side*(width/2-.14));
      if((stationBlock||avenue)&&width>=7&&markedSpan&&pathEnd-pathStart>4){
@@ -964,6 +970,20 @@ function city(scene,data,texture){
     }
    }
    const nLanes=lanesFor(direction,width,lanes);
+   // Multiply the original asphalt texture along wheel tracks, below painted markings.
+   if(markedSpan&&(stationBlock||avenue)&&!stationBus&&width>=7&&nLanes<=8&&width/nLanes>=2.65){
+    const lo=pathStart+(crossA?7:.4),hi=pathEnd-(crossB?7:.4);
+    if(hi-lo>6){
+     const worn=surfaceColor.clone().multiplyScalar(.87);
+     sections(frame,lo,hi,(l,r)=>{
+      for(let lane=0;lane<nLanes;lane++)for(const side of [-1,1]){
+       const axis=width*((lane+.5)/nLanes-.5)+side*.79;
+       const corners=[frame(l,axis-.17,.154),frame(l,axis+.17,.154),frame(r,axis+.17,.154),frame(r,axis-.17,.154)];
+       quad(pavement,worn,...corners,corners.map(([x,,z])=>[x/4,z/4]));
+      }
+     });
+    }
+   }
    const crossing=len>6?(data.crossings.has(a.join(','))?1:data.crossings.has(b.join(','))?-1:0):0
    paint({width,length:len,lanes:nLanes,oneWay:!!direction,bridge,phase,start:pathStart,end:pathEnd,crossing,style:markingStyle},
     (kind,x,w,lo,hi)=>strip(w/2,.185,amber(kind)?yellow:white,lo,hi,x))
