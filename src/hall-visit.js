@@ -4,16 +4,23 @@ import {GLTFLoader} from './game/vendor/loaders/GLTFLoader.js';
 const offices={
  'ai-center':[37.200207,126.8299881,8.5,'#193574',['서버실','관제센터','AI스마트전략실 AI허브','대중교통과 첨단산업과 교통정책과 AI랩']],
  cityhall:[37.200554,126.829867,0,'#146359',['징수과 세정과 장애인복지과 위생정책과','중앙회의실 정책기획관 행정지원과','정보통신과 홍보담당관 균형발전과 통합돌봄과','건축과 기후환경정책과 자치분권과','대회의실 안전정책과 복지정책과 도시정책과']],
- 'dongtan-office':[37.19678,127.096186,0,'#973a3f',['그린파킹파크 로비','트램건설추진단','차량등록2팀 NH농협은행','돌봄복지과 가정보육과 도시환경과','민원여권과 세무과','안전건설과 도시건축과','자치행정과 경제교통과 중회의실 구청장실','대회의실 직원식당']],
+ 'dongtan-office':[37.19678,127.096186,0,'#973a3f',['그린파킹파크 로비','트램건설추진단','차량등록과(차량등록2팀) NH농협은행','돌봄복지과 가정보육과 도시환경과','민원여권과 세무과','안전건설과 도시건축과','자치행정과 경제교통과 중회의실 구청장실','대회의실 직원식당']],
  'manse-office':[37.135046,126.924616,0,'#185382',['민원토지과 자치행정과 경제교통과 안전건설과 돌봄복지과 환경관리과 세무1과 도시건축과 허가민원1과']],
  'byeongjeom-office':[37.2085,127.035905,-3,'#226663',['민원토지과 자치행정과 도시건축과','세무과 안전건설과 경제환경과','돌봄복지과 대강당']],
- 'hyohaeng-office':[37.208963,126.958883,-4,'#37546b',['민원토지과 세무과 전자민원발급실 농협','안전건설과 돌봄복지과 도시건축과 소회의실','자치행정과 구청장실 경제환경과 중회의실','대회의실 구내식당']]
+ 'hyohaeng-office':[37.208963,126.958883,-4,'#37546b',['민원토지과 세무과 전자민원발급실 농협','안전건설과 돌봄복지과 도시건축과 소회의실','자치행정과 구청장실 경제환경과 자살예방센터 영상회의실 중회의실','대회의실 구내식당']]
 };
 const el=id=>document.getElementById(id);
 function dispose(group){
  group?.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}});
 }
-function lobby(name,color,level,rooms){
+// District floor guides: www.hscity.go.kr/{district}/intro/{code}ItOfficeGdcc.jsp
+const addresses={
+ 'dongtan-office':'동탄구 동탄역로 122',
+ 'byeongjeom-office':'병점구 병점3로 23',
+ 'manse-office':'만세구 향남읍 향남로 470',
+ 'hyohaeng-office':'효행구 봉담읍 최루백로 165'
+};
+function lobby(name,color,level,rooms,id){
  const s=new T.Scene(),cube=new T.BoxGeometry(),mat=new Map();
  s.background=new T.Color('#c2dfef');
  s.add(new T.HemisphereLight(0xfffaf4,0xe4ebf7,2.1));
@@ -68,6 +75,22 @@ function lobby(name,color,level,rooms){
  for(let i=-4;i<=4;i++)box(trim,i*1.88,2,21.82,.09,4,.1);
  sign('출구   EXIT',0,3,21.68,2.1,.52,color,Math.PI);
  for(let j=0;j<Math.ceil(rooms.length/3);j++)sign(rooms.slice(j*3,j*3+3).join('   ·   '),0,2.13-j*.5,4.37,6,.48,trim);
+ if(addresses[id]){
+  // Freestanding directory to the right of the central walking path.
+  const x=3.45,z=10.8;
+  box(trim,x,.15,z,2.85,.14,.72);
+  box(trim,x,1.53,z,2.72,2.66,.17);
+  box('#f9faf6',x,1.54,z+.09,2.61,2.52,.025);
+  const row=(label,y,h,bg)=>sign(label,x,y,z+.11,2.5,h,bg);
+  const main=id==='manse-office';
+  row(name+'  |  '+(main?'본관 1층 동측':level+'층'),2.55,.38,color);
+  row(addresses[id],2.18,.27,trim);
+  for(let j=0;j<rooms.length;j+=3)row(rooms.slice(j,j+3).join(' · '),1.83-j*.093,.24,'#27544e');
+  if(main){
+   row('남양 현장민원실은 별도 청사입니다',.88,.22,'#79442d');
+   row('남양읍 역골동로 112-34  4층',.59,.24,trim);
+  }
+ }
  return s;
 }
 export function visitHall(id,name,scene,walk,{box,textSign,tree}){
@@ -198,6 +221,10 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
  const sx=side*(extent-2);
  box('#304654',sx,1.58,19.85,.14,3,.14);
  textSign(stadium?'P   동측 출입구':deck?'P   그린파킹파크':'P   방문 주차',sx,2.86,20,3.7,.94,'#165684','white');
+ if(addresses[id]){
+  box('#304654',sx,2.05,19.92,3.72,.58,.1);
+  textSign(addresses[id],sx,2.05,20,3.67,.54,'#203f53','white');
+ }
  const car=new T.Group();scene.add(car);
  const fallback=new T.Mesh(new T.BoxGeometry(1.87,.88,4.27),new T.MeshStandardMaterial({color:'#be1d34'}));fallback.position.y=.57;car.add(fallback);
  let driver,closed=false,inside=null,start=0,guide=false;
@@ -227,7 +254,7 @@ export function visitHall(id,name,scene,walk,{box,textSign,tree}){
  }
  function moveIndoor(){
   walk.stop();guide=false;dispose(inside);
-  inside=lobby(name,color,floor.selectedIndex+1,floors[floor.selectedIndex].split(' '));
+  inside=lobby(name,color,floor.selectedIndex+1,floors[floor.selectedIndex].split(' '),id);
   body.classList.add('indoor');walk.inside=true;
   Object.assign(walk.pos,{x:0,z:16,yaw:0,pitch:.025});
   btn.textContent='밖으로 나가기';
