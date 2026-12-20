@@ -1,5 +1,5 @@
 import {loadRegister,applyRegister} from './register84.js'
-import {guardTour} from './tour-clearance84.js'
+import {guardTour} from './tour-clearance84.js?v=realm90'
 import {parkView,outsideParkModel} from './yeoul-drive.js?v=83'
 import {quality} from './quality79.js'
 import {glow as homeGlow} from './courtyard74.js'
@@ -18,7 +18,7 @@ import {cityRelief} from './city-relief.js?v=46'
 import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
-import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=atlas88'
+import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=realm90'
 import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=mob52'
@@ -47,7 +47,7 @@ if(siaButton){
  siaButton.onclick=()=>{const u=new URL(location.href);u.searchParams.set('models',siaEnabled?'off':'on');location.assign(u)};
 }
 import {lowBeam} from './night-drive.js?v=light8';
-import {halls,detailedHall,entranceView} from './hall-models.js?v=survey87';
+import {halls,detailedHall,entranceView} from './hall-models.js?v=realm90';
 import {openView as showOffice} from './sight-view.js?v=campus2';
 import {windshield as createWindshield} from './windshield.js?v=live7';
 import {travelConditions} from './travel-conditions.js?v=town80';
@@ -81,7 +81,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=atlas88';
+import {loadRegion,regionalScene} from './regional-drive.js?v=realm90';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -646,6 +646,22 @@ function city(scene,data,texture){
       band(shadow,t-half,t+half,baseFloor,h,.12);
       band(stone,t-half,t+half*.4,baseFloor,h,.16);
      }
+     // Shallow returns, glazed stair core and folded sill on the main elevation.
+     if(kind==='apartments'&&length>=12&&pitch>=2.2&&!bansongTower(building)){
+      const mid=(Math.floor(sections/2)+.5)/sections,half=Math.min(1.28/length,.35/sections);
+      const l=mid-half,r=mid+half;
+      band(shadow,l,r,baseFloor,h-.32,.19);
+      for(const t of [l,r]){
+       const edge=t===l?t-.11/length:t+.11/length;
+       quad(bands,stone,point(t,baseFloor,.18),point(edge,baseFloor,.39),point(edge,h-.3,.39),point(t,h-.3,.18));
+      }
+      for(let f=0;f<floorCount-1;f++){
+       const y=baseFloor+pitch*f;
+       band(glass,l,r,y+pitch*.21,y+pitch*.77,.205);
+       band(cap,l,r,y+pitch*.76,y+pitch*.8,.226);
+       quad(bands,stone,point(l,y,.19),point(r,y,.19),point(r,y,.39),point(l,y,.39));
+      }
+     }
      if(glazed&&!layout&&!building.streetShops?.length&&!stationBlock){
       for(let f=0;f<Math.min(18,floorCount-1);f++){
        const y=baseFloor+f*pitch;
@@ -680,7 +696,7 @@ function city(scene,data,texture){
     const plaster=['#cfb7a3','#ded9c9','#b7c2bd','#b6947f','#d6cdbb','#a4b0b8'][seed%6];
     const masonryWall=seed%3!==1
     quad(masonryWall?brick:flat,new T.Color(masonryWall?['#c48e72','#e1d7c5','#b4bbba','#ad7968'][seed%4]:plaster),[x,0,z],[u,0,v],[u,h,v],[x,h,z],[[0,0],[length/2.88,0],[length/2.88,h/2.88],[0,h/2.88]]);
-    const count=Math.min(8,Math.floor(length/4)),floors=Math.max(1,Math.round(h/3.2));
+    const count=Math.min(8,Math.floor(length/4)),floors=floorCount;
     if(!count)continue;
     const at=(t,y,out=.045)=>[x+(u-x)*t+(v-z)*winding*out/length,y,z+(v-z)*t-(u-x)*winding*out/length];
     const accent=new T.Color('#535c5c');
@@ -708,7 +724,7 @@ function city(scene,data,texture){
      const a=mid-half,b=mid+half,slot=door?3:(seed+k+level)%3;
      const l=(slot+.008)/4,r=(slot+.992)/4;
      quad(homes,white,at(a,lo,.075),at(b,lo,.075),at(b,hi,.075),at(a,hi,.075),[[l,0],[r,0],[r,1],[l,1]]);
-     if(data.district&&x< -6000&&j===mainEdge){
+     if((data.district||building.register)&&j===mainEdge){
       const trim=new T.Color('#eee7d7'),wood=new T.Color('#775846'),r=.09/length;
       for(const side of [a,b])quad(bands,trim,at(side-r,lo,.11),at(side+r,lo,.11),at(side+r,hi,.11),at(side-r,hi,.11));
       if(door){
@@ -890,6 +906,20 @@ function city(scene,data,texture){
       }
       })
      }else strip(depth/2,.28,pave,pathStart,pathEnd,side*(width/2+depth/2));
+     // Align warning tiles with the actual clipped crossing and sidewalk interval.
+     if(markedSpan&&len>6&&(crossA||crossB)&&width>=7){
+      for(const [lo,hi] of crossingsAt(crossA,crossB,Math.min(len,trimA),Math.max(0,len-trimB))){
+       const left=Math.max(lo,pathStart),right=Math.min(hi,pathEnd);
+       if(right-left<.65)continue;
+       const tile=new T.Color('#e1b342'),light=new T.Color('#f5d376');
+       const n=Math.min(10,Math.floor((right-left)/.31)),start=(left+right-n*.31)/2;
+       for(let k=0;k<n;k++){
+        const t=start+k*.31;
+        strip(.153,.297,tile,t,t+.297,side*(width/2+.38));
+        strip(.112,.302,light,t+.137,t+.159,side*(width/2+.38));
+       }
+      }
+     }
      // Keep grates out of the zebra stripes and off elevated spans.
      const gutterStart=pathStart+(crossA?7:2),gutterEnd=pathEnd-(crossB?7:2);
      if(markedSpan&&width>=7&&gutterEnd-gutterStart>6){
