@@ -56,25 +56,32 @@ function building([x,z,type,floors,front,shops,...delta]){
  const pitch=office?.school?3.6:office?3.8:type===4?3.65:type===2?4.5:3.12;
  const h=Math.max(type===2?6:3.6,levels*pitch+.52+(shops?Math.max(0,4.4-pitch):0));
  const row=[ring,h,0,[shops&&type!==3?'retail':office?'office':kind[type],office?.name||'']];
+ applyRegister(row);
+ const height=row[1],count=row.register?.floors||levels;
+ // A mapped ground-floor shop occupies one storey, even on narrow lots.
+ row.mappedLevels=count;
  if(type===3||type===4||shops){
   row[5]=type===3?'tower':'glass';
   const windows=row[6]=new Map();
   for(let i=0;i<ring.length;i++){
    const a=ring[i],b=ring[(i+1)%ring.length],w=Math.hypot(b[0]-a[0],b[1]-a[1]);
-   if(w>4&&h>=7)windows.set(i,[Math.floor(w/2.5),Math.max(1,Math.floor((h-4)/3.2))]);
+   if(w>4&&height>=6&&count>1)windows.set(i,[Math.max(1,Math.round(w/(type===3?2.8:2.5))),count-1]);
   }
  }
  if(shops){
-  const a=ring[front],b=ring[(front+1)%ring.length],width=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const a=ring[front],b=ring[(front+1)%ring.length];
+  if(!a||!b)return row;
+  const width=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const split=shops.length>1&&(width>=8||count===1||height<7.5);
   row.streetShops=shops.map(([text,use],i)=>{
-   const [background,ink]=colors[(Math.abs(x+z)+i)%colors.length],split=width>9&&shops.length>1;
-   return {text,edge:front,background,ink,trim:'#dae1db',floor:!split&&h>7?i+1:1,
+   const [background,ink]=colors[(Math.abs(x+z)+i)%colors.length];
+   return {text,edge:front,background,ink,trim:'#dae1db',floor:split?1:i+1,
     widthFraction:split?.46:.91,centerFraction:split?.25+.5*i:.5,
     style:use==='cafe'?'timber':use==='restaurant'?'awning':'marquee'};
   });
-  if(width<=9&&h<=7)row.streetShops.length=1;
+
  }
- return applyRegister(row);
+ return row;
 }
 function free(group){
  group.traverse(m=>{if(m.material?.map?.userData.owned)m.material.map.dispose();m.geometry?.dispose();m.material?.dispose();m.dispose?.();});
