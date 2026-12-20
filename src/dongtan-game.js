@@ -1,3 +1,4 @@
+import {windowStacks} from './facade91.js'
 import {loadRegister,applyRegister} from './register84.js'
 import {guardTour} from './tour-clearance84.js?v=realm90'
 import {parkView,outsideParkModel} from './yeoul-drive.js?v=83'
@@ -73,15 +74,15 @@ import {bansongStreet} from './bansong-street.js';
 import {nextBlock,bansongTower,towerFace} from './bansong-block.js';
 import {initKakaoDrive} from './kakao-drive.js?v=block-view';
 import {attachBridges} from './dongtan-bridges.js';
-import {streetShop} from './retail-frontage.js?v=display86';
+import {streetShop} from './retail-frontage.js?v=street91';
 import {sibeomJunction} from './dongtan-sibeom-junction.js';
 import {shelters83} from './lake-road83.js';
 import {boardingSigns} from './dongtan-boarding.js';
 import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-imagery.js?v=district-survey';
-import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=finish34';
+import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=street91';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=realm90';
+import {loadRegion,regionalScene} from './regional-drive.js?v=street91';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -650,6 +651,8 @@ function city(scene,data,texture){
      if(kind==='apartments'&&length>=12&&pitch>=2.2&&!bansongTower(building)){
       const mid=(Math.floor(sections/2)+.5)/sections,half=Math.min(1.28/length,.35/sections);
       const l=mid-half,r=mid+half;
+      windowStacks({length,floors:floorCount,base:baseFloor,top:h-.4,point,columns:layout?.[0],seed:facadeSeed,core:mid,sign:!!building.apartmentSign},
+       (c,...pts)=>quad(bands,new T.Color(c),...pts),(...pts)=>quad(apartments,new T.Color('white'),...pts));
       band(shadow,l,r,baseFloor,h-.32,.19);
       for(const t of [l,r]){
        const edge=t===l?t-.11/length:t+.11/length;
@@ -888,7 +891,9 @@ function city(scene,data,texture){
    // A raised curb and narrow gutter separate each sidewalk from the driving surface.
    for(const side of [-1,1]){
     if(pathEnd<=pathStart)continue;
-    const depth=stationBlock&&width>=9?2.4:1.6;
+    const targetDepth=stationBlock&&width>=9?2.4:1.6;
+    const depth=markedSpan&&data.walkSpace?data.walkSpace(a,b,side,width,targetDepth,pathStart,pathEnd):targetDepth;
+    if(!depth)continue;
     const runs=bridge?[[pathStart,pathEnd]]:curbRuns(data.clear,a,nx,nz,side,width,depth,pathStart,pathEnd);
     for(const [pathStart,pathEnd] of runs){
      if(siaEnabled&&!bridge&&!texture.levels?.hasSpan(a,b))sidewalkRun(scene,frame,side,width,depth,pathStart,pathEnd);
@@ -907,7 +912,7 @@ function city(scene,data,texture){
       })
      }else strip(depth/2,.28,pave,pathStart,pathEnd,side*(width/2+depth/2));
      // Align warning tiles with the actual clipped crossing and sidewalk interval.
-     if(markedSpan&&len>6&&(crossA||crossB)&&width>=7){
+     if(depth>=.56&&markedSpan&&len>6&&(crossA||crossB)&&width>=7){
       for(const [lo,hi] of crossingsAt(crossA,crossB,Math.min(len,trimA),Math.max(0,len-trimB))){
        const left=Math.max(lo,pathStart),right=Math.min(hi,pathEnd);
        if(right-left<.65)continue;
@@ -1037,10 +1042,10 @@ function city(scene,data,texture){
    }
    const nLanes=lanesFor(direction,width,lanes);
    // Multiply the original asphalt texture along wheel tracks, below painted markings.
-   if(markedSpan&&(stationBlock||avenue)&&!stationBus&&width>=7&&nLanes<=8&&width/nLanes>=2.65){
+   if(markedSpan&&(stationBlock||avenue||data.district&&len>=22)&&!stationBus&&width>=7&&nLanes<=8&&width/nLanes>=2.65){
     const lo=pathStart+(crossA?7:.4),hi=pathEnd-(crossB?7:.4);
     if(hi-lo>6){
-     const worn=surfaceColor.clone().multiplyScalar(.87);
+     const worn=surfaceColor.clone().multiplyScalar(data.district ? .91 : .87);
      sections(frame,lo,hi,(l,r)=>{
       for(let lane=0;lane<nLanes;lane++)for(const side of [-1,1]){
        const axis=width*((lane+.5)/nLanes-.5)+side*.79;
