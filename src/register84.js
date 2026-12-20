@@ -5,6 +5,8 @@ export async function loadRegister(){
   const res=await fetch('./data/register84.json',{cache:'no-cache'})
   if(!res.ok)throw Error('표제부 파일')
   const {records}=await res.json()
+  if(!Array.isArray(records))return -1
+  bins.clear()
   for(const item of records){
    const [x,z,h,n]=item
    if(![x,z,h,n].every(Number.isFinite)||h<0||h>=1000||n<0||n>200||!Number.isInteger(n)||!(h||n))continue
@@ -33,6 +35,9 @@ export function applyRegister(row){
  for(let j=Math.floor(Math.min(...zz)/100);j<=Math.floor(Math.max(...zz)/100);j++){
   for(const item of bins.get(i*10000+j)||[]){
    const [x,z]=item
+   // Optional geometry signature for a surveyed building in a mixed-use complex.
+   const anchor=item[5]
+   if(anchor&&(anchor[0]!==ring[0][0]||anchor[1]!==ring[0][1]||anchor[2]!==ring.length))continue
    if(!inside(x,z,ring)||row.holes?.some(h=>inside(x,z,h)))continue
    if(match)return row
    match=item
