@@ -3,7 +3,7 @@ import {streetSizes,streetModels,streetScene} from './street-exhibits.js?v=unit1
 import {localScene,exhibits} from './landmark-tour.js?v=unit16';
 import {visitHall} from './hall-visit.js?v=unit16';
 let visit;
-import {detailedHall as buildHall,halls} from './hall-models.js?v=hall40';
+import {detailedHall as buildHall,halls} from './hall-models.js?v=survey87';
 import {finish} from './surface-light.js';
 import {guide,tasting} from './town-guide.js?v=school196';
 import {nearbyWalk} from './nearby-walk.js?v=pace30';
@@ -3659,7 +3659,7 @@ function show(id,wide=true){
   ground();config=[345,.83,.27,10];reset();scene.fog.density=.0005;
   const model=buildHall('manse-office');model.position.z=-96;focusZ=-96;scene.add(model);
   const bounds=new T.Box3().setFromObject(model).getSize(v(0,0,0));
-  dimensions(bounds.x,bounds.z,bounds.y,'주경기장 외곽 추정');
+  dimensions(bounds.x,bounds.z,bounds.y,'105 × 68m 필드 · 400m 8레인 · 외곽 추정');
  }else if(publicPlaces.includes(s)){scene.fog.density=.004;plaza(s);}else if(id==='lake')lake();else if(s.type==='공원')parks(id);else if(s.type==='바다')coast(id);else if(s.type==='역사')heritage(id);else nature(id);
  if((s.area||s.exhibit||views[id])&&!s.style&&!['ippa','mary','temple'].includes(id))$('p').textContent+=' · 모형 치수 추정';
  if(views[id]){buildTrails(id,{box,cyl,ball});if(wooded.has(id))plantWoods(id);else grove(scene,trees,night);meadow(scene,id,anim);}
