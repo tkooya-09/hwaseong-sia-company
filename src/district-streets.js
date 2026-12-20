@@ -1,3 +1,4 @@
+import {sidewalkSpace} from './road-runs91.js'
 import {applyRegister} from './register84.js'
 import {roadBends} from './road-curves.js?v=grade26'
 import {extraSigns,attachSign} from './extra-signs.js';
@@ -132,7 +133,7 @@ export function districtDetail(scene,roads,city,texture){
    }
    if(idAt(points[a])!==id)continue;
    const bridge=inSea(...points[a]);
-   ways.push([dir,[a,b],w,lanes,w>=10?'arterial':w>=7?'local':'access',a%10,false,bridge]);
+   ways.push([dir,[a,b],w,lanes,w>=10?'arterial':w>=7?'local':'access',e.paintPhase??0,false,bridge]);
   }
   for(const [node,n] of counts)if(n<3)junctions.delete(node);
   const clear=roadClearance({points,roads:near});
@@ -154,6 +155,7 @@ export function districtDetail(scene,roads,city,texture){
     }
    }
    verges(data,neighbors);
+   data.walkSpace=sidewalkSpace(neighbors);
   }
   const group=new T.Group();
   if(ways.length||data.buildings.length||block.land.length)city(group,data,texture);

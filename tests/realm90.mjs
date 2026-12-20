@@ -33,7 +33,7 @@ const tiles=game.slice(game.indexOf('// Align warning tiles'),game.indexOf('// K
 assert.ok(tiles.length>300)
 let count=0
 for(const len of [7,10,25,50])for(const side of [-1,1])for(const crossA of [true,false])for(const crossB of [true,false])for(const markedSpan of [true,false]){
- const width=10,trimA=1,trimB=1,pathStart=2,pathEnd=len-1.5
+ const depth=1.6,width=10,trimA=1,trimB=1,pathStart=2,pathEnd=len-1.5
  const strip=(r,h,c,a,b,offset)=>{
   assert.ok(markedSpan&&a>=pathStart&&b<=pathEnd&&a<b)
   assert.ok(crossingsAt(crossA,crossB,trimA,len-trimB).some(([l,u])=>l<=a&&b<=u))

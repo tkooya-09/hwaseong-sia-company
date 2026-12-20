@@ -51,6 +51,19 @@ export function makeSurfaceAtlas(T,renderer,type){
     rect('rgba(222,219,199,.76)',x+4,y+3,w*.46,blind);
     for(let k=5;k<blind;k+=4)rect('rgba(110,115,108,.37)',x+4,y+k,w*.46,1);
    }
+   // Recess shadow, double glazing and thin side reflection.
+   const shadow=g.createLinearGradient(x,y,x+4,y+21)
+   shadow.addColorStop(0,'#10212c94');shadow.addColorStop(1,'#12283600')
+   rect(shadow,x+3,y+3,w-6,22)
+   rect('#273f4e75',x+3,y+3,3,h-6)
+   rect('#eaf6f96e',x+w-6,y+3,2,h-6)
+   if(!office){
+    const split=i%2?36:90
+    rect('#273b446e',split-1,y+3,4,h-6)
+    rect('#eee9dd',split,y+3,1.5,h-6)
+    rect('#dfe3de',x+3,y+h*.68,w-6,2)
+    rect('#38505d',x+3,y+h*.68+2,w-6,1)
+   }
    g.restore();
    rect('#d4d8d2',62,y+2,3,h-4);
    if(office){
