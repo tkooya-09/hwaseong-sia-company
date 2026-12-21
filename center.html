@@ -34,7 +34,7 @@
 <div class="suggestions" id="askSamples"></div>
 <form autocomplete="off"><input id="question" autocorrect="off" spellcheck="false" aria-label="민원 종류" placeholder="예) 향남읍 방과후 교실" maxlength="60" required><button>질문하기</button></form><small>이름·주소·주민번호 등 개인정보는 입력하지 마세요.</small><div class="voiceControls"><button id="listen" disabled>말로 질문</button><button id="speak" disabled>안내 듣기</button></div>
 <small id="voiceNote" role="status">기기 내 한국어 음성 지원 확인 중</small>
-<p id="answer" role="status">민원 종류만 적어 주세요. 질문은 외부로 보내지 않으며 생성형 대화는 상담 중에만 기억합니다.</p><div class="suggestions" id="askFollow" hidden></div>
+<p id="answer" role="status">민원 종류만 적어 주세요. 질문은 외부로 보내지 않으며 질문 원문을 저장하지 않습니다.</p><div class="suggestions" id="askFollow" hidden></div>
 <button id="reset">처음으로</button></article>
 <article id="detail" tabindex="-1" aria-live="polite"><small>이용 안내</small><h2>가상 창구에서 절차를 확인하세요</h2><p>창구를 고르면 신청 순서와 공식 사이트 링크가 표시됩니다. 실제 인증과 제출은 해당 사이트에서 진행합니다.</p></article></div>
 <footer>단무지 MCP는 가상 체험 공간입니다. 이곳에서는 민원을 접수하거나 증명서를 발급하지 않습니다.</footer></main>
@@ -69,12 +69,12 @@
 <details><summary>이번 상담 내용 보기</summary><div id="turns"></div></details>
 </dialog>
 <script type="module">
-import {parsePlan,encoded,outlook,intent,topic} from './forecast.js'
+import {parsePlan,encoded,outlook,intent,topic,questionRegion,singleArea} from './forecast.js'
 import {generative} from './civic-chat.js'
 import {calculate} from './outreach.js'
 import {startQueue} from './civic-queue.js'
 import {parseVisit,towns,readTeams,packedTeams} from './civic-towns.js'
-import {answerFor,prep as checklists,samples,followups} from './civic-guide.js'
+import {isCaseRequest,answerFor,prep as checklists,samples,followups} from './civic-guide.js'
 import {voiceControls} from './civic-voice.js'
 import {services} from './services.js'
 const $=s=>document.querySelector(s),buttons=[...document.querySelectorAll('nav button')],panel=$('#detail'),initial=panel.innerHTML,answer=$('#answer'),intro=answer.textContent
@@ -128,11 +128,8 @@ const params=new URLSearchParams(typeof window.visitSearch==='string'?window.vis
 let plan=null
 const homePlan=parsePlan(params)
 if(params.get('plan')!=='1'&&towns.includes(params.get('area')))homePlan.region=params.get('area')
-function showPlan(kind,query=''){
- const area=towns.find(t=>query.includes(t))
- if(area)homePlan.region=area
- const group=['만세구','효행구','병점구','동탄구'].findIndex(x=>query.includes(x))
- if(!area&&group>=0)homePlan.region=String(group)
+function showPlan(kind,region=homePlan.region){
+ homePlan.region=region
  if(plan?.kind!==kind||plan?.region!==homePlan.region)gen.forget()
  homePlan.kind=kind;plan=outlook(homePlan)
  $('#exitPlan').hidden=false
@@ -203,13 +200,16 @@ function converse(raw){
  if(msg.includes('입력하지')||msg.includes('개인정보')){say(msg,opts,false);return}
  const k=topic(q)
  if((plan||k>=0)&&!/(등본|초본|전입|이사|보육료|연금|급여|주민등록)/.test(q)){
-  showPlan(k>=0?k:plan.kind,q)
   const index=intent(q)
+  const region=questionRegion(q,homePlan.region)
+  if(region===null&&index!==6){say(singleArea,['화성시 전체 수요 요약'],false);$('#linkOut').href=$('#planLink').href;$('#linkOut').textContent='정책 실험으로';return}
+  showPlan(k>=0?k:plan.kind,region??homePlan.region)
   policyReply(index<0?0:index,index<0&&!/[0-9@<>]/.test(q)?raw:'')
   return
  }
  if(plan){plan=null;gen.forget();$('#exitPlan').hidden=true}
  if(s.index>=0&&s.index!==active){gen.forget();active=s.index;phase=0;visit(active,false)}
+ if(isCaseRequest(q)){say(msg,['준비물','신청처']);return}
  const service=services[active]
  if(active===2&&context&&/몇팀|더필요|지원팀|계산방법|상담률|예상수요|모의결과|대기인원/.test(q)&&!q.includes('접수')){
   label='방문 상담 모의실험'
@@ -231,14 +231,14 @@ function converse(raw){
  else if(q==='준비물'||q.includes('준비'))label='준비 사항'
  else if(q==='접수됐나요')label='접수 확인'
  else if(s.index>=0)label=service.name+' 문의'
- if(/쉽게|다시말|이해가안|무슨뜻|간단히|요약/.test(q)&&!ambiguous&&!/접수|자격|기간|비용|수수료/.test(q)){
+ if(s.index>=0&&!msg.startsWith('개인별')&&/쉽게|다시말|이해가안|무슨뜻|간단히|요약/.test(q)&&!ambiguous&&!/접수|자격|기간|비용|수수료/.test(q)){
   msg=service.site+'에서 '+service.title+' 메뉴를 찾으세요. '+service.steps[Math.max(0,phase-1)]
   label='쉬운 설명';opts=['한 단계씩','준비물','신청처']
  }
  const item=document.createElement('p')
  item.textContent=label+' · '+msg;turns.prepend(item)
  if(turns.children.length>8)turns.lastChild.remove()
- const free=!step&&!ambiguous&&!msg.includes("현재 안내하는 업무")&&!/^(보육료|기초연금|돌봄|준비물|신청처|등본|초본|전입신고|복지 신청|발급 순서)$/.test(raw)&&!/(접수|대신|자격|요금|비용|기간|수수료|대상|얼마|비밀번호|번호|내주소|처리됐|신청해줘|발급해줘|완료|승인|몇팀|지원팀|계산방법|상담률|예상수요|모의결과|대기인원|[0-9@<>])/.test(q)
+ const free=s.index>=0&&!msg.startsWith('개인별')&&!step&&!ambiguous&&!msg.includes("현재 안내하는 업무")&&!/^(보육료|기초연금|돌봄|준비물|신청처|등본|초본|전입신고|복지 신청|발급 순서)$/.test(raw)&&!/(접수|대신|자격|요금|비용|기간|수수료|대상|얼마|비밀번호|번호|내주소|처리됐|신청해줘|발급해줘|완료|승인|몇팀|지원팀|계산방법|상담률|예상수요|모의결과|대기인원|[0-9@<>])/.test(q)
  say(msg,opts)
  if(free){
   const guide={title:service.title,current:Math.max(0,phase-1),options:[

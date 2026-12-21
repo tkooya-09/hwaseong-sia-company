@@ -12,16 +12,20 @@ const topics=[
  ['전입','이사','주소변경','주소이전','주소를옮','전입할','거주지변경','이사왔'],
  ['복지','보육','수당','연금','급여','유아학비','생계비','돌봄','기초생활','지원금','어린이집','양육비']
 ]
+export function isCaseRequest(raw){
+ const q=raw.replace(/[^가-힣]/g,'')
+ return /취소해|처리해줘|발급해줘|신청해줘|대신해|접수됐|완료됐|진행상황|결과조회|접수확인|신청됐|처리됐|신청했|접수번호|선정|탈락|반려|승인|처리결과|처리상태|진행상태|지급됐|지급되었|수급가능|대상인가|대상이야|받을수있/.test(q)
+}
 export function answerFor(raw,prior=-1){
  const source=String(raw).slice(0,100)
  const q=source.replace(/[^가-힣]/g,'')
  const hold=message=>({index:prior,message})
  if(/\d[\d\s().-]{4,}\d|@|주민번호|주민등록번호|전화번호|비밀번호|인증번호|내주소는/.test(source.replace(/\s/g,'')))return hold(localWarning)
  if(!q)return hold('등·초본, 전입신고, 복지 신청 가운데 원하는 업무를 선택해 주세요.')
- if(/취소해|처리해줘|발급해줘|신청해줘|대신해|접수됐|완료됐|진행상황|결과조회|접수확인|신청됐|처리됐|신청했|접수번호/.test(q)){
+ if(isCaseRequest(q)){
   const found=topics.map(a=>a.some(w=>q.includes(w))).map((hit,i)=>hit?i:-1).filter(i=>i>=0)
   const index=found.length===1?found[0]:prior
-  return {index,message:'이곳에서는 실제 신청·취소·조회가 이루어지지 않습니다. '+(services[index]?.site||'정부24 또는 복지로')+'에서 본인인증 후 직접 확인해 주세요.'}
+  return {index,message:'이곳에서는 실제 신청·취소·조회가 이루어지지 않습니다. 개인별 자격과 처리 결과도 확인할 수 없습니다. '+(services[index]?.site||'정부24 또는 복지로')+'에서 본인인증 후 직접 확인해 주세요.'}
  }
  const hits=topics.map((list,i)=>list.some(w=>q.includes(w))?i:-1).filter(i=>i>=0)
  if(hits.length>1)return {index:-1,message:'여러 업무가 함께 있어요. '+hits.map(i=>services[i].name).join(', ')+' 중 먼저 볼 업무를 눌러 주세요.'}

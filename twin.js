@@ -1,5 +1,5 @@
 import {regions,sectors} from './sectors.js'
-import {fmt,parsePlan,encoded,outlook,intent} from './forecast.js'
+import {fmt,parsePlan,encoded,outlook,intent,topic,questionRegion,singleArea} from './forecast.js'
 const $=id=>document.getElementById(id)
 const initial=parsePlan(location.search),labels=['지역','사업','희망률','추가 편성']
 regions.forEach(([k,name])=>$('region').add(new Option(name,k)))
@@ -17,6 +17,7 @@ function propose(){
 }
 function graph(){
  $('graph').replaceChildren()
+ $('validation').hidden=a.kind===3
  if(a.values.length){
   const seq=[...a.values,a.estimate],min=Math.min(...seq),span=Math.max(...seq)-min||1
   const pts=seq.map((v,i)=>[35+74*i,101-(v-min)*69])
@@ -25,7 +26,7 @@ function graph(){
   desc.textContent='관측값(명) · '+a.values.map((v,i)=>(i+6)+'월 '+fmt(v)).join(' / ')+' · 12월 추정 '+fmt(a.estimate)
   $('graph').append(desc)
  }
- $('facts').textContent=a.group+' · '+a.method+' · '+fmt(a.estimate)+'명. '+a.options[5]
+ $('facts').textContent=a.group+' · '+a.method+' · '+a.basis+'. '+a.options[5]
  const refs=['20260701110646842','20260803093917920','20260901102145018','20261002205244102','20261103132340529','20261202114732850']
  $('sources').innerHTML='화성시 원문 '+(a.kind===3?['20260220101224906']:refs).map((id,i)=>'<a rel="noopener noreferrer" target="_blank" href="https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode='+(a.kind===3?'1023':'1019')+'&amp;q_bbscttSn='+id+'">'+(a.kind===3?'사업체 조사':(6+i)+'월')+' ↗</a>').join('')
 }
@@ -55,11 +56,23 @@ $('copy').onclick=async()=>{
  catch{$('manual').hidden=false;$('manual').value=url;$('manual').select();$('status').textContent='링크를 길게 눌러 복사하세요.'}
 }
 $('csv').onclick=()=>{
- const lines=[['모의 기준','지역','사업','희망률(%)','추가 편성','산출 방식','기준 인원','예상 수요','지원 가능','미충족','월 추가 비용(만원)','전월 유지 오차(명)','추세 오차(명)'],['2026-12',a.area,a.title,a.rate,a.units,a.method,a.estimate,a.need,a.after,a.left,a.expense,...(a.mae.length?a.mae.map(x=>x.toFixed(1)):['해당 없음','해당 없음'])]]
+ const lines=[['모의 기준','지역','사업','희망률(%)','추가 편성','산출 방식','관측 시점','관측 인원','12월 전망 인원','가정 수요','지원 가능','미충족','월 추가 비용(만원)','전월 유지 오차(명)','추세 오차(명)'],['2026-12',a.area,a.title,a.rate,a.units,a.method,a.kind===3?'2024':'2026-11',a.values.at(-1)??a.estimate,a.kind===3?'해당 없음':a.estimate,a.need,a.after,a.left,a.expense,...(a.mae.length?a.mae.map(x=>x.toFixed(1)):['해당 없음','해당 없음'])]]
  const b=document.createElement('a');b.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));b.download='화성_정책검토_모의실험.csv';b.click();setTimeout(()=>URL.revokeObjectURL(b.href),2500)
 }
 ;['수요 요약','예산은?','얼마나 더 필요해요?','계산 방식','자료 출처','예측 오차'].forEach((x,i)=>{
  const b=document.createElement('button');b.textContent=x;b.onclick=()=>{$('answer').textContent=a.options[i]};$('questions').append(b)
 })
-$('lookup').onsubmit=e=>{e.preventDefault();const q=$('query').value.replace(/\s/g,'');$('query').value='';$('answer').textContent=a.options[intent(q)]||'수요, 비용, 계산 방식이나 자료 출처에 관해 질문해 주세요.'}
+$('lookup').onsubmit=e=>{
+ e.preventDefault()
+ const q=$('query').value.replace(/\s/g,'')
+ $('query').value=''
+ const index=intent(q),region=questionRegion(q,a.region),kind=topic(q)
+ if(index===6){$('answer').textContent=a.options[6];return}
+ if(region===null){$('answer').textContent=singleArea;return}
+ if(region!==a.region||kind>=0&&kind!==a.kind){
+  $('answer').textContent='현재 조건은 '+a.area+' · '+a.title+'입니다. 실험 조건에서 원하는 지역과 사업을 먼저 선택해 주세요.'
+  return
+ }
+ $('answer').textContent=a.options[index]||'수요, 비용, 계산 방식이나 자료 출처에 관해 질문해 주세요.'
+}
 update();role(new URLSearchParams(location.search).get('view')==='staff')

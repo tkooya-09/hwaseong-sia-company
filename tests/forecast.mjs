@@ -16,9 +16,24 @@ for(const [region] of regions)for(let kind=0;kind<4;kind++){
   n++
  }
 }
-console.log('PASS',n)
 import {intent,topic} from '../forecast.js'
 assert.equal(intent('그인원을전부도우려면어떤방법이좋을까요?'),2)
 assert.equal(intent('신청완료됐나요?'),6)
 assert.equal(topic('동탄4동방과후교실'),2)
 assert.equal(intent('예측오차는?'),5)
+
+import {questionRegion} from '../forecast.js'
+import {answerFor} from '../civic-guide.js'
+for(const q of ['선정됐나요?', '반려 사유는?', '처리 상태를 쉽게 알려줘', '제가 대상인가요?', '받을 수 있나요?']){
+ assert.equal(intent(q),6)
+ assert.match(answerFor(q,2).message,/처리 결과도 확인할 수 없습니다/)
+}
+assert.equal(questionRegion('화성시 전체 수요','봉담읍'),'all')
+assert.equal(questionRegion('동탄구 동탄4동','all'),'동탄4동')
+assert.equal(questionRegion('만세구 봉담읍','all'),null)
+assert.equal(questionRegion('남양읍과 향남읍','all'),null)
+assert.equal(questionRegion('예산','봉담읍'),'봉담읍')
+assert.equal(questionRegion('병점구','봉담읍'),'2')
+assert.match(outlook({kind:1}).basis,/11월 관측 .*12월 전망/)
+assert.match(outlook({kind:3}).basis,/2024년 관측 .*고정/)
+console.log('PASS',n,'scenarios and consultation checks')

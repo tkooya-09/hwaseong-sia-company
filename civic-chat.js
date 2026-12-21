@@ -1,8 +1,8 @@
 export function generative(dialog){
  const button=document.querySelector('#modelToggle'),note=document.querySelector('#modelNote')
- let worker,mode='off',id=0,deadline,history=[],busy=false
+ let worker,mode='off',id=0,deadline,busy=false
  function reset(status='기본 상담 중 · 대화는 기기 안에서 처리합니다.'){
-  clearTimeout(deadline);id++;worker?.terminate();worker=null;mode='off';history=[];busy=false
+  clearTimeout(deadline);id++;worker?.terminate();worker=null;mode='off';busy=false
   button.textContent='생성형 AI 켜기';note.textContent=status
  }
  function fail(){reset('모델을 실행하지 못해 기본 상담으로 전환했습니다. 기기 메모리와 연결을 확인해 주세요.')}
@@ -38,7 +38,7 @@ export function generative(dialog){
    clearTimeout(deadline);busy=false
    note.textContent='생성형 AI 사용 중 · 공식 안내와 대조해 주세요.'
    if(current!==id||!dialog.open||data.id!==current)return
-   const letter=String(data.text??'').trim().match(/^(?:정답[:： ]*)?([A-G])(?:$|[^A-Z])/i)?.[1]?.toUpperCase()
+   const letter=String(data.text??'').trim().match(/^([A-G])$/i)?.[1]?.toUpperCase()
    let choice='ABCDEFG'.indexOf(letter)
    if(choice<0){
     note.textContent='응답을 확인하기 어려워 기본 안내를 유지합니다.';return
@@ -53,12 +53,11 @@ export function generative(dialog){
    }
    const text=guide.options[choice]
    note.textContent='생성형 AI가 질문에 맞는 안내를 골랐습니다.'
-   history=[...history,{role:'user',content:question},{role:'assistant',content:text}].slice(-4)
    render(text,choice)
   }
-  worker.postMessage({kind:'ask',id:current,question,guide,history})
+  worker.postMessage({kind:'ask',id:current,question,guide,history:[]})
  }
  dialog.addEventListener('close',()=>reset())
  window.addEventListener('pagehide',()=>reset())
- return {interrupt,ask,forget(){history=[]}}
+ return {interrupt,ask,forget:interrupt}
 }

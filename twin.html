@@ -16,10 +16,10 @@
 <div class="meter"><div id="coverage"></div></div><p id="change" aria-live="polite"></p>
 <div class="actions"><button id="copy">시민 설명 링크 복사</button><a id="consult" class="cta">3D 담당자에게 묻기 →</a></div>
 <small id="status" role="status"></small><input id="manual" aria-label="시민 설명 링크" hidden readonly>
-<details id="why"><summary>인구 추세와 예측 오차 보기</summary><div id="graph"></div><div id="facts"></div><p class="muted">인구 예측은 6~8월부터 시작해 한 달씩 자료를 늘리며 9~11월의 실제 인구와 비교했습니다. 평균 절대오차가 작은 방식을 선택하고 동점이면 전월 값을 씁니다. 검증 기간이 3개월로 짧으며 사업 신청 수요와 정책 효과는 가정에 따라 달라집니다.</p><div id="sources"></div></details>
+<details id="why"><summary>인구 추세와 예측 오차 보기</summary><div id="graph"></div><div id="facts"></div><p id="validation" class="muted">인구 예측은 6~8월부터 시작해 한 달씩 자료를 늘리며 9~11월의 실제 인구와 비교했습니다. 평균 절대오차가 작은 방식을 선택하고 동점이면 전월 값을 씁니다. 검증 기간이 3개월로 짧으며 사업 신청 수요와 정책 효과는 가정에 따라 달라집니다.</p><div id="sources"></div></details>
 </section>
 <article><h2>이 결과가 궁금해요</h2><div class="actions" id="questions"></div>
-<form id="lookup"><input aria-label="정책 질문" id="query" required maxlength="70" autocomplete="off" placeholder="예) 예산이 얼마나 드나요?"><button>질문</button></form>
+<form id="lookup"><input aria-label="정책 질문" id="query" spellcheck="false" autocorrect="off" required maxlength="70" autocomplete="off" placeholder="예) 예산이 얼마나 드나요?"><button>질문</button></form>
 <p id="answer" role="status"></p><small>개인정보를 입력하지 마세요. 이 화면은 계산 결과로 답합니다. 생성형 AI는 3D 상담에서 선택할 수 있습니다.</small></article></div></div>
 <footer><small>시민 설명과 공무원 검토는 같은 공개 모의실험의 두 보기입니다. 링크에는 지역·사업·희망률·편성 수만 담깁니다. 질문과 예산 한도는 공유되지 않습니다.</small></footer>
 </main><script type="module" src="./twin.js"></script></body></html>
