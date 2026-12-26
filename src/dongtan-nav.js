@@ -136,6 +136,14 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   if(driver.destinationDrive)driver.halt();
   driver.destinationDrive=false;goal=null;route=[];selected='';failed=false;select.value='';stop.hidden=true;status.textContent=message;lastFrame='';
  }
+ function chooseApproach(roads,start,request){
+  const limit=request.scenic?500:request.extended?250:200
+  const stopAt=approach(roads,start,request.coords,limit)
+  if(stopAt)return stopAt
+  const alt=limit===200&&approach(roads,start,request.coords,250)
+  rejectTrip(request,alt?'목적지 200m 안에 왕복 가능한 도로가 없습니다. 더 먼 도로까지 이동하거나 지도에서 진입로를 지정하세요.':'가까운 곳에 왕복 가능한 도로가 없습니다. 지도에서 진입로를 지정해 주세요.',alt&&Math.ceil(alt.distance))
+  return null
+ }
  select.onchange=async()=>{
   const choice=select.value;
   if(choice===''){stopTrip();return;}
@@ -154,7 +162,12 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);
     if(!start)throw Error('출발 도로 없음');
-    if(!request){
+    // Check reachability while the original vehicle and local map are still intact.
+    if(request){
+     const end=chooseApproach(roads,start,request)
+     if(!end)return
+     if(!roads.route(start,end,Infinity)){rejectTrip(request,'현재 차량에서 연결된 도로가 없습니다. 다른 진입로를 지정해 주세요.');return}
+    }else{
      const end=roads.nearest(coords,1500,roads.reachableFrom(start));
      if(!end||!roads.route(start,end,Infinity))throw Error('연결 도로 없음');
     }
@@ -167,12 +180,8 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
   network=driver.roads;
   // Some parking aisles are disconnected from the main road graph.
   if(request){
-   goal=approach(network,driver.position,request.coords,request.scenic?500:request.extended?250:200)
-   if(!goal){
-    const alt=!request.scenic&&!request.extended&&approach(network,driver.position,request.coords,250)
-    rejectTrip(request,'가까운 곳에 왕복 가능한 도로가 없습니다. 지도에서 진입로를 지정해 주세요.',alt&&Math.ceil(alt.distance))
-    return
-   }
+   goal=chooseApproach(network,driver.position,request)
+   if(!goal)return
   }else goal=network.nearest(coords,network.regional?1500:trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
   const legs=goal&&officeRoute(network,driver,goal);
   if(!legs&&request){rejectTrip(request,'연결 경로를 찾지 못했습니다. 출발 도로나 목적지를 바꿔 주세요.');return}
@@ -269,7 +278,11 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  form.onsubmit=event=>{event.preventDefault();clearTimeout(timer);if(!composing)searchAddress(true);};
  if(query.get('drive')==='1'&&!query.has('race')&&!query.has('permit')){
   purposes=mountPurposes({driver,query,civic,facilities,visits,local:trips.local,region,gz,ring:data.hwaseongRing,
-   openPin:tools.openPin,
+   openPin:tools.openPin&&(pin=>tools.openPin({...pin,preview(roads,coords){
+    const start=driver.roads===roads?driver.position:roads.nearest(driver.point,160)
+    const point=start&&approach(roads,start,coords,250)
+    return point&&{at:roads.point(point.edge,point.t),gap:Math.ceil(point.distance)}
+   }})),
    async rank(spot,candidates,active){
     const net=await regional()
     const start=net===driver.roads?driver.position:net.nearest(driver.point,160)
