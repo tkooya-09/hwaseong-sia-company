@@ -24,6 +24,7 @@ for(const row of addresses){
 assert.equal(roadKey(GEO_LOCATIONS.cityhall.address),'시청로159')
 assert.equal(roadKey('동탄구 동탄대로181'),'동탄대로181')
 assert.equal(roadKey('동탄대로 181-1'),'동탄대로181-1')
+assert.equal(roadKey('경기 화성시 경기동로 493-24'),'경기동로493-24')
 assert.equal(roadKey('병점동로 74'),'병점동로74')
 assert.equal(exactAddress(rows,'경기도 화성시 동탄구 동탄대로181').length,1)
 assert.equal(exactAddress(rows,'서동탄로 71').length,1)
