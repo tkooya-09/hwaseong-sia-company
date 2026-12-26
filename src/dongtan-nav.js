@@ -1,4 +1,5 @@
-import {mountPurposes} from './drive-purpose93.js';
+import {mountPurposes,roadKey} from './drive-purpose93.js?v=field94';
+import {approach,lengthOf,planCourse,byRoad} from './field-route94.js';
 import {facilities} from './facilities.js?v=school196';
 import {visits} from './town-guide.js?v=school196';
 import {coast} from './jebu-outline.js';
@@ -44,7 +45,7 @@ const dongtanDestinations=[
 ];
 const fmt=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
 
-export function initNavigation(data,names,network,driver,local,image,bounds=imageryBounds,places){
+export function initNavigation(data,names,network,driver,local,image,bounds=imageryBounds,places,tools={}){
  const destinations=[...(places||dongtanDestinations),...(data.streetShops||[]).map(s=>[s.name,s.position])];
  for(const bridge of data.bridges||[]){
   if(destinations.some(([name])=>name===bridge.name))continue;
@@ -116,6 +117,16 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  let indexedVisits=0;
  let pendingPurpose=null,activePurpose=null,purposes;
  let revisionTrip=0,regionPromise;
+ async function regional(){
+  if(driver.roads.regional)return driver.roads
+  if(tools.cityNetwork)return tools.cityNetwork()
+  return regionPromise??=import('./regional-drive.js?v=street91').then(m=>m.loadRegion(local)).catch(e=>{regionPromise=null;throw e})
+ }
+ function rejectTrip(request,message,alternative){
+  stopTrip(message)
+  if(request)purposes.failed(request,message,alternative)
+  else trips.failed()
+ }
  let goal=null,route=[],lastEdge=null,lastSign=0,lastTime=-Infinity,failed=false,selected='',lastFrame='';
  const status=document.getElementById('trip-status'),stop=document.getElementById('trip-stop');
  const progress=addTripProgress(document.getElementById('trip-controls'));
@@ -139,25 +150,34 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    const token=revisionTrip;
    driver.halt();driver.loadingTrip=true;trips.loading();stop.hidden=false;
    try{
-    regionPromise??=import('./regional-drive.js?v=visit60').then(m=>m.loadRegion(local));
-    const roads=await regionPromise;
+    const roads=await regional();
     if(token!==revisionTrip)return;
     const start=roads.nearest(driver.point,160);
     if(!start)throw Error('출발 도로 없음');
-    const end=roads.nearest(coords,1500,roads.reachableFrom(start));
-    if(!end||!roads.route(start,end,Infinity))throw Error('연결 도로 없음');
+    if(!request){
+     const end=roads.nearest(coords,1500,roads.reachableFrom(start));
+     if(!end||!roads.route(start,end,Infinity))throw Error('연결 도로 없음');
+    }
     driver.roads=roads;
     driver.place(roads.point(start.edge,start.t));
     document.getElementById('tour').disabled=false;
     document.getElementById('next-block').disabled=true;
-   }catch(e){regionPromise=null;if(token===revisionTrip){stopTrip('도로를 불러오지 못했습니다. 다시 선택해 주세요.');trips.failed();}return;}finally{if(token===revisionTrip)driver.loadingTrip=false;}
+   }catch(e){regionPromise=null;if(token===revisionTrip)rejectTrip(request,'출발 도로나 광역 지도를 불러오지 못했습니다. 다시 시도해 주세요.');return;}finally{if(token===revisionTrip)driver.loadingTrip=false;}
   }
   network=driver.roads;
   // Some parking aisles are disconnected from the main road graph.
-  goal=network.nearest(coords,network.regional?1500:trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
+  if(request){
+   goal=approach(network,driver.position,request.coords,request.scenic?500:request.extended?250:200)
+   if(!goal){
+    const alt=!request.scenic&&!request.extended&&approach(network,driver.position,request.coords,250)
+    rejectTrip(request,'가까운 곳에 왕복 가능한 도로가 없습니다. 지도에서 진입로를 지정해 주세요.',alt&&Math.ceil(alt.distance))
+    return
+   }
+  }else goal=network.nearest(coords,network.regional?1500:trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
   const legs=goal&&officeRoute(network,driver,goal);
+  if(!legs&&request){rejectTrip(request,'연결 경로를 찾지 못했습니다. 출발 도로나 목적지를 바꿔 주세요.');return}
   if(!legs){stop.hidden=true;select.value='';if(wide||trips.local.has(+choice))trips.failed();failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
-  const distance=legs.reduce((d,leg,i)=>d+leg.edge.length*Math.abs(leg.end-(i===0&&leg.edge===driver.position.edge?driver.position.t:leg.sign>0?0:1)),0);
+  const distance=lengthOf(driver.position,legs);
   if(distance<.1){stopTrip(label+' 인근에 도착했습니다.');if(request)purposes.arrive(request,driver.point);else trips.arrive(+choice);return;}
   driver.officeDeparture=nearStart(driver.point)&&Math.cos(driver.heading)>.94?driver.distance:null;
   driver.requestTurn(0);driver.reverse=false;
@@ -192,7 +212,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  }
  function use({label,detail,coords}){
   const name=detail&&!label.includes(detail)?label+' · '+detail:label;
-  const office=[...civic,...visits,...facilities].find(s=>s.name.replaceAll(' ','')===label.replaceAll(' ',''));
+  const office=!pendingPurpose&&[...civic,...visits,...facilities].find(s=>s.name.replaceAll(' ','')===label.replaceAll(' ',''));
   let i=office?destinations.findIndex(d=>d[1]===(office.dropoff??office.point)):destinations.findIndex(d=>d[0]===name&&d[1][0]===coords[0]&&d[1][1]===coords[1]);
   if(i<0){i=destinations.length;destinations.push([name,coords]);select.add(new Option(name,i));}
   select.value=String(i);select.dispatchEvent(new Event('change'));input.value=label;results.hidden=true;
@@ -200,12 +220,23 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  function show(hits){
   for(const row of hits){const button=document.createElement('button');button.type='button';
    button.innerHTML='<small></small> <b></b> <span></span>';button.children[0].textContent=row.kind;button.children[1].textContent=row.label;button.children[2].textContent=[row.detail&&!row.label.includes(row.detail)?row.detail:'',row.meters!=null?(row.meters>=1000?(row.meters/1000).toFixed(1)+' km':row.meters+' m'):''].filter(Boolean).join(' · ');
-   button.onclick=()=>use(row);results.append(button);}
+   button.onclick=()=>purposes?purposes.field(row):use(row);results.append(button);}
  }
  async function searchAddress(submitted){
   const ticket=++revision,term=input.value.trim();
   results.replaceChildren();results.hidden=false;if(!term){results.textContent='주소·상호·건물·아파트 이름을 입력하세요.';return;}
   try{
+   if(purposes){
+    const hits=await purposes.addressHits(term)
+    if(ticket!==revision)return
+    const exact=hits.filter(r=>r.kind==='좌표'||(r.kind==='주소'?roadKey(term)&&roadKey(r.label)===roadKey(term):r.label===term))
+    if(submitted&&exact.length===1){purposes.field(exact[0]);return}
+    show(hits.slice(0,12))
+    const pick=document.createElement('button')
+    pick.type='button';pick.textContent='현장 지도 · 주소 검색 열기'
+    pick.onclick=()=>{dismissSearch();purposes.choose('site',term)}
+    results.append(pick);return
+   }
    const rows=await loadIndex();if(ticket!==revision)return;
    let hits=searchPlaces(rows,term,12,driver.point);
    if(!hits.length){
@@ -238,14 +269,25 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  form.onsubmit=event=>{event.preventDefault();clearTimeout(timer);if(!composing)searchAddress(true);};
  if(query.get('drive')==='1'&&!query.has('race')&&!query.has('permit')){
   purposes=mountPurposes({driver,query,civic,facilities,visits,local:trips.local,region,gz,ring:data.hwaseongRing,
+   openPin:tools.openPin,
+   async rank(spot,candidates,active){
+    const net=await regional()
+    const start=net===driver.roads?driver.position:net.nearest(driver.point,160)
+    return start&&active()?byRoad(net,start,spot,candidates,active):[]
+   },
+   async preview(stops){
+    const net=await regional()
+    const start=net===driver.roads?driver.position:net.nearest(driver.point,160)
+    return start&&planCourse(net,start,stops)
+   },
    loadIndex:()=>loadIndex().catch(e=>{placeIndex=null;throw e}),
    depart(id,row){
     dismissSearch();
-    if(id==='tour'&&row.index!=null){
+    if(id==='tour'&&row.index!=null&&!row.course){
      const map=document.getElementById('wide-map');if(map)map.checked=false;
      select.value=String(row.index);select.dispatchEvent(new Event('change'));return;
     }
-    pendingPurpose={id,label:row.label,coords:row.coords};
+    pendingPurpose={...row,id};
     use(row);
    }
   });
@@ -356,6 +398,17 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke();ctx.font='bold 12px system-ui';ctx.textAlign='center';
    const tx=Math.min(w-55,Math.max(55,u));
    const text=sight.parking?"Ⓟ 주차장":civicLabel(sight);ctx.strokeText(text,tx,v-10);ctx.fillText(text,tx,v-10);
+  }
+  if(activePurpose&&goal){
+   const screen=point=>{
+    const [px,pz]=local(point),dx=px-x,dz=pz-z
+    return [ax+scale*(Math.cos(yaw)*dx+Math.sin(yaw)*dz),ay+scale*(-Math.sin(yaw)*dx+Math.cos(yaw)*dz)]
+   }
+   const [u,v]=screen(activePurpose.coords),[a,b]=screen(network.point(goal.edge,goal.t))
+   ctx.save();ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(u,v);ctx.setLineDash([4,4]);ctx.lineWidth=2;ctx.strokeStyle='#b93227';ctx.stroke();ctx.setLineDash([])
+   ctx.beginPath();ctx.arc(u,v,6,0,7);ctx.fillStyle='#c33d28';ctx.fill();ctx.strokeStyle='white';ctx.stroke()
+   ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.lineWidth=3
+   ctx.strokeText('목적지',u,v-10);ctx.fillText('목적지',u,v-10);ctx.restore()
   }
   // Point symbols keep adjacent station exits distinct on the heading-up map.
   for(const [label,px,pz] of (places?[]:[...stops,...exits])){
