@@ -37,7 +37,7 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
  const sea=new Path2D()
  for(const r of bay.sea){r.forEach(([x,y],i)=>i?sea.lineTo(x,y):sea.moveTo(x,y));sea.closePath()}
  const outline=new Path2D();ring.forEach(([x,y],i)=>i?outline.lineTo(x,y):outline.moveTo(x,y));outline.closePath();
- let pin=null
+ let pin=null,pinTimer,pinKey,stopping,previousTilt
  const compass=canvas.nextElementSibling
  const roadLabel=document.createElement('div')
  roadLabel.style.cssText='position:absolute;left:50%;top:58px;transform:translateX(-50%);max-width:94%;background:#123c43e8;color:white;border-radius:10px;padding:6px 10px;font:600 13px system-ui;pointer-events:none;white-space:nowrap'
@@ -46,9 +46,24 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
   if(!pin)return
   const [lng,lat]=pin.geo([cx,cy])
   const inside=pin.contains([lng,lat])
-  go.disabled=!paths||!inside
+  const current=cx+','+cy
+  if(paths&&current!==pinKey){
+   clearTimeout(pinTimer);pinKey=current;stopping=undefined
+   if(inside&&pin.preview)pinTimer=setTimeout(()=>{
+    if(!panel.open||!pin||pinKey!==current)return
+    stopping=pin.preview(roads,[lng,lat])||null
+    redraw()
+   },140)
+  }
+  go.disabled=!paths||!inside||stopping===null
   go.style.opacity=go.disabled?'.6':'1'
   roadLabel.textContent=lat.toFixed(6)+', '+lng.toFixed(6)
+  if(inside&&stopping!==undefined){
+   const detail=document.createElement('div')
+   detail.textContent=stopping?'정차 지점 → 현장 직선 약 '+stopping.gap+'m':'250m 안에 연결 도로 없음'
+   detail.style.cssText='text-align:center;color:#ffea8c;margin-top:3px'
+   roadLabel.append(detail)
+  }
   if(!paths)return
   const addresses=pin.rows
   let closest=null,dist=121
@@ -116,7 +131,7 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
   const visible=pin&&k>=12?pin.landmarks.map(r=>[r.label,...(r.place?.point||r.coords)]):places
   for(const [name,lng,lat] of visible){
    const [a,b]=local([lng,lat]),x=ox+(a-cx)*s,y=oy+(b-cy)*s*tilt-lift(a,b);
-   if(pin&&(x<0||x>w||y<52||y>h-90))continue
+   if(pin&&(x<12||x>w-12||y<115||y>h-112))continue
    if(busy.some(([u,v])=>Math.abs(x-u)<59&&Math.abs(y-v)<24))continue;
    busy.push([x,y]);labels.push([x,y-10,a,b]);ctx.strokeStyle='white';ctx.strokeText(name,x,y-9);ctx.fillStyle='#143d44';ctx.fillText(name,x,y-9);
    ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill();
@@ -135,6 +150,14 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
    ctx.strokeStyle='white';ctx.strokeText(unit,12+bar/2,66);ctx.fillText(unit,12+bar/2,66)
   }
   const [a,b]=position();if(Number.isFinite(a)){ctx.beginPath();ctx.arc(ox+(a-cx)*s,oy+(b-cy)*s*tilt-lift(a,b),5,0,7);ctx.strokeStyle='white';ctx.stroke();ctx.fillStyle='#1663dc';ctx.fill()}
+  if(pin&&stopping){
+   const [px,py]=local(stopping.at),x=ox+(px-cx)*s,y=oy+(py-cy)*s
+   ctx.save()
+   ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(x,y)
+   ctx.strokeStyle='#ba3823';ctx.lineWidth=2.5;ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([])
+   ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fillStyle='#007458';ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke();ctx.fill()
+   ctx.restore()
+  }
   if(pin){ctx.beginPath();ctx.arc(ox,oy,9,0,7);ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.stroke()}
   ctx.strokeStyle='#c04824';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ox,oy,7,0,7);ctx.stroke();
  }
@@ -145,10 +168,13 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
   cx=Math.max(x0,Math.min(x0+dx,cx));cy=Math.max(y0,Math.min(y0+dy,cy));
   if(k===1){cx=mx;cy=my}redraw();
  }
- mode.onclick=()=>{tilted=!tilted;mode.textContent=tilted?'2D':'3D';redraw()};
+ mode.onclick=()=>{
+  if(pin){[cx,cy]=local(pin.point);k=70;updatePin();redraw();return}
+  tilted=!tilted;mode.textContent=tilted?'2D':'3D';redraw()};
  all.onclick=()=>zoom(0);minus.onclick=()=>zoom(.5);plus.onclick=()=>zoom(2);
  close.onclick=()=>panel.close();
  go.onclick=()=>{
+  if(pin)updatePin()
   if(!roads||!paths||go.disabled)return
   if(pin){
    const coords=pin.geo([cx,cy])
@@ -158,18 +184,23 @@ export function cityAtlas(world,boundary,local,position,getRoads,visit,cancelDra
   }else{visit([cx,cy],roads);panel.close()}
  };
  const fingers=new Map();
- panel.onclose=()=>{if(!panel.open){fingers.clear();pin=null}};
+ panel.onclose=()=>{
+  if(panel.open)return
+  if(pin)tilted=previousTilt
+  fingers.clear();clearTimeout(pinTimer);pin=null;pinKey=null;stopping=undefined
+ };
  async function open(focus){
   pin=focus?.pin||null
   compass.textContent=pin?'현장 지정 ↑':'화성시 ↑'
   roadLabel.hidden=!pin
-  mode.style.display=pin||!makeRelief?'none':'inline-block'
+  mode.style.display=pin||makeRelief?'inline-block':'none'
+  mode.textContent=tilted?'2D':'3D'
   go.textContent=pin?'여기로 출발':'중앙 지역 3D 보기'
   go.style.background=pin?'#ffda56':'#104b51'
   go.style.color=pin?'#153933':'white'
   go.style.opacity='1'
   info.style.cssText=pin?'background:#ffffffed;display:table;margin:0 auto 7px;padding:5px 10px;border-radius:8px;max-width:92vw':'margin-bottom:8px'
-  if(pin){tilted=false;mode.textContent='3D'}
+  if(pin){previousTilt=tilted;tilted=false;mode.textContent='원위치'}
   go.hidden=!canVisit();go.style.display=go.hidden?'none':'inline-block';cancelDrag();fingers.clear();cx=mx;cy=my;k=1;if(focus==='sea'){cx=-42220;cy=3550;k=11}if(pin){[cx,cy]=local(pin.point);k=70}panel.showModal();draw();
   if(!pin&&!requested&&typeof Image!=='undefined'){
    requested=true;
