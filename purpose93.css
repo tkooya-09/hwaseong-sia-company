@@ -18,3 +18,10 @@
 #drive-purpose .purpose-back{padding-left:0;font-size:14px;color:#286756}
 #drive-purpose .purpose-next,#drive-purpose .purpose-other,body aside button.purpose-map{width:100%;display:block;background:#e1eee8;color:#144c42;margin:6px 0;border-radius:10px;font-weight:700}
 #drive-purpose .purpose-next,body aside button.purpose-map{background:#ffdc59;color:#253720}
+#drive-purpose .purpose-course{display:block;width:100%;margin:6px 0 10px;background:#dcefe9;color:#144c42;font-weight:700}
+#drive-purpose .purpose-actions{display:flex;align-items:stretch;gap:6px;margin:0 0 10px}
+#drive-purpose .purpose-actions button{flex:1 1 0;margin:0;padding:8px 5px}
+#drive-purpose .purpose-stop{border-radius:14px;border-left:4px solid #1e8068;background:white;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+#drive-purpose .purpose-stop span{font-size:14px;font-weight:700;color:#1c6656}
+#drive-purpose button:disabled{opacity:.55;cursor:default}
+#drive-purpose button{overflow-wrap:anywhere}
