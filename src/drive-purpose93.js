@@ -38,6 +38,7 @@ export function pairings(rows,spot,group='전체'){
 export function roadKey(value){
  const valueOnly=String(value).trim().replace(/^경기(?:도\s*|\s+)/,'').replace(/^화성(?:특례)?시\s*/,'')
   .replace(/^(?:동탄구|병점구|만세구|효행구)\s*/,'')
+  .replace(/^[가-힣]{2,4}?[읍면](?=[가-힣0-9.]+(?:로|길))/,'')
   .replace(/^(?:[가-힣0-9]+[읍면동리]\s+){1,2}/,'')
  const key=normalize(valueOnly.replace(/[‐‑–－]/g,'-'))
  return /^(?:[가-힣a-z0-9.]+)(?:로|길)\d+(?:-\d+)?$/.test(key)?key:''
