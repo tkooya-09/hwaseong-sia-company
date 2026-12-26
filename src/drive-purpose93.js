@@ -36,7 +36,7 @@ export function pairings(rows,spot,group='전체'){
 // Do not infer a house number from a prefix. Accept both "동탄대로181" and
 // "경기도 화성시 동탄구 동탄대로 181", with optional neighbourhood text.
 export function roadKey(value){
- const valueOnly=String(value).trim().replace(/^경기도\s*/,'').replace(/^화성(?:특례)?시\s*/,'')
+ const valueOnly=String(value).trim().replace(/^경기(?:도\s*|\s+)/,'').replace(/^화성(?:특례)?시\s*/,'')
   .replace(/^(?:동탄구|병점구|만세구|효행구)\s*/,'')
   .replace(/^(?:[가-힣0-9]+[읍면동리]\s+){1,2}/,'')
  const key=normalize(valueOnly.replace(/[‐‑–－]/g,'-'))
@@ -108,7 +108,7 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
  function start(id,row){
   close()
   if(document.body.classList.contains('mapOn'))document.getElementById('pocketMap')?.click()
-  depart(id,row)
+  depart(id,{...row,origin:row.origin||[...driver.point]})
  }
  function pinAt(id,point=driver.point,entries=[]){
   if(!ring?.length||!openPin)return
@@ -252,15 +252,15 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
   body.append(button('다시 시도',()=>start(row.id,row),'purpose-course'),button('목적지 변경',menu,'purpose-other'))
   open()
  }
- function arrive({id,label,course,step,coords},gap){
+ function arrive({id,label,course,step,coords,origin,returning},gap){
   revision++
-  const tasks=modes[id]?.slice(2)||[]
-  const stage=course?(step?'추천 코스 완료':'추천 코스 1 / 2'):purposeName(id)+' · 모의 주행 종료'
+  const tasks=returning?[]:modes[id]?.slice(2)||[]
+  const stage=returning?'출발지 복귀 완료':course?(step?'추천 코스 완료':'추천 코스 1 / 2'):purposeName(id)+' · 모의 주행 종료'
   body.replaceChildren(element('p',stage),element('h2',label),
    element('p','차량 정차 지점에서 목적지까지 직선 약 '+metres(gap)+' · 실제 방문이나 업무 처리는 별도로 진행하세요.'))
   if(course&&!step){
    const next=course[1]
-   body.append(button('다음 출발 · '+next.label,()=>start(next.scenic?'tour':'food',{...next,course,step:1}),'purpose-next'),
+   body.append(button('다음 출발 · '+next.label,()=>start(next.scenic?'tour':'food',{...next,course,step:1,origin}),'purpose-next'),
     button('여기서 코스 종료',close,'purpose-course'))
   }
   for(const task of tasks){
@@ -268,14 +268,17 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
    line.append(check,document.createTextNode(task));body.append(line)
   }
   if(tasks.length)body.append(element('p','체크한 내용은 닫으면 사라집니다.'))
-  if(!course&&openPin&&ring?.length)body.append(button('지도에서 현장 다시 보기',()=>pinAt(id,coords),'purpose-course'))
+  if(!returning&&origin&&(!course||step===1)&&distance(driver.point,origin)>50){
+   body.append(button('출발지 복귀',()=>start('site',{label:'처음 출발한 곳',coords:origin,returning:true}),'purpose-course'))
+  }
+  if(!course&&!returning&&openPin&&ring?.length)body.append(button('지도에서 현장 다시 보기',()=>pinAt(id,coords),'purpose-course'))
   body.append(button('다음 목적지 선택',menu,course&&!step?'purpose-other':'purpose-next'),button('주행 화면으로',close,'purpose-other'))
   open()
  }
  function progress(request,remaining){
   const hud=document.getElementById('sight-hud')
   if(!hud)return
-  const title=request.course?(request.step+1)+'/2 '+purposeName(request.id):request.id==='site'?'현장 이동':purposeName(request.id)
+  const title=request.returning?'출발지 복귀':request.course?(request.step+1)+'/2 '+purposeName(request.id):request.id==='site'?'현장 이동':purposeName(request.id)
   hud.textContent=title+' · '+metres(Math.ceil(remaining))+' · 중지'
   hud.hidden=false
  }
