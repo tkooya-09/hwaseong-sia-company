@@ -11,9 +11,11 @@
    const drive=document.getElementById('direct-drive');
    if(drive){
     dest.searchParams.delete('walk');
+    dest.searchParams.delete('travel');
+    dest.searchParams.set('purpose','choose');
     dest.searchParams.set('drive','1');
     drive.href=dest.href;
-    drive.textContent=list.selectedOptions[0].text+'에서 운전하기 →';
+    drive.textContent=list.selectedOptions[0].text+'에서 차량 드라이브 →';
    }
    const hall=document.getElementById('hall-link');
    if(hall){
@@ -35,6 +37,11 @@
   const here=q.get('district')==='byeongjeom'?(q.has('office')?1:-1):new Map([['cityhall',2],['manse',3],['hyohaeng',4],['ai-center',5]]).get(q.get('office'))??0;
   const custom=['estate','at','approach','businessBuilding','bridge','view'].some(k=>q.has(k));
   list.selectedIndex=q.has("station")?7:custom||here<0?0:here+1;
-  list.onchange=()=>{if(list.value)location.assign(list.value)};
+  list.onchange=()=>{
+   if(!list.value)return;
+   const next=new URL(list.value,location.href);
+   if(q.has('purpose')){next.searchParams.set('purpose','choose');next.searchParams.set('drive','1');next.searchParams.delete('travel')}
+   location.assign(next.href);
+  };
  }
 })();

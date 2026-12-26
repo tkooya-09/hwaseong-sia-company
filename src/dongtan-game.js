@@ -17,7 +17,7 @@ import {aerialCamera} from './aerial.js?v=51'
 import {repair} from './road-repairs.js?v=46'
 import {companion,heroId,wardrobe,heroName} from './cast70.js?v=friends76'
 import {cityRelief} from './city-relief.js?v=46'
-import {cityAtlas,baseRoads} from './city-atlas.js?v=49'
+import {cityAtlas,baseRoads} from './city-atlas.js?v=field94'
 import {masonry,roofFits,signCase} from './building-finish.js'
 import {roofOutline} from './roof-outline.js'
 import {install,identify,works,relief,resetRelief,waterways,ridges,alt} from './landscape4.js?v=realm90'
@@ -92,7 +92,7 @@ import {DongtanCar} from './dongtan-car.js?v=joins89';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station82';
 import {stationTraffic} from './station-traffic.js?v=ped78';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=route79';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=field94';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -1817,7 +1817,8 @@ async function start(){
  }
  const atlasButton=document.getElementById('atlas83')
  if(atlasButton)atlasButton.onclick=()=>{location.href='./explore.html#'+(startStop?.id||'')}
- const drawNav=initNavigation(data,navigation.names,roads,driver,local,westStart?null:imagery?.canvas,panBounds,data.destinations);
+ let openFieldMap
+ const drawNav=initNavigation(data,navigation.names,roads,driver,local,westStart?null:imagery?.canvas,panBounds,data.destinations,{cityNetwork,openPin:pin=>openFieldMap({pin:{...pin,geo}})});
  const hallButton=document.createElement('button');
  hallButton.id='hall-preview';hallButton.type='button';hallButton.hidden=true;
  const access=document.createElement('div'),frontButton=document.createElement('button');
@@ -2087,6 +2088,7 @@ async function start(){
   (center,net)=>{if(walking?.state)return;changeView('map');mapCenter=center;atlasRoads=net},
   ()=>{drag=null;keys.clear();touches.clear()},()=>!walking?.state,
   (ring,net,refresh,visible)=>cityRelief(T,renderer,ring,net,data,refresh,visible,alt),alt);
+ openFieldMap=openAtlas
  const atlasButton=document.createElement('button')
  atlasButton.id='city-overview';atlasButton.textContent='화성시 전체'
  atlasButton.onclick=()=>{if(document.body.classList.contains('toolsOn'))$('pocketTools')?.click();openAtlas()}
@@ -2155,7 +2157,7 @@ async function start(){
  if(query.get('drive')==='1'||(beginWalk&&query.get('travel')==='1'))document.querySelector('#sights[open]')?.close()
  function frame(t){
   if(walking?.choosing||walking?.life?.paused||walking?.life?.render(renderer,t)){prev=t;requestAnimationFrame(frame);return}
-  if(document.querySelector('#outing-panel[open],#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
+  if(document.querySelector('#drive-purpose[open],#outing-panel[open],#marking-panel[open],#city-atlas[open],#market[open],#conditions[open],#sight-view[open],#sights[open],#lot-arrival[open]')){prev=t;requestAnimationFrame(frame);return;}
   if(!racing||lastPhase!==-1||day.mode!=="auto")lighting()
   if(driver.speed<.01||driver.destinationDrive||driver.touring||blockTrip)brakeToStop=false;
   const held=k=>(k==='brake'&&brakeToStop)||keys.has(k)||Array.from(touches.values()).includes(k);
