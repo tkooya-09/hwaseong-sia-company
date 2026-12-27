@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id), key='sia.permit.1'
 const fields=['town','place','kind','a','b','topic']
 const offices={center:'복지센터 업무',district:'구청 업무',city:'시청 업무'}
 const params=new URLSearchParams(location.search)
-const office=params.get('office')||(params.has('return')?'district':'')
+const office=Object.hasOwn(offices,params.get('office'))?params.get('office'):(params.has('return')?'district':'')
 const center=office==='center'
 if(Object.hasOwn(offices,office)){
  $('entry').hidden=$('reset').hidden=$('terms').hidden=false
@@ -178,6 +178,7 @@ $('case').onsubmit=e=>{
  e.preventDefault()
  if(e.submitter===$('drive')){
   const n=districtIndex($('town').value)
+  clear()
   try{sessionStorage.setItem(key,JSON.stringify(fields.map(id=>$(id).value)))}
   catch{$('notice').textContent='임시 저장을 사용할 수 없어 점검표만 표시합니다.';report();return}
   location.href='./dongtan.html?permit=1&deskType='+office+'&drive=1&models=on&hero=koriyo&'+['office=manse','office=hyohaeng','district=byeongjeom&office=1','travel=1'][n]
@@ -188,9 +189,11 @@ if(params.has('return')){
   const data=JSON.parse(sessionStorage.getItem(key))
   if(!Array.isArray(data)||data.length!==fields.length||!towns.includes(data[0]))throw Error()
   fields.forEach((id,i)=>{$(id).value=data[i];if(i===2)configure();if(id!=='place'&&(id!=='topic'||$('kind').selectedIndex===7)&&!$(id).value)throw Error()})
+  if($('kind').selectedOptions[0]?.hidden)throw Error()
   suggest();report()
   const stop=sessionStorage.getItem('sia.permit.stop')
   if(stop)$('area').textContent+=' · 가상 주행 결과 — '+stop+' 실제 예정지와 같은지 확인하세요.'
  }catch{$('notice').textContent='이전 조건이 없습니다. 다시 선택해 주세요.'}
  clear()
+ history.replaceState(null,'','?office='+office)
 }
