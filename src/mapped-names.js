@@ -4,8 +4,8 @@ export async function readMappedNames(region, root='./'){
  if(!response.ok)throw Error('상호 자료를 열 수 없습니다.');
  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
 }
-export async function applyMappedNames(buildings,region){
- const catalog=await readMappedNames(region);
+export async function applyMappedNames(buildings,region,prepared=readMappedNames(region)){
+ const catalog=await prepared;
  if(catalog.count!==buildings.length)throw Error('상호 자료의 건물 버전이 다릅니다.');
  for(const [index,label] of Object.entries(catalog.apartments))buildings[index].apartmentSign=label;
  for(const [name,,index] of catalog.stores){

@@ -1,3 +1,4 @@
+import {mapFile, startWarmup, stopWarmup, buildingStage, stage} from './drive-batch.js?v=fast96'
 import {lightBatch,shopLevel,shopBrightness,streetPool} from './street-light92.js'
 import {windowStacks} from './facade91.js?v=night92'
 import {loadRegister,applyRegister} from './register84.js'
@@ -68,8 +69,8 @@ import {lanesFor,roadClearance,curbRuns,setDriveLines} from './drive-layout.js?v
 import {startDetail} from './dongtan-start.js?v=hd3';
 import {simulationStep,roadBends,roundedFrame,sections} from './road-curves.js?v=grade26'
 import {addTripSpeed,fastSpeeds} from './trip-speed.js?v=place1';
-import {applyMappedNames,businessPanels} from './mapped-names.js?v=life1';
-import {applyDistrictSurvey} from './district-survey.js';
+import {applyMappedNames,businessPanels,readMappedNames} from './mapped-names.js?v=fast96';
+import {applyDistrictSurvey,loadSurvey} from './district-survey.js?v=fast96';
 import {lowRoof,makeRoofSheet} from './dongtan-lowrise.js?v=finish34';
 import {bansongStreet} from './bansong-street.js';
 import {nextBlock,bansongTower,towerFace} from './bansong-block.js';
@@ -1331,18 +1332,32 @@ async function start(){
   $('district-link').href='./dongtan.html?travel=1';$('district-link').textContent='동탄으로';
   for(const el of document.querySelectorAll('button'))el.textContent=el.textContent.replace(/동탄역|동탄구청/,'병점역');
  }
- const region=byeongjeom?await (await fetch('./data/byeongjeom-map.json')).json():null;
+ if(byeongjeom)startWarmup()
+ const region=byeongjeom?await (await mapFile('./data/byeongjeom-map.json')).json():null;
  let renderer;
  try{renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'})}
  catch(error){
 
+  stopWarmup()
   const boundary=await fetch('./data/hwaseong-boundary.geojson').then(r=>r.json()).catch(()=>null);
   const open=cityAtlas($('world'),boundary?.geometry?.coordinates?.[0],local,()=>[NaN,NaN],()=>loadRegion(local),()=>{},()=>{},()=>false);
   recovery('3D 그래픽(WebGL)을 시작할 수 없어요. 다른 3D 탭을 닫고 다시 시도하거나 2D 지도로 둘러보세요.',open);
   if(siaURL.searchParams.has('view'))await open(siaURL.searchParams.get('view'));return;
  }
  const phone=matchMedia('(max-width:900px)').matches;const sampleQuality=quality(renderer,Math.min(devicePixelRatio,phone?(racing?1.2:1.5):2));renderer.outputColorSpace=T.SRGBColorSpace;
+ startWarmup()
  const registry=loadRegister()
+ const district=byeongjeom?'byeongjeom':'dongtan';
+ const signsReady=extraSigns()
+ const surveyReady=loadSurvey(district)
+ const namesReady=readMappedNames(district)
+ surveyReady.catch(()=>{})
+ namesReady.catch(()=>{})
+ // Regional roads do not depend on the city meshes. Keep early errors handled
+ // until the normal recovery path consumes them.
+ const regionalReady=westStart||racing ? loadRegion(local) : null
+ regionalReady?.catch(()=>{})
+
  const [texture,imagery]=await Promise.all([photoMaterials(renderer),loadImagery(renderer,region).catch(()=>null)]);
  texture.imagery=imagery;texture.roofSheet=makeRoofSheet(T);texture.home=homeSheet(T);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -1354,7 +1369,8 @@ async function start(){
  sun.shadow.bias=-.00025;sun.shadow.normalBias=.045;scene.add(sun,sun.target);
  const ground=new T.Mesh(new T.PlaneGeometry(25000,25000),new T.MeshLambertMaterial({color:0x9eaf8d}));ground.rotation.x=-Math.PI/2;ground.position.y=imagery?-450:0;ground.renderOrder=-10;ground.material.depthWrite=false;ground.receiveShadow=true;scene.add(ground);
 
- const response=await fetch(byeongjeom?'./data/byeongjeom-city.gz':'./data/dongtan-game.gz');if(!response.ok)throw Error('지도 데이터');
+ buildingStage(regionName+' · 도로와 건물을 배치하고 있어요…')
+ const response=await mapFile(byeongjeom?'./data/byeongjeom-city.gz':'./data/dongtan-game.gz');if(!response.ok)throw Error('지도 데이터');
  const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
  if(byeongjeom)repair(data);
  let navigation,records;
@@ -1365,27 +1381,27 @@ async function start(){
   navigation={names:data.names};records={signals:data.signals,lamps:data.lamps};
   data.crossings=new Set(data.crossings.map(p=>p.join(',')));
  }else{
- const navResponse=await fetch('./data/dongtan-nav.json');
+ const navResponse=await mapFile('./data/dongtan-nav.json');
  if(!navResponse.ok)throw Error('도로명 데이터');
  navigation=await navResponse.json();
- const responseDetails=await fetch('./data/dongtan-buildings.json');
+ const responseDetails=await mapFile('./data/dongtan-buildings.json');
  if(responseDetails.ok){
   const details=await responseDetails.json();
   for(const [index,info] of Object.entries(details))data.buildings[index][3]=info;
  }
- const aptResponse=await fetch('./data/dongtan-apartment-names.json');
+ const aptResponse=await mapFile('./data/dongtan-apartment-names.json');
  if(aptResponse.ok){
   for(const [estate,members] of await aptResponse.json())for(const [id,unit,x,z] of members){
    const building=data.buildings[id];
    if(building?.[3]?.[0]==='apartments'&&building[0][0][0]===x&&building[0][0][1]===z)building.apartmentSign=[estate,unit];
   }
  }
- const frontages=await fetch('./data/dongtan-frontages.json');
+ const frontages=await mapFile('./data/dongtan-frontages.json');
  if(frontages.ok){
   for(const [index,face,style] of await frontages.json())data.buildings[index][4]=[face,style];
  }
  for(const dataset of ['dongtan-district-design','dongtan-new-streets']){
-  const districtResponse=await fetch('./data/'+dataset+'.json.gz');
+  const districtResponse=await mapFile('./data/'+dataset+'.json.gz');
   if(districtResponse.ok){
    const district=await new Response(districtResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();
    for(const [i,style] of district.building)data.buildings[i][5]=style;
@@ -1395,28 +1411,28 @@ async function start(){
    }
   }
  }
- const pathResponse=await fetch('./data/dongtan-active-paths.json.gz');
+ const pathResponse=await mapFile('./data/dongtan-active-paths.json.gz');
  data.paths=pathResponse.ok?await new Response(pathResponse.body.pipeThrough(new DecompressionStream('gzip'))).json():[];
- const finishResponse=await fetch('./data/dongtan-street-finishes.json.gz');
+ const finishResponse=await mapFile('./data/dongtan-street-finishes.json.gz');
  if(finishResponse.ok){
   const layout=await new Response(finishResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();
   for(const [i,cols,rows] of layout.paths)if(data.paths[i])data.paths[i][5]=[cols,rows];
   for(const [i,j,cols,rows] of layout.faces)(data.buildings[i][6]??=new Map()).set(j,[cols,rows]);
  }
- const greenResponse=await fetch('./data/dongtan-green.json.gz');
+ const greenResponse=await mapFile('./data/dongtan-green.json.gz');
  if(!greenResponse.ok)throw Error('동탄 녹지 자료');
  data.green=await new Response(greenResponse.body.pipeThrough(new DecompressionStream('gzip'))).json();
- const stopResponse=await fetch('./data/dongtan-boarding.json');
+ const stopResponse=await mapFile('./data/dongtan-boarding.json');
  data.boarding=stopResponse.ok?await stopResponse.json():[];
  data.crossings=new Set(navigation.crossings.map(p=>p.join(',')));
  data.roads.forEach((r,i)=>{r.lakeRoad=navigation.names[i]==='동탄대로'||navigation.names[i]==='산척교'})
- const {lanes:laneTotals,busways}=await (await fetch('./data/station-lanes.json')).json();
+ const {lanes:laneTotals,busways}=await (await mapFile('./data/station-lanes.json')).json();
  for(const [i,lanes] of Object.entries(laneTotals)){
   data.roads[i][4]=lanes;
   data.roads[i][2]=Math.max(3.5,lanes*3.25);
  }
 
- const [bridgeResponse,streamResponse]=await Promise.all([fetch('./data/dongtan-bridges.json'),fetch('./data/dongtan-streams.json')]);
+ const [bridgeResponse,streamResponse]=await Promise.all([mapFile('./data/dongtan-bridges.json'),mapFile('./data/dongtan-streams.json')]);
  data.streams=streamResponse.ok?await streamResponse.json():[];
  data.bridges=bridgeResponse.ok?attachBridges(data,await bridgeResponse.json()):[];
  // Visible paired lane dividers on the photographed northbound school crossing approach.
@@ -1433,12 +1449,11 @@ async function start(){
  }
 
 
- records=await (await fetch('./data/station-traffic.json')).json();
+ records=await (await mapFile('./data/station-traffic.json')).json();
  }
- const district=byeongjeom?'byeongjeom':'dongtan';
  const catalogLink=$('store-index');
  catalogLink.href='./docs/retail.html?region='+district;
- const shopResponse=await fetch('./data/retail/frontages.json');
+ const shopResponse=await mapFile('./data/retail/frontages.json');
  if(shopResponse.ok){
   const shops=await shopResponse.json();
   data.streetShops=shops.filter(s=>s.region===district);
@@ -1455,11 +1470,11 @@ async function start(){
   // The supplied northbound street image shows a signal above this approach.
   records.approaches=[{point:[-2568,179],from:[-2552,200]}];
  }
- await applyDistrictSurvey(data,district);
+ await applyDistrictSurvey(data,district,surveyReady);
  await registry;data.buildings.forEach(applyRegister)
- const storeRows=await applyMappedNames(data.buildings,district);
+ const storeRows=await applyMappedNames(data.buildings,district,namesReady);
  const recordsForWalk=assignShops(data.buildings,district,storeRows);
- const extra=await extraSigns();
+ const extra=await signsReady;
  data.buildings.forEach((row,i)=>attachSign(row,i,extra[district]));
  data.lamps=records.lamps;
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
@@ -1487,7 +1502,7 @@ async function start(){
   }
  }
  try{
-  const r=await fetch('./data/sia-detail.json?v=audit287')
+  const r=await mapFile('./data/sia-detail.json?v=audit287')
   if(r.ok)detail=await r.json()
  }catch(e){console.warn('도로 점검 자료',e)}
  siteData=await places
@@ -1499,7 +1514,7 @@ async function start(){
  const stops=data.boarding.slice()
  const drawSurvey=siaEnabled?surveyLayer(detail.lots,stops):null;
  const drawLake=lakePark();
- const levels=levelIndex(await (await fetch('./data/road-levels.json')).json());
+ const levels=levelIndex(await (await mapFile('./data/road-levels.json')).json());
  texture.levels=levels;
  const drawGrades=gradeScene(local,levels);
  texture.gradePatch=drawGrades.patch;
@@ -1540,7 +1555,7 @@ async function start(){
  for(const [first,n] of data.green.nodes)network.tourArea.fill(1,first,first+n);
  // Auto tour stays on Hwaseong roads only; neighbouring Osan/Suwon/Yongin roads remain for manual driving.
  let hwaseongRing=null;
- try{const boundary=await (await fetch('./data/hwaseong-boundary.geojson')).json();hwaseongRing=boundary.geometry.coordinates[0];network.tourArea=hwaseongTourArea(network.points,network.edges,hwaseongRing);}catch(e){console.warn('화성시 경계를 불러오지 못해 기존 탐방 구역을 사용합니다.',e);}
+ try{const boundary=await (await mapFile('./data/hwaseong-boundary.geojson')).json();hwaseongRing=boundary.geometry.coordinates[0];network.tourArea=hwaseongTourArea(network.points,network.edges,hwaseongRing);}catch(e){console.warn('화성시 경계를 불러오지 못해 기존 탐방 구역을 사용합니다.',e);}
  const compareJunction=!byeongjeom&&new URLSearchParams(location.search).get('view')==='junction';
  const approach=new URLSearchParams(location.search).get('approach');
  const approaches=byeongjeom?{shops:[-5595,-785,-.45]}:{industry:[-2141,-2398,-.416],homes:[-2360,1440,-.949],bansong:[-2543,231,-.35],left:[-42,-167,-Math.PI/2],right:[-87,-152,Math.PI/2]};
@@ -1567,7 +1582,8 @@ async function start(){
    $('reset').textContent='병점구청';
   }
  }
- const roads=westStart||racing?await loadRegion(local):network;
+ stage(regionName+' · 이동 경로를 연결하고 있어요…')
+ const roads=regionalReady?await regionalReady:network;
  if(roads.regional&&!tourBounds(roads,await limits)&&hwaseongRing)roads.tourArea=hwaseongTourArea(roads.points,roads.edges,hwaseongRing)
  if(roads.regional)guardTour(roads)
  const westRoad=startStop?outingOrigin(roads,arrival):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
@@ -1818,6 +1834,7 @@ async function start(){
  const atlasButton=document.getElementById('atlas83')
  if(atlasButton)atlasButton.onclick=()=>{location.href='./explore.html#'+(startStop?.id||'')}
  let openFieldMap
+ performance.mark('danmuji-navigation')
  const drawNav=initNavigation(data,navigation.names,roads,driver,local,westStart?null:imagery?.canvas,panBounds,data.destinations,{cityNetwork,openPin:pin=>openFieldMap({pin:{...pin,geo}})});
  const hallButton=document.createElement('button');
  hallButton.id='hall-preview';hallButton.type='button';hallButton.hidden=true;
@@ -2457,4 +2474,4 @@ async function start(){
  }
  requestAnimationFrame(frame);
 }
-start().then(()=>{if(['patrol','map','zones'].includes(siaURL.searchParams.get('civic')))document.getElementById('marking-info')?.click()}).catch(error=>{console.error(error);recovery(regionName+' 3D 화면을 열지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');});
+start().then(()=>{stopWarmup();if(['patrol','map','zones'].includes(siaURL.searchParams.get('civic')))document.getElementById('marking-info')?.click()}).catch(error=>{stopWarmup();console.error(error);recovery(regionName+' 3D 화면을 열지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');});

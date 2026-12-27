@@ -7,9 +7,14 @@ async function readSurvey(name){
  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
 }
 
-export async function applyDistrictSurvey(data,district){
+export async function loadSurvey(district){
  const survey=await readSurvey(district+'.json.gz');
  const parts=await Promise.all((survey.parts||[]).map(readSurvey));
+ return {survey,parts}
+}
+
+export async function applyDistrictSurvey(data,district,prepared=loadSurvey(district)){
+ const {survey,parts}=await prepared
  if(survey.original!==data.buildings.length)throw Error('건물 지도 버전');
  for(const [index,encoded] of survey.refined){
   const ring=data.buildings[index][0],offsets=atob(encoded);
