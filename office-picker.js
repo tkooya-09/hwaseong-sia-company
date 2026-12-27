@@ -1,5 +1,6 @@
 (()=>{
  const list=document.getElementById('office-start');
+ if(!list)return;
  const start=document.querySelector('.welcome-twin');
  if(start){
   const update=()=>{
@@ -40,7 +41,22 @@
   list.onchange=()=>{
    if(!list.value)return;
    const next=new URL(list.value,location.href);
-   if(q.has('purpose')){next.searchParams.set('purpose','choose');next.searchParams.set('drive','1');next.searchParams.delete('travel')}
+   // Keep the travel mode, but never reuse coordinates from the previous origin.
+   const params=next.searchParams;
+   for(const key of ['models','hero','time']){
+    if(q.has(key))params.set(key,q.get(key));
+   }
+   if(q.get('permit')==='1'||q.has('purpose')||q.get('drive')==='1'){
+    params.set('drive','1');
+    params.delete('travel');
+    if(q.get('permit')==='1'){
+     params.set('permit','1');
+     params.set('deskType',q.get('deskType')==='city'?'city':'district');
+    }else if(q.has('purpose'))params.set('purpose','choose');
+   }else if(q.has('walk')||q.has('travel')){
+    params.delete('drive');
+    params.set('walk','1');
+   }
    location.assign(next.href);
   };
  }
