@@ -69,7 +69,7 @@
 <details><summary>이번 상담 내용 보기</summary><div id="turns"></div></details>
 </dialog>
 <script type="module">
-import {parsePlan,encoded,outlook,intent,topic,questionRegion,singleArea} from './forecast.js'
+import {parsePlan,encoded,outlook,intent,topic,questionRegion,singleArea,planWarning} from './forecast.js'
 import {generative} from './civic-chat.js'
 import {calculate} from './outreach.js'
 import {startQueue} from './civic-queue.js'
@@ -202,7 +202,16 @@ function converse(raw){
  if((plan||k>=0)&&!/(등본|초본|전입|이사|보육료|연금|급여|주민등록)/.test(q)){
   const index=intent(q)
   const region=questionRegion(q,homePlan.region)
-  if(region===null&&index!==6){say(singleArea,['화성시 전체 수요 요약'],false);$('#linkOut').href=$('#planLink').href;$('#linkOut').textContent='정책 실험으로';return}
+  const warning=region===null?singleArea:planWarning(q)
+  if(index===6&&plan){policyReply(6);return}
+  if(warning||index===6){
+   say(index===6?outlook(homePlan).options[6]:warning,plan?['수요 요약','계산 방식']:['화성시 전체 방문 상담 수요 요약'],false)
+   $('#who').textContent='정책 실험 · 조건 확인'
+   $('#linkOut').target='_self'
+   $('#linkOut').href=$('#planLink').href
+   $('#linkOut').textContent='정책 실험으로'
+   return
+  }
   showPlan(k>=0?k:plan.kind,region??homePlan.region)
   policyReply(index<0?0:index,index<0&&!/[0-9@<>]/.test(q)?raw:'')
   return

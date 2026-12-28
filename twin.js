@@ -1,5 +1,5 @@
 import {regions,sectors} from './sectors.js'
-import {fmt,parsePlan,encoded,outlook,intent,topic,questionRegion,singleArea} from './forecast.js'
+import {fmt,parsePlan,encoded,outlook,intent,topic,questionRegion,singleArea,planWarning} from './forecast.js'
 const $=id=>document.getElementById(id)
 const initial=parsePlan(location.search),labels=['지역','사업','희망률','추가 편성']
 regions.forEach(([k,name])=>$('region').add(new Option(name,k)))
@@ -20,7 +20,7 @@ function graph(){
  $('validation').hidden=a.kind===3
  if(a.values.length){
   const seq=[...a.values,a.estimate],min=Math.min(...seq),span=Math.max(...seq)-min||1
-  const pts=seq.map((v,i)=>[35+74*i,101-(v-min)*69])
+  const pts=seq.map((v,i)=>[35+74*i,101-(v-min)*69/span])
   $('graph').innerHTML='<svg viewBox="0 0 516 147" aria-hidden="true"><polyline fill="none" stroke="#19725e" stroke-width="3" points="'+pts.slice(0,6).join(' ')+'"/><polyline fill="none" stroke="#ad7604" stroke-width="3" stroke-dasharray="5 3" points="'+pts.slice(5).join(' ')+'"/>'+pts.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+(i===6?'#ad7604':'#19725e')+'"/><text text-anchor="middle" x="'+x+'" y="'+(y-11)+'" font-size="14">'+fmt(seq[i])+'</text><text text-anchor="middle" x="'+x+'" y="133" font-size="14">'+(i+6)+'월'+(i===6?' 추정':'')+'</text>').join('')+'</svg>'
   const desc=document.createElement('small')
   desc.textContent='관측값(명) · '+a.values.map((v,i)=>(i+6)+'월 '+fmt(v)).join(' / ')+' · 12월 추정 '+fmt(a.estimate)
@@ -68,6 +68,8 @@ $('lookup').onsubmit=e=>{
  $('query').value=''
  const index=intent(q),region=questionRegion(q,a.region),kind=topic(q)
  if(index===6){$('answer').textContent=a.options[6];return}
+ const warning=planWarning(q)
+ if(warning){$('answer').textContent=warning;return}
  if(region===null){$('answer').textContent=singleArea;return}
  if(region!==a.region||kind>=0&&kind!==a.kind){
   $('answer').textContent='현재 조건은 '+a.area+' · '+a.title+'입니다. 실험 조건에서 원하는 지역과 사업을 먼저 선택해 주세요.'

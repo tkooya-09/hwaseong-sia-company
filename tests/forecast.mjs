@@ -36,4 +36,14 @@ assert.equal(questionRegion('예산','봉담읍'),'봉담읍')
 assert.equal(questionRegion('병점구','봉담읍'),'2')
 assert.match(outlook({kind:1}).basis,/11월 관측 .*12월 전망/)
 assert.match(outlook({kind:3}).basis,/2024년 관측 .*고정/)
+import {planWarning} from '../forecast.js'
+for(const q of ['방문 상담 희망률 10%면 수요는?', '동탄4동 3팀 예산', '두 반 더 편성하면?', '희망률 ７％', '희망률을 10으로 바꿔줘', '셔틀 2대', '10퍼센트라면?', '1000만원으로 몇 명?']){
+ assert.match(planWarning(q),/직접 설정/)
+}
+assert.match(planWarning('출근 셔틀과 방과 후 교실 비용'),/한 사업/)
+for(const q of ['동탄4동 방문 상담 수요','병점1동 예산','몇 팀 더 필요해요?','계산 방식','예측 오차'])assert.equal(planWarning(q),'')
+for(const q of ['지급이 됐나요?', '발급 여부', '처리가 되었나요?', '접수된 건가요?', '언제 지급되나요?', '자격이 있나요?']){
+ assert.equal(intent(q),6)
+ assert.match(answerFor(q,2).message,/처리 결과도 확인할 수 없습니다/)
+}
 console.log('PASS',n,'scenarios and consultation checks')

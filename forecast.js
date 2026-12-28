@@ -42,8 +42,17 @@ export function outlook(input){
  ]
  return {...plan,...projected,basis,method,area,sector,title,group,unit,cap,cost,how,values,need,after,before,left,more,expense,options}
 }
+const topics=[/출근|셔틀|버스|교통|통근/,/방문상담|어르신|노인상담|복지정책/,/방과후|교실|교육정책|돌봄교실/,/상권|이용권|지역경제/]
 export function topic(q){
- return [/출근|셔틀|버스|교통|통근/,/방문상담|어르신|노인상담|복지정책/,/방과후|교실|교육정책|돌봄교실/,/상권|이용권|지역경제/].findIndex(r=>r.test(q))
+ return topics.findIndex(r=>r.test(q.replace(/\s/g,'')))
+}
+// Do not answer hypothetical inputs with the current slider values.
+export function planWarning(raw){
+ const q=raw.normalize('NFKC').replace(/\s/g,'')
+ if(topics.filter(r=>r.test(q)).length>1)return '두 가지 이상 사업이 포함되어 있습니다. 한 번에 한 사업만 선택해 주세요.'
+ if(/%|퍼센트|[0-9]프로|(?:희망률|참여율|추가편성|예산)(?:을|를|이|은|는)?[0-9]|(?:[0-9]|다섯|여섯|일곱|여덟|아홉|[한두세네열])(?:팀|반|대(?!상)|묶음|만원|억원|단위)|[0-9]명/.test(q))
+  return '질문으로 계산 조건이 바뀌지 않습니다. 정책 실험에서 희망률과 추가 편성 수를 직접 설정한 뒤 결과를 확인해 주세요.'
+ return ''
 }
 // Explicit city scope must supersede a previously selected district or town.
 export function questionRegion(q,fallback){
