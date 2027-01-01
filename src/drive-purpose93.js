@@ -119,7 +119,7 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
  }
  function menu(){
   revision++;body.replaceChildren(element('p','어떤 목적으로 이동하시나요?'))
-  body.append(button('화성 드라이브 · 추천 15코스와 명소 50곳',()=>location.assign('./journey.html'),'purpose-course'))
+  body.append(button('화성 드라이브 · 추천 15코스와 명소 50곳',()=>location.assign('./rally.html'),'purpose-course'))
   body.append(button('주소 검색 · 지도에서 현장 지정',()=>choose('site'),'purpose-next'),
    button('관광지 + 맛집 추천 코스',()=>choose('course'),'purpose-course'))
   for(const [id,[title,hint]] of Object.entries(modes)){
@@ -277,8 +277,8 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
      const timer=setInterval(tick,1000);tick()
     }
    }
-   body.append(button('명소 3D 보기 ↗',()=>window.open('./journey.html#p'+no,'_blank','noopener'),'purpose-other'),
-    button('코스 목록',()=>location.assign('./journey.html'),'purpose-other'),button('자유 주행',close,'purpose-other'))
+   body.append(button('명소 3D 보기 ↗',()=>window.open('./rally.html#p'+no,'_blank','noopener'),'purpose-other'),
+    button('코스 목록',()=>location.assign('./rally.html'),'purpose-other'),button('자유 주행',close,'purpose-other'))
    open();return
   }
   revision++

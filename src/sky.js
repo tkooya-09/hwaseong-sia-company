@@ -95,6 +95,9 @@ void main(){
  sky=mix(sky,mix(shade,lit,.76)+halo*glow*.24,cover2*.61);
  clouds+=halo*pow(glow,.7)*smoothstep(.15,.5,alpha)*(1.-smoothstep(.53,.9,alpha))*.25;
  sky=mix(sky,clouds,alpha);
+ float sundown=(1.-smoothstep(.12,.27,body.y))*(1.-night);
+ sky+=sundown*exp(-abs(y-.105)*8.)*(1.-alpha*.65)*(vec3(.23,.043,.024)+vec3(.6,.2,.026)*exp(-dist*2.8));
+ sky+=night*vec3(.066,.034,.059)*exp(-y*9.)*(.5+.5*cos(arc.x*7.));
  sky+=halo*glow*(1.-night)*exp(-y*9.)*.21;
  sky=mix(lowSky,sky,smoothstep(-.035,.074,d.y)*(1.-veil));
  // The driving map supplies actual elevation samples instead of procedural towers.
@@ -142,7 +145,7 @@ export function skyView(day,shop=false){
  const control=document.createElement('div')
  control.id='skyPanel'
  control.innerHTML='<div id="skyDrag"></div><div class="skyControls"><strong>화성의 하늘</strong><button id="skyExit">돌아가기</button><div id="skyChoices"></div><span>화면을 밀어 둘러보세요</span></div>'
- const btn=document.createElement('button');btn.id='skyOpen';btn.textContent='하늘 보기'
+ const btn=document.createElement('button');btn.hidden=document.documentElement.classList.contains('racing');btn.id='skyOpen';btn.textContent='하늘 보기'
  document.body.append(btn,control)
  const drag=control.firstChild,choices=control.querySelector('#skyChoices')
  const dial=selector(day)

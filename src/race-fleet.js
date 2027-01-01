@@ -36,7 +36,7 @@ export function customize(car,index,color){
   const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z);car.add(m);return m;
  }
- if(index){
+ if(index&&index<4){
   car.traverse(o=>{if(o.material?.isMeshPhysicalMaterial&&o.material.clearcoat>0)o.material=paint});
   const height=[0,1.04,1.17,1.29][index];
   for(const k of [-1,1]){

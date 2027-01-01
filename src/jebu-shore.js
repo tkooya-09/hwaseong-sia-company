@@ -4,7 +4,7 @@ import * as T from './game/three.module.js';
 import {bay} from './coast-map.js'
 import {marine,shape} from './harbors.js?v=voyage6'
 import {coast} from './jebu-outline.js';
-import {rippleSurface} from './dongtan-lake.js?v=city84';
+import {rippleSurface} from './dongtan-lake.js?v=race98';
 
 const flat=ring=>new T.ShapeGeometry(new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z))));
 export function islandView(scene){
@@ -22,6 +22,9 @@ export function islandView(scene){
   float crest=smoothstep(.92,1.,sin(rollers))*(1.-smoothstep(.48,2.,fwidth(rollers)));
   float foamPatch=smoothstep(.12,.65,wave(.009*wp.xz+vec2(.035*clock,0.)));
   gl_FragColor.rgb+=vec3(.22,.31,.32)*crest*foamPatch*(1.-night*.84);
+  float ripple=rollers*2.34+.06*wp.z-clock*.93+2.1*swell;
+  float lace=smoothstep(.77,1.,sin(ripple))*(1.-smoothstep(.16,1.7,fwidth(ripple)));
+  gl_FragColor.rgb+=(1.-night*.9)*lace*foamPatch*(vec3(.12,.16,.17)*crest+.6*glow*siaWeather.x*streak);
   #include <colorspace_fragment>`);
  ocean.renderOrder=-7;
  for(const polygon of coast.beaches){

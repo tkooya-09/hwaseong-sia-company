@@ -1,0 +1,74 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화성 드라이브 · 단무지 MCP</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ed;color:#143e39;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}main{max-width:1120px;margin:auto;padding:20px}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px}header{padding:6px 0 22px;letter-spacing:.1em;font-size:13px;font-weight:700}a{color:inherit;text-decoration:none}button,.go{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:13px;background:#e2e9de;color:inherit;padding:11px 16px}button:hover,a:hover{filter:brightness(.94)}button.on,.go{background:#104d46;color:white}article{background:white;border-radius:25px;overflow:hidden;display:grid;grid-template-columns:1.12fr 1fr;box-shadow:0 10px 36px #1939320d}.art{position:relative;background:linear-gradient(#a6d9d9,#ffedc4);min-height:370px;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}.art span{position:absolute;bottom:12px;left:16px;font-size:13px;pointer-events:none}.info{padding:26px}h1{margin:4px 0 12px;letter-spacing:-.05em;line-height:1.24}small{color:#386967}#path{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}#path button{font-size:14px;padding:7px 10px}#path .on{background:#ffdc70;color:#183e38}.go{display:block;text-align:center;margin-top:12px}nav{margin:24px 0 12px;justify-content:start}#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}#list button{text-align:left;background:#fff;border:2px solid transparent}#list .on{border-color:#18776b;color:inherit;background:#e3efe4}#list small{display:block;font-weight:400}#note,footer,label{font-size:13px}footer{padding:18px 0;color:#496565}#note a{text-decoration:underline}input{accent-color:#145958}.line button{padding:6px 14px}.line{margin-bottom:10px}
+@media(max-width:740px){main{padding:12px}article{display:block}.art{min-height:230px}.info{padding:16px}h1{font-size:25px}nav button{font-size:15px}#list{grid-template-columns:1fr 1fr}#list button{padding:10px;font-size:14px}header{padding-bottom:12px}}
+</style>
+<main><header><a href="./index.html">‹ 단무지 MCP</a> HWASEONG DRIVE</header>
+<article><div class="art"><canvas aria-label="명소 3D 축소 모형"></canvas><span id="hint">좌우로 돌려 보기 · 상상 모형</span></div>
+<div class="info"><div class="line"><small id="num"></small><div><button id="prev" aria-label="이전">‹</button> <button id="next" aria-label="다음">›</button></div></div>
+<h1></h1><div id="path"></div><strong id="caption"></strong><p id="note"></p>
+<label><input id="auto" type="checkbox" checked> 정차 후 8초 뒤 자동 출발</label><a class="go" id="go"></a><div id="sport"><a class="go" style="background:#ac3c21;color:white;margin:8px 0" id="race98">11대 경주 시작 →</a><a id="garage98">차량 선택 · 튜닝</a>　<a href="./race.html">구청 경주 40코스</a></div></div></article>
+<nav><button id="routes">추천 코스 15</button><button id="spots">명소 50</button></nav><div id="list"></div>
+<footer>모의 주행용입니다. 거리는 게임 도로망 기준이며 교통·조석 정보는 실시간으로 반영되지 않습니다. 모형과 위치는 현장과 다를 수 있습니다. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer></main>
+<script type="module">
+import {places,courses} from './src/coast97.js'
+import {model,dispose} from './src/mini97.js'
+import * as T from './src/game/three.module.js'
+const $=s=>document.querySelector(s),c=$('canvas'),scene=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.1,80)
+let renderer,item,drag,angle=-.46
+try{renderer=new T.WebGLRenderer({canvas:c,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio))}
+catch{$('#hint').textContent='이 브라우저에서는 3D 미리보기를 표시할 수 없습니다.'}
+scene.add(new T.HemisphereLight(0xfff8ef,0xb4c6ec,2))
+const sun=new T.DirectionalLight(0xffebc4,2.3);sun.position.set(-6,9,4);scene.add(sun)
+function draw(){
+ if(!renderer||!item)return
+ const w=c.clientWidth,h=c.clientHeight
+ renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+ camera.position.set(0,11,17/Math.min(1,w/h));camera.lookAt(0,1.2,0);item.rotation.y=angle;renderer.render(scene,camera)
+}
+new ResizeObserver(draw).observe(c)
+c.onpointerdown=e=>{drag=e.clientX;c.setPointerCapture(e.pointerId)}
+c.onpointermove=e=>{if(drag!=null){angle+=(e.clientX-drag)*.015;drag=e.clientX;draw()}}
+c.onlostpointercapture=()=>drag=null
+const km=[27,12,9,18.1,8.2,43.2,9.4,11.1,10.6,11.9,35.8,7.5,42.3,40.5,56.6]
+function render(){
+ const single=location.hash.startsWith('#p'),group=single?places.slice(0,50):courses
+ const i=Math.max(0,Math.min(group.length-1,(+location.hash.slice(2)||1)-1|0)),row=group[i],stops=single?[row]:row.stops
+ const select=j=>{location.hash=(single?'p':'c')+((j+group.length)%group.length+1);window.scrollTo(0,0)}
+ $('#prev').onclick=()=>select(i-1);$('#next').onclick=()=>select(i+1)
+ $('#num').textContent=single?'명소 '+(i+1)+' / 50':'코스 '+(i+1)+' · 약 '+km[i]+' km'
+ $('h1').textContent=row.title||row.label
+ $('#path').replaceChildren()
+ stops.forEach((p,j)=>{
+  const b=document.createElement('button');b.textContent=(j+1)+' '+p.label
+  b.onclick=()=>{
+   if(item)dispose(item)
+   item=model(p);scene.add(item);draw()
+   $('#caption').textContent=p.detail
+   for(const btn of $('#path').children)btn.classList.toggle('on',btn===b)
+  }
+  $('#path').append(b)
+ })
+ $('#path').children[single?0:[2,4,4,1,1,1,1,5,2,1,0,1,0,0,6][i]].click()
+ $('#note').innerHTML=stops.some(p=>[4,5,7,8].includes(p.no))?'실제 방문 전 <a target="_blank" rel="noopener" href="https://tour.hscity.go.kr/geopark/commu/jebutime.jsp">제부도 바닷길 통행시간 확인 ↗</a>':single?'명소 주변 도로에서 자유 주행을 시작합니다.':'위 지점을 누르면 모형이 바뀝니다. 주행은 첫 지점에서 시작합니다.'
+ $('label').hidden=single
+ const phase=i===0?2:i===2?3:1
+ $('#sport').hidden=single
+ $('#race98').href='./dongtan.html?race='+(40+i)+'&mode='+(phase===3?'night':'day')+'&time='+phase
+ $('#garage98').href='./race.html?tour='+(i+1)+'#garage'
+ const update=()=>$('#go').href='./dongtan.html?drive=1&models=on&'+(single?'landmark=':'journey=')+(i+1)+'&continuous='+Number($('#auto').checked)+(single?'':'&time='+phase)
+ $('#auto').onchange=update;update()
+ $('#go').textContent=single?'이곳에서 출발하기 →':'자율주행 시작 →'
+ $('#routes').classList.toggle('on',!single);$('#spots').classList.toggle('on',single)
+ $('#list').replaceChildren(...group.map((r,j)=>{
+  const b=document.createElement('button');b.className=i===j?'on':''
+  b.textContent=String(j+1).padStart(2,'0')+'  '+(r.title||r.label)
+  const sub=document.createElement('small');sub.textContent=single?r.detail:r.stops[0].label+' → '+r.stops.at(-1).label
+  b.append(sub);b.onclick=()=>select(j);return b
+ }))
+}
+$('#routes').onclick=()=>location.hash='c1'
+$('#spots').onclick=()=>location.hash='p1'
+window.onhashchange=render;render()
+</script></html>
