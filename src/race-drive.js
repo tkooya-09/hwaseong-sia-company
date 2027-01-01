@@ -1,22 +1,29 @@
-import {performanceSpec} from './race-career.js?v=tune1';
+import {courses,tourRoads} from './coast97.js';
+import {approach} from './field-route94.js';
+import {performanceSpec} from './race-career.js?v=race98';
 import {conditions} from './race-conditions.js';
 import {districts} from './race-courses.js';
 import {turnAngle} from './road-network.js';
 
 export const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 export function makeRace(id,roads,local,model=0,final=false,up=[0,0,0],mode="day"){
- const district=districts[Math.floor(id/10)],course=district.courses[id%10];
- const start=roads.nearest(district.from,160);
- const end=roads.nearest(course.point,600,roads.reachableFrom(start));
- const legs=roads.route(start,end,Infinity);
+ const tour=courses[id-40],net=tour?tourRoads(roads):roads;
+ const district=tour?{name:'화성 관광 랠리'}:districts[Math.floor(id/10)],course=tour?{goal:tour.title}:district.courses[id%10];
+ let start=tour?approach(net,net.nearest([127.097,37.2],100),tour.stops[0].coords,500):roads.nearest(district.from,160);
  let length=0;
  const path=[];
+ for(const coords of tour?tour.stops.slice(1).map(p=>p.coords):[course.point]){
+ const goal=tour?approach(net,start,coords,500):roads.nearest(coords,600,roads.reachableFrom(start));
+ const legs=net.route(start,goal,Infinity);
  for(const [i,{edge,sign,end}] of legs.entries()){
   const from=!i&&edge===start.edge?start.t:sign>0?0:1;
   const d=Math.abs(end-from)*edge.length;
   if(d<.001)continue;
   path.push({begin:length,edge,sign,from});length+=d;
  }
+ start=goal;
+ }
+ if(!path.length)throw Error('경주 경로 없음');
  function at(s){
   s=clamp(s,0,length);
   let a=0,b=path.length;

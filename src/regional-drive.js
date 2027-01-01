@@ -3,7 +3,7 @@ import {extendProfile} from './profile90.js'
 import {points60} from './matched60.js?v=visit60'
 import {repair} from './road-repairs.js?v=46'
 import {finish} from './surface-light.js?v=sky6';
-import {islandView} from './jebu-shore.js?v=city84';
+import {islandView} from './jebu-shore.js?v=race98';
 import {skyline} from './streetscape.js';
 import {districtDetail,streetProfile,applyProfile} from './district-streets.js?v=street91';
 import * as T from './game/three.module.js';

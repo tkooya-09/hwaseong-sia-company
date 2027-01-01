@@ -26,7 +26,7 @@ import {architecture,matchSite,roadTour,tourBounds} from './roadside.js?v=road3'
 import {siteReview} from './site-review.js?v=audit287'
 import {westStudio,surveyLayer,displayRows} from './west-studio.js?v=mob52'
 import {driveModel} from '../sculta/live.js'
-import {skyView,tintTrees} from './sky.js?v=atlas88'
+import {skyView,tintTrees} from './sky.js?v=race98'
 import {commuters} from './commute.js?v=jobs74'
 import {dayClock} from './daily.js?v=routine33'
 import {assignShops,shopFront} from './shop-map.js?v=city32'
@@ -60,7 +60,7 @@ import {civicBuilding} from './civic-places.js?v=school196';
 import {gradeDatum,gradeScene,levelIndex,elevation,slope} from './road-levels.js?v=atlas88';
 import {tiltControl} from './tilt.js?v=wheel2';
 import {lakeFrontage} from './lake-shops.js';
-import {shore,lakePark} from './dongtan-lake.js?v=city84';
+import {shore,lakePark} from './dongtan-lake.js?v=race98';
 import {cityTraffic} from './city-traffic.js?v=jobs74';
 import {extraSigns,attachSign} from './extra-signs.js';
 import {roadFrame,streetJoins,homeSheet} from './streetscape.js';
@@ -84,7 +84,7 @@ import {imageryBounds,covered,imageryUV,loadImagery,terrain} from './dongtan-ima
 import {makeSurfaceAtlas} from './dongtan-surface-atlas.js?v=street91';
 import {indexGreen,drawGreen} from './dongtan-green.js?v=foot41';
 import {finishes,streetFinishes,facadeEdge} from './dongtan-district-design.js';
-import {loadRegion,regionalScene} from './regional-drive.js?v=street91';
+import {loadRegion,regionalScene} from './regional-drive.js?v=race98';
 import * as T from './game/three.module.js';
 import {hwaseongTourArea,insideHwaseong} from './hwaseong-limit.js';
 import {buildingSigns,signAtlas,realNameBoards} from './street-signs.js';
@@ -93,7 +93,7 @@ import {DongtanCar} from './dongtan-car.js?v=joins89';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station82';
 import {stationTraffic} from './station-traffic.js?v=ped78';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=field94';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=coast97';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -1278,7 +1278,12 @@ const atlasStart=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchP
 const outingStop=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchParams.get('outing'))
 const chosenBus=!racing&&!byeongjeom?await selectedRun(siaURL.searchParams).catch(e=>{console.warn(e);return null}):null
 const residence=startingSite(siaURL.searchParams.get('home71'))
-const startStop=outingStop||atlasStart
+import {courses as scenic98,itinerary,tourRoads} from './coast97.js'
+import {approach as reach97} from './field-route94.js'
+import {roadside as gallery97} from './mini97.js'
+const trip97=racing?scenic98[Number(siaURL.searchParams.get('race'))-40]:!byeongjeom&&siaURL.searchParams.get('drive')==='1'&&itinerary(siaURL.searchParams)
+const first97=trip97?.stops?.[0]
+const startStop=first97?{name:first97.label,point:first97.coords}:outingStop||atlasStart
 const arrival=startStop?.id==='yeoul'?geo([-786,-7]):startStop?.point
 const westStart=residence|| (chosenBus?chosenBus.entry:startStop?[startStop.name,...arrival,0]:!byeongjeom&&new Map([
  ...lines.filter(r=>r.out===(workHour>=15)).map(r=>[r.id,workOrigin(r)]),
@@ -1586,9 +1591,11 @@ async function start(){
  const roads=regionalReady?await regionalReady:network;
  if(roads.regional&&!tourBounds(roads,await limits)&&hwaseongRing)roads.tourArea=hwaseongTourArea(roads.points,roads.edges,hwaseongRing)
  if(roads.regional)guardTour(roads)
- const westRoad=startStop?outingOrigin(roads,arrival):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
+ const show97=trip97&&gallery97(roads,local,trip97.stops)
+ const safe97=trip97&&tourRoads(roads)
+ const westRoad=trip97?reach97(safe97,safe97.nearest([127.097,37.2],100),arrival,500):startStop?outingOrigin(roads,arrival):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
  if(westStart&&!westRoad)throw Error('청사 인근 차도를 찾을 수 없습니다.');
- const spawn=westRoad?roads.point(westRoad.edge,startStop?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
+ const spawn=westRoad?roads.point(westRoad.edge,startStop&&!trip97?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
  let driver=new DongtanCar(spawn,null,roads,westStart?.[3]??start?.[2]??0);
  // A shared ?at= link may point off the drivable network: start at the station instead of failing.
  if(!driver.position&&atStart)driver=new DongtanCar(officeStart,null,network,0);
@@ -1674,10 +1681,13 @@ async function start(){
  }
  let clock=0;
  const custom=siaEnabled&&!racing
- const car=custom?driveModel(20,{n:1,color:'빨강'}):(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
+ const original98=custom?driveModel(20,{n:1,color:'빨강'}):(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;
+ const selected98=racing?(await import('./race-career.js?v=race98')).read().car:0
+ const car=selected98>=4?(await import('./race-model98.js')).build(selected98):original98
+ car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  if(custom){car.userData.studioKind=20;car.name='SIA HD 20'}
  if(!byeongjeom||racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
- const raceModel=racing?car.clone(true):null;
+ const raceModel=racing?original98.clone(true):null;
  const animateCar=animateSportsCar(car),fleet=racing?null:garage(car,animateSportsCar),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
  const cityLife=siaEnabled?streetLife():null
  let studioFrame
@@ -2010,12 +2020,12 @@ async function start(){
  addEventListener('blur',()=>stopBlock());
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
- const race=racing?(await import('./race-ui.js?v=wheel2')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
+ const race=racing?(await import('./race-ui.js?v=race98')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
  const wipe=createWindshield();
  const climate=race?null:travelConditions(scene,sun,skyLight,renderer,driver);
- const panorama=race?null:skyView(day)
+ const panorama=race&&!trip97?null:skyView(day)
  $('conditions-open').hidden=!!race;
- if(race?.weather==='night'||(!race&&new URLSearchParams(location.search).get('night')==='1'))$('night').click();
+ if(race?.weather==='night')day.set('3');else if((!race&&new URLSearchParams(location.search).get('night')==='1'))$('night').click();
  let prev=performance.now();$('msg').hidden=true;
  const padButtons=[...document.querySelectorAll('[data-key]')];
  const coastalViews=[
@@ -2296,6 +2306,7 @@ async function start(){
   const [focusX,focusZ]=foot?[foot.x,foot.z]:view?[view[1],view[3]]:overview&&mapCenter?mapCenter:[x,z];
 
   const activeScene=wideScene?regionView(focusX,focusZ,overview?aerial.height:0):scene;
+  if(show97)show97(activeScene,x,z)
   const flight=elevated&&sceneRoads&&!foot
   if(flight&&!backdrop)backdrop=highCountry(T,sceneRoads,alt,hwaseongRing?.map(local),local,aerial)
   document.body.classList.toggle('flight-map',!!flight)

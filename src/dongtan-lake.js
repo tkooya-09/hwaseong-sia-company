@@ -44,6 +44,8 @@ export function rippleSurface(geometry,night=false,scale=1){
    dusk+=vec3(.012,.017,.035)*horizon+vec3(.14,.23,.33)*moon*horizon*(.3+.55*glint+.15*w);
    float detail=1.-smoothstep(.22,2.,fwidth(p.x)*2.73);
    float lamp=pow(.5+.5*cos(p.x*2.73+w*2.5),5.);
+   float windows=pow(.5+.5*cos(p.x*1.38+swell*1.7+w),9.);
+   dusk+=mix(vec3(.024,.25,.54),vec3(.5,.105,.17),.5+.5*sin(p.x*.35))*windows*detail*(.17+.62*glint);
    dusk+=vec3(.07,.13,.17)*lamp*detail*.58;
    gl_FragColor=vec4(mix(day,dusk,night)+glint*mix(.23,.095,night),1.);
    float spec=pow(clamp(dot(reflected,siaSun),0.,1.),mix(125.,35.,siaWeather.y));

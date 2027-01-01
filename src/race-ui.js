@@ -1,9 +1,9 @@
 import {condition,conditions,recordKey} from './race-conditions.js';
 import {environment} from './race-weather.js';
-import {read,cup,trophies,settle,levels,performanceSpec} from './race-career.js?v=tune1';
-import {customize,opponents} from './race-fleet.js';
+import {read,cup,trophies,settle,levels,performanceSpec} from './race-career.js?v=race98';
+import {customize,opponents} from './race-fleet.js?v=race98';
 import * as T from './game/three.module.js';
-import {makeRace,clamp} from './race-drive.js?v=tune1';
+import {makeRace,clamp} from './race-drive.js?v=race98';
 import {roll,axis} from './tilt.js?v=wheel2';
 import {elevation,slope} from './road-levels.js';
 
@@ -55,7 +55,7 @@ function gate(){
 const time=t=>Math.floor(Math.round(t*100)/6000)+':'+((Math.round(t*100)%6000)/100).toFixed(2).padStart(5,'0');
 export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
  const weather=condition(location.search),suffix='&mode='+weather;
- const $=s=>document.getElementById(s),k=Math.floor(id/10),list='./race.html?gu='+k+suffix;
+ const $=s=>document.getElementById(s),k=Math.floor(id/10),list=id>=40?'./rally.html#c'+(id-39):'./race.html?gu='+k+suffix;
  const career=read(),up=levels(career),spec=performanceSpec(career.car,up);
  const final=id===29&&new URLSearchParams(location.search).has('final')&&trophies(career)===4;
  const jets=customize(playerCar,career.car,spec.color);
@@ -109,7 +109,7 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
  $('calRace').onclick=()=>sensorControl.active?sensorControl.zero():pause();
  $('viewRace').onclick=()=>{view=!view;changeView(view?'cockpit':'chase');$('viewRace').textContent=view?'차량 뒤':'운전석'};
  const {district,course,length}=race;
- menu(final?'화성시 결승전  /  상금 2배':district.name+'  /  '+String(id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　11대 출전　·　'+spec.name+'<br><b style="color:#a8f6ff">'+conditions[weather].label+' · '+conditions[weather].hint+'</b><br>엔진 '+up[0]+'　타이어 '+up[1]+'　부스터 '+up[2]+'<br>가속 · 부스터(Shift) · 드리프트(X)');
+ menu(final?'화성시 결승전  /  상금 2배':district.name+'  /  '+String(id>=40?id-39:id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　11대 출전　·　'+spec.name+'<br><b style="color:#a8f6ff">'+conditions[weather].label+' · '+conditions[weather].hint+'</b><br>엔진 '+up[0]+'　타이어 '+up[1]+'　부스터 '+up[2]+'<br>가속 · 부스터(Shift) · 드리프트(X)');
  choice('기울기로 출발',()=>start(true),true);choice('버튼으로 출발',()=>start(false));choice('코스 선택',leave);
  function finish(){
   mode='finish';sensorControl.stop();
@@ -117,12 +117,13 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
   let best=Infinity;
   try{best=Number(localStorage.getItem(key))||Infinity;if(score<best)localStorage.setItem(key,String(score))}catch{}
   const {s,prize,bonus,saved}=settle(id,race.rank,score,final),c=cup(s,k);
-  const stamp=final?(race.rank===1?'🏆 화성시 챔피언':'화성시 결승전'):district.name+' · '+c.count+'/10 완주 · '+c.score+'점'+(c.won?' 🏆':'');
+  const stamp=id>=40?'관광 랠리 · '+Object.keys(s.rallies).length+'/15 완주 · 최고 '+s.rallies[id]+'위':final?(race.rank===1?'🏆 화성시 챔피언':'화성시 결승전'):district.name+' · '+c.count+'/10 완주 · '+c.score+'점'+(c.won?' 🏆':'');
   const summary=saved?'상금 +'+prize+' CR'+(bonus?' · 우승 보너스 +'+bonus+' CR':'')+'<br>잔액 '+s.cash.toLocaleString('ko-KR')+' CR':'저장 공간을 확인하세요. 상금과 순위가 저장되지 않았습니다.';
   menu(stamp,race.rank+'위  ·  '+time(score),summary+'<br>'+(score<best?'개인 최고 기록 달성!':'개인 최고 기록 '+time(best)));
   if(saved&&!final&&trophies(s)===4)choice('화성시 결승전',()=>location.assign('./dongtan.html?race=29&office=manse&final=1'+suffix),true);
-  choice('다시 도전',()=>location.reload(),true);choice('코스 선택',leave);choice('차고',()=>location.assign(list+'#garage'));
-  if(id%10<9)choice('다음 코스',()=>location.assign('./dongtan.html?race='+(id+1)+(district.query?'&'+district.query:'')+suffix));
+  choice('다시 도전',()=>location.reload(),true);choice('코스 선택',leave);choice('차고',()=>location.assign(id>=40?'./race.html?tour='+(id-39)+'#garage':list+'#garage'));
+  if(id>=40&&id<54)choice('다음 코스',()=>location.assign('./rally.html#c'+(id-38)));
+  if(id<40&&id%10<9)choice('다음 코스',()=>location.assign('./dongtan.html?race='+(id+1)+(district.query?'&'+district.query:'')+suffix));
  }
  const colors=[spec.color,'#378eff','#ffbf21','#13e9b4','#ee3478','#aff539','#33baf7','#404776','#a16ffe','#f2f5fd','#ff723c'],group=new T.Group(),arch=gate();group.add(arch);
  const weatherDraw=environment(weather,group,race,texture);

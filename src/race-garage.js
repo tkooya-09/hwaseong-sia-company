@@ -1,4 +1,4 @@
-import {read,cars,choose,cup,trophies,parts,costs,levels,upgrade,performanceSpec} from './race-career.js?v=tune1';
+import {read,cars,choose,cup,trophies,parts,costs,levels,upgrade,performanceSpec} from './race-career.js?v=race98';
 import {districts} from './race-courses.js';
 const $=id=>document.getElementById(id),dialog=$('garage');
 const money=n=>n.toLocaleString('ko-KR')+' CR';
@@ -41,12 +41,12 @@ function garage(){
  cars.forEach((car,i)=>{
   const item=document.createElement('div'),owned=s.owned.includes(i),active=i===s.car;
   item.className='model'+(active?' selected':'');
-  item.innerHTML='<svg viewBox="0 0 188 76" width="106" aria-hidden="true"><ellipse cx="92" cy="64" rx="84" ry="6" fill="#0b131d"/><path d="M9 39L48 27 76 10H114L149 30 177 38 181 53 163 58H15Z" fill="'+car.color+'"/><path d="M58 27L79 14H111L137 30Z" fill="#162538"/><path d="M93 13L97 33M15 43L168 46" stroke="'+(i?'#fff':'#8e152b')+'" stroke-width="3"/><path d="M156 36L177 40" stroke="#fff" stroke-width="5"/><path d="M8 41L29 39" stroke="#ff523e" stroke-width="4"/>'+(i?'<path d="M22 36V'+(27-4*i)+'H4H40" stroke="#9daab6" stroke-width="4"/>':'')+[44,143].map(x=>'<circle cx="'+x+'" cy="53" r="16" fill="#101923"/><circle cx="'+x+'" cy="53" r="9" fill="#96abbe"/><circle cx="'+x+'" cy="53" r="4" fill="#142334"/>').join('')+'</svg><div><b>'+car.name+'</b><small>'+car.style+' · '+Math.round(performanceSpec(i,levels(s,i)).top*3.6)+' km/h</small></div>';
+  item.innerHTML='<svg viewBox="0 0 188 76" width="106" aria-hidden="true"><ellipse cx="92" cy="64" rx="84" ry="6" fill="#0b131d"/><path d="M9 39L48 27 76 10H114L149 30 177 38 181 53 163 58H15Z" fill="'+car.color+'"/><path d="M58 27L79 14H111L137 30Z" fill="#162538"/><path d="M93 13L97 33M15 43L168 46" stroke="'+(i?'#fff':'#8e152b')+'" stroke-width="3"/><path d="M156 36L177 40" stroke="#fff" stroke-width="5"/><path d="M8 41L29 39" stroke="#ff523e" stroke-width="4"/>'+(i?'<path d="M22 36V'+(27-4*(i%4))+'H4H40" stroke="#9daab6" stroke-width="4"/>':'')+[44,143].map(x=>'<circle cx="'+x+'" cy="53" r="16" fill="#101923"/><circle cx="'+x+'" cy="53" r="9" fill="#96abbe"/><circle cx="'+x+'" cy="53" r="4" fill="#142334"/>').join('')+'</svg><div><b>'+car.name+'</b><small>'+car.style+' · '+Math.round(performanceSpec(i,levels(s,i)).top*3.6)+' km/h</small></div>';
   const b=document.createElement('button');
-  b.textContent=active?'탑승 중':owned?'탑승':money(car.price)+' 구입';
+  b.textContent=active?'탑승 중':owned?'탑승':!car.price?'무료 탑승':money(car.price)+' 구입';
   b.disabled=active||(!owned&&s.cash<car.price);
   b.onclick=()=>{
-   if(!owned&&!confirm(car.name+'을 '+money(car.price)+'에 구입하고 탑승할까요?'))return;
+   if(!owned&&car.price&&!confirm(car.name+'을 '+money(car.price)+'에 구입하고 탑승할까요?'))return;
    if(!choose(i,!owned)){alert('잔액 또는 브라우저 저장 설정을 확인해 주세요.');return}
    garage();season(district);dialog.scrollTop=0;
   };
