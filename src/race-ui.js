@@ -1,9 +1,10 @@
+import {motor,tyreCloud} from './race-effects99.js';
 import {condition,conditions,recordKey} from './race-conditions.js';
 import {environment} from './race-weather.js';
 import {read,cup,trophies,settle,levels,performanceSpec} from './race-career.js?v=race98';
 import {customize,opponents} from './race-fleet.js?v=race98';
 import * as T from './game/three.module.js';
-import {makeRace,clamp} from './race-drive.js?v=race98';
+import {makeRace,clamp} from './race-drive.js?v=fx99';
 import {roll,axis} from './tilt.js?v=wheel2';
 import {elevation,slope} from './road-levels.js';
 
@@ -62,12 +63,20 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
  let race=makeRace(id,driver.roads,local,career.car,final,up,weather),mode='ready',count=0,view=false,steer=0;
  const ui=document.createElement('div');ui.id='raceUI';document.body.append(ui);
  ui.innerHTML=`<div class="toolbar"><div class="dash"><span id="place">11/11</span><span id="timerRace">0:00.00</span></div><div class="row" id="raceTools"><button id="viewRace">운전석</button><button id="calRace">조향</button><button id="pauseRace" aria-label="일시정지">Ⅱ</button></div></div>
- <div class="status"><span id="speedRace">0</span> km/h<progress id="progressRace" max="1" value="0"></progress><span id="remainRace"></span></div>
+ <div class="status"><span id="speedRace">0</span> km/h <b id="gear99">1단</b><progress id="progressRace" max="1" value="0"></progress><span id="remainRace"></span><button id="audio99" aria-pressed="false">엔진음 켜기</button></div>
  <canvas id="routeRace" width="260" height="260" aria-label="코스와 차량 위치"></canvas>
  <div class="powers"><button id="driftRace">드리프트</button><button id="nitroRace">부스터<progress id="charge" max="100" value="100"></progress></button></div>
  <div class="pedals"><div class="row"><button id="leftRace" aria-label="왼쪽">←</button><button id="rightRace" aria-label="오른쪽">→</button></div><span id="wheel"></span><div class="row"><button id="stopRace">제동</button><button id="gas">가속</button></div></div>
- <span id="raceNote"></span><div id="countRace"></div>
+ <span id="action99"></span><span id="raceNote"></span><div id="countRace"></div>
  <div id="racePanel"><div class="sheet"><div class="tag"></div><h2></h2><p></p><div class="row" id="choices"></div></div></div>`;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const engine=motor(career.car,spec.top)
+ $('audio99').onclick=()=>{
+  const on=engine.toggle()
+  $('audio99').textContent=on===null?'소리 사용 불가':on?'엔진음 끄기':'엔진음 켜기'
+  $('audio99').setAttribute('aria-pressed',String(!!on))
+ }
+ addEventListener('pagehide',engine.mute)
  const radio=$('sia-radio');if(radio)$('raceTools').prepend(radio);
  const sensorControl=sensor($('raceNote')),held=new Set(),touch=new Map();
  for(const [button,action] of [['leftRace','a'],['rightRace','d'],['stopRace','s'],['gas','w'],['driftRace','x'],['nitroRace','shift']]){
@@ -88,7 +97,7 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
   const b=document.createElement('button');b.textContent=name;b.onclick=fn;if(primary)b.className='lime';$('choices').append(b);
  };
  const menu=(tag,title,details)=>{
-  clear();$('racePanel').hidden=false;ui.querySelector('.tag').textContent=tag;ui.querySelector('h2').textContent=title;
+  engine.mute();clear();$('racePanel').hidden=false;ui.querySelector('.tag').textContent=tag;ui.querySelector('h2').textContent=title;
   ui.querySelector('p').innerHTML=details;$('choices').replaceChildren();$('countRace').textContent='';
  };
  async function start(tilt){
@@ -109,7 +118,7 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
  $('calRace').onclick=()=>sensorControl.active?sensorControl.zero():pause();
  $('viewRace').onclick=()=>{view=!view;changeView(view?'cockpit':'chase');$('viewRace').textContent=view?'차량 뒤':'운전석'};
  const {district,course,length}=race;
- menu(final?'화성시 결승전  /  상금 2배':district.name+'  /  '+String(id>=40?id-39:id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　11대 출전　·　'+spec.name+'<br><b style="color:#a8f6ff">'+conditions[weather].label+' · '+conditions[weather].hint+'</b><br>엔진 '+up[0]+'　타이어 '+up[1]+'　부스터 '+up[2]+'<br>가속 · 부스터(Shift) · 드리프트(X)');
+ menu(final?'화성시 결승전  /  상금 2배':district.name+'  /  '+String(id>=40?id-39:id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　11대 출전　·　'+spec.name+'<br><b style="color:#a8f6ff">'+conditions[weather].label+' · '+conditions[weather].hint+'</b><br>엔진 '+up[0]+'　타이어 '+up[1]+'　부스터 '+up[2]+'<br>가속 · 부스터(Shift) · 드리프트(X)<br>출발 후 속도계에서 엔진음을 켜세요.');
  choice('기울기로 출발',()=>start(true),true);choice('버튼으로 출발',()=>start(false));choice('코스 선택',leave);
  function finish(){
   mode='finish';sensorControl.stop();
@@ -126,6 +135,7 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
   if(id<40&&id%10<9)choice('다음 코스',()=>location.assign('./dongtan.html?race='+(id+1)+(district.query?'&'+district.query:'')+suffix));
  }
  const colors=[spec.color,'#378eff','#ffbf21','#13e9b4','#ee3478','#aff539','#33baf7','#404776','#a16ffe','#f2f5fd','#ff723c'],group=new T.Group(),arch=gate();group.add(arch);
+ const smoke=tyreCloud(group,weather==='rain'||weather==='snow',reduced)
  const weatherDraw=environment(weather,group,race,texture);
  const renderFleet=opponents(car,group,colors);
  const ctx=$('routeRace').getContext('2d'),route=new Path2D();
@@ -156,8 +166,17 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
   driver.position={edge:p.edge,t:p.t};driver.sign=p.sign;driver.heading=p.h+(mode==='go'?r.roll*.115:0);driver.point=geo([p.x,p.z]);driver.speed=mode==='go'?r.v:0;driver.distance=r.s;
   $('place').textContent=race.rank+'/11';$('timerRace').textContent=time(r.done||race.time);
   const boosting=mode==='go'&&r.boosting,drifting=mode==='go'&&Math.abs(r.drift)>.15;
+  if(mode==='go'){
+   const gear=engine.update(r,down('w'))
+   $('gear99').textContent=career.car===5?'EV':gear+'단'
+   $('action99').textContent=r.impact>.09?'접촉 · 감속':r.passTime>0?'추월 성공 × '+r.passes:drifting?'드리프트 · 충전':r.draft>.55?'슬립스트림':boosting?'부스터':''
+   ui.style.setProperty('--impact',String(r.impact))
+   ui.style.setProperty('--rush',String(Math.min(.49,Math.max(0,(r.v-32)/95))))
+  }else{
+   $('action99').textContent='';ui.style.setProperty('--impact','0')
+  }
   ui.classList.toggle('boosting',boosting);ui.classList.toggle('drifting',drifting);
-  ui.classList.toggle('fast',mode==='go'&&r.v>53);
+  ui.classList.toggle('fast',mode==='go'&&r.v>32);
   $('charge').value=r.boost;jets(r,race.time);
   $('speedRace').textContent=Math.round(driver.speed*3.6);$('progressRace').value=r.s/length;
   if(mode==='go'&&sensorControl.active&&race.time>3&&$('raceNote').textContent.includes('완료'))$('raceNote').textContent='';
@@ -172,7 +191,15 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
   const p=race.pose(length,0);
   arch.position.set(p.x,.23+elevation(p.edge,p.t),p.z);arch.rotation.y=-p.h;
   arch.visible=length-race.player.s<240;
+  if(mode==='go'){
+   const r=race.player,road=race.at(r.s),carPose=race.pose(r.s,r.lane*road.span)
+   smoke(dt,carPose,elevation(road.edge,road.t)+.23,r)
+  }
   weatherDraw(scene,dt);renderFleet(race);
  }
- return {update,draw,weather,get steering(){return steer},get slide(){return race.player.drift*.39},get boost(){return mode==='go'&&race.player.boosting}};
+ return {update,draw,weather,get lens(){
+  if(reduced||mode!=='go')return 0
+  const r=race.player
+  return clamp(r.v/78,0,1)*8+(r.boosting?9:0)-5*r.impact
+ },get steering(){return steer},get slide(){return race.player.drift*.39},get boost(){return mode==='go'&&race.player.boosting}};
 }

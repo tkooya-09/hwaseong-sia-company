@@ -48,3 +48,13 @@
 @media(prefers-reduced-motion:reduce){#raceUI.boosting:before{animation:none;opacity:.28}}
 @media(max-width:380px){#raceUI .dash{gap:4px;padding:8px}#raceUI #place{font-size:17px}#raceUI .toolbar button{font-size:13px;padding:6px}#raceUI .toolbar{font-size:12px}}
 @media(max-height:470px){#raceUI .powers{bottom:60px}#raceUI #raceNote{bottom:63px}#raceUI .sheet{padding:12px}#raceUI p{margin:5px 0 10px}}
+#raceUI #audio99{display:flex;margin-top:6px;width:100%;min-height:34px;font-size:12px;padding:4px 7px;border-radius:9px}
+#raceUI #audio99[aria-pressed=true]{color:#aefbff;background:#155878}
+#raceUI #gear99{color:#c7fc56;font-size:13px}
+#raceUI #action99{position:absolute;top:24%;left:50%;transform:translateX(-50%);background:#0b1e2bea;color:#beff7a;border-radius:20px;padding:7px 14px;white-space:nowrap}
+#raceUI #action99:empty{display:none}
+#raceUI:after{content:"";position:absolute;inset:-12px;box-shadow:inset 0 0 65px #f54b19;opacity:var(--impact,0);pointer-events:none}
+#raceUI.fast:not(.boosting):before{opacity:var(--rush,0)}
+@media(max-height:480px){#raceUI .status{padding:5px 8px}#raceUI #audio99{margin-top:3px;min-height:28px}#raceUI #action99{top:28%}}
+@media(max-width:520px) and (min-height:481px){#raceUI #action99{top:calc(50% - 70px)}}
+@media(prefers-reduced-motion:reduce){#raceUI:after,#raceUI.fast:not(.boosting):before{display:none}}

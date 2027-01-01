@@ -2020,7 +2020,7 @@ async function start(){
  addEventListener('blur',()=>stopBlock());
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
- const race=racing?(await import('./race-ui.js?v=race98')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
+ const race=racing?(await import('./race-ui.js?v=fx99')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
  const wipe=createWindshield();
  const climate=race?null:travelConditions(scene,sun,skyLight,renderer,driver);
  const panorama=race&&!trip97?null:skyView(day)
@@ -2366,7 +2366,7 @@ async function start(){
    $('transmission').textContent=driver.reverse?'R':'D'+gear;
    $('tach').textContent=Math.round(rpm/50)*50+' rpm';
   }
-  const speedFraction=Math.min(driver.speed/16.67,1);
+  const speedFraction=Math.min(driver.speed/(race?62:16.67),1);
   const distance=looking&&!cockpit?0:cockpit?-1:(camera.aspect<.8?9.7:7.8)+speedFraction*2.2;
   cameraGoal.set(x-dx*distance,cockpit?1.6:looking?2.2:(camera.aspect<.8?3.16:3.35)+speedFraction*.55,z-dz*distance);
   const ahead=eye?18:4+speedFraction*3;
@@ -2457,7 +2457,7 @@ async function start(){
   if(hwaseongRing&&t>areaCheckAt){areaCheckAt=t+500;const inside=insideHwaseong(driver.point,hwaseongRing),chip=$('area-chip');if(chip.dataset.inside!==String(inside)){chip.dataset.inside=String(inside);chip.textContent=inside?'화성시':'화성시 밖';chip.hidden=false;}}
   // A little wider view at speed, like real peripheral blur, only behind the car.
   const wideAngle=2*Math.atan(Math.max(.81,.54/camera.aspect))*180/Math.PI
-  const fov=overview?57+(Math.min(134,wideAngle)-57)*T.MathUtils.smoothstep(aerial.height,26000,50000):(closeup?Math.max(37,Math.min(76,42/Math.min(1,camera.aspect))/Math.sqrt(foot.zoom||1)):foot?walking.viewAngle:cockpit?57:57+speedFraction*7)+(race?.boost?10:0);if(Math.abs(camera.fov-fov)>.05){camera.fov=overview||foot?fov:camera.fov+(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
+  const fov=overview?57+(Math.min(134,wideAngle)-57)*T.MathUtils.smoothstep(aerial.height,26000,50000):(closeup?Math.max(37,Math.min(76,42/Math.min(1,camera.aspect))/Math.sqrt(foot.zoom||1)):foot?walking.viewAngle:cockpit?57:57+speedFraction*7)+(race?.lens??0);if(Math.abs(camera.fov-fov)>.05){camera.fov=overview||foot?fov:camera.fov+(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   if(elevated)$('speed').textContent=(aerial.height/1000).toFixed(1)+' km'
   $('signal').textContent=driver.pendingTurn?(driver.pendingTurn<0?'↰ 좌회전':'↱ 우회전')+' '+Math.max(0,Math.ceil(driver.turnAt-driver.distance))+' m':t<hintUntil?driver.turnHint:'';
   if(!race&&!foot){drawNav(t);syncRoadview(t);}
