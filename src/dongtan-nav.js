@@ -1,4 +1,5 @@
-import {mountPurposes,roadKey} from './drive-purpose93.js?v=field94';
+import {mountPurposes,roadKey} from './drive-purpose93.js?v=coast97';
+import {tourRoads} from './coast97.js'
 import {approach,lengthOf,planCourse,byRoad} from './field-route94.js';
 import {facilities} from './facilities.js?v=school196';
 import {visits} from './town-guide.js?v=school196';
@@ -138,7 +139,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
  }
  function chooseApproach(roads,start,request){
   const limit=request.scenic?500:request.extended?250:200
-  const stopAt=approach(roads,start,request.coords,limit)
+  const stopAt=approach(request.journey?tourRoads(roads):roads,start,request.coords,limit)
   if(stopAt)return stopAt
   const alt=limit===200&&approach(roads,start,request.coords,250)
   rejectTrip(request,alt?'목적지 200m 안에 왕복 가능한 도로가 없습니다. 더 먼 도로까지 이동하거나 지도에서 진입로를 지정하세요.':'가까운 곳에 왕복 가능한 도로가 없습니다. 지도에서 진입로를 지정해 주세요.',alt&&Math.ceil(alt.distance))
@@ -183,7 +184,7 @@ export function initNavigation(data,names,network,driver,local,image,bounds=imag
    goal=chooseApproach(network,driver.position,request)
    if(!goal)return
   }else goal=network.nearest(coords,network.regional?1500:trips.local.has(+choice)?650:400,network.reachableFrom(driver.position));
-  const legs=goal&&officeRoute(network,driver,goal);
+  const legs=goal&&officeRoute(request?.journey?tourRoads(network):network,driver,goal);
   if(!legs&&request){rejectTrip(request,'연결 경로를 찾지 못했습니다. 출발 도로나 목적지를 바꿔 주세요.');return}
   if(!legs){stop.hidden=true;select.value='';if(wide||trips.local.has(+choice))trips.failed();failed=true;status.textContent='현재 도로에서 이 목적지로 연결되는 차량 경로가 없습니다.';return;}
   const distance=lengthOf(driver.position,legs);

@@ -1,3 +1,4 @@
+import {itinerary} from './coast97.js'
 import {insideHwaseong} from './hwaseong-limit.js'
 import {GEO_LOCATIONS} from './game/geo-locations.js'
 import {buildPlaceIndex,normalize,searchPlaces,vworldSearch} from './place-search.js'
@@ -118,6 +119,7 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
  }
  function menu(){
   revision++;body.replaceChildren(element('p','어떤 목적으로 이동하시나요?'))
+  body.append(button('화성 드라이브 · 추천 15코스와 명소 50곳',()=>location.assign('./journey.html'),'purpose-course'))
   body.append(button('주소 검색 · 지도에서 현장 지정',()=>choose('site'),'purpose-next'),
    button('관광지 + 맛집 추천 코스',()=>choose('course'),'purpose-course'))
   for(const [id,[title,hint]] of Object.entries(modes)){
@@ -253,7 +255,32 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
   body.append(button('다시 시도',()=>start(row.id,row),'purpose-course'),button('목적지 변경',menu,'purpose-other'))
   open()
  }
- function arrive({id,label,course,step,coords,origin,returning},gap){
+ function arrive({id,label,course,step,coords,origin,returning,journey,no,detail},gap){
+  if(journey){
+   const next=course[step+1]
+   const token=++revision
+   body.replaceChildren(element('p',journey+' · '+(step+1)+' / '+course.length+(next?'':' · 완주')),
+    element('h2',label),element('p',detail+' · 기준점까지 약 '+metres(gap)))
+   if(next){
+    const go=()=>start('tour',{...next,course,step:step+1,origin,journey})
+    body.append(button('다음 출발 · '+next.label,go,'purpose-next'))
+    if(query.get('continuous')==='1'){
+     let left=8
+     const pause=button('',()=>{clearInterval(timer);pause.remove()},'purpose-course')
+     const tick=()=>{
+      if(!dialog.open||token!==revision||!pause.isConnected){clearInterval(timer);return}
+      if(document.hidden)return
+      if(!left){clearInterval(timer);go();return}
+      pause.textContent=left--+'초 후 자동 출발 · 대기하기'
+     }
+     body.append(pause)
+     const timer=setInterval(tick,1000);tick()
+    }
+   }
+   body.append(button('명소 3D 보기 ↗',()=>window.open('./journey.html#p'+no,'_blank','noopener'),'purpose-other'),
+    button('코스 목록',()=>location.assign('./journey.html'),'purpose-other'),button('자유 주행',close,'purpose-other'))
+   open();return
+  }
   revision++
   const tasks=returning?[]:modes[id]?.slice(2)||[]
   const stage=returning?'출발지 복귀 완료':course?(step?'추천 코스 완료':'추천 코스 1 / 2'):purposeName(id)+' · 모의 주행 종료'
@@ -279,7 +306,7 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
  function progress(request,remaining){
   const hud=document.getElementById('sight-hud')
   if(!hud)return
-  const title=request.returning?'출발지 복귀':request.course?(request.step+1)+'/2 '+purposeName(request.id):request.id==='site'?'현장 이동':purposeName(request.id)
+  const title=request.journey?(request.step+1)+'/'+request.course.length+' '+request.label:request.returning?'출발지 복귀':request.course?(request.step+1)+'/2 '+purposeName(request.id):request.id==='site'?'현장 이동':purposeName(request.id)
   hud.textContent=title+' · '+metres(Math.ceil(remaining))+' · 중지'
   hud.hidden=false
  }
@@ -293,7 +320,14 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
   return matches(await loadBook(),'site',q,driver.point)
  }
  const mode=query.get('purpose')
- if(mode&&query.get('drive')==='1'&&!query.has('go')&&!query.has('permit')&&!query.has('store')){
+ const run=driver.roads.regional&&itinerary(query)
+ if(run&&query.get('drive')==='1'){
+  const course=run.stops,origin=[...driver.point]
+  queueMicrotask(()=>{
+   if(course.length===1)arrive({...course[0],course,step:0,origin,journey:run.title},distance(origin,course[0].coords))
+   else start('tour',{...course[1],course,step:1,origin,journey:run.title})
+  })
+ }else if(mode&&query.get('drive')==='1'&&!query.has('go')&&!query.has('permit')&&!query.has('store')){
   queueMicrotask(()=>Object.hasOwn(modes,mode)||['course','site'].includes(mode)?choose(mode):menu())
  }
  return {progress,failed,choose,addressHits,field:row=>start('site',row),arrive:(trip,at)=>arrive(trip,distance(trip.coords,at))}

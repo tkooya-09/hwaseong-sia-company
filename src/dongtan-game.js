@@ -93,7 +93,7 @@ import {DongtanCar} from './dongtan-car.js?v=joins89';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station82';
 import {stationTraffic} from './station-traffic.js?v=ped78';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=field94';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=coast97';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -1278,7 +1278,12 @@ const atlasStart=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchP
 const outingStop=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchParams.get('outing'))
 const chosenBus=!racing&&!byeongjeom?await selectedRun(siaURL.searchParams).catch(e=>{console.warn(e);return null}):null
 const residence=startingSite(siaURL.searchParams.get('home71'))
-const startStop=outingStop||atlasStart
+import {itinerary,tourRoads} from './coast97.js'
+import {approach as reach97} from './field-route94.js'
+import {roadside as gallery97} from './mini97.js'
+const trip97=!racing&&!byeongjeom&&siaURL.searchParams.get('drive')==='1'&&itinerary(siaURL.searchParams)
+const first97=trip97?.stops?.[0]
+const startStop=first97?{name:first97.label,point:first97.coords}:outingStop||atlasStart
 const arrival=startStop?.id==='yeoul'?geo([-786,-7]):startStop?.point
 const westStart=residence|| (chosenBus?chosenBus.entry:startStop?[startStop.name,...arrival,0]:!byeongjeom&&new Map([
  ...lines.filter(r=>r.out===(workHour>=15)).map(r=>[r.id,workOrigin(r)]),
@@ -1586,9 +1591,11 @@ async function start(){
  const roads=regionalReady?await regionalReady:network;
  if(roads.regional&&!tourBounds(roads,await limits)&&hwaseongRing)roads.tourArea=hwaseongTourArea(roads.points,roads.edges,hwaseongRing)
  if(roads.regional)guardTour(roads)
- const westRoad=startStop?outingOrigin(roads,arrival):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
+ const show97=trip97&&gallery97(roads,local,trip97.stops)
+ const safe97=trip97&&tourRoads(roads)
+ const westRoad=trip97?reach97(safe97,safe97.nearest([127.097,37.2],100),arrival,500):startStop?outingOrigin(roads,arrival):westStart&&roads.nearest(westStart.slice(1,3),residence?1200:120);
  if(westStart&&!westRoad)throw Error('청사 인근 차도를 찾을 수 없습니다.');
- const spawn=westRoad?roads.point(westRoad.edge,startStop?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
+ const spawn=westRoad?roads.point(westRoad.edge,startStop&&!trip97?Math.max(.1,Math.min(.9,westRoad.t)):westRoad.t):nearbyRoad?network.point(nearbyRoad.edge,nearbyRoad.t):start?geo(start):byeongjeom?data.spawn:compareJunction?geo([172,345]):officeStart;
  let driver=new DongtanCar(spawn,null,roads,westStart?.[3]??start?.[2]??0);
  // A shared ?at= link may point off the drivable network: start at the station instead of failing.
  if(!driver.position&&atStart)driver=new DongtanCar(officeStart,null,network,0);
@@ -2296,6 +2303,7 @@ async function start(){
   const [focusX,focusZ]=foot?[foot.x,foot.z]:view?[view[1],view[3]]:overview&&mapCenter?mapCenter:[x,z];
 
   const activeScene=wideScene?regionView(focusX,focusZ,overview?aerial.height:0):scene;
+  if(show97)show97(activeScene,x,z)
   const flight=elevated&&sceneRoads&&!foot
   if(flight&&!backdrop)backdrop=highCountry(T,sceneRoads,alt,hwaseongRing?.map(local),local,aerial)
   document.body.classList.toggle('flight-map',!!flight)
