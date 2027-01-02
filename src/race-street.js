@@ -65,11 +65,11 @@ function parking(scene){
   })
   pool.push(parts)
  }
- return (start,point,water,under,eco)=>{
+ return (start,point,water,under,eco,isTunnel)=>{
   for(const group of pool)for(const {mesh} of group)mesh.count=0
   for(let i=Math.floor(start/8)-2;i<Math.floor(start/8)+(eco?10:19);i++)for(const side of [-1,1]){
    const s=i*8+1,key=i*17+side*101
-   if(water&&side>0||noise(key)<.39||Math.abs(s-32-Math.round((s-32)/96)*96)<7)continue
+   if(isTunnel(s)||isTunnel(s-5)||isTunnel(s+5)||water&&side>0||noise(key)<.39||Math.abs(s-32-Math.round((s-32)/96)*96)<7)continue
    const p=point(s,side*6.64)
    under(p,.029,3.31,6.1)
    actor.position.set(p.x,p.y+.01,p.z)
@@ -143,7 +143,7 @@ export function avenue(scene,race,point,{id,water,forest,mode}){
  function city(base,eco){
   for(const m of store)m.count=0
   for(const strip of strips)strip(base,point)
-  park(base,point,water,under,eco)
+  park(base,point,water,under,eco,isTunnel)
   let n=0
   for(let i=Math.floor(base/8)-4;i<=Math.floor(base/8)+(eco?23:37);i++){
    const s=i*8

@@ -83,7 +83,8 @@ export async function launch(){
    ui.querySelector('.tag').textContent='SIA  /  '+(id<40?race.district.name:'TOUR')+'   '+String(id<40?id%10+1:id-39).padStart(2,'0')
    const destination=race.splits.at(-1).label
    ui.querySelector('p').innerHTML=[(race.length/1000).toFixed(2)+' km',night?'야간':query.get('time')==='2'?'노을':conditions[mode].label,spec.name,'11대 출전'].join('　·　')+
-    '<br><span class="gridHelp">'+(id>=40?courses[id-40].stops[0].label+' → '+destination+' · ':'')+'경주용 가상 경관</span>'
+    '<br><span class="gridHelp">'+(id>=40?courses[id-40].stops[0].label+' → '+destination+' · ':'')+'경주용 가상 경관</span>'+
+    (matchMedia('(pointer:fine) and (min-width:920px)').matches?'<br><span class="gridHelp">방향키 운전　Shift 부스터　X 드리프트　C 시점</span>':'')
    const source=document.createElement('a')
    source.href='https://www.openstreetmap.org/copyright';source.id='source100';source.textContent='© OpenStreetMap contributors';source.target='_blank';source.rel='noopener'
    ui.querySelector('.sheet').append(source)
