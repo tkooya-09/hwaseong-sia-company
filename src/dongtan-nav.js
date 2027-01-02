@@ -1,5 +1,5 @@
-import {mountPurposes,roadKey} from './drive-purpose93.js?v=coast97';
-import {tourRoads} from './coast97.js'
+import {mountPurposes,roadKey} from './drive-purpose93.js?v=100';
+import {tourRoads} from './coast97.js?v=100'
 import {approach,lengthOf,planCourse,byRoad} from './field-route94.js';
 import {facilities} from './facilities.js?v=school196';
 import {visits} from './town-guide.js?v=school196';

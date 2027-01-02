@@ -1,13 +1,14 @@
 import {motor,tyreCloud} from './race-effects99.js';
 import {condition,conditions,recordKey} from './race-conditions.js';
-import {environment} from './race-weather.js';
+import {environment} from './race-weather.js?v=100';
 import {read,cup,trophies,settle,levels,performanceSpec} from './race-career.js?v=race98';
-import {customize,opponents} from './race-fleet.js?v=race98';
+import {customize,opponents} from './race-fleet.js?v=100';
 import * as T from './game/three.module.js';
-import {makeRace,clamp} from './race-drive.js?v=fx99';
+import {makeRace,clamp} from './race-drive.js?v=100';
 import {roll,axis} from './tilt.js?v=wheel2';
-import {elevation,slope} from './road-levels.js';
+import {elevation,slope} from './road-height.js';
 
+import {courses} from './coast97.js?v=100';
 function sensor(note){
  let active=false,neutral=null,filtered=0,last=0,rotation=null,timer,token=0;
  function stop(message=''){
@@ -54,9 +55,10 @@ function gate(){
  line.rotation.x=-Math.PI/2;line.position.y=.08;root.add(line);return root;
 }
 const time=t=>Math.floor(Math.round(t*100)/6000)+':'+((Math.round(t*100)%6000)/100).toFixed(2).padStart(5,'0');
-export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
+export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture,stage=null){
+ const page=stage?'./race-stage.html':'./dongtan.html';
  const weather=condition(location.search),suffix='&mode='+weather;
- const $=s=>document.getElementById(s),k=Math.floor(id/10),list=id>=40?'./rally.html#c'+(id-39):'./race.html?gu='+k+suffix;
+ const $=s=>document.getElementById(s),k=Math.floor(id/10),list=id>=40?'./rally.html#c'+(id-39):'./race.html?gu='+k+suffix+(stage?'':'&scene=map');
  const career=read(),up=levels(career),spec=performanceSpec(career.car,up);
  const final=id===29&&new URLSearchParams(location.search).has('final')&&trophies(career)===4;
  const jets=customize(playerCar,career.car,spec.color);
@@ -97,14 +99,14 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
   const b=document.createElement('button');b.textContent=name;b.onclick=fn;if(primary)b.className='lime';$('choices').append(b);
  };
  const menu=(tag,title,details)=>{
-  engine.mute();clear();$('racePanel').hidden=false;ui.querySelector('.tag').textContent=tag;ui.querySelector('h2').textContent=title;
+  ui.classList.remove('grid');engine.mute();clear();$('racePanel').hidden=false;ui.querySelector('.tag').textContent=tag;ui.querySelector('h2').textContent=title;
   ui.querySelector('p').innerHTML=details;$('choices').replaceChildren();$('countRace').textContent='';
  };
  async function start(tilt){
   for(const b of $('choices').children)b.disabled=true;
   if(tilt)await sensorControl.start();else sensorControl.stop();
   if(document.hidden){mode='count';pause();return;}
-  $('racePanel').hidden=true;mode='count';count=3;
+  ui.classList.remove('grid');$('racePanel').hidden=true;mode='count';count=3;
  }
  const leave=()=>location.assign(list);
  function pause(){
@@ -116,27 +118,35 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
  addEventListener('blur',pause);
  $('pauseRace').onclick=pause;
  $('calRace').onclick=()=>sensorControl.active?sensorControl.zero():pause();
- $('viewRace').onclick=()=>{view=!view;changeView(view?'cockpit':'chase');$('viewRace').textContent=view?'차량 뒤':'운전석'};
+ if(stage){
+  $('viewRace').textContent='시점';$('viewRace').onclick=changeView;
+  stage.controls(ui);
+ }else $('viewRace').onclick=()=>{view=!view;changeView(view?'cockpit':'chase');$('viewRace').textContent=view?'차량 뒤':'운전석'};
  const {district,course,length}=race;
  menu(final?'화성시 결승전  /  상금 2배':district.name+'  /  '+String(id>=40?id-39:id%10+1).padStart(2,'0'),course.goal,(length/1000).toFixed(2)+' km　·　11대 출전　·　'+spec.name+'<br><b style="color:#a8f6ff">'+conditions[weather].label+' · '+conditions[weather].hint+'</b><br>엔진 '+up[0]+'　타이어 '+up[1]+'　부스터 '+up[2]+'<br>가속 · 부스터(Shift) · 드리프트(X)<br>출발 후 속도계에서 엔진음을 켜세요.');
- choice('기울기로 출발',()=>start(true),true);choice('버튼으로 출발',()=>start(false));choice('코스 선택',leave);
+ if(stage){
+  choice('출발',()=>start(false),true);choice('기울기 조향',()=>start(true));choice('코스 선택',leave);
+  stage.ready(ui,race,spec);
+ }else{
+  choice('기울기로 출발',()=>start(true),true);choice('버튼으로 출발',()=>start(false));choice('코스 선택',leave);
+ }
  function finish(){
   mode='finish';sensorControl.stop();
   const key=recordKey(id,final,weather),score=race.player.done;
   let best=Infinity;
   try{best=Number(localStorage.getItem(key))||Infinity;if(score<best)localStorage.setItem(key,String(score))}catch{}
   const {s,prize,bonus,saved}=settle(id,race.rank,score,final),c=cup(s,k);
-  const stamp=id>=40?'관광 랠리 · '+Object.keys(s.rallies).length+'/15 완주 · 최고 '+s.rallies[id]+'위':final?(race.rank===1?'🏆 화성시 챔피언':'화성시 결승전'):district.name+' · '+c.count+'/10 완주 · '+c.score+'점'+(c.won?' 🏆':'');
+  const stamp=id>=40?'관광 랠리 · '+Object.keys(s.rallies).length+'/'+courses.length+' 완주 · 최고 '+s.rallies[id]+'위':final?(race.rank===1?'🏆 화성시 챔피언':'화성시 결승전'):district.name+' · '+c.count+'/10 완주 · '+c.score+'점'+(c.won?' 🏆':'');
   const summary=saved?'상금 +'+prize+' CR'+(bonus?' · 우승 보너스 +'+bonus+' CR':'')+'<br>잔액 '+s.cash.toLocaleString('ko-KR')+' CR':'저장 공간을 확인하세요. 상금과 순위가 저장되지 않았습니다.';
   menu(stamp,race.rank+'위  ·  '+time(score),summary+'<br>'+(score<best?'개인 최고 기록 달성!':'개인 최고 기록 '+time(best)));
-  if(saved&&!final&&trophies(s)===4)choice('화성시 결승전',()=>location.assign('./dongtan.html?race=29&office=manse&final=1'+suffix),true);
+  if(saved&&!final&&trophies(s)===4)choice('화성시 결승전',()=>location.assign(page+'?race=29&office=manse&final=1'+suffix),true);
   choice('다시 도전',()=>location.reload(),true);choice('코스 선택',leave);choice('차고',()=>location.assign(id>=40?'./race.html?tour='+(id-39)+'#garage':list+'#garage'));
-  if(id>=40&&id<54)choice('다음 코스',()=>location.assign('./rally.html#c'+(id-38)));
-  if(id<40&&id%10<9)choice('다음 코스',()=>location.assign('./dongtan.html?race='+(id+1)+(district.query?'&'+district.query:'')+suffix));
+  if(id>=40&&id<39+courses.length)choice('다음 코스',()=>location.assign('./rally.html#c'+(id-38)));
+  if(id<40&&id%10<9)choice('다음 코스',()=>location.assign(page+'?race='+(id+1)+(district.query?'&'+district.query:'')+suffix));
  }
  const colors=[spec.color,'#378eff','#ffbf21','#13e9b4','#ee3478','#aff539','#33baf7','#404776','#a16ffe','#f2f5fd','#ff723c'],group=new T.Group(),arch=gate();group.add(arch);
  const smoke=tyreCloud(group,weather==='rain'||weather==='snow',reduced)
- const weatherDraw=environment(weather,group,race,texture);
+ const weatherDraw=stage?()=>{}:environment(weather,group,race,texture);
  const renderFleet=opponents(car,group,colors);
  const ctx=$('routeRace').getContext('2d'),route=new Path2D();
  const points=Array.from({length:251},(_,i)=>race.at(i*length/250));
@@ -165,6 +175,7 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
   const r=race.player,p=race.pose(r.s,r.lane*race.at(r.s).span);
   driver.position={edge:p.edge,t:p.t};driver.sign=p.sign;driver.heading=p.h+(mode==='go'?r.roll*.115:0);driver.point=geo([p.x,p.z]);driver.speed=mode==='go'?r.v:0;driver.distance=r.s;
   $('place').textContent=race.rank+'/11';$('timerRace').textContent=time(r.done||race.time);
+  r.braking=mode==='go'&&down('s');
   const boosting=mode==='go'&&r.boosting,drifting=mode==='go'&&Math.abs(r.drift)>.15;
   if(mode==='go'){
    const gear=engine.update(r,down('w'))
@@ -188,16 +199,16 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture){
  }
  function draw(scene,dt){
   if(group.parent!==scene)scene.add(group);
-  const p=race.pose(length,0);
-  arch.position.set(p.x,.23+elevation(p.edge,p.t),p.z);arch.rotation.y=-p.h;
+  const p=stage?stage.point(length,0):race.pose(length,0);
+  arch.position.set(p.x,p.y??(.23+elevation(p.edge,p.t)),p.z);arch.rotation.y=-p.h;
   arch.visible=length-race.player.s<240;
   if(mode==='go'){
-   const r=race.player,road=race.at(r.s),carPose=race.pose(r.s,r.lane*road.span)
-   smoke(dt,carPose,elevation(road.edge,road.t)+.23,r)
+   const r=race.player,road=race.at(r.s),carPose=stage?stage.pose(r):race.pose(r.s,r.lane*road.span)
+   smoke(dt,carPose,carPose.y??(elevation(road.edge,road.t)+.23),r)
   }
-  weatherDraw(scene,dt);renderFleet(race);
+  weatherDraw(scene,dt);renderFleet(race,stage?.pose);
  }
- return {update,draw,weather,get lens(){
+ return {update,draw,weather,race,get mode(){return mode},get braking(){return down('s')},get lens(){
   if(reduced||mode!=='go')return 0
   const r=race.player
   return clamp(r.v/78,0,1)*8+(r.boosting?9:0)-5*r.impact

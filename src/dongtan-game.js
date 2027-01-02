@@ -93,7 +93,7 @@ import {DongtanCar} from './dongtan-car.js?v=joins89';
 import {drawFrontage} from './dongtan-frontages.js';
 import {stationFrontage} from './station-frontage.js?v=station82';
 import {stationTraffic} from './station-traffic.js?v=ped78';
-import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=coast97';
+import {makeDriveNetwork,initNavigation} from './dongtan-nav.js?v=100';
 
 const $=id=>document.getElementById(id);
 const geo=([x,z])=>[127.097+x/88600,37.2-z/111195];
@@ -1278,7 +1278,7 @@ const atlasStart=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchP
 const outingStop=!racing&&!byeongjeom&&outingStops.find(s=>s.id===siaURL.searchParams.get('outing'))
 const chosenBus=!racing&&!byeongjeom?await selectedRun(siaURL.searchParams).catch(e=>{console.warn(e);return null}):null
 const residence=startingSite(siaURL.searchParams.get('home71'))
-import {courses as scenic98,itinerary,tourRoads} from './coast97.js'
+import {courses as scenic98,itinerary,tourRoads} from './coast97.js?v=100'
 import {approach as reach97} from './field-route94.js'
 import {roadside as gallery97} from './mini97.js'
 const trip97=racing?scenic98[Number(siaURL.searchParams.get('race'))-40]:!byeongjeom&&siaURL.searchParams.get('drive')==='1'&&itinerary(siaURL.searchParams)
@@ -1681,13 +1681,13 @@ async function start(){
  }
  let clock=0;
  const custom=siaEnabled&&!racing
- const original98=custom?driveModel(20,{n:1,color:'빨강'}):(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;
+ const original98=racing?null:custom?driveModel(20,{n:1,color:'빨강'}):(await new GLTFLoader().loadAsync('./assets/sportscar/sportscar.glb')).scene;
  const selected98=racing?(await import('./race-career.js?v=race98')).read().car:0
- const car=selected98>=4?(await import('./race-model98.js')).build(selected98):original98
+ const car=racing?(await import('./race-model98.js?v=100')).build(selected98):original98
  car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(car);
  if(custom){car.userData.studioKind=20;car.name='SIA HD 20'}
- if(!byeongjeom||racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
- const raceModel=racing?original98.clone(true):null;
+ if(!byeongjeom&&!racing)startDetail(T,scene,car,byeongjeom?[]:data.buildings);
+ const raceModel=racing?car:null;
  const animateCar=animateSportsCar(car),fleet=racing?null:garage(car,animateSportsCar),lightCar=carLight(car),beam=lowBeam(car,$('auto-beam'));
  const cityLife=siaEnabled?streetLife():null
  let studioFrame
@@ -2020,7 +2020,7 @@ async function start(){
  addEventListener('blur',()=>stopBlock());
  for(const id of ['tour','cruise','reset','turn','next-block'])$(id).addEventListener('click',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();},true);
  addEventListener('blur',()=>{if(driver.loadingTrip||driver.destinationDrive)$('trip-stop').click();});
- const race=racing?(await import('./race-ui.js?v=fx99')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
+ const race=racing?(await import('./race-ui.js?v=100')).raceUI(Number(new URLSearchParams(location.search).get('race')),driver,raceModel,local,geo,car,changeView,texture):null;
  const wipe=createWindshield();
  const climate=race?null:travelConditions(scene,sun,skyLight,renderer,driver);
  const panorama=race&&!trip97?null:skyView(day)
