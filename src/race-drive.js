@@ -1,4 +1,4 @@
-import {courses,tourRoads} from './coast97.js';
+import {courses,tourRoads} from './coast97.js?v=100';
 import {approach} from './field-route94.js';
 import {performanceSpec} from './race-career.js?v=race98';
 import {conditions} from './race-conditions.js';
@@ -11,7 +11,7 @@ export function makeRace(id,roads,local,model=0,final=false,up=[0,0,0],mode="day
  const district=tour?{name:'화성 관광 랠리'}:districts[Math.floor(id/10)],course=tour?{goal:tour.title}:district.courses[id%10];
  let start=tour?approach(net,net.nearest([127.097,37.2],100),tour.stops[0].coords,500):roads.nearest(district.from,160);
  let length=0;
- const path=[];
+ const path=[],splits=[];
  for(const coords of tour?tour.stops.slice(1).map(p=>p.coords):[course.point]){
  const goal=tour?approach(net,start,coords,500):roads.nearest(coords,600,roads.reachableFrom(start));
  const legs=net.route(start,goal,Infinity);
@@ -21,6 +21,7 @@ export function makeRace(id,roads,local,model=0,final=false,up=[0,0,0],mode="day
   if(d<.001)continue;
   path.push({begin:length,edge,sign,from});length+=d;
  }
+ splits.push({s:length,label:tour?tour.stops[splits.length+1].label:course.goal});
  start=goal;
  }
  if(!path.length)throw Error('경주 경로 없음');
@@ -151,5 +152,5 @@ export function makeRace(id,roads,local,model=0,final=false,up=[0,0,0],mode="day
   }
   rank=1+racers.slice(1).filter(r=>r.done?(!player.done||r.done<player.done):r.s>player.s).length;
  }
- return {length,course,district,racers,player,pose,at,step,get time(){return elapsed},get bend(){return bend},get rank(){return rank}};
+ return {length,course,district,splits,racers,player,pose,at,step,get time(){return elapsed},get bend(){return bend},get rank(){return rank}};
 }

@@ -66,6 +66,11 @@ export const places=`매향리_평화생태공원 126.751567 37.044631 meadow �
  const [name,x,y,kind,...note]=line.split(' ')
  return {no:i+1,label:name.replaceAll('_',' '),coords:[+x,+y],kind,detail:note.join(' '),scenic:true}
 })
+// Whole metres on the directed game network, checked by scripts/journey97.mjs.
+const metres=[
+ 26993,12003,9044,18113,8190,43196,9380,11082,10586,11913,35816,7450,42270,40542,56588,
+ 8922,3016,5923,17360,15639,6953,14866,13605,15854,45605
+]
 export const courses=[
  ['서해안 노을길',1,2,3,49,4,5],
  ['바다 위 드라이브',6,4,7,5,8],
@@ -81,8 +86,19 @@ export const courses=[
  ['카페 감성길',30,17,16,31],
  ['미래산업길',54,55,32,56],
  ['행정기관 순례길',57,58,59,60,61],
- ['화성 동서 대종주',51,53,30,57,12,4,5]
-].map(([title,...ids],i)=>({title,id:i+1,stops:ids.map(n=>places[n-1])}))
+ ['화성 동서 대종주',51,53,30,57,12,4,5],
+ // Append only. Saved rally records use 40 + the array index as their key.
+ ['동탄 가로수길',51,40,10],
+ ['병점 숲길 스프린트',41,43,35],
+ ['솔빛 스카이라인',34,26,32],
+ ['비봉 물새길',45,18,30],
+ ['초록산 꽃길',47,22,48],
+ ['융건릉 역사숲길',31,16,41],
+ ['제부도에서 궁평항까지',7,4,3],
+ ['발안장터와 보통리 물길',24,50,17],
+ ['우음도 갈대길',46,14,45],
+ ['두 호수 대장정',10,50,22,20]
+].map(([title,...ids],i)=>({title,id:i+1,metres:metres[i],stops:ids.map(n=>places[n-1])}))
 export function itinerary(query){
  const route=courses.find(c=>String(c.id)===query.get('journey'))
  if(route)return route

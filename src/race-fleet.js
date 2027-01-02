@@ -1,57 +1,95 @@
-import * as T from './game/three.module.js';
-import {elevation,slope} from './road-levels.js';
+import * as T from './game/three.module.js'
+import {elevation,slope} from './road-height.js'
+import {build,animateWheels} from './race-model98.js?v=100'
 
-// Each visible part is shared by all ten cars in a single instanced draw.
-export function opponents(source,group,colors){
- const parts=[],base=new T.Object3D(),matrix=new T.Matrix4();
- source.updateMatrixWorld(true);
- source.traverseVisible(o=>{
-  if(!o.isMesh)return;
-  const painted=o.material.isMeshPhysicalMaterial&&o.material.clearcoat>0;
-  const mat=painted?new T.MeshStandardMaterial({roughness:.32,metalness:.4}):o.material;
-  const mesh=new T.InstancedMesh(o.geometry,mat,10);
-  mesh.frustumCulled=false;mesh.castShadow=painted;mesh.receiveShadow=true;
-  if(painted)for(let i=0;i<10;i++)mesh.setColorAt(i,new T.Color(colors[i+1]));
-  group.add(mesh);parts.push({mesh,part:o.matrixWorld.clone()});
- });
- return race=>{
-  for(let i=0;i<10;i++){
-   const r=race.racers[i+1],gap=r.s-race.player.s;
-   if(r.done||gap < -12||gap>260)base.position.set(0,-10000,0);
-   else{
-    const p=race.pose(r.s,r.lane*race.at(r.s).span);
-    base.position.set(p.x,.23+elevation(p.edge,p.t),p.z);
-    base.rotation.set(-slope(p.edge,p.t,p.sign),Math.PI-p.h,0,'YXZ');
-   }
-   base.updateMatrix();
-   for(const {mesh,part} of parts)mesh.setMatrixAt(i,matrix.multiplyMatrices(base.matrix,part));
+// Lower tessellation on opponents, one mesh per finish. Batch both axles
+// and both sides of each car into one wheel draw while retaining steering.
+function wheelInstances(car){
+ const wheels=car.children.filter(node=>node.name==='axle')
+ const rim=wheels[0].children[0]
+ const batch=new T.InstancedMesh(rim.geometry,rim.material,4)
+ batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ batch.receiveShadow=true
+ batch.frustumCulled=false
+ car.add(batch)
+ for(const w of wheels){
+  w.children[0].updateMatrix()
+  w.visible=false
+ }
+ const matrix=new T.Matrix4()
+ return ()=>{
+  for(let i=0;i<wheels.length;i++){
+   const w=wheels[i]
+   w.updateMatrix()
+   batch.setMatrixAt(i,matrix.multiplyMatrices(w.matrix,w.children[0].matrix))
   }
-  for(const {mesh} of parts)mesh.instanceMatrix.needsUpdate=true;
- };
+  batch.instanceMatrix.needsUpdate=true
+ }
 }
-export function customize(car,index,color){
- const paint=new T.MeshStandardMaterial({color,roughness:.28,metalness:.42});
- const dark=new T.MeshStandardMaterial({color:0x18212e,roughness:.5});
- function add(mat,x,y,z,w,h,d){
-  const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);
-  m.position.set(x,y,z);car.add(m);return m;
- }
- if(index&&index<4){
-  car.traverse(o=>{if(o.material?.isMeshPhysicalMaterial&&o.material.clearcoat>0)o.material=paint});
-  const height=[0,1.04,1.17,1.29][index];
-  for(const k of [-1,1]){
-   add(dark,k*.65,(height+.84)/2,-1.94,.052,height-.84,.17);
-   add(paint,k*1.02,.25,0,.088,.12,2.08);
-   if(index>1)add(paint,k*.99,height,-1.94,.045,.17,.33);
-   if(index===3)add(dark,k*.8,.29,1.98,.53,.08,.32);
+
+export function opponents(source,group,colors){
+ const field=Array.from({length:10},(_,j)=>{
+  const car=build((j+1)%10,colors[j+1],true)
+  car.visible=false
+  group.add(car)
+  return {car,sync:wheelInstances(car),s:0,yaw:0,v:0,steer:0}
+ })
+ return (race,getPose)=>{
+  for(let i=0;i<field.length;i++){
+   const r=race.racers[i+1],gap=r.s-race.player.s
+   const item=field[i],{car}=item
+   if(r.done||gap< -24||gap>260){car.visible=false;continue}
+   const p=getPose?getPose(r):race.pose(r.s,r.lane*race.at(r.s).span)
+   const y=p.y??(.23+elevation(p.edge,p.t)),pitch=p.pitch??slope(p.edge,p.t,p.sign)
+   const ds=car.visible?r.s-item.s:0,delta=p.h-item.yaw
+   if(ds>.001){
+    const steer=Math.atan2(2.65*Math.atan2(Math.sin(delta),Math.cos(delta)),ds)
+    item.steer+=(T.MathUtils.clamp(steer,-.48,.48)-item.steer)*.43
+   }
+   car.visible=true
+   car.position.set(p.x,y,p.z)
+   car.rotation.set(-pitch,Math.PI-p.h,0,'YXZ')
+   car.children[0].rotation.z=-item.steer*.097
+   animateWheels(car,ds,item.steer,r.v<item.v-.015)
+   item.sync()
+   item.s=r.s;item.yaw=p.h;item.v=r.v
   }
-  add(index===1?paint:dark,0,height,-1.94,2.02,.064,.27).rotation.x=.1;
-  if(index===2)for(const k of [-1,1])add(dark,k*.16,1.418,-.23,.18,.014,.52);
  }
- const glow=new T.MeshBasicMaterial({color:0x5feaff,toneMapped:false});
+}
+
+export function customize(car,index,color){
+ const body=car.getObjectByName('coachwork')||car
+ const lights=car.getObjectByName('Tail lens')
+ const paint=car.getObjectByName('Coach enamel')
+ if(paint)paint.material.color.set(color)
+ const length=car.userData.halfLength||2.23
+ const flame=new T.ConeGeometry(.082,1,10)
+ const glow=new T.MeshBasicMaterial({color:0x5feaff,toneMapped:false,transparent:true,opacity:.83,depthWrite:false})
  const jets=[-1,1].map(k=>{
-  const m=new T.Mesh(new T.ConeGeometry(.12,1,10),glow);
-  m.rotation.x=-Math.PI/2;m.position.set(k*.67,.31,-2.7);car.add(m);return m;
- });
- return (r,t)=>jets.forEach(j=>{j.visible=r.boosting;j.scale.y=1+.22*Math.sin(t*57);});
+  const mesh=new T.Mesh(flame,glow)
+  mesh.rotation.x=-Math.PI/2
+  mesh.position.set(k*.666,index===6?.355:.28,-length-.5)
+  mesh.visible=false
+  body.add(mesh)
+  return mesh
+ })
+ let lastTime=0,lastSpeed=0
+ return (r,t)=>{
+  const dt=t-lastTime
+  if(dt>0&&body!==car){
+   const acceleration=T.MathUtils.clamp((r.v-lastSpeed)/dt,-25,25)
+   const weight=1-Math.exp(-9*dt)
+   body.rotation.x+=(-acceleration*.0011-body.rotation.x)*weight
+   body.rotation.z+=(-(.025*r.roll+.033*r.drift)*Math.min(1,r.v/18)-body.rotation.z)*weight
+   body.position.y+=(.004*Math.sin(r.s*1.37)*Math.min(1,r.v/18)-body.position.y)*weight
+   if(lights)lights.material.emissiveIntensity=acceleration< -4?4:.83
+  }
+  lastTime=t
+  lastSpeed=r.v
+  for(const jet of jets){
+   jet.visible=r.boosting
+   jet.scale.y=1+.22*Math.sin(t*57)
+   jet.position.z=-length-jet.scale.y*.5
+  }
+ }
 }

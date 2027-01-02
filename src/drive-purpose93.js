@@ -1,4 +1,4 @@
-import {itinerary} from './coast97.js'
+import {itinerary} from './coast97.js?v=100'
 import {insideHwaseong} from './hwaseong-limit.js'
 import {GEO_LOCATIONS} from './game/geo-locations.js'
 import {buildPlaceIndex,normalize,searchPlaces,vworldSearch} from './place-search.js'
@@ -119,7 +119,7 @@ export function mountPurposes({driver,query,civic,facilities,visits,local,loadIn
  }
  function menu(){
   revision++;body.replaceChildren(element('p','어떤 목적으로 이동하시나요?'))
-  body.append(button('화성 드라이브 · 추천 15코스와 명소 50곳',()=>location.assign('./rally.html'),'purpose-course'))
+  body.append(button('화성 드라이브 · 추천 25코스와 명소 50곳',()=>location.assign('./rally.html'),'purpose-course'))
   body.append(button('주소 검색 · 지도에서 현장 지정',()=>choose('site'),'purpose-next'),
    button('관광지 + 맛집 추천 코스',()=>choose('course'),'purpose-course'))
   for(const [id,[title,hint]] of Object.entries(modes)){

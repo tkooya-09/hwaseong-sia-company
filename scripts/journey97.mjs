@@ -31,17 +31,25 @@ for(const p of places){
  stops.set(p,end)
 }
 let count=0,total=0,used=new Set()
-for(const {title,stops:list} of courses){
+assert.equal(courses.length,25)
+assert.equal(new Set(courses.map(c=>c.stops.map(p=>p.no).join(','))).size,courses.length)
+for(const {title,id,stops:list,metres} of courses){
  const start=stops.get(list[0])
  const car=new DongtanCar(net.point(start.edge,start.t),null,net,0)
- let length=0
+ const visited=new Set()
+ let length=0,last
  for(const p of list.slice(1)){
   const end=approach(safe,car.position,p.coords,500)
   assert.ok(end,p.label)
   const route=officeRoute(safe,car,end)
   assert.ok(route,p.label)
   const d=lengthOf(car.position,route)
-  for(const {edge,sign} of route){assert.ok(sign>0?edge.forward:edge.backward);used.add(edge)}
+  for(const {edge,sign} of route){
+   assert.ok(sign>0?edge.forward:edge.backward);used.add(edge)
+   // The new rally courses may split a segment at a stop, but never double back.
+   if(id>=16&&visited.has(edge))assert.ok(last.edge===edge&&last.sign===sign,title)
+   visited.add(edge);last={edge,sign}
+  }
   car.target=route;car.destinationDrive=true;car.destinationEnd=car.distance+d
   for(let i=0;i<100000&&car.target;i++){
    car.signalGap=car.destinationEnd-car.distance+.001
@@ -50,6 +58,7 @@ for(const {title,stops:list} of courses){
   assert.ok(!car.target&&Math.abs(car.distance-car.destinationEnd)<.2,p.label+' '+(car.destinationEnd-car.distance))
   count++;length+=d
  }
+ assert.equal(Math.round(length),metres,title)
  console.log(title,Math.round(length));total+=length
 }
 console.log({count,total,used:used.size,blocked:[...used].filter(e=>net.tourExcluded.has(e)).length})

@@ -1,0 +1,73 @@
+*{box-sizing:border-box}
+body{margin:0;background:#101d2a;overflow:hidden;overscroll-behavior:none;font:600 14px system-ui,sans-serif;color:white}
+#world{display:block;touch-action:none}
+#msg{position:fixed;inset:0;text-align:center;display:grid;place-content:center;gap:20px;background:radial-gradient(ellipse at 50% 0,#28405c,#0c1926 83%);z-index:1200}
+#msg[hidden]{display:none}
+#msg strong{font:900 italic 31px Arial;letter-spacing:-1px}
+#msg i{color:#c7fc56}
+#msg a{color:#dbe6f1;text-underline-offset:4px}
+#loading{padding:0 25px;font-weight:500;color:#d8e7f9;word-break:keep-all}
+#raceUI.grid>:not(#racePanel,#settings){display:none}
+#raceUI.grid #racePanel{inset:0;align-items:end;justify-items:start;background:transparent;pointer-events:none}
+#raceUI.grid #racePanel:before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(transparent 58%,#030e1e24 64%,#020912ed 100%)}
+#raceUI.grid .sheet{pointer-events:auto;background:none;box-shadow:none;border:0;padding:0 3vw 2.5vh;max-width:100%;width:auto;text-align:left;text-shadow:0 1px 5px #041021bf}
+#raceUI.grid h2{font-size:clamp(27px,4.2vw,60px);font-weight:850;letter-spacing:-.055em;margin:5px 0}
+#raceUI.grid .tag{font:italic 900 14px Arial,system-ui;letter-spacing:.12em}
+#raceUI.grid p{font-size:14px;color:#fff;margin:6px 0 17px;line-height:1.42}
+#raceUI.grid .row{justify-content:start}
+#raceUI.grid #choices button{padding:12px 21px;border-radius:12px}
+#raceUI.grid #choices .lime{min-width:126px;font-size:17px;font-weight:900}
+#raceUI #settings{position:absolute;right:0;top:0;display:flex;gap:6px;z-index:4;align-items:center}
+#raceUI #settings select,#raceUI #settings a{appearance:none;pointer-events:auto;border-radius:12px;border:1px solid #ffffff55;background:#101e30dd;color:#fff;padding:9px 14px;font:700 13px system-ui;min-height:41px}
+#raceUI:not(.grid) #settings{display:none}
+#raceUI .toolbar>.row button,.cinema #raceUI .dash,.cinema #raceUI .status,.cinema #raceUI #routeRace{background:#0b1725c7;border:1px solid #ffffff24;box-shadow:0 3px 16px #07152619}
+#raceUI .dash,#raceUI .status,#raceUI #routeRace{backdrop-filter:blur(6px)}
+#raceUI #waypoint{position:absolute;top:0;left:50%;transform:translateX(-50%);background:#0f1c2cd9;padding:10px 16px;border-radius:13px;max-width:36%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#raceUI #waypoint:empty{display:none}
+#raceUI #speedRace{font-size:30px}
+#raceUI #routeRace{width:min(24vw,28vh,150px)}
+#raceUI #wheel{opacity:.62}
+#raceUI #action99{top:26%}
+#raceUI #statusView{position:absolute;left:50%;top:23%;transform:translateX(-50%);background:#0b1725cf;padding:7px 15px;border-radius:20px}
+#raceUI #statusView:empty{display:none}
+#raceUI .sheet{touch-action:pan-y}
+#raceUI #racePanel:not([hidden])~#waypoint{display:none}
+#raceUI #racePanel{inset:-15px}
+#raceUI #raceTools{flex-wrap:nowrap}
+#raceUI #routeRace,#raceUI .status{top:56px}
+#raceUI #viewRace{min-width:56px}
+#raceUI #source100{position:fixed;right:16px;bottom:8px;color:#d7e0ed;font-size:10px;min-height:auto;padding:0;background:none;border:0;font-weight:500}
+#raceUI:not(.grid) #source100{display:none}
+#raceUI .gridHelp{color:#d3dce8;font-size:12px;font-weight:500}
+@media(max-width:830px){
+ #raceUI #waypoint{top:184px;max-width:78%;font-size:12px;padding:6px 12px}
+ #raceUI.grid .sheet{padding:0 1vw 23px}
+ #raceUI.grid .tag{font-size:12px}
+ #raceUI.grid #choices button{padding:11px 13px}
+ #raceUI.grid #choices .lime{min-width:95px}
+ #raceUI.grid p{font-size:13px;margin-bottom:13px}
+ #raceUI #source100{left:4vw;right:auto}
+ #raceUI .status{font-size:12px;padding:7px 10px;min-width:130px}
+ #raceUI #speedRace{font-size:24px}
+ #raceUI .status #audio99{margin-top:3px;min-height:29px}
+ #raceUI #action99{top:33%}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #raceUI #waypoint{top:4px;max-width:33%}
+ #raceUI.grid .sheet{padding:0 9px 17px;max-width:50%}
+ #raceUI.grid #choices button{font-size:12px;min-height:36px;padding:7px 10px}
+ #raceUI.grid #choices .lime{min-width:80px;font-size:14px}
+ #raceUI.grid p{margin:3px 0 8px;font-size:12px}
+ #raceUI.grid h2{font-size:24px}
+ #raceUI.grid #racePanel:before{background:linear-gradient(70deg,#000e1fdf,transparent 59%)}
+ #raceUI .status{min-width:110px;font-size:11px;padding:5px 9px}
+ #raceUI #speedRace{font-size:20px}
+ #raceUI #source100{left:21px;right:auto}
+ #raceUI #action99{top:19%}
+}
+@media(max-width:360px){#raceUI.grid #choices button{padding:10px 9px;font-size:12px}#raceUI.grid #choices .lime{min-width:76px}#raceUI #viewRace{min-width:44px}}
+/* The HD camera uses a lens pass in place of the speed rays. */
+#raceUI.hd:before{display:none}
+@media(max-height:510px) and (orientation:landscape){#raceUI #wheel{visibility:hidden}}
+@media(max-height:510px) and (max-width:640px){#raceUI #waypoint{display:none}}
+@media(max-height:700px) and (orientation:portrait){#raceUI.grid .sheet{padding-bottom:10px}#raceUI.grid h2{font-size:23px}#raceUI.grid p{font-size:12px}#raceUI.grid .gridHelp{font-size:10px}#raceUI #source100{bottom:4px}}

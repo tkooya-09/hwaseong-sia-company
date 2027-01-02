@@ -1,5 +1,5 @@
 import * as T from './game/three.module.js';
-import {elevation} from './road-levels.js';
+import {elevation} from './road-height.js';
 
 // One moving pool of scenery, anchored to course distance, shared by both city renderers.
 function road(group,race,tunnel,snow,texture){
@@ -81,7 +81,7 @@ export function precipitation(group,snow){
  m.frustumCulled=false;group.add(m);
  const wrap=(x,w)=>x-Math.floor(x/w)*w;
  return (p,t)=>{
-  const y=elevation(p.edge,p.t);
+  const y=p.y??elevation(p.edge,p.t);
   for(let i=0;i<n;i++){
    const a=seed[i*3],b=seed[i*3+1],c=seed[i*3+2],j=i*size;
    const x=p.x+wrap(a*44+t*1.8-p.x+(snow?.44*Math.sin(t*1.7+c*45):0),44)-22;

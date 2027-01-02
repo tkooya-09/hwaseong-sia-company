@@ -25,8 +25,9 @@ assert.equal(cars.length,10)
 assert(choose(4,true)&&choose(5,true))
 settle(1,1,60,false)
 assert(upgrade(5,0,0))
-for(let id=0;id<55;id++){
+for(let id=0;id<40+courses.length;id++){
  const r=makeRace(id,net,local,id%10)
+ assert.equal(r.splits.at(-1).s,r.length)
  assert(r.length>60&&r.racers.length===11)
  for(let x=0;x<r.length;x+=30){const p=r.pose(x,0);assert(Number.isFinite(p.x+p.z+p.h+p.span))}
  for(let i=0;i<90000&&!r.player.done;i++)r.step(.1,0,true,false,true)
@@ -35,10 +36,10 @@ for(let id=0;id<55;id++){
  if(id>=40)settle(id,r.rank,r.player.done,false)
 }
 assert.equal(read().ranks.length,40);assert.equal(read().ranks[1],1)
-assert.equal(read().tuning[5][0],1);assert.equal(Object.keys(read().rallies).length,15)
+assert.equal(read().tuning[5][0],1);assert.equal(Object.keys(read().rallies).length,courses.length)
 import {build} from '../src/race-model98.js'
 import {Box3} from '../src/game/three.module.js'
-for(let i=4;i<10;i++){
+for(let i=0;i<cars.length;i++){
  const a=build(i),box=new Box3().setFromObject(a)
  assert(a.children.filter(o=>o.name==='axle').length===4)
  assert(box.max.z>1.8&&box.max.y>1&&box.max.x<1.3&&Math.abs(box.min.y)<.001)
