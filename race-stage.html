@@ -10,7 +10,7 @@
 <link rel="modulepreload" href="./src/game/three.module.js">
 </head>
 <body>
-<canvas id="world" aria-label="화성 경주 3D 주행 화면"></canvas>
+<canvas id="world" aria-label="화성 경주 주행 화면"></canvas>
 <div id="msg" role="status">
  <strong>SIA <i>RACING</i></strong><div id="loading">화성 경주 코스를 불러오고 있습니다.</div>
  <a href="./race.html">코스 선택</a><a id="retry" hidden>다시 시도</a>
@@ -21,10 +21,10 @@
   console.error(error)
   document.getElementById('raceUI')?.remove()
   msg.hidden=false
-  document.getElementById('loading').textContent='3D 화면을 열지 못했습니다. WebGL을 지원하는 브라우저에서 다시 시도해 주세요.'
+  document.getElementById('loading').textContent='주행 화면을 열지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.'
   const retry=document.getElementById('retry')
   retry.hidden=false;retry.href=location.href
  }
- try{await (await import('./src/race-stage.js')).launch()}catch(e){fail(e)}
+ try{await (await import('./src/race-stage.js?v=101')).launch()}catch(e){fail(e)}
 </script>
 </body></html>

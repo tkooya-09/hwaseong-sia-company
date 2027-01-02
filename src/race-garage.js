@@ -94,7 +94,7 @@ $('next100').onclick=()=>select(current+1)
 function spin(on){
  rotating=on;prev=0
  $('spin100').setAttribute('aria-pressed',String(on))
- $('spin100').textContent=on?'회전 멈춤':'자동 회전'
+ $('spin100').textContent=on?'멈춤':alternate?'각도 자동 전환':'자동 회전'
  schedule()
 }
 $('spin100').onclick=()=>spin(!rotating)
@@ -120,7 +120,7 @@ function draw(now){
 function render(now){
  frame=0
  if(!dialog.open||document.hidden||!studio)return
- if(rotating&&prev)angle+=Math.min(60,now-prev)*.00066
+ if(rotating&&prev)angle+=Math.min(60,now-prev)*(alternate?.0011:.00066)
  prev=now
  const pending=images.findIndex(el=>!el.dataset.ready)
  if(pending!==-1){
@@ -132,11 +132,43 @@ function render(now){
  studio(current,angle)
  if(rotating||pending!==-1)schedule()
 }
+// The non-WebGL preview uses rear and quarter views of the same ten cars.
+let alternate=false
+function previewLabels(){
+ dialog.querySelectorAll('.preview100').forEach((btn,i)=>{
+  btn.querySelector('span').textContent='각도별 보기'
+  btn.setAttribute('aria-label',cars[i].name+' 각도별 미리보기')
+ })
+}
+async function atlasStudio(){
+ const img=new Image()
+ img.src=new URL('./race-cars.webp',import.meta.url)
+ await img.decode()
+ alternate=true;previewLabels();spin(false)
+ canvas.width=720;canvas.height=360
+ const ctx=canvas.getContext('2d')
+ if(!ctx)throw Error('미리보기 초기화 실패')
+ return (i,yaw)=>{
+  const x=Math.sin(yaw-.36),column=Math.min(2,Math.round(Math.abs(x)*2.45))
+  ctx.clearRect(0,0,720,360)
+  ctx.save();ctx.translate(360,293);ctx.scale(1,.18)
+  const base=ctx.createRadialGradient(0,0,0,0,0,302)
+  base.addColorStop(0,'#03090efa');base.addColorStop(1,'#03090e00')
+  ctx.fillStyle=base;ctx.fillRect(-310,-310,620,620)
+  ctx.restore()
+  ctx.save();ctx.translate(360,0);if(x<0)ctx.scale(-1,1)
+  ctx.drawImage(img,column*360,i*234,360,234,-360,-74,720,468)
+  ctx.restore()
+ }
+}
 async function prepare(){
+ const opts={alpha:true,antialias:true,powerPreference:'low-power'}
+ const context=canvas.getContext('webgl2',opts)||canvas.getContext('webgl',opts)
+ if(!context)return atlasStudio()
  const [T,{build},{reflections}]=await Promise.all([
   import('./game/three.module.js'),import('./race-model98.js?v=100'),import('./race-light.js')
  ])
- const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})
+ const renderer=new T.WebGLRenderer({canvas,context})
  const w=Math.min(1000,Math.round((canvas.clientWidth||446)*Math.max(1.5,devicePixelRatio)))
  renderer.setSize(w,Math.round(w*.5),false)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(25,2,.1,50),models=[]
@@ -194,6 +226,7 @@ function garage(){
   item.append(b);$('models').append(item)
  })
  if(viewer.hidden)fallback()
+ else if(alternate)previewLabels()
  select(s.car)
 }
 $('openGarage').onclick=()=>{garage();dialog.showModal();dialog.scrollTop=0;loadStudio()}

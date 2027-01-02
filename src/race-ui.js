@@ -61,7 +61,7 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture,stag
  const $=s=>document.getElementById(s),k=Math.floor(id/10),list=id>=40?'./rally.html#c'+(id-39):'./race.html?gu='+k+suffix+(stage?'':'&scene=map');
  const career=read(),up=levels(career),spec=performanceSpec(career.car,up);
  const final=id===29&&new URLSearchParams(location.search).has('final')&&trophies(career)===4;
- const jets=customize(playerCar,career.car,spec.color);
+ const jets=stage?.flat?()=>{}:customize(playerCar,career.car,spec.color);
  let race=makeRace(id,driver.roads,local,career.car,final,up,weather),mode='ready',count=0,view=false,steer=0;
  const ui=document.createElement('div');ui.id='raceUI';document.body.append(ui);
  ui.innerHTML=`<div class="toolbar"><div class="dash"><span id="place">11/11</span><span id="timerRace">0:00.00</span></div><div class="row" id="raceTools"><button id="viewRace">운전석</button><button id="calRace">조향</button><button id="pauseRace" aria-label="일시정지">Ⅱ</button></div></div>
@@ -147,7 +147,7 @@ export function raceUI(id,driver,car,local,geo,playerCar,changeView,texture,stag
  const colors=[spec.color,'#378eff','#ffbf21','#13e9b4','#ee3478','#aff539','#33baf7','#404776','#a16ffe','#f2f5fd','#ff723c'],group=new T.Group(),arch=gate();group.add(arch);
  const smoke=tyreCloud(group,weather==='rain'||weather==='snow',reduced)
  const weatherDraw=stage?()=>{}:environment(weather,group,race,texture);
- const renderFleet=opponents(car,group,colors);
+ const renderFleet=stage?.flat?null:opponents(car,group,colors);
  const ctx=$('routeRace').getContext('2d'),route=new Path2D();
  const points=Array.from({length:251},(_,i)=>race.at(i*length/250));
  const xs=points.map(p=>p.x),zs=points.map(p=>p.z),minX=Math.min(...xs),minZ=Math.min(...zs);
