@@ -104,14 +104,23 @@ footer{padding:20px 0}
 import {places,courses} from './src/coast97.js?v=100'
 import {model,dispose} from './src/mini97.js'
 import * as T from './src/game/three.module.js'
-const $=s=>document.querySelector(s),c=$('canvas'),scene=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.1,80)
-let renderer,item,drag,angle=-.46
+const $=s=>document.querySelector(s),scene=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.1,80)
+let c=$('canvas'),renderer,item,drag,angle=-.46
 try{
- renderer=new T.WebGLRenderer({canvas:c,antialias:true,alpha:true})
+ const opts={antialias:true,alpha:true}
+ const context=c.getContext('webgl2',opts)||c.getContext('webgl',opts)
+ if(!context)throw Error('WebGL unavailable')
+ renderer=new T.WebGLRenderer({canvas:c,context,...opts})
  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFSoftShadowMap
-}catch{$('#hint').textContent='이 브라우저에서는 3D 미리보기를 표시할 수 없습니다.'}
+}catch{
+ // A canvas that has acquired a GL context cannot be reused for 2D.
+ const replacement=c.cloneNode(false)
+ c.replaceWith(replacement);c=replacement
+ renderer=softwarePreview(c)
+ $('#hint').textContent='명소 모형 · 좌우로 돌려 보기 · 호환 모드'
+}
 scene.add(new T.HemisphereLight(0xfff8ef,0xb4c6ec,1.95))
 const sun=new T.DirectionalLight(0xffebc4,2.35)
 sun.position.set(-6,9,4)
@@ -120,6 +129,59 @@ sun.shadow.mapSize.setScalar(1024)
 sun.shadow.normalBias=.02
 sun.shadow.bias=-.0005
 scene.add(sun)
+// Rasterize the same indexed, instanced meshes when hardware rendering is disabled.
+// Depth testing keeps the flat lake, bridges, trees and roofs in the correct order.
+function softwarePreview(canvas){
+ const ctx=canvas.getContext('2d'),ratio=Math.min(1.5,devicePixelRatio)
+ const instance=new T.Matrix4(),vp=new T.Matrix4(),base=new T.Color(),paint=new T.Color()
+ const ab=new T.Vector3(),ac=new T.Vector3(),light=new T.Vector3(-6,9,4).normalize()
+ let pixels,depth
+ function render(scene,cam){
+  const w=canvas.width,h=canvas.height
+  if(!pixels||pixels.width!==w||pixels.height!==h){
+   pixels=ctx.createImageData(w,h);depth=new Float32Array(w*h)
+  }
+  pixels.data.fill(0);depth.fill(Infinity)
+  cam.updateMatrixWorld();scene.updateMatrixWorld()
+  vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  for(const mesh of item.children){
+   const attr=mesh.geometry.attributes.position,indices=mesh.geometry.index.array
+   const world=Array.from({length:attr.count},()=>new T.Vector3())
+   const screen=world.map(()=>new T.Vector3())
+   for(let k=0;k<mesh.count;k++){
+    mesh.getMatrixAt(k,instance);instance.premultiply(mesh.matrixWorld)
+    mesh.getColorAt(k,base)
+    for(let j=0;j<attr.count;j++){
+     const p=world[j].fromBufferAttribute(attr,j).applyMatrix4(instance)
+     const q=screen[j].copy(p).applyMatrix4(vp)
+     q.x=(q.x+1)*w*.5-.5;q.y=(1-q.y)*h*.5-.5
+    }
+    for(let j=0;j<indices.length;j+=3){
+     const ia=indices[j],ib=indices[j+1],ic=indices[j+2]
+     const a=screen[ia],b=screen[ib],d=screen[ic]
+     const bx=b.x-a.x,by=b.y-a.y,dx=d.x-a.x,dy=d.y-a.y,area=bx*dy-by*dx
+     if(area>=-1e-6)continue
+     const normal=ab.subVectors(world[ib],world[ia]).cross(ac.subVectors(world[ic],world[ia])).normalize()
+     const luminance=.55+.11*normal.y+.75*Math.max(0,normal.dot(light))
+     paint.copy(base).multiplyScalar(luminance).convertLinearToSRGB()
+     const x0=Math.max(0,Math.ceil(Math.min(a.x,b.x,d.x))),x1=Math.min(w-1,Math.floor(Math.max(a.x,b.x,d.x)))
+     const y0=Math.max(0,Math.ceil(Math.min(a.y,b.y,d.y))),y1=Math.min(h-1,Math.floor(Math.max(a.y,b.y,d.y)))
+     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+      const u=((x-a.x)*dy-(y-a.y)*dx)/area,v=((y-a.y)*bx-(x-a.x)*by)/area
+      if(u<0||v<0||u+v>1)continue
+      const z=a.z+(b.z-a.z)*u+(d.z-a.z)*v,n=y*w+x
+      if(z>=depth[n])continue
+      depth[n]=z
+      const j4=n*4
+      pixels.data[j4]=paint.r*255;pixels.data[j4+1]=paint.g*255;pixels.data[j4+2]=paint.b*255;pixels.data[j4+3]=255
+     }
+    }
+   }
+  }
+  ctx.putImageData(pixels,0,0)
+ }
+ return {render,getPixelRatio:()=>ratio,setSize(w,h){canvas.width=Math.floor(w*ratio);canvas.height=Math.floor(h*ratio)}}
+}
 function draw(){
  if(!renderer||!item)return
  const w=c.clientWidth,h=c.clientHeight

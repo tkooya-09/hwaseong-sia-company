@@ -1,6 +1,6 @@
 import * as T from './game/three.module.js'
 import {roads,local,geo,stagePath} from './race-track.js'
-import {raceUI} from './race-ui.js?v=100'
+import {raceUI} from './race-ui.js?v=101'
 import {build,animateWheels} from './race-model98.js?v=100'
 import {read} from './race-career.js?v=race98'
 import {courses} from './coast97.js?v=100'
@@ -16,7 +16,9 @@ const sleepFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 export async function launch(){
  const query=new URLSearchParams(location.search),id=Number(query.get('race'))
  if(!query.has('race')||!Number.isInteger(id)||id<0||id>=40+courses.length){location.replace('./race.html');return}
- const canvas=$('world'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ const canvas=$('world'),attributes={antialias:true,powerPreference:'high-performance',alpha:true}
+ const context=canvas.getContext('webgl2',attributes)||canvas.getContext('webgl',attributes)
+ const renderer=context?new T.WebGLRenderer({canvas,context}):null
  const render=lens(renderer)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.115,700)
  const mode=condition(location.search),night=mode==='night',reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -24,9 +26,11 @@ export async function launch(){
  const driver={roads:await roads()}
  $('loading').textContent='차량 11대와 도로를 준비하고 있습니다.'
  await sleepFrame()
- const car=build(read().car);scene.add(car)
- const light=daylight(scene,renderer,mode,query.get('time')==='2')
- const rain=['rain','snow'].includes(mode)?precipitation(scene,mode==='snow'):null
+ const flat=renderer?null:await (await import('./race-canvas.js')).compatibility(canvas,mode,water,forest,query.get('time')==='2')
+ const car=renderer?build(read().car):null
+ if(car)scene.add(car)
+ const light=renderer&&daylight(scene,renderer,mode,query.get('time')==='2')
+ const rain=renderer&&['rain','snow'].includes(mode)?precipitation(scene,mode==='snow'):null
  const headlamp=new T.SpotLight(0xe8f6ff,98,51,.51,.59,1.1)
  headlamp.visible=night||mode==='tunnel'
  if(headlamp.visible)scene.add(headlamp,headlamp.target)
@@ -42,6 +46,7 @@ export async function launch(){
   const small=Math.min(innerWidth,innerHeight)<760
   const limit=Math.min(devicePixelRatio||1,2,Math.sqrt(4200000/(innerWidth*innerHeight)))
   if(reset)ratio=quality==='high'?limit:quality==='eco'?Math.min(limit,.86):Math.min(limit,small?1.38:1.32)
+  if(flat){flat.resize(ratio);dirty=true;return}
   const shadow=quality==='high'?2048:quality==='eco'?512:1024
   const sun=scene.children.find(o=>o.isDirectionalLight)
   if(sun.shadow.mapSize.x!==shadow){
@@ -63,8 +68,10 @@ export async function launch(){
   frameCount=msec=0
  }
  const stage={
+  flat:!!flat,
   controls(ui){
    ui.insertAdjacentHTML('beforeend','<span id="waypoint"></span><span id="statusView"></span><div id="settings"><a id="mapRace">지도 모드</a><select aria-label="그래픽 품질" id="quality"><option value="auto">화질 · 자동 ▾</option><option value="high">최고 화질 ▾</option><option value="eco">절전 모드 ▾</option></select></div>')
+   $('mapRace').hidden=!!flat
    $('mapRace').href='./dongtan.html'+location.search
    const qualityMenu=$('quality')
    try{qualityMenu.value=localStorage.getItem('sia.race.quality')||'auto'}catch{}
@@ -83,7 +90,7 @@ export async function launch(){
    ui.querySelector('.tag').textContent='SIA  /  '+(id<40?race.district.name:'TOUR')+'   '+String(id<40?id%10+1:id-39).padStart(2,'0')
    const destination=race.splits.at(-1).label
    ui.querySelector('p').innerHTML=[(race.length/1000).toFixed(2)+' km',night?'야간':query.get('time')==='2'?'노을':conditions[mode].label,spec.name,'11대 출전'].join('　·　')+
-    '<br><span class="gridHelp">'+(id>=40?courses[id-40].stops[0].label+' → '+destination+' · ':'')+'경주용 가상 경관</span>'+
+    '<br><span class="gridHelp">'+(id>=40?courses[id-40].stops[0].label+' → '+destination+' · ':'')+(flat?'호환 주행 · 2.5D':'경주용 가상 경관')+'</span>'+
     (matchMedia('(pointer:fine) and (min-width:920px)').matches?'<br><span class="gridHelp">방향키 운전　Shift 부스터　X 드리프트　C 시점</span>':'')
    const source=document.createElement('a')
    source.href='https://www.openstreetmap.org/copyright';source.id='source100';source.textContent='© OpenStreetMap contributors';source.target='_blank';source.rel='noopener'
@@ -92,7 +99,7 @@ export async function launch(){
  }
  const ui=raceUI(id,driver,car,local,geo,car,changeView,{},stage)
  const {race}=ui,r=race.player,point=stage.point
- const updateStreet=avenue(scene,race,point,{id,water,forest,mode})
+ const updateStreet=renderer&&avenue(scene,race,point,{id,water,forest,mode})
  let idle, lastS=0,side=r.lane*race.at(0).span,roll=0,stopped=false
  const aim=new T.Vector3()
  function follow(p,dt){
@@ -123,23 +130,27 @@ export async function launch(){
   idle=ui.mode;last=t;dirty=false
   if(ui.mode==='go')sample(Math.min(300,ms))
   ui.update(dt)
-  const p=stage.pose(r)
-  updateStreet(r.s,race.time,quality==='eco'||(quality==='auto'&&ratio<.96))
-  ui.draw(scene,dt)
-  car.position.set(p.x,p.y+.008,p.z)
-  car.rotation.set(-p.pitch,Math.PI-p.h-ui.slide-r.roll*.076,0,'YXZ')
-  animateWheels(car,r.s-lastS,clamp(ui.steering*.31+race.bend*.19,-.54,.54),ui.braking)
-  lastS=r.s
-  follow(p,dt)
-  light(camera,point(r.s+15))
-  if(headlamp.visible){
-   const a=point(r.s+2,r.lane*4),b=point(r.s+14,r.lane*4)
-   headlamp.position.set(a.x,a.y+.8,a.z);headlamp.target.position.set(b.x,b.y,b.z)
+  if(flat){
+   flat.draw(ui,point,view,dt)
+  }else{
+   const p=stage.pose(r)
+   updateStreet(r.s,race.time,quality==='eco'||(quality==='auto'&&ratio<.96))
+   ui.draw(scene,dt)
+   car.position.set(p.x,p.y+.008,p.z)
+   car.rotation.set(-p.pitch,Math.PI-p.h-ui.slide-r.roll*.076,0,'YXZ')
+   animateWheels(car,r.s-lastS,clamp(ui.steering*.31+race.bend*.19,-.54,.54),ui.braking)
+   lastS=r.s
+   follow(p,dt)
+   light(camera,point(r.s+15))
+   if(headlamp.visible){
+    const a=point(r.s+2,r.lane*4),b=point(r.s+14,r.lane*4)
+    headlamp.position.set(a.x,a.y+.8,a.z);headlamp.target.position.set(b.x,b.y,b.z)
+   }
+   rain?.(p,race.time)
+   render(scene,camera,T.MathUtils.smoothstep(r.v,27,86),quality==='high'&&!reduced&&ui.mode==='go')
   }
-  rain?.(p,race.time)
   const next=race.splits.find(stop=>stop.s>r.s)
   $('waypoint').textContent=ui.mode==='go'&&next?next.label+'  ·  '+(next.s-r.s>1000?((next.s-r.s)/1000).toFixed(1)+' km':Math.ceil(next.s-r.s)+' m'):''
-  render(scene,camera,T.MathUtils.smoothstep(r.v,27,86),quality==='high'&&!reduced&&ui.mode==='go')
   $('msg').hidden=true
   requestAnimationFrame(draw)
  }

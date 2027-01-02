@@ -18,7 +18,7 @@
 <script type="module">
 const back98=document.querySelector('#back98'),trip98=Number(new URLSearchParams(location.search).get('tour'))
 if(Number.isInteger(trip98)&&trip98>=1&&trip98<=25){back98.hidden=false;back98.href='./rally.html#c'+trip98}
-import {season} from './src/race-garage.js?v=100';
+import {season} from './src/race-garage.js?v=101';
 import {conditions,condition,recordKey} from './src/race-conditions.js';
 const select=document.querySelector('#weather');
 for(const [code,item] of Object.entries(conditions))select.add(new Option(item.label,code));
